@@ -7,6 +7,8 @@
     "dev": "vite",
     "prebuild": "node scripts/check-tokens.mjs",
     "build": "vite build",
+    "postbuild": "python3 ../.workbuddy/tools/forecast-agg-import-guard.py --strict",
+    "guard:forecast": "python3 ../.workbuddy/tools/forecast-agg-import-guard.py --strict",
     "preview": "vite preview",
     "test": "node tests/run-all.mjs",
     "tokens:check": "node scripts/check-tokens.mjs",

@@ -10,7 +10,7 @@
  *   ① 除 app.wxss 的声明行外，任何 wxss/js/wxml 里出现 brand 色字面量 → 报错
  *   ①b 同一颜色写成 rgb()/rgba() 数值也要抓（v748：`rgba(6,182,212,.92)` 就是
  *      旧的亮青，只认 #hex 的校验逐字节看不见它）
- *   ② app.wxss 必须声明 --brand 且值精确等于 #0e7490
+ *   ② app.wxss 必须声明 --brand 且值精确等于 #0f766e
  *   ③ --brand 在各实际底色上的对比度必须 ≥ 4.5（改浅了当场挂）
  *   ④ 原生载体（json/js/组件属性）必须与 --brand 同值 —— 这几个吃不到 CSS 变量
  *   ⑤ 选中态图标 PNG 的每个可见像素必须等于 --brand —— 图标颜色藏在图片里，
@@ -31,10 +31,10 @@ const MINI = process.env.HG_MINI_ROOT
   ? path.resolve(process.env.HG_MINI_ROOT)
   : path.join(ROOT, 'forecast-order-miniprogram-20260812T023419087Z/miniprogram')
 
-/** 唯一的品牌色 —— 与 Web 端 --p-solid 同值（v751 品牌焕新·沉稳青瓷：#0e7490→#0F766E，色相 H193°→H175° 贴 Logo） */
+/** 唯一的品牌色 —— 与 Web 端 --p-solid 同值（v801：回到沉稳青绿 #0f766e，保留 v800 十档色阶结构） */
 const BRAND = '#0f766e'
-/** 不许再出现的旧值 / 另两档青（含 v751 之前的旧主色 #0e7490） */
-const STALE = ['#06b6d4', '#0891b2', '#0e7490', '#0d9488', '#0a5a6d']
+/** 不许再出现的旧值（含 v800 深青蓝 #0e7490 及其 hover 档、v751 旧 hover） */
+const STALE = ['#06b6d4', '#0891b2', '#0e7490', '#0d9488', '#0b5f76', '#0b5c56', '#0a5a6d']
 /** var(--brand) 使用处下限（低于它说明有人绕过令牌写死） */
 const MIN_TOKEN_USES = 50
 
@@ -47,14 +47,15 @@ const MIN_TOKEN_USES = 50
 const TINTS = [
   ['--brand-bg', '#ecf4f3', '浅染底（主色 8% over 白）'],
   ['--brand-border', '#b7d6d4', '浅描边（主色 30% over 白）'],
-  ['--brand-ink', '#0a5a54', '浅染底上的正文（压 --brand-bg 7.22:1）'],
+  ['--brand-ink', '#0a4c46', '浅染底上的正文 = brand-10（压 --brand-bg 8.81:1）'],
   ['--brand-mute', '#9fc8c5', '禁用态**实心**底（压白字，主色 40% over 白）'],
 ]
 const TINT_HEXES = TINTS.map(([, h]) => h)
 const TINT_BY_HEX = new Map(TINTS.map(([name, h]) => [h, name]))
 
 /** v763 之前散落的旧亮青 tint —— 7 个值 5 档色相，全部废弃 */
-const STALE_TINT = ['#ecfeff', '#a5f3fc', '#e0f7fb', '#e6f7fb', '#f0fdfa', '#99f6e4', '#a8e0e6']
+const STALE_TINT = ['#ecfeff', '#a5f3fc', '#e0f7fb', '#e6f7fb', '#f0fdfa', '#99f6e4', '#a8e0e6',
+  '#0a5a54', '#ecf4f6', '#b7d5de', '#0a5564', '#9fc7d3']
 
 /**
  * 抽出 @keyframes 块（按大括号计数，不能靠正则非贪婪 —— 内层 `50%{...}` 会提前收尾）。
@@ -192,7 +193,7 @@ for (const f of files) {
    而是「品牌色 × 背后内容」。要"浮起来"用阴影，不用透明度。 */
 const BRAND_FAMILY = new Map([
   ...STALE.map((h) => [h, '旧值']),
-  ...STALE_TINT.map((h) => [h, '旧亮青 tint（v763 废弃）']),
+  ...STALE_TINT.map((h) => [h, '旧 tint（已废弃）']),
   [BRAND, '品牌色'],
   ...TINTS.map(([n, h]) => [h, `tint 令牌 ${n}`]),
 ])
@@ -288,9 +289,9 @@ else notes.push(`#ffffff on ${BRAND} = ${onBrand.toFixed(2)}  实心底白字`)
 
 /* tint 上的正文：--brand 压 --brand-bg 只有 4.90（刚过 AA），而横幅正文是"读不清就
    等于没有"的那类信息 ⇒ --brand-ink 必须 ≥ 7:1，改浅了当场挂。 */
-const inkOnTint = ratio('#0a5a54', '#ecf4f3')
+const inkOnTint = ratio('#0a4c46', '#ecf4f3')
 if (inkOnTint < 7)
-  errs.push(`--brand-ink #0a5a54 压在 --brand-bg #ecf4f3 只有 ${inkOnTint.toFixed(2)}:1，低于 7:1（横幅正文要求）`)
+  errs.push(`--brand-ink #0a4c46 压在 --brand-bg #ecf4f3 只有 ${inkOnTint.toFixed(2)}:1，低于 7:1（横幅正文要求）`)
 else notes.push(`--brand-ink on --brand-bg = ${inkOnTint.toFixed(2)}  横幅正文`)
 notes.push(`#ffffff on --brand-mute #9fc8c5 = ${ratio('#ffffff', '#9fc8c5').toFixed(2)}  禁用态（WCAG 对 disabled 豁免）`)
 

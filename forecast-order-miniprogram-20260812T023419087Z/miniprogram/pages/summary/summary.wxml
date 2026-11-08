@@ -7,52 +7,56 @@
 
   <view class="hd" wx:if="{{!noAuth}}">
     <view class="hd-title">预报汇总总表</view>
-    <view class="hd-sub">{{date || '今日'}} · {{rows.length}} 个 SKU</view>
+    <view class="hd-sub">{{periodLabel || '最近一期'}} · 共 {{rows.length}} 项商品 · 点商品行看来源</view>
   </view>
 
   <view class="actions" wx:if="{{!noAuth}}">
-    <picker mode="date" value="{{date}}" bindchange="onDate">
-      <view class="date-btn">{{date || '选择日期'}} ▾</view>
+    <picker mode="selector" range="{{periodNames}}" value="{{periodIdx}}" bindchange="onPeriodChange" disabled="{{!periods.length}}">
+      <view class="period-btn {{periods.length ? '' : 'off'}}">
+        <text class="period-txt">{{periodLabel || '选择期次'}}</text>
+        <text class="period-caret">▾</text>
+      </view>
     </picker>
     <button class="copy-btn" bindtap="copyAll">一键复制表格</button>
   </view>
+  <view class="period-tip" wx:if="{{!noAuth && periodTip}}">{{periodTip}}</view>
 
   <view class="table" wx:if="{{rows.length}}">
     <view class="tr th">
       <view class="td w1">商品</view>
-      <view class="td w2">单位</view>
       <view class="td w3">合计</view>
       <view class="td w4">AI 建议</view>
     </view>
-    <view class="tr" wx:for="{{rows}}" wx:key="index">
-      <view class="td w1">
-        <view class="pname">{{item.product_name}}</view>
-        <view class="pspec">{{item.spec || ''}}</view>
+    <block wx:for="{{rows}}" wx:key="index">
+      <view class="tr row-tap {{srcOpen[index] ? 'on' : ''}}" bindtap="toggleSrc" data-index="{{index}}">
+        <view class="td w1">
+          <view class="pname">{{item.product_name}}</view>
+          <view class="pspec">{{item.spec || ''}}{{item.spec ? ' · ' : ''}}{{item.unit || ''}}</view>
+          <view class="src-caret">{{item.srcCount}} 条来源 {{srcOpen[index] ? '▴ 收起' : '▾ 展开'}}</view>
+        </view>
+        <view class="td w3 num">{{item.total_qty}}</view>
+        <view class="td w4">
+          <block wx:if="{{item.ai_suggested_qty !== null && item.ai_suggested_qty !== undefined}}">
+            <view class="ai-num {{item.ai_suggested_qty >= item.total_qty ? 'more' : 'less'}}">{{item.ai_suggested_qty}}</view>
+            <view class="ai-diff" wx:if="{{item.ai_suggested_qty > item.total_qty}}">建议多进 {{item.ai_suggested_qty - item.total_qty}}</view>
+            <view class="ai-diff" wx:elif="{{item.ai_suggested_qty < item.total_qty}}">人工偏多 {{item.total_qty - item.ai_suggested_qty}}</view>
+          </block>
+          <view class="ai-na" wx:else>—</view>
+        </view>
       </view>
-      <view class="td w2">{{item.unit}}</view>
-      <view class="td w3 num">{{item.total_qty}}</view>
-      <view class="td w4">
-        <block wx:if="{{item.ai_suggested_qty !== null && item.ai_suggested_qty !== undefined}}">
-          <view class="ai-num {{item.ai_suggested_qty >= item.total_qty ? 'more' : 'less'}}">{{item.ai_suggested_qty}}</view>
-          <view class="ai-diff" wx:if="{{item.ai_suggested_qty > item.total_qty}}">建议多进 {{item.ai_suggested_qty - item.total_qty}}</view>
-          <view class="ai-diff" wx:elif="{{item.ai_suggested_qty < item.total_qty}}">人工偏多 {{item.total_qty - item.ai_suggested_qty}}</view>
-        </block>
-        <view class="ai-na" wx:else>—</view>
+      <view class="src-inline" wx:if="{{srcOpen[index]}}">
+        <view class="src-hd">来源明细 · {{item.product_name}}（{{item.unit || ''}}）</view>
+        <view class="src-item" wx:for="{{item.sources}}" wx:for-item="s" wx:key="index">
+          <text>{{s.roleText}} · {{s.store}}</text>
+          <text class="src-qty">{{s.qty}} {{item.unit}}</text>
+        </view>
+        <view class="src-none" wx:if="{{item.srcCount === 0}}">本期无来源明细</view>
       </view>
-    </view>
+    </block>
   </view>
-  <view class="ai-hint" wx:if="{{rows.length}}">AI 建议 = 近 7 天销量预测（未来 7 天），仅供参考</view>
-  <view class="empty" wx:elif="{{!noAuth}}">今天还没有预报提交</view>
-
-  <!-- 来源明细 -->
-  <view class="src-title" wx:if="{{!noAuth && rows.length}}">来源明细</view>
-  <view class="src-list" wx:if="{{rows.length}}">
-    <view class="src-group" wx:for="{{rows}}" wx:key="index">
-      <view class="src-gname">{{item.product_name}}（{{item.unit}}）</view>
-      <view class="src-item" wx:for="{{item.sources}}" wx:for-item="s" wx:key="index">
-        <text>{{s.role}} · {{s.store}}</text>
-        <text class="src-qty">{{s.qty}} {{item.unit}}</text>
-      </view>
-    </view>
+  <view class="hint-row" wx:if="{{rows.length}}">
+    <view class="ai-hint">AI 建议 = 近 7 天销量预测（未来 7 天），仅供参考</view>
+    <view class="all-src" bindtap="toggleAllSrc">{{allSrcOpen ? '收起全部' : '展开全部'}}</view>
   </view>
+  <view class="empty" wx:elif="{{!noAuth && !loading}}">本期次还没有预报提交</view>
 </view>

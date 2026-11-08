@@ -4,6 +4,7 @@ const { track, pageView, EVENTS } = require('../../utils/track')
 const { isApprover, roleText } = require('../../utils/roles')
 const { logout: doLogout } = require('../../utils/session')
 const { normalizeArrivalDate } = require('../../utils/arrivalDate')
+const { normalizePeriodName, periodNameHasBothDates } = require('../../utils/periodName')
 
 // 2026-09-07：审批模块下线后，pending 不再表示「等人审批」，而是「已提交并计入本期汇总」
 const STATUS_TEXT = {
@@ -29,7 +30,10 @@ Page({
     msgUnread: 0,
     // v259 左滑删除：swipeId = 当前展开的那一项 id（0 = 没有），swipeX = 位移量（px，负值），
     // dragging = 手指按下中（跟手，关掉过渡动画），deletingId = 正在请求删除的那一项（防重复点）
-    swipeId: 0, swipeX: 0, dragging: false, deletingId: 0
+    swipeId: 0, swipeX: 0, dragging: false, deletingId: 0,
+    // v822（第 2 稿）：低频账号设置默认收起，把提交记录顶回首屏。
+    // 只控制容器显隐，两个入口节点与其事件从未删除。
+    settingsOpen: false
   },
   onLoad() {
     // 把删除按钮的露出宽度从 rpx 折成 px：触摸事件上报的是 px，滑动距离与按钮宽度
@@ -63,7 +67,10 @@ Page({
     try {
       const d = await request('/api/forecast-submissions/my?limit=50')
       // v771：到货日期由服务端按 period_id 补；键不存在 / 空值 ⇒ 归一为 '' ⇒ WXML 整段不渲染
-      const records = (d.records || []).map(r => ({ ...r, statusText: STATUS_TEXT[r.status] || r.status || '', arrivalDate: normalizeArrivalDate(r.arrival_date) }))
+      // v803：期次名由服务端按同一 period_id 补（历史原名不动）。名称自带「报单日 · 到货日」
+      //   ⇒ hideDates=true ⇒ 一行期次名替代两处裸日期；名称没写到货日 / 后端未部署 / 期次被删
+      //   ⇒ 两处日期原样保留作兜底，老期次不丢信息。判据与填报页逐字同源（utils/periodName.js）。
+      const records = (d.records || []).map(r => ({ ...r, statusText: STATUS_TEXT[r.status] || r.status || '', arrivalDate: normalizeArrivalDate(r.arrival_date), periodName: normalizePeriodName(r.period_name), hideDates: periodNameHasBothDates(normalizePeriodName(r.period_name)) }))
       // 重新拉列表时一并收起左滑：列表可能整体变了（删/撤/新增），
       // 留着 swipeId 会指向一条已经不在列表里的单据（下次滑动就"对不上号"）。
       this.setData({ records, swipeId: 0, swipeX: 0 })
@@ -83,6 +90,8 @@ Page({
     }
   },
   goMessages() { wx.navigateTo({ url: '/pages/messages/messages' }) },
+  // v822：展开/收起低频账号设置（不删入口，只切容器）
+  toggleSettings() { this.setData({ settingsOpen: !this.data.settingsOpen }) },
   // 展开/收起明细
   goSummary() {
     wx.navigateTo({ url: '/pages/summary/summary' })

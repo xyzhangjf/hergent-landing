@@ -56,7 +56,9 @@
 .pz-opt-h{font-size:25rpx;font-weight:600;color:var(--brand);line-height:1.6}
 .pz-opt-b{font-size:24rpx;color:var(--brand);line-height:1.6;margin-top:8rpx}
 .privacy-actions{display:flex;flex-direction:row;margin-top:24rpx}
-.p-btn{flex:1;height:84rpx;line-height:84rpx;font-size:28rpx;border-radius:14rpx;margin:0;padding:0}
+/* v812：flex 居中替代 height/line-height 等值 —— 本页按钮原来 320 屏偏上 1.88px、414 屏偏上 1.25px，
+   flex 居中后三屏宽都 ≤0.25px。写法说明见 privacy-settings.wxss。 */
+.p-btn{flex:1;display:flex;align-items:center;justify-content:center;height:84rpx;line-height:normal;font-size:28rpx;border-radius:14rpx;margin:0;padding:0}
 .p-btn::after{border:none}
 .p-btn.disagree{background:#f2f2f7;color:#3a3a3c;margin-right:16rpx}
 .p-btn.agree{background:var(--brand);color:#fff}

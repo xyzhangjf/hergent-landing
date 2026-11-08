@@ -2,6 +2,7 @@ const app = getApp()
 const { request } = require('../../utils/api')
 const { track, EVENTS } = require('../../utils/track')
 const { peekPerms } = require('../../utils/perm')
+const { normalizePeriodName, periodNameHasBothDates } = require('../../utils/periodName')
 
 Page({
   data: {
@@ -122,6 +123,10 @@ Page({
     /* v318：未读通知数（加单/减单明细 + 系统通知）。
        0 = 不渲染通知条（**不显示 0**，避免在页头挂一条"你有 0 条通知"的纯噪音）。 */
     msgUnread: 0,
+    /* v820：本期要点卡的展开态。默认 false = 只露阻塞类 + 2 条非阻塞提示。
+       🔴 折叠区里的横幅条件一个没删，展开后全部原样渲染；「其余 N 条」由 wxml
+          直接按条件实时相加，不在这里维护计数（少一处 setData 就少一处说谎）。 */
+    noticeOpen: false,
   },
   cartMap: {},
   _qtyMap: {},        // P1-3: 实例属性版 qtyMap（id -> 已填数量），供分页回填/行同步读取
@@ -599,6 +604,15 @@ Page({
     }
   },
   _applyPeriods(periods) {
+    /* v803：期次名称已自带「报单日 · 到货日」⇒ 右侧「到货 YYYY-MM-DD」是重复信息，隐藏。
+       🔴 历史原名不动：像「9月7日报单 · 蒙牛+简爱」这种没写到货日的老期次，
+          以及后端未部署 / 名称为空的异常数据，必须**继续显示**到货日期，不能丢信息。
+       🔴 在这里统一算，而不是只在 loadPeriods 的 map 里算：本函数还有「读本地缓存」
+          那条入口（loadPeriods 失败兜底），缓存里的期次对象没有这个字段。
+          onPeriodChange 从 this.data.periods 取，归一化后自然带上。 */
+    periods = (periods || []).map(p => Object.assign({}, p, {
+      needArrivalHint: !periodNameHasBothDates(normalizePeriodName(p.name))
+    }))
     const savedId = wx.getStorageSync('fs_period_id')
     // 二期: 默认选中「未过窗口」的有效期次 —— 用户上次停留在已过期期次时，
     // 重新进入不应默认选中过期项（否则填完提交必被后端 400 拒绝）
@@ -1190,7 +1204,7 @@ Page({
         title: '覆盖当前已填内容？',
         content: '当前已填 ' + this.data.cartCount + ' 项 / ' + this.data.cartQty
                + ' 件，将被「' + src.name + '」的 ' + src.count + ' 项替换。',
-        confirmText: '覆盖', cancelText: '取消', confirmColor: '#0F766E',
+        confirmText: '覆盖', cancelText: '取消', confirmColor: '#0f766e',
         success: (r) => { if (r.confirm) doIt() },
         fail: () => {}
       })
@@ -1525,7 +1539,7 @@ Page({
       content: msg || '这个商品本期不可提报',
       showCancel: false,
       confirmText: '知道了',
-      confirmColor: '#0F766E'
+      confirmColor: '#0f766e'
     })
   },
 
@@ -2227,6 +2241,8 @@ Page({
   },
 
   toggleCart() { this.setData({ cartOpen: !this.data.cartOpen }) },
+  /* v820：本期要点卡展开 / 收起。只动这一个布尔，不碰任何业务数据。 */
+  toggleNotice() { this.setData({ noticeOpen: !this.data.noticeOpen }) },
 
   plus(e) {
     const c = this.cartMap[e.currentTarget.dataset.key]
@@ -2626,7 +2642,7 @@ Page({
            那句话在全禁时是假的，而这正是用户最需要准确信息的时刻。 */
         content: '下面 ' + bwBad.length + ' 项商品本期不可提报：\n' + lines
                + '\n\n请先把这几项的件数删掉再提交。',
-        showCancel: false, confirmText: '返回修改', confirmColor: '#0F766E'
+        showCancel: false, confirmText: '返回修改', confirmColor: '#0f766e'
       })
       return
     }

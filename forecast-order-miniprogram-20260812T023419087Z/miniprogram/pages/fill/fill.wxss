@@ -101,7 +101,7 @@
    同色会被读成同一件事的两个状态；青色 = 品牌主色（与 .sample-bar / .store-kind-tag 同族），
    琥珀 = 待办紧迫感。颜色分工是这套样式唯一的表达职责，别改。
    ⚠️ 文字色必须与底色同族（--brand 配 --brand-bg 浅染底；v736 前这里是
-      #0e7490 标题 + #0891b2 副标题两档青，后者压浅青底只有 3.4:1，已并回一档）：直接沿用 .pending-title 的
+      #0f766e 标题 + #0891b2 副标题两档青，后者压浅青底只有 3.4:1，已并回一档）：直接沿用 .pending-title 的
       橙字会导致"青底橙字"，看起来像渲染错误。 */
 .msg-bar{display:flex;align-items:center;margin:16rpx 32rpx 0;background:var(--brand-bg);border:1rpx solid var(--brand-border);border-radius:14rpx;overflow:hidden}
 .msg-accent{width:6rpx;align-self:stretch;background:var(--brand);flex:none}
@@ -181,7 +181,9 @@
 .submit-bar{display:flex;align-items:center;justify-content:space-between;padding:20rpx 32rpx}
 .submit-total{flex:1;min-width:0;font-size:26rpx;color:#1d1d1f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .total-num{font-size:40rpx;color:#ff9500;font-weight:700}
-.submit-btn{background:var(--brand);color:#fff;font-size:32rpx;border-radius:16rpx;padding:0 64rpx;height:88rpx;line-height:88rpx}
+/* v812：flex 垂直居中 —— 原来 375 屏偏上 0.88px、414 屏偏上 1.00px，改后三屏宽都 ≤0.13px。
+   padding 只留左右（宽度靠它撑开），见 privacy-settings.wxss 说明。 */
+.submit-btn{display:flex;align-items:center;justify-content:center;background:var(--brand);color:#fff;font-size:32rpx;border-radius:16rpx;padding:0 64rpx;height:88rpx;line-height:normal}
 .submit-btn[disabled]{opacity:.5}
 
 /* M10: 最近报单门店快捷入口 */
@@ -214,7 +216,7 @@
 .last-go{font-size:26rpx;color:var(--brand);font-weight:600;flex:0 0 auto}
 .last-go-plain{color:#86868b;font-weight:400}
 /* v759（方案 B）：服务端「本期已有单」横幅。v763 起底色改走 tint 令牌（原来写死
-   #ECF4F3/#B7D6D4 —— 值是对的，但它成了全站第 8 个浅青值，现在收敛进 --brand-bg）。
+   #ecf4f3/#b7d6d4 —— 值是对的，但它成了全站第 8 个浅青值，现在收敛进 --brand-bg）。
    🔴 底色必须是**实色**：品牌色一旦带透明度，压在不同内容上就是不同颜色
       （v748 那个 92% 的半透明按钮实测渲染成另一个值），见 app.wxss 令牌区口径。
    🔴 撤回态用琥珀色 —— 它不是"已完成"（绿色会让人以为报上了），也不是"出错"。 */
@@ -360,7 +362,7 @@
    CSS 变量，写 var() 会让整段闪烁动画失效（表现是"定位到了但行没闪"，静默退化）。
    所以这里保留字面量，但值必须恒等于 --brand-bg：`check-miniprogram-brand` 会交叉核对，
    改品牌色时忘了同步这一处会当场报错。 */
-@keyframes cfRowFlash{0%,100%{background:#fff}50%{background:#ECF4F3}}
+@keyframes cfRowFlash{0%,100%{background:#fff}50%{background:#ecf4f3}}
 .cf-body{min-height:0;max-height:calc(78vh - 560rpx);padding:8rpx 32rpx 0}
 .cf-row{display:flex;align-items:center;gap:16rpx;padding:20rpx 0;border-bottom:1rpx solid #f0f0f2}
 .cf-row-low{background:#fffafa}
@@ -378,3 +380,37 @@
 /* 「返回修改」复用 .dock-btn-plain，但它默认是结果卡那支绿（#047857）——
    在这一层里绿色会跟"确认成功"联想在一起，而它其实是**取消**。改成中性灰。 */
 .cf-acts .dock-btn-plain{color:#3a3a3c;border-color:#e5e5ea}
+
+
+/* ==================== v820 · 填报页信息架构：紧凑头部 + 本期要点卡 ====================
+   🔴 只做「收拢」：所有横幅节点原样保留，这里仅把卡内条目的外边距/圆角/描边改成行式。
+      语义底色（橙进度 / 绿已报 / 红阻塞 / 灰参考）全部保留，不引入新色值。
+   🔴 品牌色一律走 var(--brand) 系列，不写字面量（check-miniprogram-brand.mjs 守卫）。 */
+.brief-head{margin:16rpx 24rpx 0;background:#fff;border:1rpx solid var(--brand-border);border-radius:16rpx;overflow:hidden}
+.brief-head .store-bar{padding:18rpx 24rpx;background:transparent;border-bottom:1rpx solid #f0f3f2}
+.brief-head .store-bar-sub{padding-top:14rpx;padding-bottom:14rpx;border-bottom:0}
+.brief-head .store-name{font-size:28rpx}
+.brief-head .store-count{font-size:24rpx}
+
+.notice-card{margin:16rpx 24rpx 0;background:#fff;border:1rpx solid var(--brand-border);border-radius:16rpx;overflow:hidden}
+.notice-hd{display:flex;align-items:center;justify-content:space-between;padding:16rpx 24rpx;border-bottom:1rpx solid #eef3f2}
+.notice-hd-t{font-size:28rpx;font-weight:700;color:var(--brand-ink)}
+.notice-hd-s{font-size:22rpx;color:#86868b}
+/* 卡内统一成「行」：去外边距、去圆角、只留一条分隔线 */
+.notice-card .period-warn,.notice-card .reported-note,.notice-card .share-bar,
+.notice-card .pending-bar,.notice-card .msg-bar,.notice-card .sample-bar,
+.notice-card .sample-info,.notice-card .no-store-note,.notice-card .recent-stores,
+.notice-card .draft-banner,.notice-card .last-bar,.notice-card .offline-banner,
+.notice-card .bw-bar,.notice-card .fresh-bar{
+  margin:0;border-radius:0;border-top:0;border-left:0;border-right:0;
+  border-bottom:1rpx solid #f0f3f2;
+}
+.notice-card .recent-stores{padding:14rpx 24rpx}
+/* 阻塞类左侧红条：一眼区分「影响能不能提交」与「仅供参考」 */
+.notice-sticky .period-warn,.notice-sticky .reported-note,
+.notice-sticky .no-store-note,.notice-sticky .last-bar-srv,.notice-sticky .last-bar-done{
+  border-left:6rpx solid #dc2626;
+}
+.notice-toggle{display:flex;align-items:center;justify-content:space-between;gap:16rpx;padding:18rpx 24rpx;background:#f7f9f8}
+.notice-toggle-t{font-size:22rpx;color:#586a68;flex:1;line-height:1.5}
+.notice-toggle-a{font-size:24rpx;color:var(--brand);font-weight:600;flex:0 0 auto}

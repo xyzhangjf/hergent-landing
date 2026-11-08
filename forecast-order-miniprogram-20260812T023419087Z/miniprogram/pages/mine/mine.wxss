@@ -4,7 +4,27 @@
 .user-info{flex:1;margin-left:24rpx}
 .user-name{font-size:34rpx;font-weight:600;color:#1d1d1f}
 .user-role{font-size:24rpx;color:#86868b;margin-top:6rpx}
-.logout{display:inline-flex;align-items:center;justify-content:center;height:64rpx;padding:0 28rpx;font-size:26rpx;line-height:1;color:#ff3b30;background:#fff;border:none;box-shadow:inset 0 0 0 2rpx #ff3b30;border-radius:12rpx;box-sizing:border-box;margin:0}
+/* 🔴 2026-11-07 宽度修复：两字「退出」被微信基础库撑到 184px ≈ 368rpx（占 .user-hd
+   内容宽 686rpx 的 54%）。基础库 3.4.3 实测内置规则：
+     wx-button:not([size=mini]){margin-left:auto;margin-right:auto;width:184px}
+     button.wx-button-size-normal{margin-left:auto;margin-right:auto;width:184px}
+     button.wx-button-size-mini{font-size:16px;line-height:2;padding:0 12px;width:auto}
+   ⇒ 页面 class 特异性低于内置，光写 width 顶不回去；wxml 侧补 size="mini" 才关掉 normal
+   分支，这里再用 !important 兜一层（防基础库换版本回退）。同页 .rec-copy / .recall-btn
+   三个行内小按钮早就写了 size="mini"，唯独头部这个漏了 —— 不是设计取舍，是漏写。
+   尺寸目标：内容撑开 ≈112rpx（2字×26rpx + 左右各28rpx），硬上限 200rpx；
+   flex:none 不被 .user-info{flex:1} 挤压；margin-left:24rpx 与 avatar→info 同节奏；
+   右边缘自然落在 .user-hd 的 32rpx 内边距上，与下方 .entry 卡片同一竖线。
+   ⚠️ 下方 9-22 的 ::after{display:none} + inset 描边一条都不能删（真机亚像素丢底边的修复）。 */
+.logout{display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:1!important;flex:none;width:auto!important;max-width:200rpx;height:64rpx;padding:0 28rpx;font-size:26rpx;color:#ff3b30;background:#fff;border:none;box-shadow:inset 0 0 0 2rpx #ff3b30;border-radius:12rpx;box-sizing:border-box;margin:0 0 0 24rpx!important}
+/* 🔴 v813：上面那串 `!important` 是必须的，不是冗余。`size="mini"` 会追加内置样式
+   `wx-button[size=mini]{display:inline-block;font-size:13~16px;line-height:2~2.3;padding:0 .75em}`
+   （特异性 0,1,1 > 本 class 的 0,1,0），把 display / line-height / font-size / padding 全数覆盖，
+   于是 `inline-flex + line-height:1` 写了等于没写，height:64rpx 与内置行盒高度一错位就歪：
+   320 屏行盒比按钮高 → 文字偏下 2.5px，428/768 屏按钮变高 → 偏上 2.5/17px。
+   量测：`.workbuddy/tools/v813-miniprogram-btn-quit-center.mjs`（2 套内置样式 × 7 屏宽）。
+   ⚠️ 未夺回 font-size:26rpx / padding:0 28rpx（内置 16px/12px 仍在生效）—— 夺回会让按钮从 88px
+   缩到 ≈56px，属视觉变更，待确认后再改。 */
 /* 🔴 2026-09-22 二次修（真机复报「退出按钮下边缘还是有点没显示出来」）。
    上一次只清了原生 `::after`（`border:none`），真机上底边仍缺 —— 根因**不是** ::after 残留，
    而是 **`1rpx` 描边在 iOS 上的亚像素渲染**：1rpx = 0.5pt，在 dpr=3 的 iPhone 上落在
@@ -12,8 +32,9 @@
    修法：① `border:none` 不再走 border 渲染路径；② 改用 `box-shadow: inset` 画描边 ——
    它跟随 border-radius 绘制、按物理像素抗锯齿，不吃亚像素；③ 描边宽度提到 2rpx（=1pt），
    与 iOS 标准描边一致；④ `::after{display:none}` 彻底移除原生边框层（比只清 border 更干净）；
-   ⑤ 盒模型改用 `inline-flex + height:64rpx + line-height:1` —— 不再依赖 `line-height` 撑高，
-   彻底排除原生 button 默认 `line-height:2.56` 对盒高的干扰。
+   ⑤ 盒模型改用 `inline-flex + height:64rpx + line-height:1` —— 不再依赖 `line-height` 撑高。
+   ⚠️ v813 更正：这条对 `size="mini"` **不成立** —— 内置 mini 样式把 display 和 line-height 都覆盖了，
+   当年的 `line-height:1` 从未生效。现已用 `!important` 夺回，见上方 v813 注释与量测脚本。
    ⚠️ 同款问题见同页 `.recall-btn`（同为 1rpx 描边，一并加固）；`.revoke` 无边框、不受影响。 */
 .logout::after{display:none}
 .sec-title{font-size:28rpx;font-weight:600;color:#1d1d1f;padding:32rpx 32rpx 16rpx}
@@ -36,6 +57,10 @@
    「报单」与日期被折成两行（连字符可断 + 汉字可断），而到货那段始终一行 ⇒ 一高一矮。
    只加这一条，`.rec-date` 的字号／颜色原规则一字未动。 */
 .rec-order{white-space:nowrap}
+/* v803：期次名称独占一行 —— 它约 20 个字，塞进 .rec-dates 会被门店名与状态夹成
+   逐字竖排（v770 同族），独占 block 行则宽度充足。颜色走品牌 ink 令牌，
+   与「报单／到货」的次级灰拉开层级；不做 nowrap，靠 overflow-wrap 防极端长名溢出。 */
+.rec-period{display:block;font-size:24rpx;color:var(--brand-ink);font-weight:600;line-height:1.5;overflow-wrap:anywhere}
 .rec-status{font-size:24rpx;padding:4rpx 16rpx;border-radius:20rpx;margin-left:12rpx}
 .status-pending{color:#ff9500;background:#fff4e6}
 .status-approved{color:#34c759;background:#e8f9ee}
@@ -99,3 +124,37 @@
 .beian{padding:40rpx 0 20rpx;text-align:center}
 .beian-no{font-size:24rpx;color:#86868b}
 .beian-link{font-size:22rpx;color:var(--brand);margin-top:8rpx}
+
+/* ── v822（第 2 稿）：压缩头部、入口分层、记录上移 ──
+   只覆盖布局与层级，不新增色值；所有入口节点、事件、条件在 wxml 里一字未删。 */
+/* 用户条：头像 96→72rpx、上下留白 40→24rpx，仍是一行；退出按钮的 !important 链不动 */
+.user-hd{padding:24rpx 32rpx}
+.avatar{width:72rpx;height:72rpx;font-size:34rpx}
+.user-name{font-size:30rpx}
+.user-role{font-size:22rpx;margin-top:2rpx}
+/* 常用两入口并排：320 像素小屏靠 min-width:0 让副标题省略，不挤破卡片 */
+.quick-row{display:flex;align-items:stretch;padding:0 20rpx}
+.quick-row .entry{flex:1;min-width:0;margin:20rpx 12rpx 0;padding:20rpx 16rpx}
+.quick-row .entry-ic{width:56rpx;height:56rpx;font-size:28rpx;border-radius:12rpx;flex:none}
+.quick-row .entry-main{margin-left:12rpx;min-width:0}
+.quick-row .entry-title{font-size:26rpx;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quick-row .entry-sub{font-size:21rpx;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quick-row .entry-arrow{font-size:32rpx;flex:none}
+/* 低频设置：一条开关 + 展开区，默认收起 */
+.more-toggle{display:flex;align-items:center;justify-content:space-between;
+  margin:16rpx 32rpx 0;padding:16rpx 20rpx;background:#fff;border-radius:12rpx;
+  font-size:24rpx;color:#86868b}
+.more-caret{color:var(--brand);font-size:24rpx}
+.more-box .entry{margin-top:16rpx}
+/* 提交记录更靠前：分区标题留白收紧 */
+.sec-title{padding:24rpx 32rpx 12rpx}
+/* 操作分层：主操作（复制/继续修改）保持品牌描边；撤回是破坏性操作保持红；
+   单号/件数/展开降为次级灰，四个按钮不再同一视觉重量抢注意力 */
+.rec-ft{color:#86868b}
+.rec-total{color:var(--brand)}
+.rec-expand{color:#86868b;font-weight:400}
+/* 备案号：合规要求「编号下方链接备案系统网址」⇒ 必须保持上下两行、常显可点，
+   只压缩上下留白，不并排、不折叠、不删（并排会违反「下方」这一条） */
+.beian{padding:24rpx 0 16rpx}
+.beian-no{font-size:22rpx}
+.beian-link{font-size:21rpx;margin-top:4rpx}

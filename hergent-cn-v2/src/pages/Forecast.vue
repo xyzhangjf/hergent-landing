@@ -75,7 +75,7 @@
       <div class="tb-group tb-ctx">
           <select v-model="curPeriod" class="input sel-period" aria-label="期次选择" @change="onPeriodChange">
             <option value="0">— 选择期次 —</option>
-            <option v-for="p in periods" :key="p.id" :value="p.id" :title="p.order_start + ' ~ ' + p.order_end">{{ p.name }}</option>
+            <option v-for="p in periods" :key="p.id" :value="p.id" :title="p.name + '｜报单 ' + p.order_start + ' ~ ' + p.order_end + (p.arrival_date ? '｜到货 ' + p.arrival_date : '')">{{ p.name }}</option>
           </select>
           <!-- 2026-09-12：「新建期次」为高频操作，从原「⋯」溢出菜单中提出，直接以按钮常显在期次选择器右侧
                （仍在 .tb-ctx 段内，占用原 ⋯ 的位置）。按钮常显、不依赖 currentPeriod —— 未选期次时也能新建。
@@ -122,6 +122,20 @@
               <Icon name="copy"/> 复制整表数据（粘贴 Excel）
             </button>
             <div class="zp-sep"></div>
+            <!-- v803（2026-11-07）：导舟谱模板前的「当前期次」确认条。
+                 🔴 这不是装饰：`zhoupuGen()` 传的是 `{start: p.order_start, end: p.order_end}`，
+                    模板**按报单窗口取数、不是按 period_id** ⇒ 文员选错期次会静默导出错数据。
+                    新期次名称已自带「报单日 · 到货日」，但窗口与到货日仍要显式摆出来核对。
+                 🔴 历史期次名称可能压根没写到货日（如「9月7日报单 · 蒙牛+简爱」）⇒
+                    名称不自带双日期时补一行说明，信息仍以结构化日期字段为准（历史原名不动）。 -->
+            <div class="zp-cur" v-if="currentPeriod">
+              <div class="zp-cur-lb">当前期次 · 导出前请核对</div>
+              <div class="zp-cur-name">{{ currentPeriod.name }}</div>
+              <div class="zp-cur-meta">报单 {{ currentPeriod.order_start }} ~ {{ currentPeriod.order_end }}</div>
+              <div class="zp-cur-meta" v-if="currentPeriod.arrival_date">到货 {{ currentPeriod.arrival_date }}</div>
+              <div class="zp-cur-legacy" v-if="!periodNameHasBothDates(currentPeriod.name)">该期次名称未写到货日，以上按日期字段显示</div>
+            </div>
+            <div class="zp-cur zp-cur-none" v-else>尚未选择期次 —— 请先在页面顶部选择期次，再导出模板</div>
             <div class="zp-hd">舟谱导入模板<span class="zp-hd-sub">· 按当前期次已导入的下单</span></div>
             <button class="grp-btn" :disabled="!currentPeriod || !!zhoupuBusy" title="生成可直接导入舟谱的自提订单 xlsx（直营/分销客户）" @click="zhoupuGen('zhoupu-pickup')"><Icon name="download"/> 自提订单模板</button>
             <button class="grp-btn" :disabled="!currentPeriod || !!zhoupuBusy" title="生成可直接导入舟谱的调拨订单 xlsx（车销业务员，总仓→业务员仓）" @click="zhoupuGen('zhoupu-transfer')"><Icon name="download"/> 调拨订单模板</button>
@@ -216,15 +230,22 @@
         <!-- v242e：改成**可见 label**。原先四个字段只靠 placeholder 标识，而 placeholder
              一旦有值就消失 —— 预填改为「今天/明天/明天+4」后**永远有值**，于是打开表单看到的是
              三个光秃秃的日期，分不出哪个是下单开始、哪个是到货。与同页 2252 行那组字段同范式。 -->
+        <!-- v803（2026-11-07）：期次名称改由「下单截止（= 报单日）+ 预计到货」**自动派生**，人不再敲。
+             🔴 为什么必须改：名称之前是被 `parsePeriodDates` 反解析的输入（v180 名称→日期、
+                `shiftPeriodNameDates` 复制期次按名称平移月日）⇒ 名称与日期字段是两个真相，
+                对不上就是错期导出（舟谱模板按 order_start~order_end 窗口取数）。
+             ⇒ 只读展示，创建时由 createPeriod 用同一个 computed 名字提交；
+               历史期次原名一律不动（改期次表单仍可手改，另见下方提示）。 -->
         <label class="np-fld np-fld-name"><span>期次名称</span>
-          <input v-model="np.name" class="input" placeholder="如 8月25日报单-8月29日到货" @input="onPeriodNameInput"></label>
-        <!-- v180：手工改过的字段会被标记 —— 名称解析不再静默覆盖它 -->
+          <input :value="npAutoName" class="input np-name-auto" readonly
+                 aria-label="期次名称（按日期自动生成）"
+                 :title="npAutoName ? '由「下单截止 = 报单日」与「预计到货」自动生成；改下面两个日期即同步更新' : '请先填写下单截止与预计到货日期'"></label>
         <label class="np-fld"><span>下单开始</span>
-          <input v-model="np.order_start" class="input" type="date" @input="markNpTouched('order_start')"></label>
+          <input v-model="np.order_start" class="input" type="date"></label>
         <label class="np-fld"><span>下单截止</span>
-          <input v-model="np.order_end" class="input" type="date" @input="markNpTouched('order_end')"></label>
+          <input v-model="np.order_end" class="input" type="date"></label>
         <label class="np-fld"><span>预计到货</span>
-          <input v-model="np.arrival" class="input" type="date" @input="markNpTouched('arrival')"></label>
+          <input v-model="np.arrival" class="input" type="date"></label>
         <!-- v273（2026-09-25）：沿用上一期的商品清单。**只在确实存在上一期时出现** ——
              没有上一期还摆一个勾了也不生效的框，就是假旋钮。
              措辞里点明「不含报单数量」：沿用的是**商品清单**这一个桶，不是报单数据
@@ -233,10 +254,6 @@
                title="勾选后，新期次会带上一期的商品清单（不含报单数量）。之后导入会按来源精确替换，不会与上期的品叠加。">
           <input type="checkbox" v-model="np.seed_from_prev">
           <span>沿用上一期「{{ npPrevPeriod.name }}」的商品清单</span></label>
-        <!-- v180：名称里能识别出日期时才出现。原本「名称 → 日期」是**静默覆盖**，
-             现在拆成「自动只填空字段」+「显式按名称重算」两条路。 -->
-        <button v-if="npNameDates.length" class="btn btn-sm btn-ghost" @click="applyNameDatesNow"
-                title="按名称里的日期重算三个日期（会覆盖你手改过的）"><Icon name="refresh"/> 按名称更新日期</button>
         <!-- v242f：显式「取消」。此前唯一出路是"再点一次工具栏的新建期次"（按钮长得不像开关，
              用户反馈"不想建了只能刷新"）。放主按钮左侧，与全站弹窗底栏「取消 / 主操作」同序。 -->
         <button class="btn btn-sm btn-ghost" @click="cancelNewPeriod">取消</button>
@@ -247,6 +264,9 @@
         <!-- v335：按钮级门禁 —— 「创建」= POST /api/forecast/periods ⇒ data/create -->
         <button v-if="canDo('data', 'create')" class="btn btn-sm btn-primary" @click="createPeriod">创建</button>
       </div>
+      <!-- v803：自动命名的口径说明。放在三个按钮下方，不挤表单第一行；
+           文员最关心的是「报单日取哪一天」，这里直接说清 = 下单截止。 -->
+      <p class="np-hint-note">期次名称按「<b>下单截止 = 报单日</b>」「<b>预计到货 = 到货日</b>」自动生成，例如「{{ npAutoName || '11月7日报单 · 11月11日到货' }}」；改这两个日期，名称同步变化。历史期次保持原名不变，可在「历史期次」里手动修改。</p>
       <!-- v242c：口径提示 —— 自动建表用「报单日前一天 ~ 报单日」，手工建期建议一致，
            否则同一种期次的「报单窗口」在列表里显示成两种样子。非阻塞，仅提示。 -->
       <p v-if="npSingleDayWarn" class="np-hint-warn">{{ npSingleDayWarn }}</p>
@@ -2621,7 +2641,7 @@
             <p class="imp-tip">没改动的项会保持原样。<b>改动期次窗口会改变该期的达成 / 返利归属口径</b>，所以每一次改动都会记入修改日志。</p>
             <div class="pe-grid">
               <label>期次名称</label>
-              <input v-model="pe.name" class="input" placeholder="如 8月25日报单-8月29日到货">
+              <input v-model="pe.name" class="input" placeholder="如 11月7日报单 · 11月11日到货">
               <label>下单开始</label>
               <input v-model="pe.order_start" class="input" type="date" @input="markPeTouched('order_start')">
               <label>下单截止</label>
@@ -2629,6 +2649,9 @@
               <label>预计到货</label>
               <input v-model="pe.arrival" class="input" type="date" @input="markPeTouched('arrival')">
             </div>
+            <!-- v803：历史期次原名不动（老板口径）。新建表单的名称是自动派生的，
+                 这里却可手改 —— 不说清会被当成"日期改了名称也该跟着变"的 bug。 -->
+            <p class="imp-tip">这是历史期次：名称保持原名，改上面的日期<b>不会</b>自动改名。若名称里写着旧日期，请一并手动修正。</p>
             <ul v-if="peSoftWarn.length" class="np-warn">
               <li v-for="(w, i) in peSoftWarn" :key="i">{{ w }}</li>
             </ul>
@@ -2864,12 +2887,16 @@ import Modal from '../components/Modal.vue'
 import { useGoPage } from '../utils/useGoPage'
 import GridZoomCtl from '../components/GridZoomCtl.vue'
 import ViewSeg from '../components/forecast/ViewSeg.vue'
+import ForecastAgg from '../components/forecast/ForecastAgg.vue'
 import ForecastRow from '../components/forecast/ForecastRow.vue'
 import ForecastHeadCell from '../components/forecast/ForecastHeadCell.vue'
 import ForecastQtyOptions from '../components/forecast/ForecastQtyOptions.vue'
 /* v655：编辑网格表头单元格下沉（父模板不再读 isCurColHd ⇒ 聚焦换格父组件 0 重渲染）。 */
 /* v671：全选复选框上提为全站共享件（本节 v615 那颗就是它的原型，外观与行为零变化）。 */
 import SelectAllCheckbox from '../components/SelectAllCheckbox.vue'
+/* v823：编辑态「非导入量」判据与后端 `FORECAST_IMPORT_SCOPE_SQL` 同源（按 source，不按 role）。
+   期 3 起电脑代录行 role 留空，继续用 `'导入'` 哨兵会算错保存差额 ⇒ v741 改数回退事故复活。 */
+import { isNonImportSource } from '../utils/forecast/sourceScope.js'
 import { FC_ROW_CTX } from '../components/forecast/rowCtx.js'
 import ForecastHistory from './ForecastHistory.vue'
 import ReportMapping from './ReportMapping.vue'
@@ -2922,7 +2949,7 @@ import { openPrintable } from '../utils/printable.js'
 import { normRole, roleName, isCanonicalRole, ROLE_VIEW_TOKEN_NAMES, canViewForecastSummary } from '../constants/roles'
 import { fmt, fmtBox, statFmt, toHalfNum, parseNumInput } from '../utils/forecast/format.js'
 import { rowSum, rowSumAll, rowExtraQty, rowFinalQty, factoryPrice, perCase, boxesOf, rowBoxes, boxMissing, boxText, priceAuto, priceInherit, inheritPeriodLabel, pricePerCase, pricePh, priceTitle, amountValue, allocOfStore } from '../utils/forecast/calc.js'
-import { fmtDate, addDaysStr, shiftPeriodNameDates, parseArrivalWeekdays, countWeekdayArrivalsInWindow, parsePeriodDates, ARR_WEEKDAY_CN } from '../utils/forecast/date.js'
+import { fmtDate, addDaysStr, shiftPeriodNameDates, parseArrivalWeekdays, countWeekdayArrivalsInWindow, parsePeriodDates, buildPeriodName, periodNameHasBothDates, ARR_WEEKDAY_CN } from '../utils/forecast/date.js'
 
 const periods = ref([])
 /* 🔴 purchase_orders.status 是后端英文枚举（DDL CHECK：draft / pending_approval /
@@ -2977,6 +3004,11 @@ const showNewPeriod = ref(false)
 //   「新建期次时应自动带出上一个期次的商品信息」。表单里给的是**可见可撤销**的勾选项，
 //   不做静默自动（v182 设计评审的结论：静默灌数据会让人以为在新建、实际在改旧的）。
 const np = ref({ name: '', order_start: '', order_end: '', arrival: '', seed_from_prev: true })
+/* v803：期次名称唯一真相 = 「下单截止 + 预计到货」。
+   ⚠️ 只读 computed，不是可写的第二份状态 —— 表单里 readonly 展示、createPeriod 直接取它提交，
+      杜绝「名称改了、日期没跟」或反过来（v180 那套名称→日期反解析已随之退役）。
+   ⚠️ 历史期次 / 改期次表单（pe）不受影响，原名一律不动。 */
+const npAutoName = computed(() => buildPeriodName(np.value?.order_end, np.value?.arrival))
 const activeTab = ref('summary') // 'summary' | 'history' | 'config' | 'config-auto' | 'config-remind' | 'config-template' | 'target'（v265 加「商品目标」；v424 把「报单配置」拆成四页）
 
 /* ---- P0-1 交叉表视图 ---- */
@@ -5015,12 +5047,16 @@ async function loadEditGrid() {
     matrixAt.value = d.matrix_at || ''
     matrixBy.value = d.matrix_by || ''
     const srcByPid = {}
-    /* v741（易胜玲改数回退）：编辑格显示的是**跨角色合计**（电脑录入'导入' + 小程序'distributor' 等），
-       但 save-matrix 只覆盖 '导入' 行 —— 小程序报的那部分永远删不掉，刷新后又叠加回来，
+    /* v741（易胜玲改数回退）：编辑格显示的是**跨渠道合计**（电脑录入 + 小程序报单等），
+       但 save-matrix 只覆盖「电脑端清理范围」内的行（v819 起 = source IN ('web','web_adjust')）——
+       小程序报的那部分永远删不掉，刷新后又叠加回来，
        用户改完的合计被抵消 ⇒ "回到改单前"。这里额外记一份「非导入」的来源量，保存时从合计里拆掉，
-       只把差额写进 '导入'，刷新后合计 = 差额 + 非导入 = 用户改的值（不动小程序数据，非破坏性）。 */
+       只把差额写进电脑端行，刷新后合计 = 差额 + 非导入 = 用户改的值（不动小程序数据，非破坏性）。
+       ⚠️ v823：「清理范围」的判据见 utils/forecast/sourceScope.js，与后端常量同源，别在这里另写一份。 */
     const nonImportByPid = {}
-    const units = []
+    /* v810：**必须 let** —— 下面要按客户列顺序整体重排（`units = orderedUnits(units)`）。
+       历史坑：写成 const 时只能就地 splice，容易漏掉某条分支 ⇒ 又是「两态两套顺序」。 */
+    let units = []
     const _seenUnit = new Set()
     // ① 跨期持久的客户名册：即使当期无报单，也保留客户列（与后端占位机制互补）
     ;(d.all_units || []).forEach(name => {
@@ -5032,12 +5068,16 @@ async function loadEditGrid() {
     ;(d.rows || []).forEach(r => {
       const prevSrc = srcByPid[r.product_id]
       srcByPid[r.product_id] = prevSrc ? [...prevSrc, ...(r.sources || [])] : (r.sources || [])
-      /* v741：非导入来源（小程序'distributor' 等）单独归集 —— 与 srcByPid 同源遍历。
-         🔴 必须同时排除 `主管调整`：那是**本机制自己的产物**（减单负数行），
+      /* v741：非导入来源（小程序报单等）单独归集 —— 与 srcByPid 同源遍历。
+         🔴 必须同时排除「主管调整」：那是**本机制自己的产物**（减单负数行），
             若把它算进「非导入」，下次保存时 差额 = 合计 − (门店自报 + 调整) = 0
             ⇒ 不再写任何行 ⇒ 调整行被 scope 一并清掉 ⇒ 合计跳回门店自报量。
-            非导入只应包含「门店/仓库自己报的」，即 role 存在且既非导入也非主管调整。 */
-      const curNI = (r.sources || []).filter(s => s.role && s.role !== '导入' && s.role !== '主管调整')
+         🔴 v823：判据改为与后端 `FORECAST_IMPORT_SCOPE_SQL`（v819 起 `source IN
+            ('web','web_adjust')`）同源 —— 「非导入」= 后端清理范围之外的来源。
+            旧判据 `s.role && s.role !== '导入' && s.role !== '主管调整'` 在期 3
+            电脑代录行 `role` 留空后必然误判，差额算错即 v741 事故复活。
+            无 `source` 的历史行由 `sourceScope.js` 的兼容桥退回旧判据，行为逐字不变。 */
+      const curNI = (r.sources || []).filter(isNonImportSource)
       const prevNI = nonImportByPid[r.product_id]
       nonImportByPid[r.product_id] = prevNI ? prevNI.concat(curNI) : curNI
       ;(r.sources || []).forEach(s => {
@@ -5162,6 +5202,25 @@ async function loadEditGrid() {
         offArchive: !!pd.offArchive,
       }
     })
+    /* ============================================================
+       v810：客户列顺序 —— **改单态也必须应用**（与查看态同一函数）
+       ------------------------------------------------------------
+       用户报障（2026-11-08）：「11月8日期次，报单人在本期预报里的顺序，
+       点『改单』前后不一致」。
+       根因：`loadCross`（查看态）在 13575 行对 units 调了 `orderedUnits()`，
+       按 `custOrder`（客户列拖拽偏好，存在列配置 `cfg.cust`）排序；
+       而本函数（改单态）**从头到尾没有调用** ⇒ 直接用了服务端 `all_units`
+       的原始顺序（`GROUP BY store_name ORDER BY MIN(s.id)`，即「首次报单先后」）。
+       两态各用一个源，列序必然跳。
+       生产实证（tenant_1，2026-11-08）：
+         · 列偏好 cust = 唐成…美联保康 + 成丽/备货/易胜玲（23 列，今日 08:30 存）
+         · 服务端 all_units = 按首次报单时间，尾部这三人的相对次序与 cust 不同
+       ⇒ 只看尾部就错位，用户一眼能看出「列跑了」。
+       🔴 纪律：客户列顺序只有 `orderedUnits()` 一个实现，两态都必须在
+          **算 colTotals 之前**应用 —— colTotals 与 units 同下标，先排好，
+          表尾合计/格内数量/复制报单天然同序。
+       ============================================================ */
+    units = orderedUnits(units)
     let colTotals = units.map(u => rows.reduce((s, r) => s + (r.qtyByUnit[u.name] || 0), 0))
     /* v196（P0-2）：抓「服务端权威」基线 —— **必须在草稿合并之前**
        （紧接下面的 loadDraft() 会就地改 rows：`r[k] = d[k]`，还可能有补回来的新增行）。
@@ -5263,6 +5322,11 @@ async function loadEditGrid() {
         haveKeys.add(k)
         restoredAdded++
       })
+      /* v810：草稿分支可能刚 push 了「本地新增列」（上一步 5237 一带）——
+         它们不在 custOrder 里，`orderedUnits` 会把它们稳定地留在末尾；
+         若某个名字**在**偏好里（删列后又加回），这里要把它排回原位，
+         否则一保存、重进查看态，列又会跳一次。⇒ 定稿前再排一次（幂等）。 */
+      units = orderedUnits(units)
       colTotals = units.map(u => rows.reduce((s, r) => s + (Number(r.qtyByUnit[u.name]) || 0), 0))
       cross.value = {
         period: p, units, rows, colTotals,
@@ -5528,6 +5592,15 @@ function renameCol(ui, newName) {
   })
   u.name = v
   if (_f) { cfDrop(oldName, 'qty'); cfPut(v, 'qty', { ..._f, key: v }) }
+  /* v811 🔴 这里**故意不**同步客户列顺序偏好 `custOrder` —— 落点在保存成功处（见 saveEdits）。
+     为什么：`custOrder` 是一份**列名快照**，不同步的后果是硬伤（用 `orderedUnits` 的真实算法
+     模拟过）—— 保存后回查看态，排序按偏好找新名找不到 ⇒ `rank` 落到 `MAX_SAFE_INTEGER`
+     ⇒ 该列被排到**最末位**（第 1 列改名后跑到第 21 列），也就是「改了报单人，顺序就乱」。
+     但**在这里**写云端同样错：改名在改单态属于**待保存**动作（与 `delCol` 同类，都要点保存才
+     落库）。若改名瞬间就把偏好写进云端，用户「改完发现写错 → 直接刷新、不保存」时就会变成
+     列名退回旧名、偏好里却是新名 ⇒ 旧名反而跳末尾 —— 修一个造一个。
+     ⇒ 正确落点：`saveEdits` 成功、退出编辑态**之前**，把「本次保存后的实际列序」整体定为偏好
+       （与拖列结束 `_custUp` 的全量写同一语义：偏好 = 用户确认过的列序，只有一种表达方式）。 */
 }
 
 /* v197（P1-2c）：客户列是这张表**唯一**的「下单对象」维度 —— 删到一列不剩，
@@ -6275,7 +6348,8 @@ async function saveEdits(opts = {}) {
       rows: usable.map(r => ({
         product_id: r.product_id || 0, product_name: r.name || '', spec: r.spec || '',
         unit: r.unit || '件', price: r.sale_price || 0,
-        /* v741：格子显示的是「跨角色合计」（电脑录入 + 小程序等），而本接口只覆盖 '导入' 行。
+        /* v741：格子显示的是「跨渠道合计」（电脑录入 + 小程序等），而本接口只覆盖
+           电脑端清理范围内的行（v819 起按 `source IN ('web','web_adjust')`，见 sourceScope.js）。
            若原样把合计发过去，刷新后合计 = 写入的导入值 + 小程序量 ⇒ 用户改的数被抵消/叠加回原值。
            这里只发 差额 = 合计 − 非导入；写回后合计 = 差额 + 非导入 = 用户填的值。
            🔴 **允许为负**（用户 2026-11-03 拍板「不设下限，主管有减单的权利」）：
@@ -6434,6 +6508,25 @@ async function saveEdits(opts = {}) {
         }
       }
     } catch (_e) { /* 校验不影响主流程 */ }
+    /* ── v811：把「本次保存后的客户列顺序」确认为偏好 ────────────────────────────
+       为什么必须在这里、且必须在 `exitEditAfterSave()` **之前**：
+         · 改名 / 删列 / 新增客户都是改单态的**待保存**动作，保存成功才是用户确认的那一刻；
+         · `custOrder` 是**列名快照**，改名后不同步 ⇒ 退出编辑态时 `loadCross()` 按偏好重排
+           找不到新名 ⇒ 该列跳到**最末位**（报障原话：「改了报单人，列顺序就变了」）；
+         · 放到 `exitEditAfterSave()` 之后再写就晚了 —— 那时 `loadCross()` 已经排完，
+           要等下一次刷新才生效，用户当场仍会看到列跳。
+       ⚠️ 只在偏好**非空**时写：从没拖过列的租户（偏好为空＝不参与排序）不该因为一次普通保存
+          就凭空被冻结成一份偏好 —— 那会让以后新增的客户一律掉末尾，与原行为不同。
+       ⚠️ 全量写「保存后的实际列序」，与拖列结束 `_custUp` 完全同一语义：
+          偏好 = 用户确认过的列序，只保留这一种表达方式，不另立第二份。 */
+    if (custOrder.value.length) {
+      const _nextCust = (cross.value.units || []).map(u => u.name)
+      if (_nextCust.length && JSON.stringify(_nextCust) !== JSON.stringify(custOrder.value)) {
+        custOrder.value = _nextCust
+        _persistCols()
+        colPrefs.flush()
+      }
+    }
     exitEditAfterSave()
   } catch (e) {
     // Q26：按错误类型分流，并明确告知「商品已落库、数量未保存」的部分成功状态
@@ -6720,7 +6813,8 @@ const confirmInfo = ref(null)  // 2026-08-27：期次确认（经理保存汇总
    语义要点（决定了这里怎么用）：
      · 指纹只由**内容**决定（不按自增 id）⇒ 同一内容重复保存指纹不变，不会「自己和自己冲突」；
      · 覆盖范围 = 后端保存时真正会删改的那些行（导入报单 + 加单/单价 + 删列名册）
-       ⇒ 别人改的是小程序报单（role≠'导入'）时**不会**误报冲突（保存也动不到它）；
+       ⇒ 别人改的是小程序报单（v823 起判据 = `source` 不在电脑端清理范围）时
+         **不会**误报冲突（保存也动不到它）；
      · 保存成功回执里带**新的** `matrix_rev`，直接采纳即可继续改，不必重新载入。 */
 const matrixRev = ref('')
 const matrixAt = ref('')   // 最后写入时刻（仅用于冲突对话框展示）
@@ -13838,9 +13932,11 @@ async function saveDraft() {
 }
 
 async function createPeriod() {
-  const b = np.value
+  // v803：名称由「下单截止 + 预计到货」派生，提交时取同一个 computed；
+  //   表单里的 np.name 已不再可写，避免名称与日期字段两个真相。
+  const b = { ...np.value, name: npAutoName.value }
   if (!b.name || !b.order_start || !b.order_end || !b.arrival) {
-    toast('请填写完整期次信息', 'error')
+    toast(b.name ? '请填写完整期次信息' : '请先填写「下单截止」与「预计到货」，期次名称会自动生成', 'error')
     return
   }
   try {
@@ -13905,7 +14001,7 @@ function periodSoftWarn(name, start, end, excludeId) {
   }
   return out
 }
-const npSoftWarn = computed(() => periodSoftWarn(np.value?.name, np.value?.order_start, np.value?.order_end, 0))
+const npSoftWarn = computed(() => periodSoftWarn(npAutoName.value, np.value?.order_start, np.value?.order_end, 0))
 
 /* ---- v180 改期次（仅 open 期次；走 PATCH /api/forecast/periods/{pid}） ----
    为什么必须有：此前只有 create / close / delete ⇒ 名字打错唯一修法是「关闭 → 删除」，
@@ -13914,7 +14010,7 @@ const peOpen = ref(false)
 const peTarget = ref(null)
 const peSaving = ref(false)
 const pe = ref({ name: '', order_start: '', order_end: '', arrival: '' })
-// 改期次表单里手改过的日期字段（同 npTouched，语义一致）
+// 改期次表单里手改过的日期字段（沿用 v180 手改标记语义；新建表单 v803 起已不需要）
 const peTouched = ref({ order_start: false, order_end: false, arrival: false })
 function markPeTouched(k) { peTouched.value[k] = true }
 
@@ -14106,40 +14202,31 @@ function openNewPeriod() {
   np.value.order_start = fmtDate(t)
   np.value.order_end = fmtDate(tomorrow)
   np.value.arrival = fmtDate(arr)
-  // v180：预填值不算「手改」，否则名称解析会被自己的预填挡住
-  resetNpTouched()
+  // v803：名称由上面两个日期自动派生（npAutoName），无需再管「手改标记」
 }
 
 // v242f：取消新建 —— 关闭表单并清空已填内容。
 //   不弹二次确认：这是用户**主动**放弃，与「误点遮罩」不同族（后者才需要"确认放弃/继续编辑"）。
-//   npSoftWarn / npNameDates 都是 computed，跟着 np 自动归零，无需单独重置。
+//   npSoftWarn / npAutoName 都是 computed，跟着 np 自动归零，无需单独重置。
 function cancelNewPeriod() {
   showNewPeriod.value = false
   // v273：开关也要一起复位 —— 下次打开表单必须是「默认沿用」，不能继承上次取消时的选择
   np.value = { name: '', order_start: '', order_end: '', arrival: '', seed_from_prev: true }
-  resetNpTouched()
 }
 
-// 从名称里提取日期（支持 2026-08-25 / 8月25日 / 8/25 / 8.25 等，年默认今年）
-
-
-// v180 (2026-09-16)：手工改过的日期字段 —— 名称解析不再覆盖它们。
-// 原先 `onPeriodNameInput` **无条件**把 order_start/order_end/arrival 全按名称重算，
-// 用户先手改日期、再回头改名称 ⇒ 手填值被**静默丢掉**（无任何提示）。属「用户输入被丢弃
-// 且无反馈」，与「假旋钮」同族。现在：默认只 **填空字段**；要整体覆盖必须走显式按钮。
-const npTouched = ref({ order_start: false, order_end: false, arrival: false })
-function markNpTouched(k) { npTouched.value[k] = true }
-function resetNpTouched() { npTouched.value = { order_start: false, order_end: false, arrival: false } }
-
-// 名称里能识别出的日期（第一个=下单日、第二个=到货日）——决定「按名称更新日期」按钮是否出现
-const npNameDates = computed(() => parsePeriodDates(np.value?.name))
+/* v803（2026-11-07）：v180 的「名称 → 日期」反解析整套退役。
+   原因：名称与日期字段互为两个真相，对不上就是错期导出。现在名称是**只读派生值**
+   （npAutoName = buildPeriodName(下单截止, 预计到货)），日期字段才是唯一输入。
+   ⚠️ `parsePeriodDates` / `shiftPeriodNameDates` 两个工具**保留**：复制期次预览与
+      历史名称平移仍在用（见下方 `pc` 相关逻辑）；小程序端也靠同一套「M月D日」正则。
+   ⚠️ 改期次表单（pe）是**历史期次编辑**，按老板口径原名不动，仍可手改名称与日期。 */
 
 // v242c：报单窗口只有一天时给出与「自动建表」口径对齐的提示（不阻塞创建 —— 后端
 //   period_validate 允许 start<=end，且有些客户确实只报一天）
 const npSingleDayWarn = computed(() => {
   const a = np.value?.order_start, b = np.value?.order_end
   if (!a || !b || a !== b) return ''
-  return '这一期的「报单窗口」只有一天。自动建表用的是「报单日前一天 ~ 报单日」，若要口径一致，请把「下单开始」改成报单日的前一天（或直接在期次名称里写日期，会自动按前一日填）。'
+  return '这一期的「报单窗口」只有一天。自动建表用的是「报单日前一天 ~ 报单日」，若要口径一致，请把「下单开始」改成报单日的前一天。'
 })
 
 /* v273（2026-09-25）：新建期次表单用 ——「上一期」是哪一期，只用来**提示**用户
@@ -14163,39 +14250,6 @@ const npPrevPeriod = computed(() => {
   })
   return cands[cands.length - 1]
 })
-
-// 把识别到的日期写进表单。force=true 时无视「手改过」保护（用户主动点按钮才允许）
-function applyPeriodDates(ds, force) {
-  if (!ds || !ds.length) return false
-  // v242c：名称里第一个日期是**报单日** ⇒ 下单截止 = 它；下单开始 = 它的**前一天**。
-  //   原先两个字段同设成 d0（下单开始=下单截止=报单日），与「自动建表」写出的
-  //   「填报窗口」(报单日前一天 ~ 报单日) **口径不一致** ⇒ 同一种期次在列表里的
-  //   「报单窗口」显示成两种样子。现统一为填报窗口口径（用 Date 归一化做减法，
-  //   避免 86400000 毫秒在夏令时边界上偏一天）。
-  const _d0 = new Date(ds[0].year, ds[0].month - 1, ds[0].day)
-  const d0 = fmtDate(_d0)
-  const d0prev = fmtDate(new Date(ds[0].year, ds[0].month - 1, ds[0].day - 1))
-  if (force || !npTouched.value.order_end) np.value.order_end = d0
-  if (force || !npTouched.value.order_start) np.value.order_start = d0prev
-  if (ds.length >= 2) {
-    const d1 = fmtDate(new Date(ds[1].year, ds[1].month - 1, ds[1].day))
-    if (force || !npTouched.value.arrival) np.value.arrival = d1
-  }
-  return true
-}
-
-// 名称输入时自动补日期（**只填空字段**，不覆盖用户手改过的）
-function onPeriodNameInput() { applyPeriodDates(parsePeriodDates(np.value.name), false) }
-
-// 显式「按名称更新日期」：用户主动要求 ⇒ 允许覆盖手填值
-function applyNameDatesNow() {
-  if (!applyPeriodDates(parsePeriodDates(np.value.name), true)) {
-    toast('名称里没有识别到日期（形如「8月25日报单-8月29日到货」）', 'warn')
-    return
-  }
-  resetNpTouched()
-  toast('已按名称更新日期', 'success')
-}
 
 async function loadPeriods() {
   try {
@@ -14774,7 +14828,7 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 /* v593：拖动填充的预览框 —— Excel 同款虚线。半透明填充让「哪几格会被改写」一眼可见。
    🔴 `pointer-events:none` 不可去掉：命中判定用 elementFromPoint，可命中就会吃掉整个拖动。
    z-index 4：低于冻结列（6）与填充柄（9），高于普通单元格。 */
-.fill-marquee{position:absolute;z-index:4;pointer-events:none;border:1.5px dashed var(--p);background:rgba(6,182,212,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.55)}
+.fill-marquee{position:absolute;z-index:4;pointer-events:none;border:1.5px dashed var(--p);background:rgba(15,118,110,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.55)}
 /* v597（A1）：复制源「蚂蚁线」。用 4 条 `repeating-linear-gradient` 各画一条边（2px 宽），
    靠 `background-position` 位移做**流动虚线** —— 比 4 个子元素省 DOM，也比动画 `border-style` 可靠。
    ⚠️ 位移量必须等于虚线周期（5px 实 + 5px 空 = 10px），否则动画会「跳一下再走」。
@@ -15006,6 +15060,15 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 .tb-pop{position:relative;display:inline-flex;z-index:var(--z-page-trigger)}/* > .pop-overlay(1100)：弹层开着时仍可直接点触发按钮做互斥切换；< 面板本体 */
 .tb-pop-panel{position:fixed;z-index:var(--z-page-pop);background:var(--bg);border:1px solid var(--bd);border-radius:var(--radius-md);box-shadow:var(--shadow-lg);padding:var(--sp-3);display:flex;flex-direction:column;gap:var(--sp-h10);min-width:220px;max-height:calc(100vh - 16px);overflow-y:auto}/* max-height/overflow：兜底，矮视口下宁可内部滚动，也不许溢出视口到点不到 */
 .zp-sep{height:1px;background:var(--bd);margin:var(--sp-h2) 0}
+/* v803：导舟谱模板前的「当前期次」确认条。名称自带报单/到货日，但底层按
+   order_start~order_end 窗口取数 ⇒ 窗口与到货日必须显式摆出来给文员核对。
+   用 --p-bg / --p-ink 走品牌令牌，浅深两套自动适配（v801/v802 口径）。 */
+.zp-cur{background:var(--p-bg);border:1px solid var(--p-border);border-radius:var(--radius-sm);padding:var(--sp-h6) var(--sp-h10);display:flex;flex-direction:column;gap:var(--sp-1)}
+.zp-cur-lb{font-size:var(--fs-xs);color:var(--t3);letter-spacing:.02em}
+.zp-cur-name{font-size:var(--fs-md);font-weight:600;color:var(--p-ink);overflow-wrap:anywhere;line-height:var(--lh-tight)}
+.zp-cur-meta{font-size:var(--fs-sm);color:var(--t2);font-variant-numeric:tabular-nums}
+.zp-cur-legacy{font-size:var(--fs-xs);color:var(--t3)}
+.zp-cur-none{color:var(--war);font-size:var(--fs-sm);line-height:var(--lh-normal)}
 .zp-hd{font-size:var(--fs-sm);font-weight:600;color:var(--t3);margin-top:var(--sp-h2)}
 .zp-hd-sub{font-weight:400;color:var(--t3);margin-left:5px}
 .pop-overlay{position:fixed;inset:0;z-index:var(--z-page-overlay)}
@@ -15018,7 +15081,7 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
    冻结格刷在 tr 的底色**之上**，同色刷两遍会叠成两倍浓度（选中行会看起来比旁边深一档）。
    ⇒ 用 `color-mix` 把"半透明色压在本表底色上"算成**实色**下发给 `--row-bg`；
    冻结格与 tr 各刷一次，但两者都是同一个实色 ⇒ 深浅一致、不叠色。
-   ⚠️ tr 自己的 background 也改成读 `--row-bg`（不再另写 `rgba(6,182,212,.10)`）——
+   ⚠️ tr 自己的 background 也改成读 `--row-bg`（不再另写 `rgba(15,118,110,.10)`）——
       两个值写两遍就会漂，这里要的就是**一个值两处用**。
       同时这也是唯一能过 `check-tokens` 的写法：裸 hex 会被护栏当场拦下（已实测）。
    （`--danger-bg` 本身不透明，直接下发即可。） */
@@ -15527,8 +15590,13 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 .np-fld-chk{cursor:pointer;user-select:none;min-height:32px}
 .np-fld-chk>input{flex:none;width:14px;height:14px;margin:0;cursor:pointer}
 .np-fld-chk>span{font-size:var(--fs-sm);color:var(--t1);white-space:normal;line-height:var(--lh-tight);max-width:420px;min-width:0;overflow-wrap:anywhere}
-/* 名称要比日期宽（「9月20日报单9月25日到货」这类名字装得下） */
+/* 名称要比日期宽（「9月20日报单9月25日到货」这类名字装得下）。
+   v803：这个 .input 已成只读派生值 —— 用品牌浅染底 + 深色读数与可编辑日期输入框区分，
+   但**保留 .input 的框高/圆角**，表单第一行不会一高一矮。 */
 .np-fld-name .input{width:210px}
+.np-fld-name .np-name-auto{background:var(--p-bg);color:var(--p-ink);font-weight:600;cursor:default}
+.np-hint-note{font-size:var(--fs-sm);color:var(--t3);margin:var(--sp-h10) 0 0;line-height:var(--lh-normal)}
+.np-hint-note b{color:var(--t2);font-weight:600}
 /* v180 期次软警告（同名 / 窗口重叠）—— 非阻塞提示；硬规则由后端 period_validate 拦截 */
 .np-hint-warn{font-size:var(--fs-sm);color:var(--warn-amber);background:rgba(245,158,11,.1);border-left:3px solid rgba(245,158,11,.5);border-radius:var(--radius-sm);padding:var(--sp-h6) 9px;margin:var(--sp-2) 0 0;line-height:var(--lh-normal)}
 .np-warn{margin:var(--sp-h10) 0 0;padding-left:var(--sp-5);font-size:var(--fs-sm);line-height:var(--lh-normal);color:var(--war)}
@@ -15752,7 +15820,7 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 :deep(.foot-row td.frozen){background:var(--bg3);z-index:6}
 .grp-btn{display:inline-flex;align-items:center;gap:var(--sp-h6);font-size:var(--fs-sm);padding:5px var(--sp-3);border:1px solid var(--bd);border-radius:var(--radius-sm);background:var(--bg2);color:var(--t1);cursor:pointer;white-space:nowrap;text-align:left}
 .grp-btn:hover{border-color:var(--p)}
-.grp-btn.on{background:var(--p-solid);color:#fff;border-color:var(--p)}
+.grp-btn.on{background:var(--p-solid);color:#fff;border-color:transparent}
 .grp-btn.danger{color:var(--dan);border-color:rgba(var(--dan-rgb),.4)}
 .grp-btn.danger:hover{border-color:var(--dan)}
 .grp-row{display:flex;gap:var(--sp-2);flex-wrap:wrap;margin-top:var(--sp-2);padding:var(--sp-2) var(--sp-h10);background:var(--bg2);border:0.5px solid var(--bd);border-radius:var(--radius-md)}
@@ -15859,7 +15927,7 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 /* v576：删掉品名旁的「缺批次/到期」三角角标（入口统一收在「补录批次资料」按钮 + 商品详情） */
 .gap-form{display:flex;gap:var(--sp-h6);align-items:center;margin-top:var(--sp-1);flex-wrap:wrap}
 .rolling-chips{display:flex;gap:var(--sp-h6);flex-wrap:wrap;margin-top:var(--sp-h6)}
-.rolling-chips .on{background:var(--p-solid);color:#fff;border-color:var(--p)}
+.rolling-chips .on{background:var(--p-solid);color:#fff;border-color:transparent}
 .var-cat{margin-top:var(--sp-2);border-top:1px dashed var(--bd);padding-top:var(--sp-h6)}
 .var-cat-hd{font-size:var(--fs-sm);font-weight:600;color:var(--t1);margin-bottom:var(--sp-1)}
 .nl-row{display:flex;gap:var(--sp-2);align-items:center;margin-top:var(--sp-h6)}

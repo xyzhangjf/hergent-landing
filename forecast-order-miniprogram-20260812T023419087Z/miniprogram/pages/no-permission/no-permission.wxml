@@ -24,6 +24,6 @@
   </view>
 
   <view class="ft">
-    <button class="btn-quit" bindtap="onLogout">退出登录</button>
+    <button class="btn-quit" size="mini" bindtap="onLogout">退出登录</button>
   </view>
 </view>

@@ -5,9 +5,12 @@
       <view class="user-name">{{user.display_name || user.username || '员工'}}</view>
       <view class="user-role">{{roleName || user.role || ''}}</view>
     </view>
-    <button class="logout" bindtap="logout">退出</button>
+    <button class="logout" size="mini" bindtap="logout">退出</button>
   </view>
 
+  <!-- v822（第 2 稿）：常用两入口并排，节省首屏高度把提交记录顶上来。
+       只加外层容器，4 个 .entry 节点及其 bindtap / wx:if 一个不动。 -->
+  <view class="quick-row">
   <!-- 汇总入口：仅管理角色可见（布尔由 mine.js 计算，wxml 不硬编码 role）
        注：原「审批预报单」入口已于 2026-09-07 下线——经销商以经销商为单位向厂家下单，
        不存在按门店逐单采购；本期定稿/采购统一在 Web 端汇总表做（本期所有门店一起）。 -->
@@ -34,7 +37,15 @@
     </view>
     <view class="entry-arrow">›</view>
   </view>
+  </view><!-- /quick-row -->
 
+  <!-- v822：低频设置收进可展开区。折叠的是**容器**，两个入口节点原样保留；
+       默认收起（老板实拍「一进这页全是入口，记录要往下翻」）。 -->
+  <view class="more-toggle" bindtap="toggleSettings">
+    <text>{{settingsOpen ? '收起账号设置' : '账号设置 · 修改密码 / 隐私'}}</text>
+    <text class="more-caret">{{settingsOpen ? '▴' : '▾'}}</text>
+  </view>
+  <view class="more-box" wx:if="{{settingsOpen}}">
   <!-- 账号设置：修改密码（Q29 2026-09-19 新增）
        业务员 / 分销商 / 导购可能只被允许登录小程序、不分配网页端权限，
        改密必须能在小程序内自己完成（网页端此前是唯一入口）。 -->
@@ -58,6 +69,7 @@
     </view>
     <view class="entry-arrow">›</view>
   </view>
+  </view><!-- /more-box -->
 
   <view class="sec-title">我的预报提交</view>
   <!-- v259：列表项改为「左滑删除」结构。
@@ -92,11 +104,19 @@
                  🔴 日期原样用服务端给的 YYYY-MM-DD，前端不格式化 ⇒ 两者格式必然一致。
                  🔴 空值（后端没给／期次被删／脏数据）整段不渲染，不留孤零零的标签。 -->
             <view class="rec-dates">
-              <text class="rec-date rec-order">报单 {{item.order_date}}</text>
-              <text class="rec-date rec-arrival" wx:if="{{item.arrivalDate}}">到货 {{item.arrivalDate}}</text>
+              <!-- v803：新期次名称自带「报单日 · 到货日」⇒ 这两处裸日期是重复信息，整段隐藏。
+                   🔴 后端未部署 / 名称没写到货日 / 期次被删 ⇒ hideDates=false ⇒ 原样显示，
+                      历史期次不丢信息（与填报页 needArrivalHint 同一判据）。 -->
+              <block wx:if="{{!item.hideDates}}">
+                <text class="rec-date rec-order">报单 {{item.order_date}}</text>
+                <text class="rec-date rec-arrival" wx:if="{{item.arrivalDate}}">到货 {{item.arrivalDate}}</text>
+              </block>
             </view>
             <text class="rec-status status-{{item.status}}">{{item.statusText}}</text>
           </view>
+          <!-- v803：期次名称独占一行（约 20 字，塞进 .rec-dates 会被门店名与状态夹成逐字竖排）。
+               wx:if 绑 periodName：后端未部署旧版 / 期次被删 ⇒ 整行不渲染，卡片与改前一致。 -->
+          <text class="rec-period" wx:if="{{item.periodName}}">{{item.periodName}}</text>
           <view class="rec-items" wx:if="{{expandedId === item.id}}">
             <view class="rec-item" wx:for="{{item.items}}" wx:for-item="it" wx:key="index">
               <!-- v777（2026-11-05）：展开明细只显示「商品名 + 数量单位」，不再显示规格。

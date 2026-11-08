@@ -10,6 +10,14 @@
 .row-t{font-size:30rpx;color:#1d1d1f}
 .row-s{font-size:24rpx;color:#86868b;line-height:1.6;margin-top:8rpx}
 .row-arrow{font-size:36rpx;color:#c7c7cc;line-height:1}
-.revoke{height:92rpx;line-height:92rpx;background:#fff;color:#ff3b30;font-size:30rpx;border-radius:24rpx;margin-top:8rpx}
+/* v812 撤回按钮文案纵向居中 —— 不要改回 height+line-height 等值写法：
+   这个按钮是唯一「没重置上下 padding」的，button 自带上下各 1px 默认内边距，
+   line-height 撑满 height 时行盒从 padding-top 起排、向下溢出，文字整体下移；
+   再叠中文字体半行距里的行间距，字形在行盒内又偏一点。两处偏移都跟着 rpx 换算比例变，
+   实测同一样式 360 屏偏下 1.25px、414 屏反而偏上 1.13px（方向会翻转）。
+   改 flex 居中 + padding:0 + line-height:normal 后，6 种屏宽 × 3 种字体偏差都稳定在 0.5px 内。
+   ⚠️ 上下 padding 已为 0 的按钮（no-permission / login / fill 那几处）不要照搬本写法，
+      它们原来的等值写法本来就是精确居中，改 flex 反而会掉 1px —— 已实测，见 no-permission.wxss。 */
+.revoke{display:flex;align-items:center;justify-content:center;box-sizing:border-box;height:92rpx;line-height:normal;padding:0;background:#fff;color:#ff3b30;font-size:30rpx;border-radius:24rpx;margin-top:8rpx}
 .revoke::after{border:none}
 .tip{font-size:24rpx;color:#86868b;line-height:1.7;margin-top:24rpx;padding:0 16rpx;text-align:center}

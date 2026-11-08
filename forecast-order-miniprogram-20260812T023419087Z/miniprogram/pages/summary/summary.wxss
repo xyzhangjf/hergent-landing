@@ -3,8 +3,19 @@
 .hd-title{font-size:40rpx;font-weight:700;color:#1d1d1f}
 .hd-sub{font-size:24rpx;color:#86868b;margin-top:8rpx}
 .actions{display:flex;align-items:center;justify-content:space-between;padding:24rpx 32rpx 8rpx}
-.date-btn{font-size:26rpx;color:var(--brand);background:var(--brand-bg);border-radius:12rpx;padding:12rpx 24rpx}
-.copy-btn{font-size:26rpx;color:#fff;background:var(--brand);border-radius:12rpx;padding:12rpx 32rpx;line-height:1.6}
+/* v814：picker 由 mode="date" 改 mode="selector"。期次名比日期长得多
+   （「11月8日报单 · 11月10日到货（已关闭）」），必须让它成为**可压缩项**，
+   否则会把右边的「一键复制表格」挤出屏幕。picker 是块级自定义组件，
+   不给 flex:1 + min-width:0 的话内部 view 的省略号不会生效。 */
+.actions picker{flex:1;min-width:0;margin-right:16rpx}
+.period-btn{display:flex;align-items:center;font-size:26rpx;color:var(--brand);background:var(--brand-bg);border-radius:12rpx;padding:12rpx 24rpx}
+/* 文字省略、箭头常驻 —— 「▾」被一起截掉会让按钮看不出可点 */
+.period-txt{display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.period-caret{flex:none;margin-left:8rpx}
+/* 没有可选期次（列表加载失败 / 尚未建期次）：置灰，别让用户以为点得动 */
+.period-btn.off{color:#86868b;background:#f2f2f7}
+.copy-btn{flex:none;font-size:26rpx;color:#fff;background:var(--brand);border-radius:12rpx;padding:12rpx 32rpx;line-height:1.6}
+.period-tip{font-size:22rpx;color:#86868b;background:#fff;border-radius:12rpx;padding:14rpx 20rpx;margin:8rpx 32rpx 0;line-height:1.5}
 .table{background:#fff;margin:16rpx 32rpx;border-radius:16rpx;overflow:hidden}
 .tr{display:flex;padding:20rpx 24rpx;border-bottom:1rpx solid #f2f2f7}
 .tr.th{background:#fafafa;font-weight:600;color:#3a3a3c;font-size:26rpx}
@@ -32,3 +43,27 @@
 .src-gname{font-size:28rpx;font-weight:600;color:#1d1d1f;margin-bottom:10rpx}
 .src-item{display:flex;justify-content:space-between;font-size:25rpx;color:#3a3a3c;padding:6rpx 0}
 .src-qty{color:var(--brand);font-weight:500}
+
+/* ── v821（第 2 稿）：单位并入商品副行，4 列收成 3 列；来源随行展开 ──
+   只覆盖布局与层级，不新增色值；原有 .w2/.src-group 等类留着不用，便于逐项回滚。 */
+.w1{flex:2.4;min-width:0}
+.w3{flex:0.9;text-align:right}
+.w4{flex:1.25;text-align:right}
+/* 合计是主读数 → 主色；AI 建议是参考 → 降灰，两者不再抢同一层级 */
+.num{font-weight:700;color:var(--brand)}
+.ai-num{font-weight:500;color:#86868b}
+.ai-num.less,.ai-num.more{color:#86868b}
+/* 商品副行：规格 · 单位，320 像素小屏也不换行截断单位 */
+.pspec{font-size:22rpx;color:#86868b;margin-top:4rpx;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row-tap{transition:background .15s}
+.row-tap.on{background:var(--brand-bg)}
+.src-caret{font-size:21rpx;color:var(--brand);margin-top:6rpx}
+/* 就地展开区：不再重复整块「来源明细」标题，也不再为每个商品复制一遍商品名 */
+.src-inline{background:#fafafa;padding:16rpx 24rpx 20rpx;border-bottom:1rpx solid #f2f2f7}
+.src-hd{font-size:22rpx;color:#86868b;margin-bottom:8rpx}
+.src-inline .src-item{display:flex;justify-content:space-between;font-size:25rpx;color:#3a3a3c;padding:8rpx 0}
+.src-none{font-size:23rpx;color:#86868b;padding:8rpx 0}
+/* AI 提示与「展开全部」并成一行，不额外占首屏高度 */
+.hint-row{display:flex;align-items:center;padding:0 40rpx;margin-top:-8rpx}
+.hint-row .ai-hint{flex:1;min-width:0;padding:0;margin:0}
+.all-src{flex:none;font-size:22rpx;color:var(--brand);padding:6rpx 0 6rpx 16rpx}
