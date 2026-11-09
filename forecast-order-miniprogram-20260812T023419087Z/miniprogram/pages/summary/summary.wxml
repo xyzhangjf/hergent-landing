@@ -7,7 +7,7 @@
 
   <view class="hd" wx:if="{{!noAuth}}">
     <view class="hd-title">预报汇总总表</view>
-    <view class="hd-sub">{{periodLabel || '最近一期'}} · 共 {{rows.length}} 项商品 · 点商品行看来源</view>
+    <view class="hd-sub">{{periodLabel || '最近一期'}} · 共 {{rows.length}} 项商品</view>
   </view>
 
   <view class="actions" wx:if="{{!noAuth}}">

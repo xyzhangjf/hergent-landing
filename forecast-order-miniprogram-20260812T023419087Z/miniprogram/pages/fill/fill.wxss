@@ -395,7 +395,6 @@
 .notice-card{margin:16rpx 24rpx 0;background:#fff;border:1rpx solid var(--brand-border);border-radius:16rpx;overflow:hidden}
 .notice-hd{display:flex;align-items:center;justify-content:space-between;padding:16rpx 24rpx;border-bottom:1rpx solid #eef3f2}
 .notice-hd-t{font-size:28rpx;font-weight:700;color:var(--brand-ink)}
-.notice-hd-s{font-size:22rpx;color:#86868b}
 /* 卡内统一成「行」：去外边距、去圆角、只留一条分隔线 */
 .notice-card .period-warn,.notice-card .reported-note,.notice-card .share-bar,
 .notice-card .pending-bar,.notice-card .msg-bar,.notice-card .sample-bar,

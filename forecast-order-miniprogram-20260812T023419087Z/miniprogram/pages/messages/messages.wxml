@@ -43,6 +43,6 @@
   <view class="more" wx:if="{{loading && !items.length}}">正在加载…</view>
 
   <view class="foot-note">
-    加单 / 减单明细在本期预报<text class="hl">定稿</text>后发送；已读状态在网页端与小程序共用。
+    加单 / 减单明细在本期预报<text class="hl">定稿</text>后发送。
   </view>
 </view>

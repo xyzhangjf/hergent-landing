@@ -9,7 +9,7 @@
   <view class="card">
     <view class="card-hd">怎么才能用？</view>
     <view class="steps">
-      <view class="step"><text class="idx">1</text><text class="txt">把这句提示发给你的管理员（点下面按钮可直接复制）</text></view>
+      <view class="step"><text class="idx">1</text><text class="txt">把这句提示发给你的管理员</text></view>
       <view class="step"><text class="idx">2</text><text class="txt">管理员在电脑上打开网页端，进入【员工档案 → 角色权限】</text></view>
       <view class="step"><text class="idx">3</text><text class="txt">给该角色开通「报单数据」，或把你的角色改为业务员 / 主管</text></view>
     </view>

@@ -733,12 +733,12 @@ Page({
     // 后者只能求管理员重开本期。原文案只有一种说法，把"还没到日子"说成了"过期了"。
     if (period.wstate === 'future') {
       wx.showToast({
-        title: '该期次还没到报单时间，可以先做样单，开放后再提交',
+        title: '该期次还没开始报单',
         icon: 'none', duration: 3000
       })
     } else if (period.wstate === 'past' || period.in_window === false) {
       wx.showToast({
-        title: '该期次报单窗口已过，提交会被拒绝',
+        title: '该期次已截止报单',
         icon: 'none', duration: 2500
       })
     }
@@ -1172,7 +1172,7 @@ Page({
         ? (outside.length
             ? (outside.length + ' 项不在本期清单，提交时会被自动跳过')
             : '全部商品都在本期清单内')
-        : '提交时系统会核对本期清单，不在的会自动跳过'
+        : '提交时不在本期清单的商品会自动跳过'
       /* v765：被品牌报单日挡住的那几项**必须留在回执条上**（不能只靠 toast）——
          toast 两秒就没了，而用户会盯着这行数去核对"为什么少了 3 项"、
          甚至直接提交一个已经少了货的单。 */
@@ -1341,7 +1341,7 @@ Page({
     if (this.data.freqOn) parts.push('「我的常报」')
     if (kw) parts.push('关键词「' + kw + '」')
     return parts.length
-      ? ('当前条件：' + parts.join(' ＋ ') + '，去掉其中一项就能看到更多商品')
+      ? ('当前条件：' + parts.join(' ＋ '))
       : ''
   },
 

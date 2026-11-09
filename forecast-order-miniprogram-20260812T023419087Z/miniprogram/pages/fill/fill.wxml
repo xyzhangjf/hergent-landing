@@ -41,7 +41,6 @@
   <view class="notice-card">
     <view class="notice-hd">
       <text class="notice-hd-t">本期要点</text>
-      <text class="notice-hd-s">按紧急程度排 · 默认露 2 条 · 阻塞常显</text>
     </view>
     <view class="notice-sticky">
   <view class="reported-note" wx:if="{{!periods.length}}">当前没有可报单的期次，请联系管理员建期次</view>
@@ -122,14 +121,14 @@
     <view class="msg-accent"></view>
     <view class="msg-text">
       <text class="msg-title">你有 {{msgUnread}} 条未读通知</text>
-      <text class="msg-sub">加单 / 减单明细与系统通知 · 点此查看</text>
+      <text class="msg-sub">加单 / 减单明细与系统通知</text>
     </view>
     <text class="msg-go">›</text>
   </view>
     </view>
     <view class="notice-more" wx:if="{{noticeOpen}}">
   <view class="share-bar" wx:if="{{periods.length}}">
-    <text class="share-tip">把本期预报单分享到群里，同事点开直接报</text>
+    <text class="share-tip">同事点开直接报</text>
     <button open-type="share" class="share-btn">分享到群</button>
   </view>
   <!-- ================= v227（2026-09-21）：复制生成样单 =================
@@ -138,7 +137,7 @@
          显示；而"这个门店还没有可复制的往期单据"本身就是一句有效提示，点击时再说即可。
        · 完整交互与约束见 fill.js::genSample 的头注释（源 / 落点 / 不落库三条边界）。 -->
   <view class="sample-bar" wx:if="{{periods.length && !submitResult}}">
-    <text class="sample-txt">把往期报过的单复制成本期样单，改完直接提交</text>
+    <text class="sample-txt">往期报过的单，改完直接提交</text>
     <text class="sample-go" bindtap="genSample">复制生成样单</text>
   </view>
   <!-- M10: 最近报单门店快捷入口 -->
@@ -155,7 +154,7 @@
     </view>
   </view>
   <!-- P2-3: 断网横幅 -->
-  <view class="offline-banner" wx:if="{{offline}}">网络已断开，数据已存本机，恢复后自动补传</view>
+  <view class="offline-banner" wx:if="{{offline}}">网络已断开，已填的数量不会丢，联网后继续提交</view>
   <!-- v772（2026-11-05）：**本期可报品牌**横幅。
        用户口径：「不要搞那么绕，把没设规则的品牌自动归为本期可报品牌」
        +「你要看本期预报里有哪些品牌，而不是看整个系统有几个品牌」。
@@ -187,7 +186,7 @@
     <!-- 0 条时整条不渲染（不给「展开 0 条」这种假入口）；有草稿时在文案里点名，
          免得破坏性操作被折叠后找不到。 -->
     <view class="notice-toggle" wx:if="{{periods.length || recentStores.length || (pendingSubmit && cartCount) || offline || bwBanner || salesFresh}}" bindtap="toggleNotice">
-      <text class="notice-toggle-t">其余 {{(periods.length ? 1 : 0) + (periods.length ? (!submitResult ? 1 : 0) : 0) + (recentStores.length ? 1 : 0) + (pendingSubmit ? (cartCount ? 1 : 0) : 0) + (offline ? 1 : 0) + (bwBanner ? 1 : 0) + (salesFresh ? 1 : 0)}} 条：功能入口与参考提示{{pendingSubmit && cartCount ? ' · 含未提交草稿' : ''}}</text>
+      <text class="notice-toggle-t">其余 {{(periods.length ? 1 : 0) + (periods.length ? (!submitResult ? 1 : 0) : 0) + (recentStores.length ? 1 : 0) + (pendingSubmit ? (cartCount ? 1 : 0) : 0) + (offline ? 1 : 0) + (bwBanner ? 1 : 0) + (salesFresh ? 1 : 0)}} 条{{pendingSubmit && cartCount ? ' · 含未提交草稿' : ''}}</text>
       <text class="notice-toggle-a">{{noticeOpen ? '收起 ▴' : '展开 ▾'}}</text>
     </view>
   </view>
@@ -319,7 +318,6 @@
       </block>
       <block wx:elif="{{kw}}">
         <view class="empty-txt">本期没有匹配「{{kw}}」的商品</view>
-        <view class="empty-txt empty-sub">也可以清空搜索词，看本期的全部商品</view>
         <view class="retry-btn" bindtap="clearSearch">清空搜索</view>
       </block>
       <block wx:elif="{{periodEmpty}}">
@@ -438,7 +436,7 @@
         <view class="cf-warn" wx:if="{{confirmLow}}">
           <view class="cf-warn-line" hover-class="cf-warn-line-h" wx:for="{{confirmLowRows}}" wx:key="id" bindtap="jumpToLow" data-id="{{item.id}}" data-name="{{item.name}}">{{item.text}}<text class="cf-go">去填 ›</text></view>
           <view class="cf-warn-more" wx:if="{{confirmLowMore}}">{{confirmLowMore}}</view>
-          <view class="cf-warn-note">均单目标是按月目标和剩余可报期次推算的参考值，不是必须达到的数。</view>
+          <view class="cf-warn-note">均单目标仅供参考，不是必须达到的数。</view>
           <view class="cf-warn-note" wx:if="{{confirmLowNote}}">{{confirmLowNote}}</view>
         </view>
         <view class="cf-row {{item.low ? 'cf-row-low' : ''}}" wx:for="{{confirmRows}}" wx:key="key">

@@ -112,7 +112,7 @@ Page({
       // 此时**不传** period_id，由后端 `forecast_period_default()` 兜默认期次。
       this.setData({
         periods: [], periodNames: [], periodIdx: 0, period: {}, periodLabel: '',
-        periodTip: '期次列表没加载出来，先显示最近一期的数据'
+        periodTip: '期次列表没加载出来，当前显示最近一期'
       })
       this.loadSummary()
       return
@@ -131,7 +131,7 @@ Page({
     if (!periods.length) {
       this.setData({
         periods: [], periodNames: [], periodIdx: 0, period: {}, periodLabel: '',
-        periodTip: '还没建报单期次，先显示最近一期的数据'
+        periodTip: '还没建报单期次，当前显示最近一期'
       })
       this.loadSummary()
       return
