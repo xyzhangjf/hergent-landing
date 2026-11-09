@@ -16,12 +16,15 @@
   python3 ../.workbuddy/tools/deploy-frontend-closure.py              # 只体检
   python3 ../.workbuddy/tools/deploy-frontend-closure.py --push       # 缺失的用 rsync 补传后复检
 
-发版前守卫（2026-11-08 接入）：
-  带 --push 时会**强制**先跑 forecast-agg-import-guard.py --strict，不通过直接 exit 3，
-  绝不进入 rsync。原因是 11-08 那次「编辑态合计全空」：Vue 漏 import 组件时
-  vite build 照样成功、页面也不报错，只有静态守卫能拦住。
-  不挂 prebuild —— 守卫读的是 dist，构建前读到的还是上一版产物，会误报。
-  位置必须是「build 之后、补传之前」。
+发版前守卫（2026-11-08 接入 / 2026-11-09 v833 扩为守卫清单）：
+  带 --push 时会**强制**先逐个跑守卫（均 --strict），任一不通过直接 exit 3，
+  绝不进入 rsync。两条的来源：
+  ① forecast-agg-import-guard.py：11-08「编辑态合计全空」——Vue 漏 import 组件时
+     vite build 照样成功、页面也不报错，只有静态守卫能拦住。
+  ② ui-devtext-leak-audit.py：全站「后端/接口/缓存/暂存」这类实现层措辞会**直接显示
+     给用户**，build 与页面都不报错，只有文案审计能拦住。
+  不挂 prebuild —— ① 读的是 dist，构建前读到的还是上一版产物会误报；② 读的是 src，
+  但一样该在「build 之后、补传之前」判，避免改了忘了跑。
   环境变量 HG_GUARD_ROOT 可指定守卫的检查目录（多仓 / 沙箱自证用，默认项目内 hergent-cn-v2）。
 """
 import re, os, sys, subprocess, urllib.request, concurrent.futures
@@ -31,8 +34,13 @@ ASSETS = os.path.join(DIST, 'assets')
 BASE = os.environ.get('HG_SITE', 'https://hergent.cn')
 HOST = os.environ.get('HG_HOST', 'root@47.113.224.140')
 REMOTE = os.environ.get('HG_REMOTE', '/opt/hergent-cn-v2/assets/')
-GUARD = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                     'forecast-agg-import-guard.py')
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+
+# (显示名, 脚本名) —— 顺序即执行顺序；新增守卫只加一行。
+GUARDS = [
+    ('ForecastAgg 组件注册', 'forecast-agg-import-guard.py'),
+    ('界面文案实现层措辞', 'ui-devtext-leak-audit.py'),
+]
 
 RE_REL = re.compile(r'["\'()]\./\.?([\w\-.]+\.(?:js|css))')
 RE_ASSET = re.compile(r'assets/([\w\-.]+\.(?:js|css))')
@@ -73,18 +81,20 @@ def check(names):
 
 
 def run_guard():
-    """发版动作前的强制静态闸门；不通过绝不进入补传。"""
-    cmd = [sys.executable, GUARD, '--strict']
-    guard_root = os.environ.get('HG_GUARD_ROOT')
-    if guard_root:
-        cmd += ['--root', guard_root]
-    print('=== 发版前守卫：ForecastAgg 组件注册（--strict）===')
-    rc = subprocess.run(cmd).returncode
-    if rc != 0:
-        print('❌ 守卫未通过（exit %d），已中止补传。' % rc)
-        print('   先跑 npm run build（postbuild 会自动验），修好后再发版。')
-        sys.exit(3)
-    print('=== 守卫通过 ===\n')
+    """发版动作前的强制静态闸门；任一条不通过绝不进入补传。"""
+    for i, (label, script) in enumerate(GUARDS, 1):
+        cmd = [sys.executable, os.path.join(TOOLS, script), '--strict']
+        guard_root = os.environ.get('HG_GUARD_ROOT')
+        if guard_root:
+            cmd += ['--root', guard_root]
+        print('=== 发版前守卫 %d/%d：%s（--strict）==='
+              % (i, len(GUARDS), label))
+        rc = subprocess.run(cmd).returncode
+        if rc != 0:
+            print('❌ 守卫「%s」未通过（exit %d），已中止补传。' % (label, rc))
+            print('   先跑 npm run build（postbuild 会自动跑两条守卫），修好后再发版。')
+            sys.exit(3)
+        print('=== 守卫「%s」通过 ===\n' % label)
 
 
 def push(missing):

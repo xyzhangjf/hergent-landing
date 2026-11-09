@@ -19,14 +19,40 @@
 
 用法：  python3 ui-devtext-leak-audit.py [--root <hergent-cn-v2 目录>]
        逐条人工审 🟡 提示段时：HERGENT_COPY_AUDIT_FULL=1 python3 ui-devtext-leak-audit.py
+
+闸门模式（v833 接入，2026-11-09）：
+  --strict  违规 > 0 时 exit 3，供 npm run build 的 postbuild / 发版脚本当硬闸门用。
+            默认（不带 --strict）**行为一字不变**：只打印、永远 exit 0 —— 人工排查时
+            不许因为「有几条还没清」就让命令失败。
+            判据只认 🔴 违规段；🟡 提示段（有语境、需人工判）**不计失败**，
+            否则「跨屏指路 / 业务后果」这类该留的文案会把闸门永久红着。
 """
 import io, os, re, sys
 
-DEFAULT_ROOT = os.environ.get('HERGENT_CN_V2') or os.path.expanduser(
-    '~/Documents/laozhangai-product/hergent-cn-v2')
+FALLBACK_ROOT = os.path.expanduser('~/Documents/laozhangai-product/hergent-cn-v2')
 
 # 逐条人工审时置 1 ⇒ 每个文件列全量（默认只列前 6 条，够定位不够审）
 FULL = bool(os.environ.get('HERGENT_COPY_AUDIT_FULL'))
+
+
+def resolve_root(argv):
+    """根目录解析顺序：--root > HERGENT_CN_V2 > 当前目录（含 src/）> 本机默认路径。
+
+    🔴 为什么加「当前目录」这一级：接进 `npm run build` 的 postbuild 后，cwd 就是
+    hergent-cn-v2（含 src/）—— 硬编码 home 路径虽然本机可用，但换个检出位置（或
+    在沙箱里跑闸门自证）就会「扫了别的目录还报 ✅ 干净」，即典型的**假绿**。
+    """
+    if '--root' in argv:
+        i = argv.index('--root')
+        if i + 1 < len(argv):
+            return argv[i + 1]
+        raise SystemExit('--root 后面要跟目录')
+    env = os.environ.get('HERGENT_CN_V2')
+    if env:
+        return env
+    if os.path.isdir(os.path.join(os.getcwd(), 'src')):
+        return os.getcwd()
+    return FALLBACK_ROOT
 
 # 高信号 + 低误报：宁可少收，也不要让判据出现假红
 BAD = [
@@ -304,6 +330,16 @@ ENUM_OK = {
     ('Forecast.vue', 'kind'):
         '值域全中文 —— `saveFailed.kind` 只在赋值处写死中文'
         '（Forecast.vue:5308 "数据校验未通过" / 5324 kind 由 5327 行按"保存超时"等中文分支给出）。',
+    ('FundsBalance.vue', 'type'):
+        '值域全中文 —— 同文件 TYPES = ["现金","银行","微信","支付宝","其他"]（FundsBalance.vue:117），'
+        '新建/编辑表单下拉与列表同源同值，界面不会出现英文。',
+    ('FundsDoc.vue', 'type'):
+        '值域全中文 —— 账户下拉来自同一资金账户表（FundsDoc.vue:113 的 accounts），'
+        '类型取值与 FundsBalance.vue:117 的 TYPES 一致。',
+    ('CopilotDrawer.vue', 'source'):
+        '**不是枚举** —— a.source 由 artifacts computed 从最近一条 user 消息 content 截取前 14 字'
+        '（CopilotDrawer.vue:3167-3174），是中文对话片段，不是后端代码值；'
+        '与 ResultCard.vue 的 source 同理。',
     ('ResultCard.vue', 'source'):
         '**不是枚举** —— SOUL.md:29 规定 AI 在这里写人话「数据来源：预报提交 + 库存快照」，'
         '是模型生成的中文说明，不是后端代码值。',
@@ -470,10 +506,14 @@ def scan(root):
 
 
 if __name__ == '__main__':
-    root = DEFAULT_ROOT
-    if '--root' in sys.argv:
-        root = sys.argv[sys.argv.index('--root') + 1]
-    print('根目录：%s' % root)
+    root = resolve_root(sys.argv)
+    STRICT = '--strict' in sys.argv
+    print('根目录：%s%s' % (root, '（闸门模式 --strict）' if STRICT else ''))
+
+    # 🔴 扫不到 src/ 就当场失败：否则「找错目录」会被读成「✅ 干净」，闸门假绿。
+    if not os.path.isdir(os.path.join(root, 'src')):
+        print('🔴 根目录下没有 src/：%s —— 目录写错了，拒绝出结论' % root)
+        sys.exit(4)
 
     # ---- 反例自证：判据必须真的会红 ----
     probe = "<template><p>本页自 v296 起已分开</p></template>\n<script>toast('已复制（后端推送未部署）')</script>"
@@ -542,3 +582,8 @@ if __name__ == '__main__':
 
     total = scan(root)
     print('判定：%s' % ('✅ 干净' if total == 0 else '🔴 有 %d 处待清理' % total))
+    if STRICT and total:
+        print('❌ 闸门未通过：%d 处实现层措辞会直接显示给用户（exit 3）' % total)
+        sys.exit(3)
+    if STRICT:
+        print('✅ 闸门通过（违规 0；🟡 提示段不计失败）')
