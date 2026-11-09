@@ -1,0 +1,14 @@
+--- 改前/src/pages/Forecast.vue
++++ 改后/src/pages/Forecast.vue
+@@ -866,3 +866,3 @@
+             </div>
+-            <div v-if="amtNoteOpen" class="caliber-pop" @mouseenter="amtNoteEnter" @mouseleave="amtNoteLeave"><div class="caliber-pop-hd">口径说明（合计/单价换算口径）</div>报单金额 = 最终下单数量（箱）× 单价（进价/箱）。<b>单价(进价/箱) = 商品档案的进价</b>（档案里的进价<b>本身就是「元/箱」</b>，不再乘任何换算）；档案进价为空时回退到档案里的历史进价列。<b>每箱数（= 每箱有几个报单单位）</b>取商品档案的单位换算，档案缺则按规格串解析（如「250g*24瓶」=24、纯数字规格「12」=12）。合计(箱) = <b>逐行</b>「报单数量 ÷ 每箱数」，<b>可为小数</b>（如报 3 瓶 ÷ 24 瓶/箱 = 0.125 箱）；最终下单(箱) = <b>合计(箱) 不足一箱按一箱</b>（厂商不拆零发货）<b>+ 加单(箱)</b>。</div>
++            <div v-if="amtNoteOpen" class="caliber-pop" @mouseenter="amtNoteEnter" @mouseleave="amtNoteLeave"><div class="caliber-pop-hd">口径说明（合计/单价换算口径）</div>报单金额 = 最终下单数量（箱）× 单价（进价/箱）。<b>单价(进价/箱) = 商品档案的进价</b>（档案里的进价<b>本身就是「元/箱」</b>，不再乘任何换算）；档案进价为空时取该商品的历史进价。<b>每箱数（= 每箱有几个报单单位）</b>取商品档案的单位换算，档案里没填每箱数时，按商品规格自动换算。合计(箱) = <b>逐行</b>「报单数量 ÷ 每箱数」，<b>可为小数</b>（如报 3 瓶 ÷ 24 瓶/箱 = 0.125 箱）；最终下单(箱) = <b>合计(箱) 不足一箱按一箱</b>（厂商不拆零发货）<b>+ 加单(箱)</b>。</div>
+           </div>
+--- 改前/src/pages/reports/InvoiceConfig.vue
++++ 改后/src/pages/reports/InvoiceConfig.vue
+@@ -14,3 +14,3 @@
+       <p>每一项对应一个配置名称（如税号、开票平台），并列出参数详情与是否启用。</p>
+-      <p>⚠️ 本页为只读展示，暂不支持在线修改。配置开票平台属后续集成工作。</p>
++      <p>⚠️ 本页为只读展示，不能在此修改。</p>
+     </template>

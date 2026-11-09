@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>v831｜D 组 12 条逐条判定与清理复核报告</title>
+<style>
+  :root{--brand:#0F766E;--ink:#0a4c46;--bg:#ecf4f3;--line:#dbeae9;--muted:#5b6b6a}
+  *{box-sizing:border-box}
+  body{margin:0;padding:30px 26px 56px;background:#f7faf9;color:#1c2b2a;font:14.5px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1020px;margin:0 auto}
+  header{border-bottom:3px solid var(--brand);padding-bottom:16px;margin-bottom:22px}
+  h1{margin:0 0 6px;font-size:24px;color:var(--ink)}
+  .sub{color:var(--muted);font-size:13px}
+  .badge{display:inline-block;background:var(--brand);color:#fff;border-radius:5px;padding:2px 9px;font-size:12px;margin-left:8px;vertical-align:middle}
+  h2{font-size:17px;color:var(--ink);margin:28px 0 10px;padding-left:10px;border-left:4px solid var(--brand)}
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:10px 0 16px;font-size:13.5px}
+  th,td{padding:8px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{background:var(--bg);color:var(--ink);font-weight:600;white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  code{background:#f1f5f4;border:1px solid #e2ecea;border-radius:4px;padding:1px 5px;font:12.5px ui-monospace,Menlo,monospace;color:#0c615a}
+  .card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:15px 19px;margin:12px 0}
+  .warn{background:#fff7ed;border:1px solid #fed7aa;border-left:4px solid #b45309;border-radius:6px;padding:13px 17px;margin:13px 0;color:#7c3f06}
+  .ok{color:#0f766e;font-weight:600}.no{color:#b45309;font-weight:600}
+  ul{margin:8px 0;padding-left:21px}li{margin:3px 0}
+  footer{margin-top:34px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+</style>
+</head>
+<body><div class="wrap">
+<header>
+  <h1>v831｜D 组 12 条逐条判定与清理 <span class="badge">本地完成 · 未发版</span></h1>
+  <div class="sub">2026-11-09 14:58–15:05 ｜ Web 端「展示/编辑态重复文案」｜线上仍 v830 入口 <code>index-CJfvqfYj.js</code></div>
+</header>
+
+<div class="card">
+  <b>结论：</b>12 条逐条判定 → <b>清 1 / 改写 5 / 留 6</b>；落地 <b>3 个文件 / 10 处精确编辑 / +8 −10 行（净 −2）</b>；<b class="ok">G1~G7 全绿 / exit 0</b>，无遗漏、无回归；<b class="no">仅本地源码 + 重建 dist，未发版</b>，用户零感知。
+</div>
+
+<div class="warn">
+  <b>🔴 核心判断：D 组的「重复」绝大多数不是界面冗余。</b>清单里 9 条指向「查看态 / 编辑态各抄一份」，用户任一时刻<b>只看一态</b>，不会同时看到两遍 ⇒ 按清单建议「删其一 / 只留一处」会让那一态丢掉提示，属于功能退化。真正解决「易漂移」应抽常量（纯代码重构、用户可见文案零变化），本轮按「只清实现层措辞」边界不扩范围；但凡改文案的两态<b>均同步改</b>，顺带消除漂移。
+</div>
+
+<h2>一、逐条判定</h2>
+<table>
+<tr><th>#</th><th>位置</th><th>判定</th><th>依据 / 处理</th></tr>
+<tr><td>171</td><td>品牌筛选 title :548/:1014</td><td>留</td><td>「复制…只针对它们（与到货周期叠加生效）」是筛选叠加规则；面板头解释「供货方」有增量</td></tr>
+<tr><td>172</td><td>到货周期 title :566/:1032</td><td>留</td><td>「表格只显示这一档，复制报单也只复制这一档」是业务规则</td></tr>
+<tr><td>173</td><td>列设置副标 :408/:1130</td><td><span class="ok">改写</span></td><td>删「· 勾选控制显示」（勾选框在同屏，零增量）；<b>留「拖拽调整顺序」</b>（§6 交互发现提示）。两态同步</td></tr>
+<tr><td>174</td><td>零报单角标 title :512/:918</td><td>留</td><td>清单误判：角标是「已隐藏 N 个零报单」，title 多出「点这里恢复显示」= 交互发现，不是复述</td></tr>
+<tr><td>175</td><td>回退按钮 title :204/:1084</td><td><span class="ok">改写</span></td><td>括号是「回到哪一步」业务信息，不能删；只把「服务端内容」→「内容」。两态同步</td></tr>
+<tr><td>176</td><td>保存状态条 title :217/:1094</td><td><span class="ok">改写</span></td><td>「内容已提交到服务器」→「内容已保存」；title 三分支解释圆点含义有增量 ⇒ 不采纳清单「删 title」。两态同步</td></tr>
+<tr><td>177</td><td>口径说明浮层 :867 / :1306</td><td>留</td><td><b>清单误判</b>：两份浮层内容不同（展示态＝报单金额/每箱数；编辑态＝下单箱数/单价录入）。守则铁律：口径公式属业务信息</td></tr>
+<tr><td>178</td><td>建议算法 title :1398 + 面板 :1402</td><td><span class="no">清</span></td><td>「全站唯一实现 / 同一份说明」是纯实现口径（§5「与后端算法一致 → 删」）⇒ 删面板整句 + title 压成「建议量算法说明」；<b>下方 5 行算法公式全留</b></td></tr>
+<tr><td>179</td><td>Wastage :61 / :214 / :511</td><td>留</td><td><b>清单「只留一处」会误删确认框警告</b>：三处分属事前提示 / 详细口径 / 提交前最后确认，§6 确认框安心话留；删了会在不知情下扣库存</td></tr>
+<tr><td>180</td><td>CronJobs :6 / :22 / :45</td><td><span class="ok">改写</span></td><td>§6 明列「到点自动执行，结论回流到下方『执行记录』→ 留」⇒ :45 不能删；:6 有渠道信息。只删 :22 KPI 卡纯复述一行（grid stretch ⇒ 三卡仍等高）</td></tr>
+<tr><td>181</td><td>AllocPanel :812 / :820</td><td>留</td><td>两个 <code>v-if</code> 互斥分支，用户只看一支 ⇒ 不是同屏重复；「均分后可手改」是交互提示</td></tr>
+<tr><td>182</td><td>BrandWindowCard :29</td><td><span class="ok">改写</span></td><td>删「（等于回到上线前的行为）」（§5 版本口径）；保留开关后果 + 「已配的星期不会被删除」（§6 安心话）。清单称「解释四遍」，实测 :29 仅 1 处</td></tr>
+</table>
+
+<h2>二、验证（<code>verify-copy-cleanup-v831.py</code> exit 0）</h2>
+<table>
+<tr><th>闸</th><th>判据</th><th>结果</th></tr>
+<tr><td>G1</td><td>10 处编辑终态 + 反向重放自证</td><td><span class="ok">✅ old 零残留、new 增量全对、可逆</span></td></tr>
+<tr><td>G2</td><td>判定表 12 条一致；留 6 条锚点改前/改后逐字全等</td><td><span class="ok">✅ 清1/改写5/留6，6/6 不变</span></td></tr>
+<tr><td>G3</td><td>业务信息保留（口径/警告/指路/安心话/交互提示）</td><td><span class="ok">✅ 15/15</span></td></tr>
+<tr><td>G4</td><td>改动范围：恰 3 文件、编辑重放逐字节等价、小程序零改动</td><td><span class="ok">✅ 3/3，小程序 0，dist 已重建</span></td></tr>
+<tr><td>G5</td><td>本地生效 175 个 chunk（不扫 assets 并集）</td><td><span class="ok">✅ 6 个旧实现措辞 0 命中、3 条新文案 3/3 进包</span></td></tr>
+<tr><td>G6</td><td>全站文案审计器 FULL</td><td><span class="ok">✅ 违规 0 / 提示 64 不变 / ✅ 干净 / 5 段反例自证全绿</span></td></tr>
+<tr><td>G7</td><td>未发版取证</td><td><span class="ok">✅ 线上 <code>index-CJfvqfYj.js</code>（v830），本地 dist <code>index-8eMCZuBf.js</code></span></td></tr>
+</table>
+<p style="margin:6px 0">另：<code>npm run build</code> + prebuild 品牌守卫 + postbuild 合计组件守卫 G1/G2/G3 全通过；完整 diff（54 行）已逐行目视审。</p>
+
+<h2>三、状态与下一步</h2>
+<ul>
+  <li><b class="no">仅本地</b>：Web 源码 3 文件 + 重建 <code>dist/</code>；<b>未提交 git、未发版</b>；小程序 / 后端 / 数据库零改动。</li>
+  <li>回滚底牌 <code>.workbuddy/artifacts/v831-copy-backup/</code>（3 个改前原件，幂等不覆盖）；线上入口底牌 <code>artifacts/v830-线上入口改前-af6e71db.html</code>。</li>
+  <li>待拍板：<b>E 组 6 条（预览板是否算产品界面）/ F 组 6 条（口径公式、备案号保留）</b>；D 组若要去重应抽常量（涉及 script 改动，本轮未做）；v826~v831 源码补具名 git 快照；文案审计器接 <code>package.json</code> 上线前体检。</li>
+  <li>若要发版：需重新走闭包补传（本地入口已是 <code>index-8eMCZuBf.js</code>），且按日志纪律<b>重新备份当前线上 <code>index.html</code></b>，不复用 v830 备份目录。</li>
+</ul>
+
+<footer>证据：<code>artifacts/D组判定表-2026-11-09.html/.csv</code> · <code>v831-改动复核.diff</code> · <code>v831-复核日志.txt</code> · <code>界面文案审计原始日志-2026-11-09-v831.txt</code>；工具 <code>build-copy-d-decision / apply-copy-cleanup / verify-copy-cleanup -v831.py</code>。</footer>
+</div></body></html>

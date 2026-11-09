@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>v827 · A 组界面文案清理上线报告</title>
+<style>
+:root{--p:#0f766e;--ink:#1c1c1e;--mute:#6a6a70;--line:#e5e7eb;--bg:#f7f8f8;--ok:#0f766e;--warn:#b45309}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:960px;margin:0 auto;padding:36px 24px 64px}
+h1{font-size:26px;margin:0 0 6px;color:var(--p)}
+.sub{color:var(--mute);font-size:13px;margin-bottom:28px}
+h2{font-size:18px;margin:32px 0 12px;padding-left:11px;border-left:4px solid var(--p)}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:12px 0}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;font-size:14px}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#ecf4f3;color:#0a4c46;font-weight:600;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.tag{display:inline-block;padding:1px 9px;border-radius:20px;font-size:12px;font-weight:600}
+.g{background:#e6f4f1;color:#0a4c46}.y{background:#fef3c7;color:#92400e}.r{background:#fee2e2;color:#991b1b}
+code{background:#f1f3f4;padding:1px 5px;border-radius:4px;font-size:13px;font-family:ui-monospace,Menlo,monospace}
+.ok{color:var(--ok);font-weight:600}
+ul{margin:8px 0;padding-left:22px}li{margin:5px 0}
+.note{background:#fffbeb;border-left:4px solid #f59e0b;padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+.foot{margin-top:36px;color:var(--mute);font-size:12px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body><div class="wrap">
+
+<h1>v827 · A 组界面文案清理上线报告</h1>
+<div class="sub">2026-11-09 10:50（GMT+8）｜站点 hergent.cn｜Web 前端静态资源发版｜执行：智能设计助手</div>
+
+<div class="card">
+  <strong>结论：<span class="ok">已上线，6 道线上复核闸全绿，用户刷新即生效。</span></strong><br>
+  生效入口由 <code>index-bof82bun.js</code> 切为 <code>index-D4H2wCNy.js</code>；
+  <code>index.html</code> md5 <code>c7c73773…</code> → <code>af6e71db…</code>，双侧逐字节一致。
+  后端、小程序、B~F 组文案本轮零改动。
+</div>
+
+<h2>1. 实际发版范围（与「只上 A 组」的差别）</h2>
+<div class="note">
+<strong>本次是整包构建，无法只挑 A 组：</strong><code>dist</code> 是整包重建的，除 A 组文案外还连带带上了
+<strong>v823「预报来源判据切 <code>source</code>」</strong>（线上旧 Forecast chunk 中 <code>web_adjust</code> 出现 0 次，本地新 chunk 1 次，坐实未上线）。
+<br><br>
+<strong>判断：连带上线是补齐而非冒险。</strong>后端 v819 已于 11-08 17:46 按
+<code>source IN ('web','web_adjust')</code> 清理，线上前端却仍按 <code>role !== '导入'</code> 判 ——
+正是 <code>sourceScope.js</code> 注释中点名的「判据不同源 ⇒ 差额算错、v741 改数回退事故复活」组合。
+v823 带 <code>source</code> 为空时回退旧哨兵的兼容桥，后端已上线，切判据风险低。
+若为强行只发 A 组而临时剔除 v823，会产出一份与本地源码不一致的线上产物，风险更高。
+</div>
+<table>
+<tr><th>范围</th><th>内容</th><th>本次</th></tr>
+<tr><td>A 组 50 项</td><td>38 个 <code>.vue</code>、46 处精确编辑，只删/换实现层措辞；口径公式、单位、状态定义、因果说明、跨屏指路全留</td><td><span class="tag g">已上线</span></td></tr>
+<tr><td>A 组另 3 项</td><td>守卫结构性误报（账户类型值域全中文 / 对话片段），按 <code>ENUM_OK</code> 放行，产品源码未动</td><td><span class="tag g">不涉及</span></td></tr>
+<tr><td>v823</td><td><code>Forecast.vue</code> 非导入量判据改用 <code>isNonImportSource</code>，新增 <code>sourceScope.js</code></td><td><span class="tag g">连带上线</span></td></tr>
+<tr><td>B~F 组 141 项</td><td>提示段 88 / 小程序 21 / 双态重复 12 / 预览板 6 / 边界 6</td><td><span class="tag y">未动</span></td></tr>
+<tr><td>小程序 v820~v825</td><td>填报页要点卡、来源显示、我的提交、长名弹层等</td><td><span class="tag y">未上传未发布</span></td></tr>
+<tr><td>后端 / 数据库</td><td>无 DDL、无写数据、无服务重启；<code>/api/health</code> 200</td><td><span class="tag y">零改动</span></td></tr>
+</table>
+
+<h2>2. 发版链路（严格按既有纪律）</h2>
+<table>
+<tr><th>步骤</th><th>结果</th></tr>
+<tr><td>① 只读核查</td><td>本地入口 <code>af6e71db…</code>／线上 <code>c7c73773…</code>；只读体检：闭包 278 个，线上仅 97 可达、缺 181</td></tr>
+<tr><td>② 备份</td><td>远端 <code>/tmp/hergent-front-bak-20261109/index.html</code> + 本地 <code>.workbuddy/artifacts/v827-线上入口改前-index.html</code>，三处 md5 均 <code>c7c73773…</code>；旧 chunk 全部保留（HEAD 200）</td></tr>
+<tr><td>③ 发版前闸门</td><td><code>ForecastAgg</code> 组件注册守卫 <code>--strict</code>：G1/G2/G3 全绿（15 处模板使用点、无 <code>resolveComponent</code>、12 个合计实现全进包）⇒ 才允许传输</td></tr>
+<tr><td>④ 闭包补传</td><td><code>rsync --files-from</code> 补传缺失 <strong>181</strong> 个 assets，<strong>无 <code>--delete</code></strong>，不整目录同步；补后复检 <strong>278/278 全 200</strong></td></tr>
+<tr><td>⑤ 换入口</td><td>入口全部可达后才 <code>scp</code> 具名单文件 <code>index.html</code>；远端 <code>root:root 644</code>；双侧 md5 <code>af6e71db…</code> 全等</td></tr>
+<tr><td>⑥ 线上复核</td><td>见下节，6 闸全绿、脚本 exit 0</td></tr>
+</table>
+
+<h2>3. 线上复核结果（<code>verify-frontend-release-v827.py</code>）</h2>
+<table>
+<tr><th>闸</th><th>判据</th><th>结果</th></tr>
+<tr><td>G1</td><td>首页 HTTP 200，返回入口与本地 <code>dist/index.html</code> 一致</td><td class="ok">✅ <code>index-D4H2wCNy.js</code> + <code>index-b3FiDapP.css</code></td></tr>
+<tr><td>G2</td><td>生效闭包逐个远端 md5sum vs 本地 hashlib</td><td class="ok">✅ 278/278 全等，缺失 0、不一致 0</td></tr>
+<tr><td>G3</td><td>生效 175 个 <code>.js</code> 中 8 个 A 组已删措辞</td><td class="ok">✅ 命中 0、取回失败 0（只扫生效闭包，不扫 assets 并集）</td></tr>
+<tr><td>G4</td><td>v823 判据同源特征</td><td class="ok">✅ <code>Forecast-BX_8NkQa.js</code> 中 <code>web_adjust</code> 1 次</td></tr>
+<tr><td>G5</td><td>生效闭包 HEAD</td><td class="ok">✅ 278/278 200（整站可加载，无白屏）</td></tr>
+<tr><td>G6</td><td>非 hash 静态资源</td><td class="ok">✅ <code>/favicon-v3.svg</code> 1/1 200</td></tr>
+</table>
+<ul>
+<li>首页 <code>cache-control: no-cache, no-store, must-revalidate</code> ⇒ <strong>用户刷新即生效</strong>，无需清缓存。</li>
+<li>后端 <code>http://127.0.0.1:8700/api/health</code> = <strong>200</strong>（生产端口 8700，非 8000）。</li>
+</ul>
+
+<h2>4. 回滚</h2>
+<div class="card">
+只需把备份的 <code>index.html</code> 放回 <code>/opt/hergent-cn-v2/index.html</code> 即可瞬时回退 ——
+旧入口 <code>index-bof82bun.js</code> 及其全部旧 chunk 仍在线上（本次未删任何文件），HEAD 已验 200。
+<br><br>
+<code>cp -p /tmp/hergent-front-bak-20261109/index.html /opt/hergent-cn-v2/index.html</code>
+<br><br>
+本机 & 远端备份 md5 均为 <code>c7c737739b4b9c25fc1b166ad78c2159</code>；
+A 组源码级回滚底牌另存 <code>.workbuddy/artifacts/v826-copy-backup/</code>（38 个原件 + 守卫原版）。
+</div>
+
+<h2>5. 状态与待办</h2>
+<ul>
+<li><span class="tag y">源码未提交 git</span> v826 的 38 个 <code>.vue</code> 与本次两支工具脚本仍在工作区，未做具名快照提交；发版产物已上线，建议补一次具名 <code>git add</code> + 提交留痕。</li>
+<li>B 组 88 条提示段待逐条人工判；E 预览板是否算面向用户、F 口径公式与备案号是否保留，待你拍板。</li>
+<li><strong>Web 文案审计器尚未接进 <code>package.json</code> 上线前体检</strong>（v339 纪律），本次未擅自改发版行为；小程序端同类守卫亦未补。</li>
+<li>v823 判据已与后端 v819 同源，<strong>期 3「电脑代录行 <code>role</code> 留空」的前置条件已就绪</strong>，可择期推进。</li>
+</ul>
+
+<div class="foot">
+产物：<code>artifacts/v827-A组文案清理上线报告.html</code>、<code>artifacts/v827-线上复核日志.txt</code>、
+<code>.workbuddy/tools/verify-frontend-release-v827.py</code>、
+<code>.workbuddy/artifacts/v827-线上入口改前-index.html</code>。
+</div>
+
+</div></body></html>

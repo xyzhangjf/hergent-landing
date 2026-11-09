@@ -1,0 +1,28 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>D 组判定表（v831）</title><style>
+body{margin:0;padding:28px;background:#f7faf9;color:#1c2b2a;font:14px/1.7 -apple-system,"PingFang SC",sans-serif}
+h1{font-size:22px;color:#0a4c46;margin:0 0 6px}h2{font-size:15px;color:#0f766e;margin:22px 0 10px}
+.sum{background:#ecf4f3;border:1px solid #dbeae9;border-radius:8px;padding:14px 18px;margin:14px 0}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #dbeae9;font-size:13px}
+th,td{padding:8px 10px;border-bottom:1px solid #dbeae9;text-align:left;vertical-align:top}
+th{background:#ecf4f3;color:#0a4c46;white-space:nowrap}tr:last-child td{border-bottom:none}
+td:nth-child(4){max-width:250px}td:nth-child(6){max-width:340px}
+</style></head><body>
+<h1>D 组 12 条逐条判定表 <span style="font-size:13px;color:#5b6b6a">v831 · 2026-11-09</span></h1>
+<div class="sum"><b>判定汇总：</b>清 1 条 · 改写 5 条 · 留 6 条（合计 12）。<br>
+<b>核心判断：</b>D 组的「重复」绝大多数是<b>查看态 / 编辑态各抄一份</b>，用户任一时刻只看一态 ⇒ 删其一会让那一态丢提示，属功能退化，不是界面冗余。<br>
+<b>清单理由站不住的 4 条：</b>#174 title 多出「可点恢复」是交互发现；#177 两份浮层口径内容不同；#179 确认框警告删了会在不知情下扣库存；#181 是两个互斥分支。<br>
+<b>守则硬边界：</b>§6 明列「到点自动执行，结论回流到下方『执行记录』→ 留」⇒ #180 只删 KPI 副标一处，不是「只留 :6」。</div>
+<table><thead><tr><th>序号</th><th>页面或模块</th><th>触发场景与位置</th><th>现有文案</th><th>判定</th><th>判定依据</th><th>建议处理方式</th><th>影响范围</th><th>待确认项</th></tr></thead><tbody><tr><td><b>171</b></td><td>Forecast.vue</td><td>品牌筛选按钮 title :548/:1014 + 面板头 :551/:1017</td><td>按品牌（供货方）筛选报单</td><td style="color:#5b6b6a;font-weight:600">留</td><td>守则问一/问三：title 后半「复制厂家编码/下单数量也只针对它们（与到货周期、搜索等筛选叠加生效）」是筛选叠加规则，业务信息；面板头解释「供货方」有增量。两态重复用户不可同时看到。</td><td>不动（若要去重应抽常量，用户可见文案零变化）</td><td>双态模板；抽常量涉及 script 改动</td><td>是否抽常量（本轮不动，界面零收益）</td></tr>
+<tr><td><b>172</b></td><td>Forecast.vue</td><td>到货周期按钮 title :566/:1032</td><td>按到货周期（下单后第几天到货）筛选</td><td style="color:#5b6b6a;font-weight:600">留</td><td>守则问一/问三：「表格只显示这一档，复制报单也只复制这一档」是业务规则；括注解释「到货周期」含义有增量。两态重复不可见。</td><td>不动</td><td>双态模板</td><td>同上</td></tr>
+<tr><td><b>173</b></td><td>Forecast.vue</td><td>列设置面板副标 :408/:1130</td><td>拖拽调整顺序 · 勾选控制显示</td><td style="color:#0f766e;font-weight:600">改写</td><td>守则问二：面板内勾选框就在眼前，「勾选控制显示」零信息增量（B 类自描述复述）；但「拖拽调整顺序」是交互发现提示，§6「点柱子可切到该月详情 → 留」。</td><td>删「· 勾选控制显示」，留「拖拽调整顺序」，两态同步改（顺带消除漂移）</td><td>双态各 1 处，共 2 处；不改逻辑</td><td>无</td></tr>
+<tr><td><b>174</b></td><td>Forecast.vue</td><td>零报单角标 title :512/:918</td><td>已隐藏零报单（点这里恢复显示）</td><td style="color:#5b6b6a;font-weight:600">留</td><td>清单理由站不住：角标文字是「已隐藏 N 个零报单」，title 多出「点这里恢复显示」= 交互发现提示（§6 留），不是复述。aria-label 亦为无障碍必要信息。</td><td>不动</td><td>双态模板</td><td>无</td></tr>
+<tr><td><b>175</b></td><td>Forecast.vue</td><td>回退按钮 title :204/:1084</td><td>放弃自上次保存以来的改动，回到起点（…刚进入编辑时的服务端内容）</td><td style="color:#0f766e;font-weight:600">改写</td><td>守则问三：括号是「回到哪一步」的业务信息，删了用户不敢点回退 ⇒ 不能删；只把「服务端」这个对开发者说的词换成用户话。</td><td>「刚进入编辑时的服务端内容」→「刚进入编辑时的内容」，两态同步</td><td>双态各 1 处，共 2 处</td><td>无（已保留回退基线说明）</td></tr>
+<tr><td><b>176</b></td><td>Forecast.vue</td><td>保存状态条 title :217/:1094</td><td>内容已提交到服务器；继续改动需再次点「保存」</td><td style="color:#0f766e;font-weight:600">改写</td><td>守则问一：「服务器」是对开发者说的；状态条 title 三分支解释圆点含义有增量 ⇒ 不删 title，只换词。另注：v208 起 saved 态已退出编辑态，此分支实际不可见。</td><td>「内容已提交到服务器」→「内容已保存」，两态同步</td><td>双态各 1 处，共 2 处</td><td>清单建议「删 title」不采纳（会丢圆点含义）</td></tr>
+<tr><td><b>177</b></td><td>Forecast.vue</td><td>口径说明浮层 :867 / :1306</td><td>口径说明（合计/单价换算口径）</td><td style="color:#5b6b6a;font-weight:600">留</td><td>🔴 清单理由站不住：两份浮层内容不同 —— 展示态讲「报单金额/单价换算/每箱数」，编辑态讲「最终下单箱数/单价可直接录入/沿用上期价」。不是重复解释同一套口径。守则铁律：口径公式属业务信息。</td><td>不动</td><td>双态模板 + 业务口径</td><td>无（待确认项按守则判留）</td></tr>
+<tr><td><b>178</b></td><td>Forecast.vue</td><td>建议算法按钮 title :1398 + 面板首句 :1402</td><td>建议量全站只有一套算法（「补货建议」弹窗顶部同一份说明）</td><td style="color:#b45309;font-weight:600">清</td><td>守则问一 A 类：「全站唯一实现」「同一份说明」是纯实现口径（§5「与后端算法一致 → 删」），且与按钮 title 逐字重复；面板下方 5 行算法公式是业务口径，全留。</td><td>删面板整句 span + 按钮 title 压成「建议量算法说明」</td><td>1 文件 2 处；算法公式 5 行不动</td><td>无（待确认项：公式保留已确认）</td></tr>
+<tr><td><b>179</b></td><td>Wastage.vue</td><td>新建表单 :61 / 页脚口径 :214 / 确认框 :511</td><td>并生成会计凭证</td><td style="color:#5b6b6a;font-weight:600">留</td><td>🔴 清单「只留一处」会误删确认框警告：三处分属事前提示、详细口径、提交前最后确认；§6「确认框安心话留」，删了用户会在不知情下被扣库存。会计分录括注是财务口径，且下文「凭证科目由报损类型决定」需要它作指代。</td><td>不动</td><td>3 处均保留</td><td>无（待确认项按守则判留）</td></tr>
+<tr><td><b>180</b></td><td>CronJobs.vue</td><td>页头 :6 / KPI 副标 :22 / 记录区 :45</td><td>到点自动执行</td><td style="color:#0f766e;font-weight:600">改写</td><td>§6 明列「到点自动执行，结论回流到下方『执行记录』→ 留」（跨位置指路）⇒ :45 不能删；:6 是页面定性 + 「结论可推送企业微信」有增量。真正零增量的是 :22 KPI「运行中」卡下的纯复述。</td><td>只删 :22 那一行；:6/:45 逐字不动。.kpi-strip 是 grid（items stretch）⇒ 三卡仍等高</td><td>1 文件 1 行</td><td>无（清单「只留 :6」不采纳）</td></tr>
+<tr><td><b>181</b></td><td>AllocPanel.vue</td><td>选门店模式说明 :812 / :820</td><td>均完还能自己改</td><td style="color:#5b6b6a;font-weight:600">留</td><td>两个 v-if 互斥分支（未报单无目标 / 已有报单），用户只会看到其中一支 ⇒ 不是同屏重复。「均分后仍可手改」是交互提示，删任一分支会让该场景用户以为占比锁死。</td><td>不动（要去重应抽常量，属纯代码重构）</td><td>2 个互斥分支</td><td>无</td></tr>
+<tr><td><b>182</b></td><td>BrandWindowCard.vue</td><td>开关副提示 :29</td><td>关掉后本功能完全不生效（等于回到上线前的行为），已配的星期不会被删除</td><td style="color:#0f766e;font-weight:600">改写</td><td>守则问一 A 类：「等于回到上线前的行为」是上线时间/版本口径（§5「v294 起才生效 → 删」同类）；「关掉后不生效」是开关后果、「已配的星期不会被删除」是 §6 安心话，都留。清单称「解释四遍」，实测 :29 仅 1 处，其余是不同区块的不同信息。</td><td>删括注「（等于回到上线前的行为）」，其余逐字不动</td><td>1 文件 1 处</td><td>无（安心话保留）</td></tr></tbody></table>
+</body></html>

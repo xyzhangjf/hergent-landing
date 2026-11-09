@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>v828 · B 组提示段逐条判定与清理复核报告</title>
+<style>
+:root{--p:#0f766e;--ink:#1c1c1e;--mute:#6a6a70;--line:#e5e7eb;--bg:#f7f8f8;--ok:#0f766e;--warn:#b45309}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:36px 24px 64px}
+h1{font-size:26px;margin:0 0 6px;color:var(--p)}
+.sub{color:var(--mute);font-size:13px;margin-bottom:26px}
+h2{font-size:18px;margin:32px 0 12px;padding-left:11px;border-left:4px solid var(--p)}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:12px 0}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;font-size:14px}
+th,td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#ecf4f3;color:#0a4c46;font-weight:600;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.tag{display:inline-block;padding:1px 9px;border-radius:20px;font-size:12px;font-weight:600}
+.g{background:#e6f4f1;color:#0a4c46}.y{background:#fef3c7;color:#92400e}.r{background:#fee2e2;color:#991b1b}
+code{background:#f1f3f4;padding:1px 5px;border-radius:4px;font-size:13px;font-family:ui-monospace,Menlo,monospace}
+.ok{color:var(--ok);font-weight:600}
+ul{margin:8px 0;padding-left:22px}li{margin:5px 0}
+.note{background:#fffbeb;border-left:4px solid #f59e0b;padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+.foot{margin-top:36px;color:var(--mute);font-size:12px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body><div class="wrap">
+
+<h1>v828 · B 组 88 条提示段逐条判定与清理复核报告</h1>
+<div class="sub">2026-11-09（GMT+8）｜Web 前端源码｜执行：高级开发工程师｜<strong>本轮仅本地，未发版</strong></div>
+
+<div class="card">
+<strong>结论：<span class="ok">B 组已完成逐条人工判定与清理，6 道复核闸全绿，无遗漏、无回归。</span></strong><br>
+88 条 → <strong>清 24 / 留 64</strong>；17 处精确编辑、15 个 <code>.vue</code>、<code>+26 −32</code> 行（净 −6）。
+审计器违规 <strong>0</strong>、提示 <strong>88 → 64</strong>；Vue 构建与发版守卫全绿；
+<strong>线上仍是 v827 入口 <code>index-D4H2wCNy.js</code>，用户零感知</strong>。
+</div>
+
+<h2>1. 为什么不「全删」——B 组与 A 组的本质差别</h2>
+<div class="note">
+A 组是「零假红违规」，命中即必须清；B 组是守卫标黄的 <strong>🟡 提示段</strong>，守则明确：
+它与<strong>合法的空态引导</strong>字面无法区分（「点「配置权限」进入…」违规 vs「还没有渠道，点「新建渠道」开始」合法），
+硬并进违规段会产生 40+ 处假红 ⇒ <strong>必须逐条人工判</strong>。
+本次按 <code>hergent-ui-copy-guard</code> 三问（对用户说还是对开发者说 / 对象同屏是否可见 / 删掉是否做不成事）
+＋铁律「只删实现层措辞，绝不删业务信息」执行。
+</div>
+<table>
+<tr><th>判定</th><th>条数</th><th>处理</th></tr>
+<tr><td><span class="tag g">留 64</span></td><td>64</td><td>空态引导、跨屏指路、保存提醒、口径公式、交互发现提示、写入范围说明、表达式结构性假红 —— <strong>一字不动</strong></td></tr>
+<tr><td><span class="tag r">清 22</span></td><td>22</td><td>残留在口径脚注里的内部表名 / 字段名 / 接口路径 / Python 文件名（<code>report_definitions</code>、<code>driver_id</code>、<code>/api/…</code>、<code>routers/data_health.py</code> 等）</td></tr>
+<tr><td><span class="tag r">清 2</span></td><td>2</td><td><code>Settings.vue</code> 两句 v338 立规案例的纯自描述（「配置权限」按钮就在同屏表格里，零增量）</td></tr>
+<tr><td><span class="tag y">放行 2</span></td><td>2</td><td>「对象类型填 store / self_warehouse」「参数用 <code>:date_from</code>」—— 用户<strong>必须照抄</strong>的值，守则 §6 明列为必要信息</td></tr>
+</table>
+<p>逐条判定及理由见 <code>artifacts/B组判定表-2026-11-09.html</code>（88 行，含判定理由与改动点索引）。</p>
+
+<h2>2. 改了什么（17 处／15 文件，全部只动实现措辞）</h2>
+<table>
+<tr><th>手法</th><th>典型例子</th></tr>
+<tr><td>删实现串，中文公式全留</td><td><code>ArAging</code>：删 <code>type='ar'</code> / <code>amount &gt; paid_amount</code> / <code>GET /api/reports/ar-aging</code>，改成「只统计状态非已结清、且尚有余额的应收单」；余额、逾期天数、三档归类一字未动</td></tr>
+<tr><td>内部标识符换中文业务名</td><td><code>InvoiceSales</code>：<code>scanned/issued/red-flushed/red_flush_of</code> → 「状态含已扫描待开 / 已开具 / 已红冲；标注了红冲来源的…」；<code>InvoiceConfig</code> 4 个字段名 → 「每一项对应一个配置名称…」</td></tr>
+<tr><td>整段改写为用户话</td><td><code>DeliveryOrder</code> 口径脚注：字段 / 端点 / SQL 条件 → 「配送单不是独立单据，配送信息记在销售单上；今日待配送只看所选日期…」，<strong>两个视图别混着读</strong>的因果全留</td></tr>
+<tr><td>删纯自描述，留必要约束</td><td><code>Settings</code>：「创建后它立刻出现在下面的表格里，接着点…」删；「名字最多 16 个字，不能和系统自带角色重名」「同一个角色只有一个配权限的地方」留</td></tr>
+<tr><td>删内部函数名</td><td><code>KitOrder</code> / <code>Wastage</code>：<code>gross_deduct</code> → 「确认时按批次扣减库存 / 扣库存按批次进行」，批次号、临期优先、整单回滚口径全留</td></tr>
+</table>
+<p>🔴 一处需说明：<code>RouteSetup</code>「停靠点的「关联单号」是」按守则判为「留」，但它与命中的内部表名 <code>order_ids</code> 同一行。
+删实现串时改用 <code>&lt;b&gt;…&lt;/b&gt;</code> 承载「一串逗号分隔的单号」，使前半句文本节点<strong>逐字不变</strong>（审计提示段因此仍是同一条），业务信息（逗号分隔、改单不自动同步）全留。</p>
+
+<h2>3. 验证（6 道闸全绿，<code>verify-copy-cleanup-v828.py</code> exit 0）</h2>
+<table>
+<tr><th>闸</th><th>结果</th></tr>
+<tr><td>G1</td><td class="ok">17 处改前文本零残留、改后全就位；反向自证可抓到「没清干净」的样本 ✅</td></tr>
+<tr><td>G2</td><td class="ok">提示段 88 → 64；消失的 24 条与判定「清」<strong>逐字匹配</strong>、新增 0；留下的 64 条与判定「留」<strong>逐字全等</strong></td></tr>
+<tr><td>G3</td><td class="ok">业务信息抽查 20/20 全在（口径公式、单位、状态值、约束、照抄值、交互提示）</td></tr>
+<tr><td>G4</td><td class="ok">改动文件恰 15 个；C/D/E/F 组 45 个锚点零变动；1 项 v826 历史连带（清单 #194）用「备份原句 + 业务信息句」双证放行</td></tr>
+<tr><td>G5</td><td class="ok">本地生效 175 个 <code>.js</code>：19 个有效判串旧措辞 <strong>0 命中</strong>；6 条改后新文案全部进包（只扫生效闭包，不扫 assets 并集）</td></tr>
+<tr><td>G6</td><td class="ok">线上首页 200、入口仍 <code>index-D4H2wCNy.js</code>（v827）；本地新入口 <code>index-CJfvqfYj.js</code> ≠ 线上 ⇒ 本轮未发版</td></tr>
+</table>
+<ul>
+<li>审计器 FULL：<strong>🔴 违规 0 · 🟡 提示 64 · 判定 ✅ 干净</strong>，5 段反例自证全绿。</li>
+<li><code>npm run build</code> + prebuild 品牌守卫 + postbuild <code>ForecastAgg</code> 守卫 G1/G2/G3 全通过。</li>
+</ul>
+
+<h2>4. 过程中修正的 3 个判据问题（都是复核脚本自身，非产品缺陷）</h2>
+<ul>
+<li><strong>E14 连带改写</strong>：首版把「关联单号」整句重写 ⇒ 判定表标「留」却变了文案，G2 报「消失 25 / 新增 1」。改用 <code>&lt;b&gt;</code> 保持文本节点后，从改前备份恢复重跑，保持脚本可复现。</li>
+<li><strong>短串假红</strong>：G5 初版把「状态含」「在库里是」当判串，在改后合法文案与别的页面里同样出现 ⇒ 假红。改为「判串必须来自被清的 old、且当前全站源码零命中」的自检，命中守则 §4 坑③「不许拿短串/标识符当判串」。</li>
+<li><strong>路径解析</strong>：清单「触发场景与位置」是 <code>描述｜路径:行号</code>，按开头取路径会取成中文描述 ⇒ 45 条全报失联。改为取 <code>｜</code> 末段后 0 失联。</li>
+</ul>
+
+<h2>5. 状态、回滚与后续</h2>
+<div class="card">
+<strong>状态：仅本地 Web 源码 + 已重建 <code>dist/</code>，未提交 git、未发版、小程序零改动。</strong>
+线上仍是 v827（A 组 + v823），入口 <code>index-D4H2wCNy.js</code>、md5 <code>af6e71db…</code>。<br><br>
+<strong>源码级回滚</strong>：<code>.workbuddy/artifacts/v828-copy-backup/</code>（15 个改前原件，幂等保护不会覆盖）。
+<strong>线上入口底牌</strong>：<code>.workbuddy/artifacts/v827-线上入口-af6e71db.html</code>（本次新留，供下次发版回退用）；
+远端旧底牌 <code>/tmp/hergent-front-bak-20261109/index.html</code> 是 <strong>v827 之前</strong>那版，别混用。<br><br>
+🔴 <strong>若要把 B 组发上线</strong>：本地 dist 已是新入口 <code>index-CJfvqfYj.js</code>，需重新走「闭包补传 → 复检 → 换入口 → 双侧 md5」，
+并且发版前要<strong>重新备份当前线上 index.html</strong>（<code>af6e71db…</code>），不能拿 11-09 早上的旧备份当回滚点。
+</div>
+<ul>
+<li>待你拍板：C 组（小程序 21 条）、D 组（Web 双态重复 12 条）、E 组（预览板 6 条）、F 组（边界 6 条）是否继续清；<code>CustomerProfit.vue</code>「前端只读、不重算」按 F 组同类边界<strong>本轮刻意保留</strong>。</li>
+<li>Web 文案审计器仍未接进 <code>package.json</code> 上线前体检（v339 纪律）；小程序端同类守卫未补。</li>
+<li>v826/v827/v828 源码与工具脚本均未做具名 git 快照提交，建议补一次。</li>
+</ul>
+
+<div class="foot">
+产物：<code>artifacts/B组判定表-2026-11-09.html/.csv</code>、<code>artifacts/v828-B组文案清理复核报告.html</code>、
+<code>artifacts/v828-改动复核.diff</code>、<code>artifacts/v828-复核日志.txt</code>、
+<code>artifacts/界面文案审计原始日志-2026-11-09-v828.txt</code>；
+工具 <code>.workbuddy/tools/{build-copy-b-decision,apply-copy-cleanup,verify-copy-cleanup}-v828.py</code>。
+</div>
+
+</div></body></html>

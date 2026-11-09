@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>E / F 组文案清理复核报告 · v832</title>
+<style>
+:root{--p:#0f766e;--p-ink:#0a4c46;--bg:#f5faf9;--border:#dbeae9;--warn:#b45309}
+*{box-sizing:border-box}
+body{margin:0;padding:30px 36px;font:14px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#1d1d1f;background:var(--bg)}
+h1{font-size:22px;margin:0 0 6px;color:var(--p-ink)}
+.sub{color:#6b7c7a;font-size:13px;margin:0 0 20px}
+h2{font-size:16px;margin:26px 0 10px;color:var(--p-ink);padding-left:10px;border-left:4px solid var(--p)}
+.card{background:#fff;border:1px solid var(--border);border-radius:10px;padding:16px 20px;margin-bottom:14px}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.kpi div{background:#fff;border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+.kpi b{display:block;font-size:24px;color:var(--p);line-height:1.2}
+.kpi span{font-size:12px;color:#6b7c7a}
+table{width:100%;border-collapse:collapse;font-size:13px;background:#fff;border:1px solid var(--border);margin-bottom:14px}
+th{background:var(--p);color:#fff;text-align:left;padding:9px 10px;font-weight:600;font-size:12.5px}
+td{padding:9px 10px;border-top:1px solid var(--border);vertical-align:top}
+code{font:12px/1.5 ui-monospace,Menlo,monospace;background:#ecf4f3;color:var(--p-ink);padding:1px 5px;border-radius:4px;word-break:break-all}
+.ok{color:var(--p);font-weight:600}
+.warn{color:var(--warn);font-weight:600}
+ul{margin:8px 0;padding-left:22px}
+li{margin:4px 0}
+.quote{background:#fbfdfd;border-left:3px solid var(--p);padding:8px 12px;margin:8px 0;font-size:13px;color:#333}
+.foot{font-size:12px;color:#6b7c7a;margin-top:22px;line-height:1.9}
+</style>
+</head>
+<body>
+
+<h1>E / F 组文案清理复核报告</h1>
+<p class="sub">2026-11-09 ｜ 清单 E 组 6 条 + F 组 6 条 = 12 条 ｜ 载体：Web <code>hergent-cn-v2</code> ｜ 本轮<b>只改本地源码 + 重建 dist，未发版</b></p>
+
+<div class="kpi">
+  <div><b>12</b><span>清单条数（E 6 + F 6）</span></div>
+  <div><b>2</b><span>改写（F 189 / 192）</span></div>
+  <div><b>9</b><span>判定保留</span></div>
+  <div><b>0</b><span>删除的代码行 / 业务信息</span></div>
+</div>
+
+<h2>1. 结论先说</h2>
+<div class="card">
+<p><b>落地改动 = 2 个文件 / 3 处精确子串 / <code>+2 −2</code> 行（净 0）。</b>E 组 6 条<b>全部不动</b>，F 组改写 2 条、留 3 条、已闭环 1 条。所有口径公式、约束、状态值、合规标注零损失。</p>
+<p class="warn">⚠️ 你选的是「清 E/F 组」，但 E 组我判为不动 —— 这不是漏做，是三条硬理由（见 §2）。若你不同意，告诉我圈哪几条，我再改。</p>
+</div>
+
+<h2>2. 为什么 E 组 6 条一条都不动</h2>
+<div class="card">
+<table>
+<thead><tr><th>理由</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td><b>载体不是产品界面</b></td><td>6 条全在 <code>artifacts/*.html</code> 评审板里，终端用户永远看不到；清单自己也标注为「交付物预览板（非产品界面）」</td></tr>
+<tr><td><b>是历史留档，改了就不实</b></td><td>v820 / v822 / v824 的板子是「当时评审看到什么」的证据。事后修改会让留档与当轮评审内容不符，破坏可追溯性 —— 这比多留几行说明的代价高得多</td></tr>
+<tr><td><b>「非真机截图」是防误判标注</b></td><td>#183 / #186 的「用改动后的真实样式渲染的静态模拟（非真机截图）」，删掉后读者会以为这是真机运行结果，属<b>有害删除</b></td></tr>
+<tr><td><b>#184 的交互口径是验收证据</b></td><td>它虽含 <code>catchtap</code> / CSS 属性名，但这整段正是你 v824 提「不影响同一行其他内容与操作」的合规证明；删了等于删掉验收依据</td></tr>
+</tbody>
+</table>
+<p class="sub" style="margin:0">若将来要把这些板对外复用（发客户 / 同事），我另出新版，不动历史档。</p>
+</div>
+
+<h2>3. F 组：3 条判留的前提被推翻</h2>
+<div class="card">
+<table>
+<thead><tr><th>序号</th><th>清单建议 / 待确认项</th><th>实测结论</th><th>判定</th></tr></thead>
+<tbody>
+<tr>
+<td>#190</td>
+<td>「若认为『（未来 7 天）』是重复解释，可只删括号」</td>
+<td class="warn">前提不成立：「近 7 天」是<b>回看窗口</b>、「（未来 7 天）」是<b>预测期</b>，指的不是同一件事。删括号会明确丢掉「预测覆盖未来 7 天」这个用户据以判断的信息</td>
+<td>留</td>
+</tr>
+<tr>
+<td>#191</td>
+<td>「expiry / stockNoExpiry 两句带状态机制色彩，是否改写」</td>
+<td>两句讲的是<b>不填会怎样</b>（「临期预警和『先出最早到期』才会自动生效」「对它们不生效」）—— 是业务后果不是机制。且该文件注释已声明受 <code>hergent-ui-copy-guard</code> 约束、刻意抽出复用</td>
+<td>留</td>
+</tr>
+<tr>
+<td>#193</td>
+<td>（无待确认项）</td>
+<td>工信部备案要求显著位置标注、不可删不可折叠；「（点击复制网址）」是必要交互提示（小程序内无法直跳）</td>
+<td>留</td>
+</tr>
+<tr>
+<td>#194</td>
+<td>「只删接口路径与『前端只读展示、不重算』」</td>
+<td><span class="ok">已闭环</span>：该句在 <b>v826（A 组）已连带删除</b>。现卡内只剩三条业务口径（统计范围 / 与首页经营趋势同源 / 未收金额公式），无实现措辞</td>
+<td>无需改动</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<h2>4. 实际改动（2 文件 / 3 处）</h2>
+<div class="card">
+<p><b>#189 · <code>src/pages/Forecast.vue:867</code> 表尾口径说明浮层</b></p>
+<div class="quote">
+改前：…档案进价为空时<b>回退到档案里的</b>历史进价<b>列</b>。<b>每箱数（= 每箱有几个报单单位）</b>取商品档案的单位换算，档案缺则<b>按规格串解析（如「250g*24瓶」=24、纯数字规格「12」=12）</b>。<br>
+改后：…档案进价为空时<b>取该商品的历史进价</b>。<b>每箱数</b>取商品档案的单位换算，<b>档案里没填每箱数时，按商品规格自动换算</b>。
+</div>
+<p class="sub" style="margin:2px 0 10px">口径公式（报单金额 = 最终下单数量（箱）× 单价、单价本身就是「元/箱」不再换算、合计(箱)逐行相除可为小数、不足一箱按一箱、厂商不拆零发货、+ 加单(箱)）<b>一字未动</b>。</p>
+<p class="warn">🔴 这里做了个额外对齐：原句「历史进价列」是<b>商品档案页 <code>ProductArchive.vue</code> 的可见列名</b>（该页有 6 处）。我把它改成「历史进价」而不是「最近一次的进价」，正是为了不让预报页与档案页术语打架。</p>
+
+<p style="margin-top:16px"><b>#192 · <code>src/pages/reports/InvoiceConfig.vue:15</code> 报表页 footnote</b></p>
+<div class="quote">
+改前：⚠️ 本页为只读展示，<b>暂不支持在线修改。配置开票平台属后续集成工作。</b><br>
+改后：⚠️ 本页为只读展示，<b>不能在此修改。</b>
+</div>
+<p class="sub" style="margin:0">「暂不支持」「属后续集成工作」是研发排期口径（与审计器违禁串「暂未开放」同类）；「别白找编辑入口」的告知<b>保留</b>。</p>
+</div>
+
+<h2>5. 验证（6 道闸全绿）</h2>
+<div class="card">
+<table>
+<thead><tr><th>闸</th><th>判据</th><th>结果</th></tr></thead>
+<tbody>
+<tr><td>G1</td><td>3 处编辑终态：改前串 0 残留、改后串恰 1 次</td><td class="ok">✅</td></tr>
+<tr><td>G2</td><td>反向自证：把改后串逆替换回改前，与改前底牌<b>逐字节一致</b></td><td class="ok">✅</td></tr>
+<tr><td>G3</td><td>业务信息：口径公式 <b>13/13</b> + 只读告知 <b>4/4</b> 全在</td><td class="ok">✅</td></tr>
+<tr><td>G4</td><td>范围：相对改前底牌<b>变化恰 2 文件</b>；C 组小程序未回退；E 组 6 锚点零失联</td><td class="ok">✅</td></tr>
+<tr><td>G5</td><td>构建产物：生效 <b>170</b> 个 chunk（入口 <code>index-DstGXy0A.js</code>）旧串 0 命中、3 条新文案全进包</td><td class="ok">✅</td></tr>
+<tr><td>G6</td><td>审计器 FULL：208 个 <code>.vue</code>、<b>违规 0</b>、判定「✅ 干净」、5 段反例自证全绿</td><td class="ok">✅</td></tr>
+<tr><td>G7</td><td>判串纪律：4 个判串均来自被清的 old、无过短通用词、源码零残留</td><td class="ok">✅</td></tr>
+</tbody>
+</table>
+<p>另：<code>npm run build</code> + 品牌守卫 + 合计组件守卫 <b>G1/G2/G3 全绿</b>；A/B/D 组既有复核 <code>v826</code>/<code>v828</code>/<code>v831</code> 回归全绿；完整 diff <b>14 行已逐行目视审</b>。</p>
+</div>
+
+<h2>6. 过程中修正的 6 个判据问题（都在脚本，不是产品缺陷）</h2>
+<div class="card">
+<ol>
+<li><b>判串「历史进价列」不唯一</b> —— 商品档案页 <code>ProductArchive.vue</code> 有 6 处用户可见列名，拿它当判串会在生效 chunk 里命中档案页 ⇒ 改用只可能来自该句的 <code>回退到档案里的历史进价列</code>（守则 §4 坑③）。</li>
+<li><b>改写措辞与档案页打架</b> —— 初版改成「取该商品最近一次的进价」，会让两页术语不一致 ⇒ 改为「取该商品的历史进价」并从底牌恢复重跑（不打补丁、保持脚本可复现）。</li>
+<li><b>G4 比错底牌</b> —— 初版与 <code>v831</code> 底牌比（那是 D 组改前状态）⇒ 应比 <code>v832</code> 底牌。</li>
+<li><b>G6 日志名写错</b> —— 脚本找 <code>.log</code>、实际写的是 <code>.txt</code>。</li>
+<li><b>G6 正则抓错行</b> —— 裸 <code>违规 (\d+) 处</code> 抓到了第 3 行「反例自证② ⇒ 违规 2 处」⇒ 改为锚定总结行 <code>扫描 N 个 .vue：🔴 违规 (\d+) 处</code>。</li>
+<li><b>历史轮次的时点闸过期</b> —— <code>v828</code> G4 锚点含 F 组 189/192（本轮按判定合法改写）、G6 硬编码「线上入口 = index-D4H2wCNy」（v830 已发版换成 index-CJfvqfYj）；<code>v831</code> G4 的 <code>equivalent</code> 要求「当轮底牌 + 当轮编辑 = 当前」，我在同一文件上又改了 2 处。按「守卫不许永久红着」纪律：G4 加<b>双证放行</b>（改前底牌有原句 + 当前有新句）、G6 改判为「线上入口 ≠ 本地新入口」、v831 的 equivalent 降级为提示，均留注释说明。</li>
+</ol>
+</div>
+
+<h2>7. 状态与下一步</h2>
+<div class="card">
+<ul>
+<li><b>本轮</b>：仅本地 Web 源码 + 重建 <code>dist/</code>；<b>未提交 git、未发版</b>；小程序 / 后端 / 数据库 / 线上<b>零改动</b>。线上仍是 v830 入口 <code>index-CJfvqfYj.js</code>，本地新入口 <code>index-DstGXy0A.js</code>。</li>
+<li><b>回滚底牌</b>：<code>.workbuddy/artifacts/v832-copy-backup/</code>（2 个改前原件，幂等不覆盖）。</li>
+<li><b>至此清单 194 条全部处理完</b>：A 组 50 改（已上线）、B 组 24 改（已上线）、C 组 17 改（代码包已上传）、D 组 6 改（本地）、E 组 0 改（判留）、F 组 2 改（本地）。</li>
+<li><b>待你拍板</b>：① 把 D+E/F 一起发上线（需<b>重新备份</b>当前线上 <code>index.html</code>，不复用旧备份目录）；② 补 v826~v832 的具名 git 快照并把文案审计器接进上线前体检；③ 小程序 v829 之后的新代码包（如需带上 E/F 的改动 —— <b>本轮小程序零改动</b>，无需重新上传）。</li>
+</ul>
+</div>
+
+<p class="foot">
+工具链（均可复现）：<code>build-copy-ef-decision-v832.py</code>（判定表）· <code>apply-copy-cleanup-v832.py</code>（备份 + 逐条断言 + 幂等写入）· <code>verify-copy-cleanup-v832.py</code>（G1~G7）。<br>
+产物：EF组判定表-2026-11-09.html/.csv · v832-改动复核.diff · v832-复核日志.txt · 界面文案审计原始日志-2026-11-09-v832.txt。
+</p>
+
+</body>
+</html>

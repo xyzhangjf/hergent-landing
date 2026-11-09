@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>v830｜B 组 + C 组上线报告（2026-11-09）</title>
+<style>
+  :root{--brand:#0F766E;--brand-ink:#0a4c46;--brand-bg:#ecf4f3;--line:#dbeae9;--muted:#5b6b6a;--warn:#b45309;--warn-bg:#fff7ed}
+  *{box-sizing:border-box}
+  body{margin:0;padding:32px 28px 56px;background:#f7faf9;color:#1c2b2a;font:15px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1040px;margin:0 auto}
+  header{border-bottom:3px solid var(--brand);padding-bottom:18px;margin-bottom:26px}
+  h1{margin:0 0 8px;font-size:26px;color:var(--brand-ink);letter-spacing:.3px}
+  .sub{color:var(--muted);font-size:13.5px}
+  .badge{display:inline-block;background:var(--brand);color:#fff;border-radius:5px;padding:2px 10px;font-size:12.5px;margin-left:8px;vertical-align:middle}
+  h2{font-size:18px;color:var(--brand-ink);margin:32px 0 12px;padding-left:11px;border-left:4px solid var(--brand)}
+  h3{font-size:15px;color:var(--brand-ink);margin:20px 0 8px}
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:10px 0 16px;font-size:14px}
+  th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{background:var(--brand-bg);color:var(--brand-ink);font-weight:600;white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  code{background:#f1f5f4;border:1px solid #e2ecea;border-radius:4px;padding:1px 5px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#0c615a}
+  .card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px 20px;margin:12px 0}
+  .ok{color:#0f766e;font-weight:600}
+  .no{color:#b45309;font-weight:600}
+  .warn{background:var(--warn-bg);border:1px solid #fed7aa;border-left:4px solid var(--warn);border-radius:6px;padding:14px 18px;margin:14px 0;color:#7c3f06}
+  .warn b{color:#92400e}
+  ul{margin:8px 0 8px 0;padding-left:22px}
+  li{margin:4px 0}
+  .kv{display:grid;grid-template-columns:130px 1fr;gap:6px 14px;font-size:14px}
+  .kv dt{color:var(--muted)}
+  .kv dd{margin:0}
+  footer{margin-top:38px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>v830｜B 组 + C 组上线报告 <span class="badge">已上线 / 已上传</span></h1>
+  <div class="sub">2026-11-09 14:47–14:55 ｜ hergent.cn（Web 正式生效） + 预报报单小程序（代码包已上传）｜后端 / 数据库零改动</div>
+</header>
+
+<div class="card">
+  <h3 style="margin-top:0">一句话结论</h3>
+  <p style="margin:0">用户拍板「A」= 把 B 组（Web v828）与 C 组（小程序 v829）一起发。<b>Web 已完成正式上线</b>，首页 <code>no-cache, no-store</code> ⇒ 刷新即生效，线上 7 道复核全绿；<b>小程序代码包已通过微信开发者工具 CLI 上传成功</b>（191.7 KB），但<b class="no">上传 ≠ 发布</b>：终端用户要看到新版，仍需在微信公众平台把该版本设为体验版 / 提交审核 / 发布。</p>
+</div>
+
+<h2>一、范围</h2>
+<table>
+  <tr><th>内容</th><th>本次状态</th><th>说明</th></tr>
+  <tr><td>A 组 50 项（v826）+ v823 判据同源</td><td><span class="ok">保持线上，未回退</span></td><td>v827 已于 10:50 上线，本次复核 <code>web_adjust</code> 仍在生效 Forecast chunk</td></tr>
+  <tr><td>B 组 24 项清理 / 留 64（v828）</td><td><span class="ok">✅ 本次上线</span></td><td>15 个 <code>.vue</code>、17 处编辑、+26 −32 行；改后 6 条新文案全部进包</td></tr>
+  <tr><td>C 组 21 条：清 8 / 改写 9 / 留 4（v829）</td><td><span class="ok">✅ 代码包已上传</span></td><td>8 文件、19 处编辑、+16 −19 行；含 v820~v825 累计改版</td></tr>
+  <tr><td>D 组 12 / E 组 6 / F 组 6</td><td><span class="no">⛔ 未动</span></td><td>仍有待确认项（预览板是否算产品界面、口径公式 / 备案号保留）</td></tr>
+  <tr><td>后端 / 数据库 / nginx</td><td><span class="ok">零改动、无重启</span></td><td><code>127.0.0.1:8700/api/health</code> = 200</td></tr>
+</table>
+
+<h2>二、Web 侧：正式上线</h2>
+<div class="card">
+  <dl class="kv">
+    <dt>线上基线（改前）</dt><dd><code>index-D4H2wCNy.js</code> · <code>index.html</code> md5 <code>af6e71dbca8f86c6f4201617b63bc309</code>（v827）</dd>
+    <dt>本次生效</dt><dd><code>index-CJfvqfYj.js</code> · md5 <code>2f9b5516a0008166a593469068c969cb</code>（2 607 字节，远端 <code>root:root 644</code>）</dd>
+    <dt>CSS</dt><dd><code>index-b3FiDapP.css</code>（未变）</dd>
+  </dl>
+</div>
+<h3>发版链路（纪律照旧）</h3>
+<ul>
+  <li>新建远端备份 <code>/tmp/hergent-front-bak-20261109-v830/index.html</code> + 本地留档 <code>artifacts/v830-线上入口改前-af6e71db.html</code>。<b>旧目录 <code>hergent-front-bak-20261109</code>（<code>c7c73773…</code>）保持不动、不混用</b>。</li>
+  <li>发版守卫 <code>ForecastAgg --strict</code> G1/G2/G3 全绿（组件已注册、无 <code>resolveComponent</code>、12 个合计实现进包）⇒ 才允许传输。</li>
+  <li>闭包体检 106/278 可达 ⇒ <code>rsync --files-from</code> 补传 <b>缺失 172 个</b> assets（<b>无 <code>--delete</code></b>）⇒ 独立复检 <b>278/278 全 200</b>。</li>
+  <li>复检通过后才 <code>scp</code> 具名 <code>dist/index.html</code>，双侧 md5 全等。</li>
+</ul>
+<h3>线上复核 <code>verify-frontend-release-v830.py</code>（exit 0）</h3>
+<table>
+  <tr><th>闸</th><th>判据</th><th>结果</th></tr>
+  <tr><td>G1</td><td>首页返回新入口且与本地一致</td><td><span class="ok">✅ HTTP 200，入口完全一致</span></td></tr>
+  <tr><td>G2</td><td>生效闭包线上 / 本地逐字节一致（远端批量 md5sum）</td><td><span class="ok">✅ 278/278 全等，缺失 0、不一致 0</span></td></tr>
+  <tr><td>G3</td><td>生效 175 个 <code>.js</code> 中 A 组 8 + B 组 19 个旧措辞判串</td><td><span class="ok">✅ 命中 0、取回失败 0</span></td></tr>
+  <tr><td>G4</td><td>B 组改后新文案进包（证明真的生效，不是只换入口）</td><td><span class="ok">✅ 6/6</span></td></tr>
+  <tr><td>G5</td><td>v823 判据同源 <code>web_adjust</code> 未回退</td><td><span class="ok">✅ Forecast-Bs6kUDa1.js 出现 1 次</span></td></tr>
+  <tr><td>G6</td><td>生效闭包 HEAD</td><td><span class="ok">✅ 278/278 200</span></td></tr>
+  <tr><td>G7</td><td>静态资源 + 旧入口回滚底牌</td><td><span class="ok">✅ 2/2 200（<code>/favicon-v3.svg</code>、<code>index-D4H2wCNy.js</code>）</span></td></tr>
+</table>
+
+<h2>三、小程序侧：代码包上传</h2>
+<div class="warn">
+  <b>⚠️ 边界必须说清：上传 ≠ 发布。</b> CLI 只能把代码包传到微信后台成为「开发版 / 上传版本」，<b>不能设为体验版、不能提审、不能发布</b>（工具命令列表里没有对应指令）。终端用户当前看到的仍是上一次已发布的线上版本。需要你登录 <b>mp.weixin.qq.com → 管理 → 版本管理</b>，找到本版本后设为体验版（自查）或提交审核发布。
+</div>
+<div class="card">
+  <dl class="kv">
+    <dt>通道</dt><dd>微信开发者工具 CLI（<code>/Applications/wechatwebdevtools.app/Contents/MacOS/cli</code>），HTTP 服务端口 <code>39578</code>，<code>islogin = {"login":true}</code></dd>
+    <dt>AppID</dt><dd><code>wxf8ce9b8e4b5693be</code>（项目 <code>hergent-forecast-miniprogram</code>）</dd>
+    <dt>上传路径</dt><dd><code>forecast-order-miniprogram-20260812T023419087Z/miniprogram/</code>（内含 <code>app.js</code>/<code>app.json</code>/<code>project.config.json</code>，<code>miniprogramRoot</code> 未设）</dd>
+    <dt>版本号 / 描述</dt><dd><code>2026.11.9</code> ｜ <code>v830 累计：填报页/来源/汇总总表/我的页改版 + 长名全称 + C组界面文案清理</code></dd>
+    <dt>结果</dt><dd><span class="ok">✔ upload（exit 0）</span>，包体 <b>191.7 KB / 196 269 字节</b></dd>
+  </dl>
+</div>
+<h3>上传前后验证</h3>
+<ul>
+  <li>上传前：6 套既有守卫全绿（v820 卡结构 / v821 来源 / v822 两页 / v823 判据 / v824 长名 / 品牌色）、21 个 JS 语法 0 错误、<code>verify-copy-cleanup-v829.py</code> G1~G7 全绿「无遗漏、无回归」。</li>
+  <li>上传后源码终态：8 个改动文件、19 个改前判串 <b>残留 0</b>、18 条改后新文案 <b>缺失 0</b>；源码 mtime 仍是 <code>13:17:59</code> ⇒ <b>上传过程未回写源码</b>；登录态仍在。</li>
+  <li>留档：<code>artifacts/v830-小程序上传日志.txt</code>、<code>v830-小程序上传信息.json</code>。</li>
+</ul>
+
+<h2>四、回滚底牌</h2>
+<table>
+  <tr><th>侧</th><th>底牌</th><th>回退动作</th></tr>
+  <tr><td>Web（瞬时）</td><td><code>/tmp/hergent-front-bak-20261109-v830/index.html</code>（<code>af6e71db…</code>）<br>本地 <code>artifacts/v830-线上入口改前-af6e71db.html</code><br>旧入口 <code>index-D4H2wCNy.js</code> 及全部旧 chunk 仍在线上 HEAD 200</td><td><code>cp -p</code> 旧 <code>index.html</code> 回 <code>/opt/hergent-cn-v2/index.html</code>；本次未删任何文件</td></tr>
+  <tr><td>Web（源码）</td><td><code>.workbuddy/artifacts/v826-copy-backup/</code>（38 原件）、<code>v828-copy-backup/</code>（15 原件）</td><td>按需还原后再构建发版</td></tr>
+  <tr><td>小程序</td><td><code>.workbuddy/artifacts/v829-copy-backup/</code>（8 原件）+ 微信后台上一上传版本</td><td>还原源码后重新上传；或在后台把体验版 / 线上版切回旧版本</td></tr>
+</table>
+
+<h2>五、状态与下一步</h2>
+<ul>
+  <li><b class="no">小程序仍需你操作</b>：微信公众平台设体验版自查 → 真机确认填报页商品行数、320 窄屏、展开滚动、原生分享可点、长名全称弹层 → 再决定提审发布。</li>
+  <li><b class="no">源码仍未提交 git</b>：v826~v829 的 Web / 小程序源码与多支工具脚本还在工作区（项目本就有历史未提交改动，未擅自 <code>git add</code>）。</li>
+  <li>待拍板：D 组 12 / E 组 6 / F 组 6 是否继续；Web 文案审计器接进 <code>package.json</code> 上线前体检；小程序同类机械守卫；补具名 git 快照。</li>
+  <li>期 3「电脑代录行 <code>role</code> 留空」的前置条件（前后端判据同源）已就绪。</li>
+</ul>
+
+<footer>
+证据文件：<code>artifacts/v830-Web线上复核日志.txt</code> · <code>artifacts/v830-小程序上传日志.txt</code> · <code>artifacts/v830-小程序上传信息.json</code> · 工具 <code>.workbuddy/tools/verify-frontend-release-v830.py</code>。<br>
+本报告由 WorkBuddy 智能设计助手生成，仅记录本次发版事实，不含推测性结论。
+</footer>
+</div>
+</body>
+</html>

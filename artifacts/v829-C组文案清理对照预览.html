@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>C 组文案清理 · 改前 / 改后对照预览 · v829</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f5f7f7;color:#1c1c1e;margin:0;padding:30px 24px 60px}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:23px;margin:0 0 6px;color:#0a4c46}
+.sub{font-size:13px;color:#6b7280;line-height:1.85;margin-bottom:24px}
+.sum{background:#fff;border:1px solid #dbeae9;border-radius:12px;padding:14px 18px;font-size:13px;line-height:1.9;margin-bottom:26px}
+.sum b{color:#0f766e}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.case{background:#fff;border:1px solid #e5ebea;border-radius:12px;overflow:hidden;margin-bottom:18px}
+.case-hd{padding:11px 16px;background:#f3f6f5;border-bottom:1px solid #e5ebea;font-size:13px;font-weight:700;color:#374151;display:flex;justify-content:space-between}
+.case-hd .tag{font-weight:400;color:#6b7280;font-size:12px}
+.cols{display:grid;grid-template-columns:1fr 1fr}
+.col{padding:16px;border-right:1px solid #eef2f1;min-width:0}
+.col:last-child{border-right:0;background:#fafdfc}
+.lab{font-size:11px;letter-spacing:.05em;color:#9ca3af;margin-bottom:10px;font-weight:700}
+.lab.after{color:#0f766e}
+.phone{background:#fff;border:1px solid #e9eeed;border-radius:10px;padding:14px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+.card{background:#fff;border:1px solid #b7d6d4;border-radius:8px;margin-bottom:10px;overflow:hidden}
+.card-hd{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-bottom:1px solid #eef3f2}
+.card-hd .t{font-size:14px;font-weight:700;color:#0a4c46}
+.card-hd .s{font-size:11px;color:#86868b}
+.row{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid #f0f3f2;font-size:12px;color:#0f766e}
+.row .gray{color:#86868b;flex:1;margin-right:10px}
+.btn{background:#0f766e;color:#fff;border-radius:5px;padding:5px 10px;font-size:11px;white-space:nowrap}
+.link{color:#0f766e;font-size:12px;white-space:nowrap}
+.bar{background:#fdf3e8;border:1px solid #f0d9b5;border-radius:6px;padding:9px 12px;font-size:12px;color:#8a5a12;line-height:1.6}
+.foot{font-size:11px;color:#a1a1a6;text-align:center;line-height:1.7;margin-top:8px}
+.hdsub{font-size:11px;color:#86868b;margin-top:4px}
+.title{font-size:15px;font-weight:700;color:#0a4c46}
+.empty{font-size:12px;color:#a1a1a6;text-align:center;padding:14px 0 8px}
+.empty-s{font-size:11px;color:#a1a1a6;text-align:center;padding-bottom:8px}
+.retry{display:block;margin:0 auto;background:#fff;border:1px solid #b7d6d4;color:#0f766e;border-radius:5px;padding:5px 14px;font-size:11px;width:max-content}
+.field{margin:10px 0}
+.field .l{font-size:11px;color:#6b7280;margin-bottom:4px}
+.ipt{border:1px solid #e5ebea;border-radius:5px;padding:8px 10px;font-size:12px;color:#a1a1a6;background:#fcfdfd}
+.step{font-size:12px;color:#374151;padding:7px 0;border-bottom:1px solid #f0f3f2}
+.msg{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #f0f3f2}
+.msg .t{font-size:12px;font-weight:700;color:#1c1c1e}
+.msg .s{font-size:11px;color:#0f766e;margin-top:2px}
+.msg .go{margin-left:auto;color:#9fc8c5;font-size:18px}
+.toggle{display:flex;justify-content:space-between;padding:9px 12px;font-size:12px;color:#0f766e;border-top:1px solid #eef3f2}
+.warn{background:#fff8f8;border:1px solid #f3d4d4;border-radius:6px;padding:9px 12px;font-size:11px;color:#a13b3b;line-height:1.6}
+.hl{color:#0f766e;font-weight:700}
+.del{color:#b91c1c;text-decoration:line-through;opacity:.65}
+.note{font-size:12px;color:#6b7280;line-height:1.8;margin-top:6px}
+@media(max-width:820px){.grid,.cols{grid-template-columns:1fr}.col{border-right:0;border-bottom:1px solid #eef2f1}}
+</style></head>
+<body><div class="wrap">
+<h1>C 组文案清理 · 改前 / 改后对照预览</h1>
+<div class="sub">v829 · 2026-11-09 · 小程序端静态模拟（非真机截图，按语义还原组件层级，不按比例缩放 rpx）<br>
+判据：<code>hergent-ui-copy-guard</code> 三问 + 铁律「只删实现层措辞，绝不删业务信息」。<b>红色删除线</b>＝被清掉的实现/复述措辞；<b>绿色</b>＝保留或换词后的业务信息。</div>
+<div class="sum"><b>21 条判定：</b>清 8 条 · 改写 9 条 · 留 4 条 ｜ 19 处精确编辑 / 8 个文件 / 净 −3 行。<br>
+<b>刻意保留：</b>「单号不变」「不会多出一条」（对账与安心话）、「在上方商品行直接输入即可」（跨位置指路）、「长名点开看全称」（交互发现提示）。<br>
+<b>未动：</b>所有按钮、事件、条件、复制文本、数据与汇总逻辑；其它端（Web / 后端 / 数据库）零改动。</div>
+
+<div class="grid">
+
+<div class="case"><div class="case-hd"><span>① 填报页「本期要点」卡头</span><span class="tag">#150 清</span></div><div class="cols">
+<div class="col"><div class="lab">改前</div><div class="phone"><div class="card"><div class="card-hd"><span class="t">本期要点</span><span class="s"><span class="del">按紧急程度排 · 默认露 2 条 · 阻塞常显</span></span></div><div class="row"><span class="gray">…</span></div></div></div><div class="note">副标题在解释卡片怎么排序、默认渲染几条 —— 纯展示规则。</div></div>
+<div class="col"><div class="lab after">改后</div><div class="phone"><div class="card"><div class="card-hd"><span class="t">本期要点</span></div><div class="row"><span class="gray">…</span></div></div></div><div class="note">标题保留；连带删掉 <code>.notice-hd-s</code> 死样式，卡片行为不变。</div></div>
+</div></div>
+
+<div class="case"><div class="case-hd"><span>② 分享 / 样单条 + 卡底展开条</span><span class="tag">#151 #153 #154 清 / 改写</span></div><div class="cols">
+<div class="col"><div class="lab">改前</div><div class="phone"><div class="card">
+<div class="row"><span class="gray"><span class="del">把本期预报单分享到群里，</span>同事点开直接报</span><span class="btn">分享到群</span></div>
+<div class="row"><span class="gray"><span class="del">把往期报过的单复制成本期样单，</span>改完直接提交</span><span class="link">复制生成样单</span></div>
+<div class="toggle"><span>其余 N 条<span class="del">：功能入口与参考提示</span> · 含未提交草稿</span><span>展开 ▾</span></div>
+</div></div></div>
+<div class="col"><div class="lab after">改后</div><div class="phone"><div class="card">
+<div class="row"><span class="gray">同事点开直接报</span><span class="btn">分享到群</span></div>
+<div class="row"><span class="gray">往期报过的单，改完直接提交</span><span class="link">复制生成样单</span></div>
+<div class="toggle"><span>其余 N 条 · 含未提交草稿</span><span>展开 ▾</span></div>
+</div></div><div class="note">复述按钮的前半句删掉；「同事点开直接报」「往期」「改完直接提交」是跨屏结果与来源信息，留。</div></div>
+</div></div>
+
+<div class="case"><div class="case-hd"><span>③ 未读通知条 / 搜索空态</span><span class="tag">#152 #156 清</span></div><div class="cols">
+<div class="col"><div class="lab">改前</div><div class="phone"><div class="card"><div class="msg"><div><div class="t">你有 N 条未读通知</div><div class="s">加单 / 减单明细与系统通知<span class="del"> · 点此查看</span></div></div><span class="go">›</span></div></div>
+<div class="card"><div class="empty">本期没有匹配「XX」的商品</div><div class="empty-s"><span class="del">也可以清空搜索词，看本期的全部商品</span></div><button class="retry">清空搜索</button></div></div></div>
+<div class="col"><div class="lab after">改后</div><div class="phone"><div class="card"><div class="msg"><div><div class="t">你有 N 条未读通知</div><div class="s">加单 / 减单明细与系统通知</div></div><span class="go">›</span></div></div>
+<div class="card"><div class="empty">本期没有匹配「XX」的商品</div><button class="retry">清空搜索</button></div></div><div class="note">整条可点且有 › 箭头、空态已有按钮 ⇒ 复述零增量。</div></div>
+</div></div>
+
+<div class="case"><div class="case-hd"><span>④ 断网横幅 / 未达标说明</span><span class="tag">#164 #165 改写</span></div><div class="cols">
+<div class="col"><div class="lab">改前</div><div class="phone">
+<div class="bar">网络已断开，<span class="del">数据已存本机，恢复后自动补传</span></div>
+<div class="warn" style="margin-top:10px"><span class="del">均单目标是按月目标和剩余可报期次推算的参考值</span>，不是必须达到的数。</div></div></div>
+<div class="col"><div class="lab after">改后</div><div class="phone">
+<div class="bar">网络已断开，<b>已填的数量不会丢，联网后继续提交</b></div>
+<div class="warn" style="margin-top:10px"><b>均单目标仅供参考</b>，不是必须达到的数。</div></div><div class="note">去掉本机存储 / 续传 / 推算口径的实现措辞，保住「数据没丢」与「不是必须达到」。</div></div>
+</div></div>
+
+<div class="case"><div class="case-hd"><span>⑤ 汇总总表页头</span><span class="tag">#157 改写</span></div><div class="cols">
+<div class="col"><div class="lab">改前</div><div class="phone"><div class="title">预报汇总总表</div><div class="hdsub">本期 · 共 N 项商品<span class="del"> · 点商品行看来源</span> · 长名点开看全称</div>
+<div class="card" style="margin-top:12px"><div class="row"><span class="gray">某商品…　<small>3 条来源 ▾ 展开</small></span></div></div></div></div>
+<div class="col"><div class="lab after">改后</div><div class="phone"><div class="title">预报汇总总表</div><div class="hdsub">本期 · 共 N 项商品 · <b style="color:#0f766e">长名点开看全称</b></div>
+<div class="card" style="margin-top:12px"><div class="row"><span class="gray">某商品…　<small>3 条来源 ▾ 展开</small></span></div></div><div class="note">每行已有可见的「N 条来源 ▾ 展开」⇒ 前半句删；长名可点没有视觉暗示，属交互发现提示，留。</div></div></div>
+</div></div>
+
+<div class="case"><div class="case-hd"><span>⑥ 修改密码 / 无权限 / 通知页脚</span><span class="tag">#158 #159 #160 清</span></div><div class="cols">
+<div class="col"><div class="lab">改前</div><div class="phone">
+<div class="field"><div class="l">新密码</div><div class="ipt"><span class="del">至少 8 位，含数字和字母</span></div></div>
+<div class="foot">密码至少 8 位，且需同时包含数字与字母</div>
+<div class="step">1　把这句提示发给你的管理员<span class="del">（点下面按钮可直接复制）</span></div>
+<div class="foot">加单 / 减单明细在本期预报<span class="hl">定稿</span>后发送；<span class="del">已读状态在网页端与小程序共用。</span></div></div></div>
+<div class="col"><div class="lab after">改后</div><div class="phone">
+<div class="field"><div class="l">新密码</div><div class="ipt">请输入新密码</div></div>
+<div class="foot"><b>密码至少 8 位，且需同时包含数字与字母</b></div>
+<div class="step">1　把这句提示发给你的管理员</div>
+<div class="foot">加单 / 减单明细在本期预报<span class="hl">定稿</span>后发送。</div></div><div class="note">规则保留在<b>常显页脚</b>（输入后 placeholder 会消失）；跨端同步机制说明删掉，业务信息留。</div></div>
+</div></div>
+
+</div>
+<div class="sum" style="margin-top:8px"><b>刻意保留的 4 条（不在预览里改）：</b>「还没填数量，在上方商品行直接输入即可」（跨位置指路）、「提交后更新这一单，单号不变」（对账）、「不会多出一条」（确认框安心话）、「会更新这一张单，单号不变」（防止误走撤回→重填）。</div>
+</div></body></html>

@@ -1,0 +1,104 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>v826 界面冗余文案清理 · 执行复核报告</title><style>
+:root{--brand:#0f766e;--ink:#0a4c46;--bg:#f5f7f6;--line:#dbeae9;--warn:#b45309}
+*{box-sizing:border-box}body{margin:0;padding:30px 34px;background:var(--bg);color:#1d2b29;
+ font-family:"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7}
+.wrap{max-width:1080px;margin:0 auto}
+h1{font-size:25px;color:var(--ink);margin:0 0 4px}
+.sub{font-size:13px;color:#5c716f;margin-bottom:20px}
+.verdict{background:#fff;border-left:5px solid var(--brand);border-radius:8px;padding:16px 20px;margin-bottom:22px;
+ box-shadow:0 1px 3px rgba(15,118,110,.08)}
+.verdict b{color:var(--brand);font-size:17px}
+.kv{display:flex;flex-wrap:wrap;gap:10px 26px;font-size:13px;margin-top:10px;color:#3d5a57}
+.kv span{white-space:nowrap}
+h2{font-size:16px;color:var(--ink);margin:26px 0 10px;padding-left:10px;border-left:5px solid var(--brand)}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:12.5px;table-layout:fixed}
+th{background:#ecf4f3;color:var(--ink);text-align:left;padding:9px 10px;border:1px solid var(--line);font-weight:700}
+td{padding:8px 10px;border:1px solid #e8eeed;vertical-align:top;word-break:break-word}
+tr:nth-child(even) td{background:#fafcfc}
+code{color:var(--brand);font-size:11.5px;background:#f0f7f6;padding:1px 4px;border-radius:3px}
+.ok{color:var(--brand);font-weight:700}.warn{color:var(--warn);font-weight:700}
+ul{margin:8px 0 0 18px;padding:0;font-size:13px}li{margin:5px 0}
+.note{font-size:12.5px;color:#5c716f;background:#fff;border:1px solid var(--line);
+ border-radius:8px;padding:12px 16px;margin-top:10px}
+.foot{margin-top:28px;font-size:12px;color:#7b8d8b;border-top:1px solid var(--line);padding-top:12px}
+</style></head><body><div class="wrap">
+
+<h1>界面冗余文案清理 · A 组执行复核报告</h1>
+<p class="sub">2026-11-09 · v826 · 依据《界面冗余文案排查清单-2026-11-09》确认范围「A」执行 · 本地源码，<b>未发版</b></p>
+
+<div class="verdict">
+  <b>✅ A 组 53 项已全部处理，复核无遗漏、无回归</b>
+  <div class="kv">
+    <span>处理：50 项实现措辞清理 ＋ 3 项守卫误报放行</span>
+    <span>改动：Web 38 个 .vue，+48 / −54 行（净 −6）</span>
+    <span>审计器：208 个 .vue，违规 <b>53 → 0</b></span>
+    <span>构建：通过，产物终判 0 命中</span>
+    <span>B~F 组 141 项：一律未删</span>
+  </div>
+</div>
+
+<h2>一、执行范围与处理方式</h2>
+<table>
+<colgroup><col style="width:15%"><col style="width:9%"><col style="width:38%"><col style="width:38%"></colgroup>
+<tr><th>类别</th><th>数量</th><th>具体做法</th><th>为什么不是「整句删」</th></tr>
+<tr><td>整句 / 整段删</td><td>约 12 处</td><td>纯研发口径，如 <code>AvgOrder.vue</code>「后端 BI 自带的 avg_order_value … 已登记为后端待修项」两行、<code>ArAging.vue</code>「与坏账计提读的是同一个后端函数」、<code>GenericReport.vue</code>「所有筛选值都走数据库参数绑定」</td><td>删掉零信息损失；同段上方的业务口径（均单公式、三档归类）逐字保留</td></tr>
+<tr><td>压缩 / 换词</td><td>约 30 处</td><td>8 张报表空态句「🔴 若显示暂无数据…并非接口异常」→「若暂无数据，说明当前账套还没有 XX」；5 处「数据来源：后端 XXX 表」→ 只留业务名；口径句去掉「由后端按…现算」「前端不重算」等</td><td>这些句子回答「为什么没数据 / 数字怎么来的」，属守则明令保留的因果说明；只剥掉实现层措辞</td></tr>
+<tr><td>业务词替换</td><td>约 8 处</td><td><code>未落库存→未入库</code>、<code>整单不落库→整单不保存</code>、<code>分车没有接口→本页不能分车</code>、<code>接口基地址→服务地址</code>、<code>数据库体积超限→库存低于安全线</code>（告警规则示例）</td><td>换成业务人看得懂的说法，前置条件、后果、地址、令牌信息一字不少</td></tr>
+<tr><td class="warn">ENUM_OK 放行</td><td>3 项</td><td>不改产品源码，在 <code>ui-devtext-leak-audit.py</code> 加 3 条值域留痕</td><td>见下表：值本身就是中文，强行「删」会把业务信息从界面抹掉</td></tr>
+</table>
+
+<h2>二、3 项「内部枚举直渲染」为何放行（值域实测，非推测）</h2>
+<table>
+<colgroup><col style="width:23%"><col style="width:12%"><col style="width:40%"><col style="width:25%"></colgroup>
+<tr><th>文件 / 插值</th><th>判定</th><th>值域证据</th><th>处理</th></tr>
+<tr><td><code>FundsBalance.vue</code><br><code>{{ a.type }}</code></td><td>误报</td><td>同文件 <code>TYPES = ['现金','银行','微信','支付宝','其他']</code>（:117），新建/编辑下拉与列表同源同值，界面不会出现英文</td><td>ENUM_OK 放行并写明值域出处</td></tr>
+<tr><td><code>FundsDoc.vue</code><br><code>{{ a.type }}</code></td><td>误报</td><td>账户下拉（:113）来自同一资金账户表，取值与上一条 TYPES 一致</td><td>同上</td></tr>
+<tr><td><code>CopilotDrawer.vue</code><br><code>{{ a.source }}</code></td><td>误报</td><td>:3167-3174 由 <code>artifacts</code> 从最近一条用户消息截取前 14 字，是中文对话片段，不是代码枚举（与已有放行的 ResultCard.vue 同理）</td><td>同上</td></tr>
+</table>
+<div class="note">依据项目既有 <code>hergent-ui-copy-guard</code> 的 <b>ENUM_OK 纪律</b>：判据只看结构、看不出值域；值域全中文时须逐条写明「值从哪看的」后放行，否则守卫会永远红着、等于失效。三处产品源码<b>逐字节未改</b>，账户类型与来源信息完整保留。</div>
+
+<h2>三、复核结果（6 道闸全绿）</h2>
+<table>
+<colgroup><col style="width:7%"><col style="width:30%"><col style="width:63%"></colgroup>
+<tr><th>闸</th><th>检查项</th><th>结果</th></tr>
+<tr><td>G1</td><td>A 组旧字面量残留</td><td class="ok">✅ 0 处（46 处精确编辑的 old 串全部消失）</td></tr>
+<tr><td>G2</td><td>3 处枚举业务信息未被删</td><td class="ok">✅ 3/3 仍在</td></tr>
+<tr><td>G3</td><td>守卫 3 条留痕 + 语法</td><td class="ok">✅ 编译通过；5 段反例自证全绿（含「不误伤指路句 / 因果说明 / 已映射写法」）</td></tr>
+<tr><td>G4</td><td>B~F 组 141 项</td><td class="ok">✅ 134 项原样定位、0 项路径失联；7 项因 A 组同一句连带变化（见下）</td></tr>
+<tr><td>G5</td><td>业务信息抽查 15 条</td><td class="ok">✅ 口径公式 / 单位 / 金额缩写 / 状态定义 / 因果 / 跨屏指路全部保留</td></tr>
+<tr><td>G6</td><td>构建产物终判</td><td class="ok">✅ 生效入口 <code>index-D4H2wCNy.js</code>，引用 169 个 chunk（实存 169），旧实现措辞命中 0；<b>只扫生效 chunk，未扫 assets 并集</b></td></tr>
+</table>
+<div class="note">另：<code>npm run build</code> 全通过，配套 <code>prebuild</code> 品牌令牌检查与 <code>postbuild</code> 合计组件守卫 G1/G2/G3 全绿；审计器 <code>HERGENT_COPY_AUDIT_FULL=1</code> 结论「✅ 干净」（违规 0 / 提示 88，提示段有语境、须人工判、不计失败）。</div>
+
+<h2>四、G4 的 7 项「连带变化」逐条对账（不是删了别的文案）</h2>
+<table>
+<colgroup><col style="width:8%"><col style="width:30%"><col style="width:62%"></colgroup>
+<tr><th>清单号</th><th>锚点</th><th>原因</th></tr>
+<tr><td>116 / 121 / 124 / 129</td><td><code>einvoice_config</code> / <code>ap_invoices</code> / <code>order_templates</code> / <code>visit_plans</code></td><td>4 个内部表名，正好在 A 组要删的「数据来源：后端 XXX 表」前缀里，随前缀一并清掉；单位、缩写规则、当前 0 条等业务信息保留</td></tr>
+<tr><td>128</td><td>VisitAchv 空态句</td><td>与 A 组第 37 项是同一行，整句压成「若暂无数据，说明尚未制定拜访计划」</td></tr>
+<tr><td>139</td><td>RouteSetup「（后端要求 vehicle_id &gt; 0）」</td><td>与 A 组第 48 项同一行，括号实现说明删除；「没有车辆就建不了线路」保留</td></tr>
+<tr><td>194（F 组）</td><td>SalesOrderSummary「前端只读展示、不重算」</td><td>与 A 组第 35 项同一行；F 组既定建议本就是「只删接口路径与这句，保留同源」，本次正是照此执行，「与首页经营趋势同源」已保留</td></tr>
+</table>
+
+<h2>五、按约定「暂不动」的部分（如实备案）</h2>
+<ul>
+<li><b>B 组提示段 88 条</b>（原 96，减少的 8 条即上表 7 条 + 1 条同源字段名）：需人工判「空态引导 / 跨屏指路 / 必要交互提示」，本轮一条未单独删除。</li>
+<li><b>C 组小程序 21 项、D 组 Web 双态重复 12 项、E 组预览板 6 项、F 组边界 6 项</b>：全部原样，小程序代码包与预览板本次零改动。</li>
+<li><b>未命中行的实现措辞</b>：如 <code>AvgOrder.vue:40</code>「前端不做除法以外的事」、<code>StaffProfit.vue:29</code>「前端只读、不重算」、<code>GenericReport.vue:164</code>「报表引擎按定义直接查询」等，因不在 A 组命中行，按约定未动。</li>
+<li>清单序号 49「（后端」被短锚点误定位到 <code>:27</code>，真实在 <code>RouteSetup.vue:248-249</code>；靠全文件审计器复跑才暴露，已补删。<b>结论：行号清单不可作为终判，审计器全量扫描才是。</b></li>
+</ul>
+
+<h2>六、状态、回滚与后续建议</h2>
+<ul>
+<li><b>状态</b>：改动仅落在本地 Web 源码（38 个 .vue）＋ 1 支守卫脚本；已重新构建 <code>dist/</code>；<b>未提交 git、未上传、未发版</b>。线上仍是旧入口，用户零感知。小程序 v820~v825 的上传≠发布状态不变。</li>
+<li><b>回滚底牌</b>：<code>.workbuddy/artifacts/v826-copy-backup/</code>（38 个 .vue 原件 + <code>ui-devtext-leak-audit.py.orig</code>）。</li>
+<li><b>留痕文件</b>：<code>artifacts/v826-改动复核.diff</code>（316 行完整 diff）、<code>artifacts/界面文案审计原始日志-2026-11-09-v826.txt</code>、<code>.workbuddy/tools/apply-copy-cleanup-v826.py</code>（46 处编辑，逐条断言，幂等保护）、<code>.workbuddy/tools/verify-copy-cleanup-v826.py</code>（G1~G6）。</li>
+<li class="warn"><b>建议 1</b>：Web 文案审计器目前只在体检时手工跑，<code>package.json</code> 的 prebuild/postbuild 未挂它；按 v339 定下的纪律，建议接进上线前体检（本次未擅自改发版行为）。</li>
+<li class="warn"><b>建议 2</b>：小程序端仍无同类机械守卫，v825 清单待确认项第 5 条未决。</li>
+<li><b>建议 3</b>：B 组 88 条提示段待你逐条人工判后再定删除范围；E 组预览板是否算「面向用户展示」、F 组口径公式/备案号保留，仍待拍板。</li>
+</ul>
+
+<p class="foot">判据沿用项目既有 hergent-ui-copy-guard 三问与「只删实现层措辞、绝不删业务信息」铁律；本次未另立标准，未扩大到确认范围之外。</p>
+</div></body></html>

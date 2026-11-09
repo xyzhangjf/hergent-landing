@@ -1,0 +1,54 @@
+--- 改前/src/components/forecast/BrandWindowCard.vue
++++ 改后/src/components/forecast/BrandWindowCard.vue
+@@ -28,3 +28,3 @@
+         <b>按品牌报单日拦截填报</b>
+-        <span class="bw-sub">关掉后本功能完全不生效（等于回到上线前的行为），已配的星期不会被删除</span>
++        <span class="bw-sub">关掉后本功能完全不生效，已配的星期不会被删除</span>
+       </div>
+--- 改前/src/pages/CronJobs.vue
++++ 改后/src/pages/CronJobs.vue
+@@ -21,3 +21,2 @@
+         <div class="kpi-val val-ok">{{ runningCount }}</div>
+-        <div class="kpi-sub">到点自动执行</div>
+       </div>
+--- 改前/src/pages/Forecast.vue
++++ 改后/src/pages/Forecast.vue
+@@ -203,3 +203,3 @@
+              「有未保存的改动」。现在两者都只看 dirtySinceSave（＝有改动才可回退）。 -->
+-        <button class="btn btn-sm btn-ghost" :disabled="!dirtySinceSave" title="放弃自上次保存以来的改动，回到起点（上次保存时的内容；本次若从未保存过，则是刚进入编辑时的服务端内容）" @click="undoToLastSaved">回退</button>
++        <button class="btn btn-sm btn-ghost" :disabled="!dirtySinceSave" title="放弃自上次保存以来的改动，回到起点（上次保存时的内容；本次若从未保存过，则是刚进入编辑时的内容）" @click="undoToLastSaved">回退</button>
+         <button class="btn btn-sm btn-ghost" title="全表录入查错：列出类型/必填/上限/条码重复等错误（可点击跳转）" @click="openErrList">
+@@ -217,3 +217,3 @@
+               :title="saveState.cls === 'dirty' ? '改动还没提交：点右侧「保存」才会生效'
+-                     : (saveState.cls === 'saved' ? '内容已提交到服务器；继续改动需再次点「保存」'
++                     : (saveState.cls === 'saved' ? '内容已保存；继续改动需再次点「保存」'
+                         : '本次进入编辑后还没有任何改动')">
+@@ -407,3 +407,3 @@
+                   <span class="cm-hd-t">显示列</span>
+-                  <span class="col-menu-sub">拖拽调整顺序 · 勾选控制显示</span>
++                  <span class="col-menu-sub">拖拽调整顺序</span>
+                 </div>
+@@ -1083,3 +1083,3 @@
+                 <!-- v201：可用性与状态条**同源** —— 两者都只看 dirtySinceSave（＝有改动才可回退） -->
+-                <button class="btn btn-sm btn-ghost" :disabled="!dirtySinceSave" title="放弃自上次保存以来的改动，回到起点（上次保存时的内容；本次若从未保存过，则是刚进入编辑时的服务端内容）" @click="undoToLastSaved">回退</button>
++                <button class="btn btn-sm btn-ghost" :disabled="!dirtySinceSave" title="放弃自上次保存以来的改动，回到起点（上次保存时的内容；本次若从未保存过，则是刚进入编辑时的内容）" @click="undoToLastSaved">回退</button>
+                 <button class="btn btn-sm btn-ghost" title="全表录入查错：列出类型/必填/上限/条码重复等错误（可点击跳转）" @click="openErrList">
+@@ -1094,3 +1094,3 @@
+                       :title="saveState.cls === 'dirty' ? '改动还没提交：点右侧「保存」才会生效'
+-                             : (saveState.cls === 'saved' ? '内容已提交到服务器；继续改动需再次点「保存」'
++                             : (saveState.cls === 'saved' ? '内容已保存；继续改动需再次点「保存」'
+                                 : '本次进入编辑后还没有任何改动')">
+@@ -1129,3 +1129,3 @@
+                 <span class="cm-hd-t">显示列</span>
+-                <span class="col-menu-sub">拖拽调整顺序 · 勾选控制显示</span>
++                <span class="col-menu-sub">拖拽调整顺序</span>
+               </div>
+@@ -1397,3 +1397,3 @@
+                    把每期量乘 7 天）。留着可点的开关就是新的静默失效 ⇒ 改为**只读说明**。 -->
+-              <button class="btn btn-ghost btn-sm" @click="suggestPanel=!suggestPanel" title="建议量算法说明：全站唯一实现，弹窗与表格「建议(件)」列同一份"><Icon name="settings"/> 建议算法</button>
++              <button class="btn btn-ghost btn-sm" @click="suggestPanel=!suggestPanel" title="建议量算法说明"><Icon name="settings"/> 建议算法</button>
+             </template>
+@@ -1401,3 +1401,2 @@
+           <div v-if="suggestPanel" class="recipe-panel">
+-            <span class="hint"><Icon name="info"/> 建议量全站只有一套算法（「补货建议」弹窗顶部同一份说明）</span>
+             <span>日均销量 = 近 30 天出库 ÷ 30</span>

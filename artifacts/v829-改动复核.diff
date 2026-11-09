@@ -1,0 +1,145 @@
+--- 改前/pages/fill/fill.js
++++ 改后/pages/fill/fill.js
+@@ -734,10 +734,10 @@
+     if (period.wstate === 'future') {
+       wx.showToast({
+-        title: '该期次还没到报单时间，可以先做样单，开放后再提交',
++        title: '该期次还没开始报单',
+         icon: 'none', duration: 3000
+       })
+     } else if (period.wstate === 'past' || period.in_window === false) {
+       wx.showToast({
+-        title: '该期次报单窗口已过，提交会被拒绝',
++        title: '该期次已截止报单',
+         icon: 'none', duration: 2500
+       })
+@@ -1173,5 +1173,5 @@
+             ? (outside.length + ' 项不在本期清单，提交时会被自动跳过')
+             : '全部商品都在本期清单内')
+-        : '提交时系统会核对本期清单，不在的会自动跳过'
++        : '提交时不在本期清单的商品会自动跳过'
+       /* v765：被品牌报单日挡住的那几项**必须留在回执条上**（不能只靠 toast）——
+          toast 两秒就没了，而用户会盯着这行数去核对"为什么少了 3 项"、
+@@ -1342,5 +1342,5 @@
+     if (kw) parts.push('关键词「' + kw + '」')
+     return parts.length
+-      ? ('当前条件：' + parts.join(' ＋ ') + '，去掉其中一项就能看到更多商品')
++      ? ('当前条件：' + parts.join(' ＋ '))
+       : ''
+   },
+--- 改前/pages/fill/fill.wxml
++++ 改后/pages/fill/fill.wxml
+@@ -42,5 +42,4 @@
+     <view class="notice-hd">
+       <text class="notice-hd-t">本期要点</text>
+-      <text class="notice-hd-s">按紧急程度排 · 默认露 2 条 · 阻塞常显</text>
+     </view>
+     <view class="notice-sticky">
+@@ -123,5 +122,5 @@
+     <view class="msg-text">
+       <text class="msg-title">你有 {{msgUnread}} 条未读通知</text>
+-      <text class="msg-sub">加单 / 减单明细与系统通知 · 点此查看</text>
++      <text class="msg-sub">加单 / 减单明细与系统通知</text>
+     </view>
+     <text class="msg-go">›</text>
+@@ -130,5 +129,5 @@
+     <view class="notice-more" wx:if="{{noticeOpen}}">
+   <view class="share-bar" wx:if="{{periods.length}}">
+-    <text class="share-tip">把本期预报单分享到群里，同事点开直接报</text>
++    <text class="share-tip">同事点开直接报</text>
+     <button open-type="share" class="share-btn">分享到群</button>
+   </view>
+@@ -139,5 +138,5 @@
+        · 完整交互与约束见 fill.js::genSample 的头注释（源 / 落点 / 不落库三条边界）。 -->
+   <view class="sample-bar" wx:if="{{periods.length && !submitResult}}">
+-    <text class="sample-txt">把往期报过的单复制成本期样单，改完直接提交</text>
++    <text class="sample-txt">往期报过的单，改完直接提交</text>
+     <text class="sample-go" bindtap="genSample">复制生成样单</text>
+   </view>
+@@ -156,5 +155,5 @@
+   </view>
+   <!-- P2-3: 断网横幅 -->
+-  <view class="offline-banner" wx:if="{{offline}}">网络已断开，数据已存本机，恢复后自动补传</view>
++  <view class="offline-banner" wx:if="{{offline}}">网络已断开，已填的数量不会丢，联网后继续提交</view>
+   <!-- v772（2026-11-05）：**本期可报品牌**横幅。
+        用户口径：「不要搞那么绕，把没设规则的品牌自动归为本期可报品牌」
+@@ -188,5 +187,5 @@
+          免得破坏性操作被折叠后找不到。 -->
+     <view class="notice-toggle" wx:if="{{periods.length || recentStores.length || (pendingSubmit && cartCount) || offline || bwBanner || salesFresh}}" bindtap="toggleNotice">
+-      <text class="notice-toggle-t">其余 {{(periods.length ? 1 : 0) + (periods.length ? (!submitResult ? 1 : 0) : 0) + (recentStores.length ? 1 : 0) + (pendingSubmit ? (cartCount ? 1 : 0) : 0) + (offline ? 1 : 0) + (bwBanner ? 1 : 0) + (salesFresh ? 1 : 0)}} 条：功能入口与参考提示{{pendingSubmit && cartCount ? ' · 含未提交草稿' : ''}}</text>
++      <text class="notice-toggle-t">其余 {{(periods.length ? 1 : 0) + (periods.length ? (!submitResult ? 1 : 0) : 0) + (recentStores.length ? 1 : 0) + (pendingSubmit ? (cartCount ? 1 : 0) : 0) + (offline ? 1 : 0) + (bwBanner ? 1 : 0) + (salesFresh ? 1 : 0)}} 条{{pendingSubmit && cartCount ? ' · 含未提交草稿' : ''}}</text>
+       <text class="notice-toggle-a">{{noticeOpen ? '收起 ▴' : '展开 ▾'}}</text>
+     </view>
+@@ -320,5 +319,4 @@
+       <block wx:elif="{{kw}}">
+         <view class="empty-txt">本期没有匹配「{{kw}}」的商品</view>
+-        <view class="empty-txt empty-sub">也可以清空搜索词，看本期的全部商品</view>
+         <view class="retry-btn" bindtap="clearSearch">清空搜索</view>
+       </block>
+@@ -439,5 +437,5 @@
+           <view class="cf-warn-line" hover-class="cf-warn-line-h" wx:for="{{confirmLowRows}}" wx:key="id" bindtap="jumpToLow" data-id="{{item.id}}" data-name="{{item.name}}">{{item.text}}<text class="cf-go">去填 ›</text></view>
+           <view class="cf-warn-more" wx:if="{{confirmLowMore}}">{{confirmLowMore}}</view>
+-          <view class="cf-warn-note">均单目标是按月目标和剩余可报期次推算的参考值，不是必须达到的数。</view>
++          <view class="cf-warn-note">均单目标仅供参考，不是必须达到的数。</view>
+           <view class="cf-warn-note" wx:if="{{confirmLowNote}}">{{confirmLowNote}}</view>
+         </view>
+--- 改前/pages/fill/fill.wxss
++++ 改后/pages/fill/fill.wxss
+@@ -396,5 +396,4 @@
+ .notice-hd{display:flex;align-items:center;justify-content:space-between;padding:16rpx 24rpx;border-bottom:1rpx solid #eef3f2}
+ .notice-hd-t{font-size:28rpx;font-weight:700;color:var(--brand-ink)}
+-.notice-hd-s{font-size:22rpx;color:#86868b}
+ /* 卡内统一成「行」：去外边距、去圆角、只留一条分隔线 */
+ .notice-card .period-warn,.notice-card .reported-note,.notice-card .share-bar,
+--- 改前/pages/messages/messages.wxml
++++ 改后/pages/messages/messages.wxml
+@@ -44,5 +44,5 @@
+ 
+   <view class="foot-note">
+-    加单 / 减单明细在本期预报<text class="hl">定稿</text>后发送；已读状态在网页端与小程序共用。
++    加单 / 减单明细在本期预报<text class="hl">定稿</text>后发送。
+   </view>
+ </view>
+--- 改前/pages/no-permission/no-permission.wxml
++++ 改后/pages/no-permission/no-permission.wxml
+@@ -10,5 +10,5 @@
+     <view class="card-hd">怎么才能用？</view>
+     <view class="steps">
+-      <view class="step"><text class="idx">1</text><text class="txt">把这句提示发给你的管理员（点下面按钮可直接复制）</text></view>
++      <view class="step"><text class="idx">1</text><text class="txt">把这句提示发给你的管理员</text></view>
+       <view class="step"><text class="idx">2</text><text class="txt">管理员在电脑上打开网页端，进入【员工档案 → 角色权限】</text></view>
+       <view class="step"><text class="idx">3</text><text class="txt">给该角色开通「报单数据」，或把你的角色改为业务员 / 主管</text></view>
+--- 改前/pages/password/password.wxml
++++ 改后/pages/password/password.wxml
+@@ -12,5 +12,5 @@
+     <view class="field">
+       <view class="label">新密码</view>
+-      <input class="ipt" password placeholder="至少 8 位，含数字和字母" value="{{newPw}}" bindinput="onNew" />
++      <input class="ipt" password placeholder="请输入新密码" value="{{newPw}}" bindinput="onNew" />
+     </view>
+     <view class="field">
+--- 改前/pages/summary/summary.js
++++ 改后/pages/summary/summary.js
+@@ -117,5 +117,5 @@
+       this.setData({
+         periods: [], periodNames: [], periodIdx: 0, period: {}, periodLabel: '',
+-        periodTip: '期次列表没加载出来，先显示最近一期的数据'
++        periodTip: '期次列表没加载出来，当前显示最近一期'
+       })
+       this.loadSummary()
+@@ -136,5 +136,5 @@
+       this.setData({
+         periods: [], periodNames: [], periodIdx: 0, period: {}, periodLabel: '',
+-        periodTip: '还没建报单期次，先显示最近一期的数据'
++        periodTip: '还没建报单期次，当前显示最近一期'
+       })
+       this.loadSummary()
+--- 改前/pages/summary/summary.wxml
++++ 改后/pages/summary/summary.wxml
+@@ -8,5 +8,5 @@
+   <view class="hd" wx:if="{{!noAuth}}">
+     <view class="hd-title">预报汇总总表</view>
+-    <view class="hd-sub">{{periodLabel || '最近一期'}} · 共 {{rows.length}} 项商品 · 点商品行看来源 · 长名点开看全称</view>
++    <view class="hd-sub">{{periodLabel || '最近一期'}} · 共 {{rows.length}} 项商品 · 长名点开看全称</view>
+   </view>
+ 

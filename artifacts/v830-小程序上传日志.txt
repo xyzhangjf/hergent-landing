@@ -1,0 +1,17 @@
+- 初始化
+
+(node:49699) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `Electron --trace-deprecation ...` to show where the warning was created)
+✔ IDE 已启动，HTTP 服务地址 http://127.0.0.1:39578
+- 准备中
+- 获取 AppID () 权限信息
+✔ 使用 AppID: wxf8ce9b8e4b5693be
+- 上传
+
+┌─────────┬────────────┬─────────────┐
+│ (index) │ size       │ size (Byte) │
+├─────────┼────────────┼─────────────┤
+│ TOTAL   │ '191.7 KB' │ 196269      │
+└─────────┴────────────┴─────────────┘
+
+✔ upload

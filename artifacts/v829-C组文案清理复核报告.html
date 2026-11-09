@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>v829｜C 组小程序文案清理复核报告</title>
+<style>
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#fafbfb;color:#1c1c1e;margin:0;padding:32px 24px 70px;line-height:1.8}
+.wrap{max-width:1080px;margin:0 auto}
+h1{font-size:25px;color:#0a4c46;margin:0 0 6px}
+.meta{color:#6b7280;font-size:13px;margin-bottom:22px}
+h2{font-size:17px;color:#0f766e;margin:28px 0 10px;border-left:4px solid #0f766e;padding-left:10px}
+.box{background:#fff;border:1px solid #e5ebea;border-radius:10px;padding:16px 20px;margin-bottom:14px;font-size:14px}
+.big{font-size:16px;font-weight:700;color:#0f766e}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:13px;margin:10px 0}
+th{background:#f3f6f5;text-align:left;padding:9px 11px;border:1px solid #e5ebea;color:#374151;white-space:nowrap}
+td{padding:9px 11px;border:1px solid #eef2f1;vertical-align:top}
+code{background:#f3f6f5;padding:1px 5px;border-radius:4px;font-size:12px}
+.g{color:#0f766e;font-weight:700}.r{color:#b91c1c;font-weight:700}.m{color:#6b7280}
+ul{margin:8px 0 8px 20px;padding:0}li{margin:5px 0}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;font-size:13px}
+.kv b{color:#374151}
+</style></head>
+<body><div class="wrap">
+<h1>v829｜C 组（小程序 21 条）文案清理复核报告</h1>
+<div class="meta">2026-11-09 · 本地源码完成，<b>未上传代码包、未发版</b> · 判据 <code>hergent-ui-copy-guard</code> §1 三问 / §3 铁律 / §6 边界案例</div>
+
+<div class="box"><span class="big">✅ 总判定：无遗漏、无回归。</span> 7 道复核闸全绿（<code>verify-copy-cleanup-v829.py</code> exit 0），
+6 套既有守卫 + 小程序 21 个 JS 语法 + 品牌守卫全绿。<br>
+<b>21 条 → 清 8 / 改写 9 / 留 4</b>；落地 <b>19 处精确编辑 / 8 个文件 / +16 −19 行（净 −3）</b>。</div>
+
+<h2>1. 两处必须先点明的判断</h2>
+<div class="box">
+<b>① 清单自身 1 处误报</b>：#151「功能入口与参考提示」在 <code>fill.wxml:38</code> 是 <b>v820 的 HTML 注释</b>（开发者可见、用户不可见）；真正用户可见的是 <code>:190</code> 展开条。本轮只改 <code>:190</code>，注释原样保留。<br>
+<b>② 清单理由站不住的 4 条，按守则必须留</b>：
+<ul>
+<li>#155「在上方商品行直接输入即可」— 购物车区(:340-357)与商品列表区(:301-332)不同屏，属<b>跨位置指路</b>（守则 §6 明列留）。</li>
+<li>#162「提交后更新这一单，单号不变」— 源码 v758 注释明写设计意图「单号要能对上『我的提交』」⇒ <b>对账信息</b>；文案里没有任何内部术语，不是「幂等实现说明」。</li>
+<li>#163「不会多出一条」/ #167「会更新这一张单，单号不变」— 确认框里的<b>安心话与修复路径</b>，删掉用户会担心重复报单 / 误走「撤回→重填」。</li>
+</ul>
+<span class="m">改写 9 条全部是「换词保留业务信息」：如 #164「数据已存本机、自动补传」→「已填的数量不会丢，联网后继续提交」；#165 去推算口径、留「仅供参考、不是必须达到的数」；#157 删「点商品行看来源」（每行已有可见展开控件）、留「长名点开看全称」（交互发现提示，删了 v824 全称功能不可发现）。</span>
+</div>
+
+<h2>2. 改动清单（19 处 / 8 文件）</h2>
+<table><thead><tr><th>文件</th><th>处数</th><th>对应序号</th><th>动作</th></tr></thead><tbody>
+<tr><td><code>pages/fill/fill.wxml</code></td><td>7</td><td>150/151/152/153/154/156/164/165</td><td>删卡头副标题与分类词、删空态副句、分享/样单/断网/均单句换词</td></tr>
+<tr><td><code>pages/fill/fill.js</code></td><td>5</td><td>161/166/169/170</td><td>筛选空态删副句、样单兜底句换词、两条切期次 toast 压成极简状态词</td></tr>
+<tr><td><code>pages/fill/fill.wxss</code></td><td>1</td><td>150</td><td>删 <code>.notice-hd-s</code> 死样式（节点已删）；品牌色与其它样式零改动</td></tr>
+<tr><td><code>pages/summary/summary.wxml</code></td><td>1</td><td>157</td><td>页头副标题删「点商品行看来源」</td></tr>
+<tr><td><code>pages/summary/summary.js</code></td><td>2</td><td>168</td><td>两处兜底提示改「当前显示最近一期」，保留「看的是哪一期」</td></tr>
+<tr><td><code>pages/messages/messages.wxml</code></td><td>1</td><td>158</td><td>删「已读状态在网页端与小程序共用」，保留「定稿后发送」</td></tr>
+<tr><td><code>pages/no-permission/no-permission.wxml</code></td><td>1</td><td>159</td><td>删步骤 1 括号里的按钮复述</td></tr>
+<tr><td><code>pages/password/password.wxml</code></td><td>1</td><td>160</td><td>placeholder 改「请输入新密码」；<b>规则保留在常显页脚</b>（输入后 placeholder 会消失）</td></tr>
+</tbody></table>
+<div class="box"><b>刻意保留</b>：所有按钮、44 个事件、66 个条件、<code>copyAll()</code> 复制文本、汇总读数字段、三列列宽、长名弹层、品牌色 —— 逐项与改前备份比对零变化。</div>
+
+<h2>3. 验证（7 道闸 + 6 套既有守卫）</h2>
+<table><thead><tr><th>闸</th><th>结论</th></tr></thead><tbody>
+<tr><td>G1 终态 + 反向自证</td><td class="g">✅ 19 处 old 零残留、new 次数增量精确；4/4 反例（漏删副标题 / 误删长名提示 / 安心话被删 / 越界删保留项）全被抓到</td></tr>
+<tr><td>G2 判定表一致性</td><td class="g">✅ 21 条 = 清 8 / 改写 9 / 留 4；留 4 条在「当前」与「改前重建」文本中逐字全等</td></tr>
+<tr><td>G3 业务信息保留</td><td class="g">✅ 23/23（单号、不会多出一条、长名提示、按钮、口径安心话、期次信息、定稿后发送…）</td></tr>
+<tr><td>G4 其它组零改动</td><td class="g">✅ 小程序本轮改动恰 8 文件；Web .vue 改动 0、dist 未重建；D/E/F 24 锚点失联 0（#189 清单拼接锚点按 v828 归一化判据复核、#194 v826 历史项双证放行）</td></tr>
+<tr><td>G5 WXML 结构</td><td class="g">✅ 5 个 wxml 标签配对 / 事件集合 / 条件数与改前逐项一致</td></tr>
+<tr><td>G6 发版状态</td><td class="g">✅ 未上传小程序代码包、未构建 Web；线上入口仍 <code>index-D4H2wCNy.js</code>（v827），本地 dist 是 <code>index-CJfvqfYj.js</code>（v828）</td></tr>
+<tr><td>G7 判串纪律</td><td class="g">✅ 18 个判串全部来自被清 old、无过短通用词、改后 8 文件剥注释残留 0</td></tr>
+</tbody></table>
+<div class="box"><b>既有守卫全绿</b>：<code>verify-fill-notice-card-v820</code> G1~G7｜<code>verify-source-label-v821</code> G1~G6｜<code>verify-miniprogram-v822</code> G1~G8｜<code>verify-forecast-source-scope-v823</code> G1~G5｜<code>verify-summary-fullname-v824</code> G1~G7｜品牌守卫；小程序 21 个 JS <code>node --check</code> 0 错误。</div>
+
+<h2>4. 同步过两支守卫（不是改产品源码）</h2>
+<div class="box">
+首轮回归有 2 支守卫报红，诊断后确认<b>都不是产品缺陷</b>，按项目「守卫不许永久红着，否则所有人学会忽略它」的纪律同步白名单：
+<ul>
+<li><code>verify-summary-fullname-v824.py</code>：把 v829 的 hd-sub 新文案与两处 periodTip 纳入 <code>WXML_EDITS/JS_EDITS</code> 约定段 ⇒ 还原后仍与 v824 备份逐字节相同。</li>
+<li><code>verify-forecast-source-scope-v823.py</code>：G5 的红来自 <b>v826 把 <code>Forecast.vue</code> 一处 title 的「后端唯一实现，前端不再自算」换成「同源」</b>（Web 文件 mtime 08:32，本轮 13:12 起零 Web 改动）。这是 v823 之后合法的文案清理，纳入 EDITS 白名单并留痕。🔴 未放宽任何判据，只补白名单。</li>
+</ul>
+复核脚本自身修过 3 处假红（都在工具，不在产品）：G2 只拼 8 个被改文件漏了 <code>mine.js</code> 的 #167；G4 只扫 <code>V2/src/*.vue</code> 漏了预览板与小程序的 D/E/F 锚点（v828 同坑）；G7 全端扫判串命中 <code>forgot.wxml</code> 的同款 placeholder。
+</div>
+
+<h2>5. 新发现（本轮不动，待你确认）</h2>
+<div class="box">
+<code>pages/forgot/forgot.wxml:18</code> 也有 <code>placeholder="至少 8 位，含数字和字母"</code>，但那页<b>没有页脚规则</b> ⇒ 它是唯一规则、属必要信息，<b>不构成重复解释</b>，清单 #160 只针对 password.wxml 是对的。故不扩范围改动。
+</div>
+
+<h2>6. 状态与回滚</h2>
+<div class="box"><div class="kv">
+<b>本轮范围</b><span>仅小程序 8 个文件；Web / 后端 / 数据库 / 线上零改动</span>
+<b>发版状态</b><span>未上传代码包、未发布；<b>B 组（v828）也仍未发版</b>；A 组 + v823 已于 v827 上线</span>
+<b>git 状态</b><span>v826/v827/v828/v829 源码与工具脚本仍未提交（工作区本就有历史未提交改动，未擅自 <code>git add</code>）</span>
+<b>回滚底牌</b><span><code>.workbuddy/artifacts/v829-copy-backup/</code>（8 个改前原件，幂等不覆盖）</span>
+<b>交付物</b><span>判定表 HTML/CSV · 对照预览 · 完整 diff（145 行）· 复核日志 · 3 支可复现工具脚本</span>
+</div></div>
+
+<h2>7. 下一步给你选</h2>
+<div class="box">
+<b>A</b> 把 <b>B 组 + C 组一起发上线</b>（B 组 Web 需重新走闭包补传；C 组小程序需在开发者工具上传代码包并发布，两者不同链路）<br>
+<b>B</b> 继续清 <b>D 组 12 条</b>（Web 展示/编辑态重复）或 <b>E/F 组</b>（预览板 6 条 / 口径与备案边界 6 条，仍有待确认项）<br>
+<b>C</b> 补 v826~v829 的<b>具名 git 快照</b>，并把 Web 文案审计器接进 <code>package.json</code> 上线前体检、补小程序同类机械守卫<br>
+<b>D</b> 先暂停，你看完判定表与对照预览再定
+</div>
+
+</div></body></html>

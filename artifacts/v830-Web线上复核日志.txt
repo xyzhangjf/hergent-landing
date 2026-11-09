@@ -1,0 +1,11 @@
+生效闭包文件数：278（本地 dist/index.html 递归解析）
+G1 线上首页入口：✅ HTTP 200｜本地 index-CJfvqfYj.js,index-b3FiDapP.css｜线上 index-CJfvqfYj.js,index-b3FiDapP.css
+G2 线上/本地逐字节一致：✅ 278/278 全等｜缺失 0｜不一致 0｜远端 rc=0
+G3 生效 175 个 .js 中 A+B 组旧措辞（27 个判串）：✅ 命中 0｜取回失败 0
+G4 B 组改后新文案进包：✅ 6/6
+G5 v823 判据同源特征 web_adjust：✅ 生效 Forecast chunk Forecast-Bs6kUDa1.js，出现 1 次
+G6 生效闭包 HEAD：✅ 278/278 200
+G7 静态资源 + 旧入口回滚底牌：✅ 2/2 200｜/favicon-v3.svg,/assets/index-D4H2wCNy.js
+
+==============================================================
+✅ v830 线上复核全绿：B 组文案已生效且新文案进包、A 组/v823 未回退、产物逐字节一致、整站可加载、回滚底牌仍在

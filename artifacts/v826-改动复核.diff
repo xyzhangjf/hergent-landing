@@ -1,0 +1,316 @@
+--- 改前/src/components/forecast/ForecastRow.vue
++++ 改后/src/components/forecast/ForecastRow.vue
+@@ -123,3 +123,3 @@
+          显示缺口数而不是一个光秃秃的 0 —— 否则用户会以为"不用补"而断货。 -->
+-    <td v-if="ctx.showSuggest" class="num calc suggest" :data-r="ri" @mousedown="ctx.onRowDown(ri, $event)" @mouseover="ctx.onCellOver(ri, ctx.SEQ_CI)" :title="row.suggest > 0 ? ('建议 ' + row.suggest + ' ' + (row.suggestBigUnit || '件') + '（' + (row.suggestQty || 0) + (row.suggestUnit || '') + '）；点「采纳」写入加单') : (row.leadGap > 0 ? ('按到货间隔不用补货，但到货前（提前下单期）约缺 ' + row.leadGap + (row.suggestUnit || '') + '，需另补或催在途') : '点工具栏「补货建议」按后端算法填入')">
++    <td v-if="ctx.showSuggest" class="num calc suggest" :data-r="ri" @mousedown="ctx.onRowDown(ri, $event)" @mouseover="ctx.onCellOver(ri, ctx.SEQ_CI)" :title="row.suggest > 0 ? ('建议 ' + row.suggest + ' ' + (row.suggestBigUnit || '件') + '（' + (row.suggestQty || 0) + (row.suggestUnit || '') + '）；点「采纳」写入加单') : (row.leadGap > 0 ? ('按到货间隔不用补货，但到货前（提前下单期）约缺 ' + row.leadGap + (row.suggestUnit || '') + '，需另补或催在途') : '点工具栏「补货建议」填入')">
+       <template v-if="row.suggest > 0">{{ fmt(row.suggest) }}<button class="mini-btn" @click="ctx.adoptSuggestion(ri)">采纳</button></template>
+--- 改前/src/pages/AlertRules.vue
++++ 改后/src/pages/AlertRules.vue
+@@ -181,3 +181,3 @@
+         <span class="ar-lab">规则名称<span class="isn-req">*</span></span>
+-        <input v-model.trim="form.name" class="input" data-autofocus placeholder="如：数据库体积超限" />
++        <input v-model.trim="form.name" class="input" data-autofocus placeholder="如：库存低于安全线" />
+       </label>
+--- 改前/src/pages/Forecast.vue
++++ 改后/src/pages/Forecast.vue
+@@ -1231,3 +1231,3 @@
+                 <th class="num calc-th boxes" scope="col">合计(箱)<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'boxes')" @click.stop></span></th>
+-                <th v-if="showSuggest" class="num calc-th suggest" scope="col" title="系统补货建议（按件）：与工具栏「补货建议」弹窗同一套算法 —— 后端唯一实现，前端不再自算；点过一次「补货建议」后填入">建议(件)<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'suggest')" @click.stop></span></th>
++                <th v-if="showSuggest" class="num calc-th suggest" scope="col" title="系统补货建议（按件）：与工具栏「补货建议」弹窗同源，点过一次「补货建议」后自动填入">建议(件)<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'suggest')" @click.stop></span></th>
+                 <th class="num calc-th extra" scope="col">加单(箱)<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'extra')" @click.stop></span></th>
+--- 改前/src/pages/Workbench.vue
++++ 改后/src/pages/Workbench.vue
+@@ -271,3 +271,3 @@
+           <div class="pane-cta">
+-            <span class="panel-note">每天早上自动生成 · 当日缓存</span>
++            <span class="panel-note">每天早上自动生成</span>
+             <button class="btn btn-ghost" :disabled="aiLoading" @click="loadMorning(true)">重新生成</button>
+--- 改前/src/pages/reports/AccountFlow.vue
++++ 改后/src/pages/reports/AccountFlow.vue
+@@ -14,3 +14,3 @@
+       数据源 <code>GET /api/reports/account-flow</code>。金额单位元；余额 = 该笔后的账户余额。
+-      🔴 若显示「暂无数据」，说明当前账套尚未产生资金流水——是真实业务状态，并非接口异常。
++      若暂无数据，说明当前账套还没有资金流水。
+     </template>
+--- 改前/src/pages/reports/ArAging.vue
++++ 改后/src/pages/reports/ArAging.vue
+@@ -29,4 +29,3 @@
+       余额 = 应收金额 − 已收金额；逾期天数 = 今天 − 到期日（到期日缺失才回退取创建日），按
+-      1-30 / 31-60 / 60 以上 三档归类。数据源 <code>GET /api/reports/ar-aging</code>，
+-      与「坏账计提」读的是同一个后端函数；前端不重算分档。
++      1-30 / 31-60 / 60 以上 三档归类。数据源 <code>GET /api/reports/ar-aging</code>。
+       表格按三档顺序合并展示，「账龄档」列标出每行所属档位。
+--- 改前/src/pages/reports/Attendance.vue
++++ 改后/src/pages/reports/Attendance.vue
+@@ -14,3 +14,3 @@
+       数据源 <code>GET /api/reports/attendance</code>。
+-      🔴 若显示「暂无数据」，说明当前账套尚未录入考勤打卡——是真实业务状态，并非接口异常。
++      若暂无数据，说明当前账套还没有考勤打卡记录。
+     </template>
+--- 改前/src/pages/reports/AvgOrder.vue
++++ 改后/src/pages/reports/AvgOrder.vue
+@@ -40,4 +40,2 @@
+       <b>均单金额 = 销售额 ÷ 订单数</b>（两者同为已送达口径，前端不做除法以外的事）。
+-      🔴 后端 BI 自带的 <code>avg_order_value</code> 字段<b>未过滤订单状态</b>（把未送达订单也算进分母），
+-      与「销售额」口径不一致，会把均单算小 —— 本页<b>不采用</b>它，已登记为后端待修项。
+       数据源 <code>POST /api/bi/pivot</code>。
+--- 改前/src/pages/reports/CustomerProfit.vue
++++ 改后/src/pages/reports/CustomerProfit.vue
+@@ -18,3 +18,3 @@
+         <p>
+-          后端按客户算出的 <b>成本 / 利润 / 毛利率</b> 在当前生产数据下<b>不可信</b>：14 万余行已送达明细里
++          当前数据下，<b>成本 / 利润 / 毛利率</b>还<b>不可信</b>：14 万余行已送达明细里
+           <b>有进货价的行数 = 0</b> ⇒ 成本恒记为 0 ⇒ 利润恒等于销额、毛利率恒为 100%。
+--- 改前/src/pages/reports/FeeSummary.vue
++++ 改后/src/pages/reports/FeeSummary.vue
+@@ -33,3 +33,3 @@
+       数据源 <code>GET /api/reports/fee-summary</code>。金额单位元。
+-      🔴 若显示「暂无数据」，说明当前账套尚未录入费用单——是真实业务状态，并非接口异常。
++      若暂无数据，说明当前账套还没有费用单。
+     </template>
+--- 改前/src/pages/reports/FeeUsage.vue
++++ 改后/src/pages/reports/FeeUsage.vue
+@@ -14,3 +14,3 @@
+       数据源 <code>GET /api/reports/fee-usage</code>。金额单位元。
+-      🔴 若显示「暂无数据」，说明当前账套尚未提交费用申请——是真实业务状态，并非接口异常。
++      若暂无数据，说明当前账套还没有提交费用申请。
+     </template>
+--- 改前/src/pages/reports/GenericReport.vue
++++ 改后/src/pages/reports/GenericReport.vue
+@@ -40,3 +40,3 @@
+       <p class="gr-hollow-foot">
+-        补齐方式：在 <code>report_definitions</code> 里加一条定义即可，<b>不需要改后端代码、也不需要改这个页面</b>。
++        补齐方式：在 <code>report_definitions</code> 里加一条定义即可。
+       </p>
+@@ -50,4 +50,3 @@
+       <p class="gr-hollow-foot">
+-        这张报表的入口是预留的：等对应模块上线、录了数据，它会自动开始出数，
+-        <b>不需要改代码、也不需要重新配置</b>。
++        这张报表的入口是预留的：等对应模块上线、录了数据，它会自动开始出数。
+       </p>
+@@ -163,4 +162,3 @@
+       <p class="gr-foot gr-foot-dim">
+-        数据由报表引擎按 <code>report_definitions</code> 里的定义直接查询生成，前端<b>不做任何二次计算</b>；
+-        所有筛选值都走数据库参数绑定。
++        数据由报表引擎按 <code>report_definitions</code> 里的定义直接查询生成，前端<b>不做任何二次计算</b>。
+       </p>
+--- 改前/src/pages/reports/GrossProfit.vue
++++ 改后/src/pages/reports/GrossProfit.vue
+@@ -81,4 +81,4 @@
+       口径：仅统计「已送达 / 已签收」的销售订单；收入 = 明细实际成交金额，成本 = 净销量 × 商品进货价
+-      （退货以负数量自然扣减）。与首页三张毛利图同源，均读 <code>/api/reports/profit-breakdown</code>，
+-      前端不重算 —— 避免出现「本页毛利 ≠ 首页毛利」的第二份实现。未送达订单不计入；排序由后端按毛利排好。
++      （退货以负数量自然扣减）。与首页三张毛利图同源，均读 <code>/api/reports/profit-breakdown</code>。
++      未送达订单不计入。
+     </template>
+--- 改前/src/pages/reports/IncomeSummary.vue
++++ 改后/src/pages/reports/IncomeSummary.vue
+@@ -16,3 +16,3 @@
+       数据源 <code>GET /api/reports/income-summary</code>。金额单位元。
+-      🔴 若显示「暂无数据」，说明当前账套尚未录入收入单——是真实业务状态，并非接口异常。
++      若暂无数据，说明当前账套还没有收入单。
+     </template>
+--- 改前/src/pages/reports/InventoryTurnover.vue
++++ 改后/src/pages/reports/InventoryTurnover.vue
+@@ -108,3 +108,3 @@
+       （<code>inventory.cost_price</code> 为空时回退商品进货价）；周转天数 = 库存金额 ÷ 日均销售成本；
+-      周转次数 = 365 ÷ 周转天数。前端<b>不重算</b>周转，全部读后端
++      周转次数 = 365 ÷ 周转天数。数据源
+       <code>GET /api/reports/inventory-turnover</code>。
+--- 改前/src/pages/reports/InvoiceConfig.vue
++++ 改后/src/pages/reports/InvoiceConfig.vue
+@@ -12,3 +12,3 @@
+     <template #footnote>
+-      <p>数据来源：后端 <code>einvoice_config</code> 表（开票配置项）。</p>
++      <p>开票配置项。</p>
+       <p>🔴 每一项以 <code>config_key</code> 标识（如 <code>tax_no</code> 税号 / <code>platform</code> 开票平台），<code>config_json</code> 为参数详情，<code>is_active</code> 表示是否启用。</p>
+--- 改前/src/pages/reports/InvoicePurchase.vue
++++ 改后/src/pages/reports/InvoicePurchase.vue
+@@ -13,3 +13,3 @@
+     <template #footnote>
+-      <p>数据来源：后端 <code>ap_invoices</code> 表（进项发票）。金额单位「元」，表格中 ≥1 万自动缩写为「万」。</p>
++      <p>进项发票。金额单位「元」，表格中 ≥1 万自动缩写为「万」。</p>
+       <p>🔴 <code>match_status</code> 表示这张进项票与采购单的勾兑状态（如 <code>unmatched</code> 未勾兑 / <code>matched</code> 已勾兑），用于核算进项税抵扣。</p>
+--- 改前/src/pages/reports/InvoiceSales.vue
++++ 改后/src/pages/reports/InvoiceSales.vue
+@@ -13,3 +13,3 @@
+     <template #footnote>
+-      <p>数据来源：后端 <code>einvoices</code> 表（数电票台账）。金额单位「元」，表格中 ≥1 万自动缩写为「万」。</p>
++      <p>数电票台账。金额单位「元」，表格中 ≥1 万自动缩写为「万」。</p>
+       <p>🔴 状态含 <code>scanned</code>（已扫描待开）/ <code>issued</code>（已开具）/ <code>red-flushed</code>（已红冲）；<code>red_flush_of</code> 有值表示这张是某张蓝票的红冲票。</p>
+--- 改前/src/pages/reports/OnlineReceipt.vue
++++ 改后/src/pages/reports/OnlineReceipt.vue
+@@ -14,3 +14,3 @@
+       数据源 <code>GET /api/reports/online-receipt</code>。金额单位元；仅取收款方式中识别为线上渠道的记录。
+-      🔴 若显示「暂无数据」，说明当前账套尚未登记线上渠道收款——是真实业务状态，并非接口异常。
++      若暂无数据，说明当前账套还没有线上渠道收款记录。
+     </template>
+--- 改前/src/pages/reports/OpenApiConsole.vue
++++ 改后/src/pages/reports/OpenApiConsole.vue
+@@ -16,3 +16,3 @@
+         <ul class="doc-list">
+-          <li><b>接口基地址</b>：<code>{{ baseUrl }}</code></li>
++          <li><b>服务地址</b>：<code>{{ baseUrl }}</code></li>
+           <li><b>鉴权方式</b>：在请求头带上 <code>X-API-Token: &lt;您的令牌&gt;</code>，即以当前租户身份调用。</li>
+@@ -79,3 +79,3 @@
+       <div class="card sec">
+-        <div class="sec-hd"><span>当前可用接口（只读）</span></div>
++        <div class="sec-hd"><span>当前可用清单（只读）</span></div>
+         <ul class="ep-list">
+@@ -85,3 +85,3 @@
+         </ul>
+-        <p class="rpt-foot">更多写入类接口（创建订单、同步库存等）将随开放平台完善陆续开放。</p>
++        <p class="rpt-foot">创建订单、同步库存等能力将陆续开放。</p>
+       </div>
+--- 改前/src/pages/reports/OrderTemplate.vue
++++ 改后/src/pages/reports/OrderTemplate.vue
+@@ -12,3 +12,3 @@
+     <template #footnote>
+-      <p>数据来源：后端 <code>order_templates</code> 表（订货模板）。当前 0 条，属真实业务状态。</p>
++      <p>订货模板。当前 0 条，属真实业务状态。</p>
+       <p>🔴 该模块属于市场营销 / 访销运营能力，将与进销存报单流程打通，待录入数据后自动出数。</p>
+--- 改前/src/pages/reports/OtherReceivable.vue
++++ 改后/src/pages/reports/OtherReceivable.vue
+@@ -15,3 +15,3 @@
+       🔴 当前租户 receivables 181 笔<b>全部为销售应收（type='ar'）</b>，故其他应收为空属正常——
+-      不是接口异常，是尚未发生押金 / 借支 / 代垫等其他应收业务。
++      当前尚未发生押金 / 借支 / 代垫等其他应收业务。
+     </template>
+--- 改前/src/pages/reports/PaymentDetail.vue
++++ 改后/src/pages/reports/PaymentDetail.vue
+@@ -14,3 +14,3 @@
+       数据源 <code>GET /api/reports/payment-detail</code>。金额单位元；余额 = 应付 − 已付，差额 = 计划与实际偏差。
+-      🔴 若显示「暂无数据」，说明当前账套尚未生成付款计划——是真实业务状态，并非接口异常。
++      若暂无数据，说明当前账套还没有付款计划。
+     </template>
+--- 改前/src/pages/reports/ReceiptDetail.vue
++++ 改后/src/pages/reports/ReceiptDetail.vue
+@@ -14,3 +14,3 @@
+       数据源 <code>GET /api/reports/receipt-detail</code>。金额单位元；已核销 = 已冲销应收，未核销 = 待冲销。
+-      🔴 若显示「暂无数据」，说明当前账套尚未登记收款——是真实业务状态，并非接口异常。
++      若暂无数据，说明当前账套还没有收款记录。
+     </template>
+--- 改前/src/pages/reports/ReportBuilder.vue
++++ 改后/src/pages/reports/ReportBuilder.vue
+@@ -67,3 +67,3 @@
+           <div class="rb-hint">
+-            标识 <code>{{ draft.name }}</code> 不可改（它是路由与接口的键）。
++            标识 <code>{{ draft.name }}</code> 不可改。
+             <span v-if="draft.is_seed === 1">保存后会转成「人工维护」，此后系统升级不再覆盖它。</span>
+--- 改前/src/pages/reports/SalesOrderSummary.vue
++++ 改后/src/pages/reports/SalesOrderSummary.vue
+@@ -74,3 +74,3 @@
+           <li>仅统计「未取消」状态的销售订单；金额单位：元。</li>
+-          <li>数据由后端 <code>/api/reports/sales</code> 算好，前端只读展示、不重算，与首页经营趋势同源。</li>
++          <li>与首页经营趋势同源。</li>
+           <li>未收金额 = 销售总额 − 已收金额；若该值为正，代表仍有在途未回款。</li>
+--- 改前/src/pages/reports/StaffProfit.vue
++++ 改后/src/pages/reports/StaffProfit.vue
+@@ -27,3 +27,3 @@
+     <template #footnote>
+-      口径：数据源 <code>/api/reports/sales-leaderboard</code>，由后端按月聚合、各榜过滤 0 值取前 3。
++      口径：数据源 <code>/api/reports/sales-leaderboard</code>，按月汇总、各榜过滤 0 值取前 3。
+       销额 / 回款额单位元。利润口径因商品档案进货价缺失暂不可信，本页展示业务员<b>业绩</b>（销额 / 回款 / 新客），不展示利润。前端只读、不重算。
+--- 改前/src/pages/reports/VisitAchv.vue
++++ 改后/src/pages/reports/VisitAchv.vue
+@@ -13,4 +13,4 @@
+     <template #footnote>
+-      数据源 <code>GET /api/reports/visit-achv</code>。达成率 = 实际拜访数 ÷ 计划客户数；
+-      计划客户数见 visit_plan_items。🔴 若显示「暂无数据」，说明尚未制定拜访计划——是真实业务状态，并非接口异常。
++      数据源 <code>GET /api/reports/visit-achv</code>。达成率 = 实际拜访数 ÷ 计划客户数。
++      若暂无数据，说明尚未制定拜访计划。
+     </template>
+--- 改前/src/pages/reports/VisitLog.vue
++++ 改后/src/pages/reports/VisitLog.vue
+@@ -14,3 +14,3 @@
+       数据源 <code>GET /api/reports/visit-log</code>。时长单位分钟。
+-      🔴 本表有真实拜访数据；若某日无拜访，属正常业务节奏，并非接口异常。
++      若某日无拜访，属正常业务节奏。
+     </template>
+--- 改前/src/pages/reports/VisitPlan.vue
++++ 改后/src/pages/reports/VisitPlan.vue
+@@ -12,3 +12,3 @@
+     <template #footnote>
+-      <p>数据来源：后端 <code>visit_plans</code> 表（拜访计划）。当前 0 条，属真实业务状态。</p>
++      <p>拜访计划。当前 0 条，属真实业务状态。</p>
+       <p>🔴 拜访记录（实际到店打卡）另见「数据报表 › 拜访记录」。本页为计划排程，二者配套使用。</p>
+--- 改前/src/pages/wh/DeliveryOrder.vue
++++ 改后/src/pages/wh/DeliveryOrder.vue
+@@ -113,3 +113,3 @@
+         <code>delivery_status</code>），不是独立单据表。
+-        <b>今日待配送</b>走 <code>/api/delivery-tasks</code>（后端 SQL 硬编码只取
++        <b>今日待配送</b>走 <code>/api/delivery-tasks</code>（只取
+         <code>delivery_status='assigned'</code> 且下单日期 = 所选日期）；
+@@ -117,3 +117,3 @@
+         —— 两个视图<b>各用各的端点</b>，不混用，否则会以为"今天只有 3 单"其实是别人已签收。
+-        <br />⚠️ <b>已知限制</b>：① <b>分车没有接口</b>（<code>assign_vehicle()</code> 未挂路由）
++        <br />⚠️ <b>已知限制</b>：① <b>本页不能分车</b>
+         ⇒ 本页只能推进状态，分车要在销售单侧完成；
+--- 改前/src/pages/wh/DriverBoard.vue
++++ 改后/src/pages/wh/DriverBoard.vue
+@@ -54,3 +54,3 @@
+           配送单要先有「车辆 + 司机」才会出现在这里。分车在销售单侧完成 ——
+-          本页只负责看板与状态推进（既有后端没有分车接口，见下方口径说明）。
++          本页只看板展示与状态推进。
+         </span>
+@@ -134,4 +134,4 @@
+         状态推进是<b>单向的</b>：已分车 → 已送达 → 已签收，失败只能从已签收回退标记。
+-        <br />⚠️ <b>已知限制</b>：分车（写车辆 + 司机）在既有后端<b>没有接口</b>
+-        （<code>erp_db.assign_vehicle()</code> 存在但没挂路由）⇒ 本页<b>只推状态、不能分车</b>，
++        <br />⚠️ <b>已知限制</b>：分车（写车辆 + 司机）不在本页完成
++        ⇒ 本页<b>只推状态、不能分车</b>，
+         分车要在销售单侧完成。另一条：<code>driver_id</code> 在库里是<b>文本</b>（不是员工 ID），
+--- 改前/src/pages/wh/ExpiryReport.vue
++++ 改后/src/pages/wh/ExpiryReport.vue
+@@ -114,3 +114,3 @@
+       <p class="wer-foot">
+-        口径：红区 ≤30 天、黄区 31–60 天，由后端按 `到期日` 现算（与出库 FEFO 扣减同源）。
++        口径：红区 ≤30 天、黄区 31–60 天，按到期日现算，与出库扣减同源。
+         剩余天数在页内按日期推算，仅作展示。
+--- 改前/src/pages/wh/InboundList.vue
++++ 改后/src/pages/wh/InboundList.vue
+@@ -27,3 +27,3 @@
+           <div class="kpi-val val-warn">{{ cnt.draft }}</div>
+-          <div class="kpi-sub">已登记、未落库存</div>
++          <div class="kpi-sub">已登记、未入库</div>
+         </div>
+--- 改前/src/pages/wh/RouteSetup.vue
++++ 改后/src/pages/wh/RouteSetup.vue
+@@ -26,3 +26,3 @@
+         <span>车辆档案</span>
+-        <span class="rts-new-sub">没有车辆就建不了线路（后端要求 vehicle_id &gt; 0）</span>
++        <span class="rts-new-sub">没有车辆就建不了线路</span>
+       </div>
+@@ -247,4 +247,3 @@
+         口径：线路 = <code>delivery_routes</code> + <code>delivery_stops</code> 两张表，一条线路串多个客户，
+-        停靠点<b>逐个送达</b>；全部停靠点送达后线路自动置<b>已完成</b>（后端
+-        <code>delivery_stop_update</code> 里数出来的，不是前端判断）。
++        停靠点<b>逐个送达</b>；全部停靠点送达后线路自动置<b>已完成</b>。
+         停靠点的「关联单号」是 <code>order_ids</code> 文本串（逗号分隔），改单不会自动同步到线路。
+@@ -252,3 +251,3 @@
+         「优化排序」走的是<b>按地址字符串排序</b>的兜底分支，不是真实路径规划（要真规划必须先补坐标）；
+-        ② 线路里的停靠点<b>不能增减/改序</b>（后端只有新建与「整体重排」两个动作）⇒ 要改就另建一条；
++        ② 线路里的停靠点<b>不能增减/改序</b> ⇒ 要改就另建一条；
+         ③ 建线路<b>必填车辆</b>，而车辆档案目前只有「新建」没有「停用/删除」。
+--- 改前/src/pages/wh/StaticFreeze.vue
++++ 改后/src/pages/wh/StaticFreeze.vue
+@@ -79,3 +79,3 @@
+               <span>参与盘点的商品</span>
+-              <span class="sfz-new-sub">部分盘点**必须**至少选 1 个商品，否则后端不会建单</span>
++              <span class="sfz-new-sub">部分盘点**必须**至少选 1 个商品</span>
+             </div>
+--- 改前/src/pages/wh/Strategy.vue
++++ 改后/src/pages/wh/Strategy.vue
+@@ -249,3 +249,3 @@
+       「上架建议」与「拣货路径」依赖库位档案（`bin_locations`）与波次（`pick_wave_items`）——
+-      没建库位/没有波次时后端会回一句业务说明（如「仓库无可用库位」），那是**正常答复**，不是故障。
++      没建库位/没有波次时会提示「仓库无可用库位」，那是**正常答复**，不是故障。
+       补货需求只针对<b>配过拣货位上/下限的商品</b>，没配过的商品不会出现在这里。
+--- 改前/src/pages/wh/Wastage.vue
++++ 改后/src/pages/wh/Wastage.vue
+@@ -219,3 +219,3 @@
+           并<b>逐笔记录批次明细</b>（撤销时货加回<b>原批次</b>，不会串批）；
+-          单批不够会跨批次，全部不够则<b>明确报错、整单不落库</b>。
++          单批不够会跨批次，全部不够则<b>明确报错、整单不保存</b>。
+         </p>

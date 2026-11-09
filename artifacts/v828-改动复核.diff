@@ -1,0 +1,141 @@
+--- 改前/src/pages/Settings.vue
++++ 改后/src/pages/Settings.vue
+@@ -79,4 +79,3 @@
+             </div>
+-            <p class="pm-new-tip">创建后它立刻出现在下面的表格里，接着点「配置权限」勾它的权限即可。
+-              名字最多 16 个字，不能和系统自带角色重名。</p>
++            <p class="pm-new-tip">名字最多 16 个字，不能和系统自带角色重名。</p>
+           </div>
+@@ -180,3 +179,3 @@
+           <p class="pr-tip">
+-            点「配置权限」进入这个角色的明细。<b>同一个角色只有一个配权限的地方</b> ——
++            <b>同一个角色只有一个配权限的地方</b> ——
+             改了就是真的改了，不会出现"这里改了那里没变"。
+--- 改前/src/pages/reports/ArAging.vue
++++ 改后/src/pages/reports/ArAging.vue
+@@ -27,5 +27,5 @@
+     <template #footnote>
+-      口径：只统计 <code>type='ar'</code>、状态非已结清、且 <code>amount &gt; paid_amount</code> 的应收单；
++      口径：只统计状态非已结清、且尚有余额的应收单；
+       余额 = 应收金额 − 已收金额；逾期天数 = 今天 − 到期日（到期日缺失才回退取创建日），按
+-      1-30 / 31-60 / 60 以上 三档归类。数据源 <code>GET /api/reports/ar-aging</code>。
++      1-30 / 31-60 / 60 以上 三档归类。
+       表格按三档顺序合并展示，「账龄档」列标出每行所属档位。
+--- 改前/src/pages/reports/CustomerProfit.vue
++++ 改后/src/pages/reports/CustomerProfit.vue
+@@ -37,4 +37,3 @@
+     <template #footnote>
+-      口径：数据源 <code>/api/reports/customer-profitability</code>，行 = 客户全字段 + 销额。
+-      销额 = 已送达 / 已签收订单 <code>total_amount</code> 求和（可信）；成本 / 利润 / 毛利率因缺进货价暂不可信，本页不展示。
++      口径：销额 = 已送达 / 已签收订单金额求和（可信）；成本 / 利润 / 毛利率因缺进货价暂不可信，本页不展示。
+       前端只读、不重算。
+--- 改前/src/pages/reports/DataHealth.vue
++++ 改后/src/pages/reports/DataHealth.vue
+@@ -89,4 +89,3 @@
+       <p class="dh-note">
+-        判据全部在服务端计算（<code>routers/data_health.py</code>），本页只负责呈现，不做任何二次加工 ——
+-        界面改写判据等于让「报警器」失去意义。
++        本页按统一判据给出自检结果，异常项可直接照清单处理。
+       </p>
+--- 改前/src/pages/reports/GenericReport.vue
++++ 改后/src/pages/reports/GenericReport.vue
+@@ -40,3 +40,3 @@
+       <p class="gr-hollow-foot">
+-        补齐方式：在 <code>report_definitions</code> 里加一条定义即可。
++        补齐方式：请先完成这张报表的数据口径配置。
+       </p>
+@@ -162,3 +162,3 @@
+       <p class="gr-foot gr-foot-dim">
+-        数据由报表引擎按 <code>report_definitions</code> 里的定义直接查询生成，前端<b>不做任何二次计算</b>。
++        报表按已配置的数据口径生成。
+       </p>
+--- 改前/src/pages/reports/InventoryTurnover.vue
++++ 改后/src/pages/reports/InventoryTurnover.vue
+@@ -107,5 +107,4 @@
+       口径：只统计「已送达 / 已签收」；期间成本 = 销量 × 商品进货价；库存金额 = 库存量 × 成本价
+-      （<code>inventory.cost_price</code> 为空时回退商品进货价）；周转天数 = 库存金额 ÷ 日均销售成本；
+-      周转次数 = 365 ÷ 周转天数。数据源
+-      <code>GET /api/reports/inventory-turnover</code>。
++      （成本价为空时回退商品进货价）；周转天数 = 库存金额 ÷ 日均销售成本；
++      周转次数 = 365 ÷ 周转天数。
+       ⚠️ 周转天数用的是「当前库存」而非「平均库存」（系统暂无历史库存快照），读数会随盘点时点波动。
+--- 改前/src/pages/reports/InvoiceConfig.vue
++++ 改后/src/pages/reports/InvoiceConfig.vue
+@@ -13,3 +13,3 @@
+       <p>开票配置项。</p>
+-      <p>🔴 每一项以 <code>config_key</code> 标识（如 <code>tax_no</code> 税号 / <code>platform</code> 开票平台），<code>config_json</code> 为参数详情，<code>is_active</code> 表示是否启用。</p>
++      <p>每一项对应一个配置名称（如税号、开票平台），并列出参数详情与是否启用。</p>
+       <p>⚠️ 本页为只读展示，暂不支持在线修改。配置开票平台属后续集成工作。</p>
+--- 改前/src/pages/reports/InvoicePurchase.vue
++++ 改后/src/pages/reports/InvoicePurchase.vue
+@@ -14,3 +14,3 @@
+       <p>进项发票。金额单位「元」，表格中 ≥1 万自动缩写为「万」。</p>
+-      <p>🔴 <code>match_status</code> 表示这张进项票与采购单的勾兑状态（如 <code>unmatched</code> 未勾兑 / <code>matched</code> 已勾兑），用于核算进项税抵扣。</p>
++      <p>勾兑状态表示这张进项票与采购单的匹配情况（未勾兑 / 已勾兑），用于核算进项税抵扣。</p>
+       <p>⚠️ 本页为只读台账，不发起勾兑。实际勾兑与抵扣计算属后续集成。</p>
+--- 改前/src/pages/reports/InvoiceSales.vue
++++ 改后/src/pages/reports/InvoiceSales.vue
+@@ -14,3 +14,3 @@
+       <p>数电票台账。金额单位「元」，表格中 ≥1 万自动缩写为「万」。</p>
+-      <p>🔴 状态含 <code>scanned</code>（已扫描待开）/ <code>issued</code>（已开具）/ <code>red-flushed</code>（已红冲）；<code>red_flush_of</code> 有值表示这张是某张蓝票的红冲票。</p>
++      <p>状态含已扫描待开 / 已开具 / 已红冲；标注了红冲来源的，表示这张是某张蓝票的红冲票。</p>
+       <p>⚠️ 本页为只读台账，不发起开票。实际向税务局开具数电票需对接发票云（航信/百望/第三方），属后续集成，当前阶段先沉淀发票记录。</p>
+--- 改前/src/pages/reports/ReportBuilder.vue
++++ 改后/src/pages/reports/ReportBuilder.vue
+@@ -288,3 +288,3 @@
+     <p class="rb-foot">
+-      保存会写进 <code>report_definitions</code>、并记一条审计（含旧 SQL 原文，可据此回滚）。
++      保存会记一条审计（含旧 SQL 原文，可据此回滚）。
+       同一张报表只需配一次，之后升级不会覆盖人工改过的定义。
+--- 改前/src/pages/wh/DeliveryOrder.vue
++++ 改后/src/pages/wh/DeliveryOrder.vue
+@@ -111,8 +111,6 @@
+       <p class="dvo-foot">
+-        口径：配送单的本体是<b>销售单</b>上的配送字段（<code>driver_id</code> / <code>vehicle_id</code> /
+-        <code>delivery_status</code>），不是独立单据表。
+-        <b>今日待配送</b>走 <code>/api/delivery-tasks</code>（只取
+-        <code>delivery_status='assigned'</code> 且下单日期 = 所选日期）；
+-        <b>全部配送单</b>走 <code>/api/sale-orders</code>，本地按「有配送状态」筛
+-        —— 两个视图<b>各用各的端点</b>，不混用，否则会以为"今天只有 3 单"其实是别人已签收。
++        口径：配送单不是独立单据，配送信息记在<b>销售单</b>上。
++        <b>今日待配送</b>只看所选日期、状态为待配送的单；
++        <b>全部配送单</b>看所有有配送状态的单
++        —— 两个视图口径不同，别混着读，否则会以为"今天只有 3 单"其实是别人已签收。
+         <br />⚠️ <b>已知限制</b>：① <b>本页不能分车</b>
+--- 改前/src/pages/wh/DriverBoard.vue
++++ 改后/src/pages/wh/DriverBoard.vue
+@@ -136,4 +136,4 @@
+         ⇒ 本页<b>只推状态、不能分车</b>，
+-        分车要在销售单侧完成。另一条：<code>driver_id</code> 在库里是<b>文本</b>（不是员工 ID），
+-        看板按文本精确分组 ⇒ 同一人写成「张三」和「张三 」会被算成两个司机。
++        分车要在销售单侧完成。另一条：司机姓名按填写的文字<b>精确分组</b> ⇒
++        同一人写成「张三」和「张三 」会被算成两个司机。
+       </p>
+--- 改前/src/pages/wh/KitOrder.vue
++++ 改后/src/pages/wh/KitOrder.vue
+@@ -220,3 +220,3 @@
+           <b>成本</b>按明细行「数量 × 单位成本」合计，不含任何分摊与差异。
+-          <br />✅ <b>批次口径</b>：确认走批次感知的 <code>gross_deduct</code> ——
++          <br />✅ <b>批次口径</b>：确认时按批次扣减库存 ——
+           行内<b>指定了批次号就只扣该批</b>，未指定则<b>按效期先扣临期</b>；
+--- 改前/src/pages/wh/RouteSetup.vue
++++ 改后/src/pages/wh/RouteSetup.vue
+@@ -246,7 +246,7 @@
+       <p class="rts-foot">
+-        口径：线路 = <code>delivery_routes</code> + <code>delivery_stops</code> 两张表，一条线路串多个客户，
++        口径：一条线路串多个客户，
+         停靠点<b>逐个送达</b>；全部停靠点送达后线路自动置<b>已完成</b>。
+-        停靠点的「关联单号」是 <code>order_ids</code> 文本串（逗号分隔），改单不会自动同步到线路。
+-        <br />⚠️ <b>已知限制</b>：① <b>停靠点没有 GPS 采集入口</b>，<code>lat/lng</code> 恒为 0 ⇒
+-        「优化排序」走的是<b>按地址字符串排序</b>的兜底分支，不是真实路径规划（要真规划必须先补坐标）；
++        停靠点的「关联单号」是 <b>一串逗号分隔的单号</b>，改单不会自动同步到线路。
++        <br />⚠️ <b>已知限制</b>：① <b>停靠点没有 GPS 采集入口</b>，坐标恒为 0 ⇒
++        「优化排序」走的是<b>按地址文字排序</b>的兜底分支，不是真实路径规划（要真规划必须先补坐标）；
+         ② 线路里的停靠点<b>不能增减/改序</b> ⇒ 要改就另建一条；
+--- 改前/src/pages/wh/Wastage.vue
++++ 改后/src/pages/wh/Wastage.vue
+@@ -216,3 +216,3 @@
+           过期/破损 → 主营业务成本，运输损耗 → 销售费用，质量/丢失/其他 → 管理费用。
+-          <br />✅ <b>批次口径</b>：扣库存走批次感知的 <code>gross_deduct</code> ——
++          <br />✅ <b>批次口径</b>：扣库存按批次进行 ——
+           行内<b>填了批次号就只扣该批</b>，未填则<b>按效期先扣临期</b>，
