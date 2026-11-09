@@ -10,7 +10,7 @@
     @reload="load"
   >
     <template #footnote>
-      <p>数据来源：后端 <code>visit_plans</code> 表（拜访计划）。当前 0 条，属真实业务状态。</p>
+      <p>拜访计划。当前 0 条，属真实业务状态。</p>
       <p>🔴 拜访记录（实际到店打卡）另见「数据报表 › 拜访记录」。本页为计划排程，二者配套使用。</p>
     </template>
   </ReportTable>

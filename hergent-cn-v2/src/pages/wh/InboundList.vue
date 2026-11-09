@@ -25,7 +25,7 @@
         <div class="kpi">
           <div class="kpi-label">待收货</div>
           <div class="kpi-val val-warn">{{ cnt.draft }}</div>
-          <div class="kpi-sub">已登记、未落库存</div>
+          <div class="kpi-sub">已登记、未入库</div>
         </div>
         <div class="kpi">
           <div class="kpi-label">已收货</div>

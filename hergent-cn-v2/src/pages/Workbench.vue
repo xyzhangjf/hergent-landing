@@ -269,7 +269,7 @@
         <!-- tab 3 · AI 晨报（v496 P0-5：当日缓存 + 进页自动生成一次，文案与行为一致） -->
         <div v-else class="ai-pane">
           <div class="pane-cta">
-            <span class="panel-note">每天早上自动生成 · 当日缓存</span>
+            <span class="panel-note">每天早上自动生成</span>
             <button class="btn btn-ghost" :disabled="aiLoading" @click="loadMorning(true)">重新生成</button>
           </div>
           <div v-if="!aiText && !aiLoading" class="state-empty">

@@ -11,8 +11,8 @@
     @reload="load"
   >
     <template #footnote>
-      数据源 <code>GET /api/reports/visit-achv</code>。达成率 = 实际拜访数 ÷ 计划客户数；
-      计划客户数见 visit_plan_items。🔴 若显示「暂无数据」，说明尚未制定拜访计划——是真实业务状态，并非接口异常。
+      数据源 <code>GET /api/reports/visit-achv</code>。达成率 = 实际拜访数 ÷ 计划客户数。
+      若暂无数据，说明尚未制定拜访计划。
     </template>
   </ReportTable>
 </template>

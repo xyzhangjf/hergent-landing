@@ -12,7 +12,7 @@
   >
     <template #footnote>
       数据源 <code>GET /api/reports/online-receipt</code>。金额单位元；仅取收款方式中识别为线上渠道的记录。
-      🔴 若显示「暂无数据」，说明当前账套尚未登记线上渠道收款——是真实业务状态，并非接口异常。
+      若暂无数据，说明当前账套还没有线上渠道收款记录。
     </template>
   </ReportTable>
 </template>

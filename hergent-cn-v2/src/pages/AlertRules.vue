@@ -179,7 +179,7 @@
 
       <label class="ar-fld">
         <span class="ar-lab">规则名称<span class="isn-req">*</span></span>
-        <input v-model.trim="form.name" class="input" data-autofocus placeholder="如：数据库体积超限" />
+        <input v-model.trim="form.name" class="input" data-autofocus placeholder="如：库存低于安全线" />
       </label>
 
       <label class="ar-fld">

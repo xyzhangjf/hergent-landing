@@ -12,7 +12,7 @@
   >
     <template #footnote>
       数据源 <code>GET /api/reports/fee-usage</code>。金额单位元。
-      🔴 若显示「暂无数据」，说明当前账套尚未提交费用申请——是真实业务状态，并非接口异常。
+      若暂无数据，说明当前账套还没有提交费用申请。
     </template>
   </ReportTable>
 </template>

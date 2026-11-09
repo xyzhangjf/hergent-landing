@@ -201,7 +201,7 @@
         <!-- v201：可用性与状态条**同源** —— 原为 `:disabled="!lastSavedSnap"`，
              与状态条各判一套：草稿恢复那一态基线为 null，「回退」灰着，而状态条正说
              「有未保存的改动」。现在两者都只看 dirtySinceSave（＝有改动才可回退）。 -->
-        <button class="btn btn-sm btn-ghost" :disabled="!dirtySinceSave" title="放弃自上次保存以来的改动，回到起点（上次保存时的内容；本次若从未保存过，则是刚进入编辑时的服务端内容）" @click="undoToLastSaved">回退</button>
+        <button class="btn btn-sm btn-ghost" :disabled="!dirtySinceSave" title="放弃自上次保存以来的改动，回到起点（上次保存时的内容；本次若从未保存过，则是刚进入编辑时的内容）" @click="undoToLastSaved">回退</button>
         <button class="btn btn-sm btn-ghost" title="全表录入查错：列出类型/必填/上限/条码重复等错误（可点击跳转）" @click="openErrList">
           查错<span v-if="errCount" class="btn-badge err">{{ errCount > 99 ? '99+' : errCount }}</span>
         </button>
@@ -215,7 +215,7 @@
              状态条随之不再可见 —— 它的受众是「正在编辑、准备再改一轮」的人。 -->
         <span class="save-state" :class="saveState.cls"
               :title="saveState.cls === 'dirty' ? '改动还没提交：点右侧「保存」才会生效'
-                     : (saveState.cls === 'saved' ? '内容已提交到服务器；继续改动需再次点「保存」'
+                     : (saveState.cls === 'saved' ? '内容已保存；继续改动需再次点「保存」'
                         : '本次进入编辑后还没有任何改动')">
           <i class="ss-dot"></i>{{ saveState.text }}
         </span>
@@ -405,7 +405,7 @@
               <div class="col-menu-hd">
                 <div class="cm-hd-tx">
                   <span class="cm-hd-t">显示列</span>
-                  <span class="col-menu-sub">拖拽调整顺序 · 勾选控制显示</span>
+                  <span class="col-menu-sub">拖拽调整顺序</span>
                 </div>
                 <button class="col-menu-x" @click="showColMenu=false" title="关闭"><Icon name="close"/></button>
               </div>
@@ -864,7 +864,7 @@
             </tbody>
           </table>
             </div>
-            <div v-if="amtNoteOpen" class="caliber-pop" @mouseenter="amtNoteEnter" @mouseleave="amtNoteLeave"><div class="caliber-pop-hd">口径说明（合计/单价换算口径）</div>报单金额 = 最终下单数量（箱）× 单价（进价/箱）。<b>单价(进价/箱) = 商品档案的进价</b>（档案里的进价<b>本身就是「元/箱」</b>，不再乘任何换算）；档案进价为空时回退到档案里的历史进价列。<b>每箱数（= 每箱有几个报单单位）</b>取商品档案的单位换算，档案缺则按规格串解析（如「250g*24瓶」=24、纯数字规格「12」=12）。合计(箱) = <b>逐行</b>「报单数量 ÷ 每箱数」，<b>可为小数</b>（如报 3 瓶 ÷ 24 瓶/箱 = 0.125 箱）；最终下单(箱) = <b>合计(箱) 不足一箱按一箱</b>（厂商不拆零发货）<b>+ 加单(箱)</b>。</div>
+            <div v-if="amtNoteOpen" class="caliber-pop" @mouseenter="amtNoteEnter" @mouseleave="amtNoteLeave"><div class="caliber-pop-hd">口径说明（合计/单价换算口径）</div>报单金额 = 最终下单数量（箱）× 单价（进价/箱）。<b>单价(进价/箱) = 商品档案的进价</b>（档案里的进价<b>本身就是「元/箱」</b>，不再乘任何换算）；档案进价为空时取该商品的历史进价。<b>每箱数（= 每箱有几个报单单位）</b>取商品档案的单位换算，档案里没填每箱数时，按商品规格自动换算。合计(箱) = <b>逐行</b>「报单数量 ÷ 每箱数」，<b>可为小数</b>（如报 3 瓶 ÷ 24 瓶/箱 = 0.125 箱）；最终下单(箱) = <b>合计(箱) 不足一箱按一箱</b>（厂商不拆零发货）<b>+ 加单(箱)</b>。</div>
           </div>
           <!-- v584：底部汇总条从 `.cross-card` 移进 `.grid-area` 内 ——
                全屏层是 `position:fixed;inset:0`，之前它作为 grid-area 的**兄弟**被整层遮住
@@ -1081,7 +1081,7 @@
                 <!-- Q12/Q30：编辑按钮带载入态与权限提示；Q25：校验按钮带待修正角标；Q27：失败后按钮变「重试保存」 -->
                 <button class="btn btn-sm btn-ghost" @click="exitEdit">取消</button>
                 <!-- v201：可用性与状态条**同源** —— 两者都只看 dirtySinceSave（＝有改动才可回退） -->
-                <button class="btn btn-sm btn-ghost" :disabled="!dirtySinceSave" title="放弃自上次保存以来的改动，回到起点（上次保存时的内容；本次若从未保存过，则是刚进入编辑时的服务端内容）" @click="undoToLastSaved">回退</button>
+                <button class="btn btn-sm btn-ghost" :disabled="!dirtySinceSave" title="放弃自上次保存以来的改动，回到起点（上次保存时的内容；本次若从未保存过，则是刚进入编辑时的内容）" @click="undoToLastSaved">回退</button>
                 <button class="btn btn-sm btn-ghost" title="全表录入查错：列出类型/必填/上限/条码重复等错误（可点击跳转）" @click="openErrList">
                   查错<span v-if="errCount" class="btn-badge err">{{ errCount > 99 ? '99+' : errCount }}</span>
                 </button>
@@ -1092,7 +1092,7 @@
                      故本态是「正在编辑、准备再改一轮」的人的常驻答案。 -->
                 <span class="save-state" :class="saveState.cls"
                       :title="saveState.cls === 'dirty' ? '改动还没提交：点右侧「保存」才会生效'
-                             : (saveState.cls === 'saved' ? '内容已提交到服务器；继续改动需再次点「保存」'
+                             : (saveState.cls === 'saved' ? '内容已保存；继续改动需再次点「保存」'
                                 : '本次进入编辑后还没有任何改动')">
                   <i class="ss-dot"></i>{{ saveState.text }}
                 </span>
@@ -1127,7 +1127,7 @@
             <div class="col-menu-hd">
               <div class="cm-hd-tx">
                 <span class="cm-hd-t">显示列</span>
-                <span class="col-menu-sub">拖拽调整顺序 · 勾选控制显示</span>
+                <span class="col-menu-sub">拖拽调整顺序</span>
               </div>
               <button class="col-menu-x" @click="showColMenu=false" title="关闭"><Icon name="close"/></button>
             </div>
@@ -1229,7 +1229,7 @@
                      原「合计」二字未标单位、同屏又与按箱的「件数(箱)」并列，易被读成同一个量。 -->
                 <th class="num calc-th sum" scope="col">合计(小单位)<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'sum')" @click.stop></span></th>
                 <th class="num calc-th boxes" scope="col">合计(箱)<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'boxes')" @click.stop></span></th>
-                <th v-if="showSuggest" class="num calc-th suggest" scope="col" title="系统补货建议（按件）：与工具栏「补货建议」弹窗同一套算法 —— 后端唯一实现，前端不再自算；点过一次「补货建议」后填入">建议(件)<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'suggest')" @click.stop></span></th>
+                <th v-if="showSuggest" class="num calc-th suggest" scope="col" title="系统补货建议（按件）：与工具栏「补货建议」弹窗同源，点过一次「补货建议」后自动填入">建议(件)<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'suggest')" @click.stop></span></th>
                 <th class="num calc-th extra" scope="col">加单(箱)<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'extra')" @click.stop></span></th>
                 <th class="num calc-th final" scope="col">最终下单(箱)<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'final')" @click.stop></span></th>
                 <th class="num calc-th price" scope="col" title="可直接录入：填「元/箱」。留空则**自动沿用上一期录入过的价**（本期之前最近一次填过的，不用重填）；从未填过则按商品档案的进价自动算（档案进价本身就是「元/箱」，直接作为本单价）。录入的价只在本期生效：点「保存」后随本期报单留存，不改商品档案，也不影响其他期次。">单价(进价/箱)<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'price')" @click.stop></span></th>
@@ -1395,11 +1395,10 @@
               <!-- v662：原「建议算法」是可切换策略（safety/avg/trend/blend）+ 存配方，
                    但那套前端公式在 v662 已被删除（安全库存恒 0 ⇒ 建议列恒 0；avg/trend 又
                    把每期量乘 7 天）。留着可点的开关就是新的静默失效 ⇒ 改为**只读说明**。 -->
-              <button class="btn btn-ghost btn-sm" @click="suggestPanel=!suggestPanel" title="建议量算法说明：全站唯一实现，弹窗与表格「建议(件)」列同一份"><Icon name="settings"/> 建议算法</button>
+              <button class="btn btn-ghost btn-sm" @click="suggestPanel=!suggestPanel" title="建议量算法说明"><Icon name="settings"/> 建议算法</button>
             </template>
           </div>
           <div v-if="suggestPanel" class="recipe-panel">
-            <span class="hint"><Icon name="info"/> 建议量全站只有一套算法（「补货建议」弹窗顶部同一份说明）</span>
             <span>日均销量 = 近 30 天出库 ÷ 30</span>
             <span>需求 = 日均销量 × 到货间隔</span>
             <span>建议(件) = max(0, 需求 − 当前库存) ÷ 每件数量</span>

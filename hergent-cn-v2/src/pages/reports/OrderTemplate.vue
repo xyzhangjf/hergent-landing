@@ -10,7 +10,7 @@
     @reload="load"
   >
     <template #footnote>
-      <p>数据来源：后端 <code>order_templates</code> 表（订货模板）。当前 0 条，属真实业务状态。</p>
+      <p>订货模板。当前 0 条，属真实业务状态。</p>
       <p>🔴 该模块属于市场营销 / 访销运营能力，将与进销存报单流程打通，待录入数据后自动出数。</p>
     </template>
   </ReportTable>

@@ -25,10 +25,9 @@
     </template>
 
     <template #footnote>
-      口径：只统计 <code>type='ar'</code>、状态非已结清、且 <code>amount &gt; paid_amount</code> 的应收单；
+      口径：只统计状态非已结清、且尚有余额的应收单；
       余额 = 应收金额 − 已收金额；逾期天数 = 今天 − 到期日（到期日缺失才回退取创建日），按
-      1-30 / 31-60 / 60 以上 三档归类。数据源 <code>GET /api/reports/ar-aging</code>，
-      与「坏账计提」读的是同一个后端函数；前端不重算分档。
+      1-30 / 31-60 / 60 以上 三档归类。
       表格按三档顺序合并展示，「账龄档」列标出每行所属档位。
     </template>
   </ReportTable>

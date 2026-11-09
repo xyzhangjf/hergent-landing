@@ -12,7 +12,7 @@
   >
     <template #footnote>
       数据源 <code>GET /api/reports/visit-log</code>。时长单位分钟。
-      🔴 本表有真实拜访数据；若某日无拜访，属正常业务节奏，并非接口异常。
+      若某日无拜访，属正常业务节奏。
     </template>
   </ReportTable>
 </template>

@@ -12,7 +12,7 @@
   >
     <template #footnote>
       数据源 <code>GET /api/reports/account-flow</code>。金额单位元；余额 = 该笔后的账户余额。
-      🔴 若显示「暂无数据」，说明当前账套尚未产生资金流水——是真实业务状态，并非接口异常。
+      若暂无数据，说明当前账套还没有资金流水。
     </template>
   </ReportTable>
 </template>

@@ -26,7 +26,7 @@
     <div class="bw-swrow">
       <div class="bw-swtxt">
         <b>按品牌报单日拦截填报</b>
-        <span class="bw-sub">关掉后本功能完全不生效（等于回到上线前的行为），已配的星期不会被删除</span>
+        <span class="bw-sub">关掉后本功能完全不生效，已配的星期不会被删除</span>
       </div>
       <button type="button" :class="['bw-btn', p.enabled ? 'bw-btn-on' : '']"
               :disabled="saving" @click="toggle">

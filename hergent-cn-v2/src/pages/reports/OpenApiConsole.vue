@@ -14,7 +14,7 @@
       <div class="card sec">
         <div class="sec-hd"><span>如何调用</span></div>
         <ul class="doc-list">
-          <li><b>接口基地址</b>：<code>{{ baseUrl }}</code></li>
+          <li><b>服务地址</b>：<code>{{ baseUrl }}</code></li>
           <li><b>鉴权方式</b>：在请求头带上 <code>X-API-Token: &lt;您的令牌&gt;</code>，即以当前租户身份调用。</li>
           <li><b>当前权限范围</b>：<code>{{ (info.scopes || []).join('、') || 'read' }}</code>（只读）。令牌仅对您自己的租户数据有效，跨租户隔离。</li>
           <li><b>注意</b>：令牌明文仅在创建时展示一次，请立即复制保存；遗失可吊销后重新创建。</li>
@@ -77,13 +77,13 @@
 
       <!-- 可用接口清单 -->
       <div class="card sec">
-        <div class="sec-hd"><span>当前可用接口（只读）</span></div>
+        <div class="sec-hd"><span>当前可用清单（只读）</span></div>
         <ul class="ep-list">
           <li v-for="ep in endpoints" :key="ep.p">
             <code>{{ ep.m }} {{ ep.p }}</code><span>{{ ep.d }}</span>
           </li>
         </ul>
-        <p class="rpt-foot">更多写入类接口（创建订单、同步库存等）将随开放平台完善陆续开放。</p>
+        <p class="rpt-foot">创建订单、同步库存等能力将陆续开放。</p>
       </div>
     </template>
   </div>

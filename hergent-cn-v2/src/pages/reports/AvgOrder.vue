@@ -38,8 +38,6 @@
     <template #footnote>
       口径：仅统计「已送达 / 已签收」的销售订单。
       <b>均单金额 = 销售额 ÷ 订单数</b>（两者同为已送达口径，前端不做除法以外的事）。
-      🔴 后端 BI 自带的 <code>avg_order_value</code> 字段<b>未过滤订单状态</b>（把未送达订单也算进分母），
-      与「销售额」口径不一致，会把均单算小 —— 本页<b>不采用</b>它，已登记为后端待修项。
       数据源 <code>POST /api/bi/pivot</code>。
     </template>
   </ReportTable>

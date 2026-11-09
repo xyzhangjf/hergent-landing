@@ -12,7 +12,7 @@
   >
     <template #footnote>
       数据源 <code>GET /api/reports/payment-detail</code>。金额单位元；余额 = 应付 − 已付，差额 = 计划与实际偏差。
-      🔴 若显示「暂无数据」，说明当前账套尚未生成付款计划——是真实业务状态，并非接口异常。
+      若暂无数据，说明当前账套还没有付款计划。
     </template>
   </ReportTable>
 </template>

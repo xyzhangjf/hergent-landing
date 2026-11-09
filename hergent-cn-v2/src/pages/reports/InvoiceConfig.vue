@@ -10,9 +10,9 @@
     @reload="load"
   >
     <template #footnote>
-      <p>数据来源：后端 <code>einvoice_config</code> 表（开票配置项）。</p>
-      <p>🔴 每一项以 <code>config_key</code> 标识（如 <code>tax_no</code> 税号 / <code>platform</code> 开票平台），<code>config_json</code> 为参数详情，<code>is_active</code> 表示是否启用。</p>
-      <p>⚠️ 本页为只读展示，暂不支持在线修改。配置开票平台属后续集成工作。</p>
+      <p>开票配置项。</p>
+      <p>每一项对应一个配置名称（如税号、开票平台），并列出参数详情与是否启用。</p>
+      <p>⚠️ 本页为只读展示，不能在此修改。</p>
     </template>
   </ReportTable>
 </template>

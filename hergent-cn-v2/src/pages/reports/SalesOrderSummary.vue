@@ -72,7 +72,7 @@
         <div class="sec-hd"><span>口径说明</span></div>
         <ul class="sos-note">
           <li>仅统计「未取消」状态的销售订单；金额单位：元。</li>
-          <li>数据由后端 <code>/api/reports/sales</code> 算好，前端只读展示、不重算，与首页经营趋势同源。</li>
+          <li>与首页经营趋势同源。</li>
           <li>未收金额 = 销售总额 − 已收金额；若该值为正，代表仍有在途未回款。</li>
         </ul>
       </div>

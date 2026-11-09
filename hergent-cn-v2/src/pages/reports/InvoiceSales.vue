@@ -11,8 +11,8 @@
     @reload="load"
   >
     <template #footnote>
-      <p>数据来源：后端 <code>einvoices</code> 表（数电票台账）。金额单位「元」，表格中 ≥1 万自动缩写为「万」。</p>
-      <p>🔴 状态含 <code>scanned</code>（已扫描待开）/ <code>issued</code>（已开具）/ <code>red-flushed</code>（已红冲）；<code>red_flush_of</code> 有值表示这张是某张蓝票的红冲票。</p>
+      <p>数电票台账。金额单位「元」，表格中 ≥1 万自动缩写为「万」。</p>
+      <p>状态含已扫描待开 / 已开具 / 已红冲；标注了红冲来源的，表示这张是某张蓝票的红冲票。</p>
       <p>⚠️ 本页为只读台账，不发起开票。实际向税务局开具数电票需对接发票云（航信/百望/第三方），属后续集成，当前阶段先沉淀发票记录。</p>
     </template>
   </ReportTable>

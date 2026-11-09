@@ -16,7 +16,7 @@
       <div class="card cpf-warn">
         <div class="cpf-warn-hd"><Icon name="alert" :size="14" /> 为什么没有「利润 / 毛利率」列？</div>
         <p>
-          后端按客户算出的 <b>成本 / 利润 / 毛利率</b> 在当前生产数据下<b>不可信</b>：14 万余行已送达明细里
+          当前数据下，<b>成本 / 利润 / 毛利率</b>还<b>不可信</b>：14 万余行已送达明细里
           <b>有进货价的行数 = 0</b> ⇒ 成本恒记为 0 ⇒ 利润恒等于销额、毛利率恒为 100%。
           因此本表<b>只列客户销额</b>，<b>不展示虚高的利润数字</b>。
           <GoLink to="/archive/products?fp=1">去「商品档案」补齐进货价</GoLink>，补齐后本页会自动启用利润口径。
@@ -35,8 +35,7 @@
     </template>
 
     <template #footnote>
-      口径：数据源 <code>/api/reports/customer-profitability</code>，行 = 客户全字段 + 销额。
-      销额 = 已送达 / 已签收订单 <code>total_amount</code> 求和（可信）；成本 / 利润 / 毛利率因缺进货价暂不可信，本页不展示。
+      口径：销额 = 已送达 / 已签收订单金额求和（可信）；成本 / 利润 / 毛利率因缺进货价暂不可信，本页不展示。
       前端只读、不重算。
     </template>
   </ReportTable>

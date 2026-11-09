@@ -87,8 +87,7 @@
       </div>
 
       <p class="dh-note">
-        判据全部在服务端计算（<code>routers/data_health.py</code>），本页只负责呈现，不做任何二次加工 ——
-        界面改写判据等于让「报警器」失去意义。
+        本页按统一判据给出自检结果，异常项可直接照清单处理。
       </p>
     </template>
   </div>

@@ -65,7 +65,7 @@
             </label>
           </div>
           <div class="rb-hint">
-            标识 <code>{{ draft.name }}</code> 不可改（它是路由与接口的键）。
+            标识 <code>{{ draft.name }}</code> 不可改。
             <span v-if="draft.is_seed === 1">保存后会转成「人工维护」，此后系统升级不再覆盖它。</span>
           </div>
         </div>
@@ -286,7 +286,7 @@
     </div>
 
     <p class="rb-foot">
-      保存会写进 <code>report_definitions</code>、并记一条审计（含旧 SQL 原文，可据此回滚）。
+      保存会记一条审计（含旧 SQL 原文，可据此回滚）。
       同一张报表只需配一次，之后升级不会覆盖人工改过的定义。
     </p>
   </div>

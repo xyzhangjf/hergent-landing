@@ -13,7 +13,7 @@
     <template #footnote>
       数据源 <code>GET /api/reports/other-receivable</code>。金额单位元。
       🔴 当前租户 receivables 181 笔<b>全部为销售应收（type='ar'）</b>，故其他应收为空属正常——
-      不是接口异常，是尚未发生押金 / 借支 / 代垫等其他应收业务。
+      当前尚未发生押金 / 借支 / 代垫等其他应收业务。
     </template>
   </ReportTable>
 </template>

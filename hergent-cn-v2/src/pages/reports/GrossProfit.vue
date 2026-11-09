@@ -79,8 +79,8 @@
 
     <template #footnote>
       口径：仅统计「已送达 / 已签收」的销售订单；收入 = 明细实际成交金额，成本 = 净销量 × 商品进货价
-      （退货以负数量自然扣减）。与首页三张毛利图同源，均读 <code>/api/reports/profit-breakdown</code>，
-      前端不重算 —— 避免出现「本页毛利 ≠ 首页毛利」的第二份实现。未送达订单不计入；排序由后端按毛利排好。
+      （退货以负数量自然扣减）。与首页三张毛利图同源，均读 <code>/api/reports/profit-breakdown</code>。
+      未送达订单不计入。
     </template>
   </ReportTable>
 </template>

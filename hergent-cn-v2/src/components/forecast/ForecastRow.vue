@@ -121,7 +121,7 @@
     <td class="num calc boxes" :data-r="ri" @mousedown="ctx.onRowDown(ri, $event)" @mouseover="ctx.onCellOver(ri, ctx.SEQ_CI)"><span :class="{ 'miss-price': boxMissing(row) }">{{ boxText(row) }}</span></td>
     <!-- v662：建议列一律按「件」显示（后端与弹窗同一算层）；建议为 0 但到货前会断货时，
          显示缺口数而不是一个光秃秃的 0 —— 否则用户会以为"不用补"而断货。 -->
-    <td v-if="ctx.showSuggest" class="num calc suggest" :data-r="ri" @mousedown="ctx.onRowDown(ri, $event)" @mouseover="ctx.onCellOver(ri, ctx.SEQ_CI)" :title="row.suggest > 0 ? ('建议 ' + row.suggest + ' ' + (row.suggestBigUnit || '件') + '（' + (row.suggestQty || 0) + (row.suggestUnit || '') + '）；点「采纳」写入加单') : (row.leadGap > 0 ? ('按到货间隔不用补货，但到货前（提前下单期）约缺 ' + row.leadGap + (row.suggestUnit || '') + '，需另补或催在途') : '点工具栏「补货建议」按后端算法填入')">
+    <td v-if="ctx.showSuggest" class="num calc suggest" :data-r="ri" @mousedown="ctx.onRowDown(ri, $event)" @mouseover="ctx.onCellOver(ri, ctx.SEQ_CI)" :title="row.suggest > 0 ? ('建议 ' + row.suggest + ' ' + (row.suggestBigUnit || '件') + '（' + (row.suggestQty || 0) + (row.suggestUnit || '') + '）；点「采纳」写入加单') : (row.leadGap > 0 ? ('按到货间隔不用补货，但到货前（提前下单期）约缺 ' + row.leadGap + (row.suggestUnit || '') + '，需另补或催在途') : '点工具栏「补货建议」填入')">
       <template v-if="row.suggest > 0">{{ fmt(row.suggest) }}<button class="mini-btn" @click="ctx.adoptSuggestion(ri)">采纳</button></template>
       <template v-else-if="row.leadGap > 0"><span class="sg-gap">缺{{ row.leadGap }}</span></template>
       <span v-else class="hint">—</span>

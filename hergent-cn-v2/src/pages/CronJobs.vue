@@ -19,7 +19,6 @@
       <div class="kpi">
         <div class="kpi-label">运行中</div>
         <div class="kpi-val val-ok">{{ runningCount }}</div>
-        <div class="kpi-sub">到点自动执行</div>
       </div>
       <div class="kpi">
         <div class="kpi-label">已暂停</div>

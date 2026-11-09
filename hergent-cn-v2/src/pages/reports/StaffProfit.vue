@@ -25,7 +25,7 @@
     </template>
 
     <template #footnote>
-      口径：数据源 <code>/api/reports/sales-leaderboard</code>，由后端按月聚合、各榜过滤 0 值取前 3。
+      口径：数据源 <code>/api/reports/sales-leaderboard</code>，按月汇总、各榜过滤 0 值取前 3。
       销额 / 回款额单位元。利润口径因商品档案进货价缺失暂不可信，本页展示业务员<b>业绩</b>（销额 / 回款 / 新客），不展示利润。前端只读、不重算。
     </template>
   </ReportTable>

@@ -24,7 +24,7 @@
       <div class="rts-new-hd">
         <Icon name="package" :size="14" />
         <span>车辆档案</span>
-        <span class="rts-new-sub">没有车辆就建不了线路（后端要求 vehicle_id &gt; 0）</span>
+        <span class="rts-new-sub">没有车辆就建不了线路</span>
       </div>
       <div v-if="!vehicles.length" class="rts-hint-empty">当前还没有任何车辆，先在下面加一台。</div>
       <table v-else class="tbl rts-tbl">
@@ -244,13 +244,12 @@
       </div>
 
       <p class="rts-foot">
-        口径：线路 = <code>delivery_routes</code> + <code>delivery_stops</code> 两张表，一条线路串多个客户，
-        停靠点<b>逐个送达</b>；全部停靠点送达后线路自动置<b>已完成</b>（后端
-        <code>delivery_stop_update</code> 里数出来的，不是前端判断）。
-        停靠点的「关联单号」是 <code>order_ids</code> 文本串（逗号分隔），改单不会自动同步到线路。
-        <br />⚠️ <b>已知限制</b>：① <b>停靠点没有 GPS 采集入口</b>，<code>lat/lng</code> 恒为 0 ⇒
-        「优化排序」走的是<b>按地址字符串排序</b>的兜底分支，不是真实路径规划（要真规划必须先补坐标）；
-        ② 线路里的停靠点<b>不能增减/改序</b>（后端只有新建与「整体重排」两个动作）⇒ 要改就另建一条；
+        口径：一条线路串多个客户，
+        停靠点<b>逐个送达</b>；全部停靠点送达后线路自动置<b>已完成</b>。
+        停靠点的「关联单号」是 <b>一串逗号分隔的单号</b>，改单不会自动同步到线路。
+        <br />⚠️ <b>已知限制</b>：① <b>停靠点没有 GPS 采集入口</b>，坐标恒为 0 ⇒
+        「优化排序」走的是<b>按地址文字排序</b>的兜底分支，不是真实路径规划（要真规划必须先补坐标）；
+        ② 线路里的停靠点<b>不能增减/改序</b> ⇒ 要改就另建一条；
         ③ 建线路<b>必填车辆</b>，而车辆档案目前只有「新建」没有「停用/删除」。
       </p>
     </template>

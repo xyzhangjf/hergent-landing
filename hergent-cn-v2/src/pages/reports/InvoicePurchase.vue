@@ -11,8 +11,8 @@
     @reload="load"
   >
     <template #footnote>
-      <p>数据来源：后端 <code>ap_invoices</code> 表（进项发票）。金额单位「元」，表格中 ≥1 万自动缩写为「万」。</p>
-      <p>🔴 <code>match_status</code> 表示这张进项票与采购单的勾兑状态（如 <code>unmatched</code> 未勾兑 / <code>matched</code> 已勾兑），用于核算进项税抵扣。</p>
+      <p>进项发票。金额单位「元」，表格中 ≥1 万自动缩写为「万」。</p>
+      <p>勾兑状态表示这张进项票与采购单的匹配情况（未勾兑 / 已勾兑），用于核算进项税抵扣。</p>
       <p>⚠️ 本页为只读台账，不发起勾兑。实际勾兑与抵扣计算属后续集成。</p>
     </template>
   </ReportTable>

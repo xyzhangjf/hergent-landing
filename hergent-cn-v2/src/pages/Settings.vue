@@ -77,8 +77,7 @@
               <button class="btn btn-sm btn-primary" :disabled="permLoading" @click="createRole">创建</button>
               <button class="btn btn-sm" @click="newRoleOpen = false">取消</button>
             </div>
-            <p class="pm-new-tip">创建后它立刻出现在下面的表格里，接着点「配置权限」勾它的权限即可。
-              名字最多 16 个字，不能和系统自带角色重名。</p>
+            <p class="pm-new-tip">名字最多 16 个字，不能和系统自带角色重名。</p>
           </div>
 
           <table class="perm-role-table">
@@ -178,7 +177,7 @@
             </tbody>
           </table>
           <p class="pr-tip">
-            点「配置权限」进入这个角色的明细。<b>同一个角色只有一个配权限的地方</b> ——
+            <b>同一个角色只有一个配权限的地方</b> ——
             改了就是真的改了，不会出现"这里改了那里没变"。
           </p>
         </div>

@@ -12,7 +12,7 @@
   >
     <template #footnote>
       数据源 <code>GET /api/reports/receipt-detail</code>。金额单位元；已核销 = 已冲销应收，未核销 = 待冲销。
-      🔴 若显示「暂无数据」，说明当前账套尚未登记收款——是真实业务状态，并非接口异常。
+      若暂无数据，说明当前账套还没有收款记录。
     </template>
   </ReportTable>
 </template>

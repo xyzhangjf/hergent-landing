@@ -77,7 +77,7 @@
             <div class="sfz-pick-hd">
               <Icon name="package" :size="14" />
               <span>参与盘点的商品</span>
-              <span class="sfz-new-sub">部分盘点**必须**至少选 1 个商品，否则后端不会建单</span>
+              <span class="sfz-new-sub">部分盘点**必须**至少选 1 个商品</span>
             </div>
             <div class="sfz-pick-add">
               <div class="sfz-fld sfz-fld-grow">
