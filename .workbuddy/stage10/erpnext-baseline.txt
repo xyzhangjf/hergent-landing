@@ -1,0 +1,507 @@
+
+########## 进销存 ##########
+purchase_order             Purchase Order                 fields=104 reqd=9  cond=0  dep=20 tables=5
+   必填: title, naming_series, supplier, company, transaction_date, currency, conversion_rate, items, status
+   条件必填: 
+   子表: items, pricing_rules, supplied_items, taxes, payment_schedule
+   关键字段: supplier, supplier_name, schedule_date, amended_from, customer, customer_name, customer_contact_person, customer_contact_display, customer_contact_mobile, customer_contact_email, supplier_address, contact_person, address_display, contact_display, contact_mobile, contact_email, shipping_address, shipping_address_display, currency, conversion_rate, buying_price_list, price_list_currency, plc_conversion_rate, set_warehouse, supplier_warehouse, scan_barcode, total_qty, taxes_and_charges, taxes, base_taxes_and_charges_added, base_taxes_and_charges_deducted, base_total_taxes_and_charges, taxes_and_charges_added, taxes_and_charges_deducted
+purchase_receipt           Purchase Receipt               fields=98  reqd=10 cond=0  dep=15 tables=4
+   必填: naming_series, supplier, posting_date, posting_time, company, currency, conversion_rate, items, base_net_total, status
+   条件必填: 
+   子表: items, pricing_rules, supplied_items, taxes
+   关键字段: supplier, supplier_name, supplier_delivery_note, is_return, return_against, supplier_address, contact_person, address_display, contact_display, contact_mobile, contact_email, shipping_address, shipping_address_display, currency, conversion_rate, buying_price_list, price_list_currency, plc_conversion_rate, set_warehouse, rejected_warehouse, supplier_warehouse, total_qty, tax_category, taxes_and_charges, taxes, base_taxes_and_charges_added, base_taxes_and_charges_deducted, base_total_taxes_and_charges, taxes_and_charges_added, taxes_and_charges_deducted, total_taxes_and_charges, apply_discount_on, base_discount_amount, additional_discount_percentage
+purchase_invoice           Purchase Invoice               fields=133 reqd=5  cond=0  dep=32 tables=8
+   必填: naming_series, supplier, posting_date, items, credit_to
+   条件必填: 
+   子表: items, pricing_rules, supplied_items, taxes, advances, payment_schedule, advance_tax, tax_withheld_vouchers
+   关键字段: supplier, supplier_name, tax_id, due_date, is_return, cost_center, amended_from, return_against, update_billed_amount_in_purchase_order, update_billed_amount_in_purchase_receipt, supplier_address, address_display, contact_person, contact_display, contact_mobile, contact_email, shipping_address, shipping_address_display, currency, conversion_rate, buying_price_list, price_list_currency, plc_conversion_rate, set_warehouse, rejected_warehouse, update_stock, scan_barcode, total_qty, tax_category, taxes_and_charges, taxes, base_taxes_and_charges_added, base_taxes_and_charges_deducted, base_total_taxes_and_charges
+sales_order                Sales Order                    fields=106 reqd=12 cond=0  dep=15 tables=6
+   必填: naming_series, customer, order_type, company, transaction_date, currency, conversion_rate, selling_price_list, price_list_currency, plc_conversion_rate, items, status
+   条件必填: 
+   子表: items, pricing_rules, taxes, packed_items, payment_schedule, sales_team
+   关键字段: customer, customer_name, amended_from, tax_id, customer_address, address_display, contact_person, contact_display, contact_mobile, contact_email, company_address_display, company_address, shipping_address_name, shipping_address, customer_group, territory, currency, conversion_rate, selling_price_list, price_list_currency, plc_conversion_rate, set_warehouse, scan_barcode, total_qty, tax_category, taxes_and_charges, taxes, base_total_taxes_and_charges, total_taxes_and_charges, loyalty_amount, apply_discount_on, base_discount_amount, additional_discount_percentage, discount_amount
+delivery_note              Delivery Note                  fields=105 reqd=12 cond=0  dep=18 tables=5
+   必填: naming_series, customer, company, posting_date, posting_time, currency, conversion_rate, selling_price_list, price_list_currency, plc_conversion_rate, items, status
+   条件必填: 
+   子表: items, pricing_rules, packed_items, taxes, sales_team
+   关键字段: customer, customer_name, amended_from, is_return, issue_credit_note, return_against, shipping_address_name, shipping_address, contact_person, contact_display, contact_mobile, contact_email, customer_address, tax_id, address_display, company_address, company_address_display, currency, conversion_rate, selling_price_list, price_list_currency, plc_conversion_rate, set_warehouse, scan_barcode, total_qty, tax_category, taxes_and_charges, taxes, base_total_taxes_and_charges, total_taxes_and_charges, apply_discount_on, base_discount_amount, additional_discount_percentage, discount_amount
+sales_invoice              Sales Invoice                  fields=142 reqd=13 cond=0  dep=40 tables=9
+   必填: naming_series, company, posting_date, currency, conversion_rate, selling_price_list, price_list_currency, plc_conversion_rate, items, base_net_total, base_grand_total, grand_total, debit_to
+   条件必填: 
+   子表: items, pricing_rules, packed_items, timesheets, taxes, advances, payment_schedule, payments, sales_team
+   关键字段: customer, customer_name, tax_id, project, pos_profile, is_return, cost_center, due_date, amended_from, return_against, update_billed_amount_in_sales_order, customer_address, address_display, contact_person, contact_display, contact_mobile, contact_email, territory, shipping_address_name, shipping_address, company_address, company_address_display, currency, conversion_rate, selling_price_list, price_list_currency, plc_conversion_rate, set_warehouse, update_stock, scan_barcode, total_billing_amount, total_qty, taxes_and_charges, tax_category
+material_request           Material Request               fields=24  reqd=5  cond=0  dep=6  tables=1
+   必填: naming_series, material_request_type, company, items, transaction_date
+   条件必填: 
+   子表: items
+   关键字段: customer, schedule_date, amended_from, scan_barcode, status, terms, set_warehouse, set_from_warehouse, transfer_status, buying_price_list, last_scanned_warehouse
+stock_entry                Stock Entry                    fields=56  reqd=4  cond=0  dep=25 tables=2
+   必填: naming_series, stock_entry_type, company, items
+   条件必填: 
+   子表: items, additional_costs
+   关键字段: stock_entry_type, outgoing_stock_entry, source_stock_entry, fg_completed_qty, from_warehouse, source_warehouse_address, source_address_display, to_warehouse, target_warehouse_address, target_address_display, scan_barcode, supplier, supplier_name, supplier_address, address_display, project, total_amount, amended_from, credit_note, is_return, process_loss_qty, process_loss_percentage, last_scanned_warehouse, cost_center
+quotation                  Quotation                      fields=83  reqd=12 cond=0  dep=7  tables=5
+   必填: naming_series, quotation_to, company, transaction_date, order_type, currency, conversion_rate, selling_price_list, price_list_currency, plc_conversion_rate, items, status
+   条件必填: 
+   子表: items, pricing_rules, taxes, payment_schedule, packed_items
+   关键字段: party_name, customer_name, amended_from, customer_address, address_display, contact_person, contact_display, contact_mobile, contact_email, shipping_address_name, shipping_address, customer_group, territory, currency, conversion_rate, selling_price_list, price_list_currency, plc_conversion_rate, total_qty, tax_category, taxes_and_charges, taxes, base_total_taxes_and_charges, total_taxes_and_charges, apply_discount_on, base_discount_amount, additional_discount_percentage, discount_amount, payment_terms_template, payment_schedule, terms, status, supplier_quotation, company_address
+supplier_quotation         Supplier Quotation             fields=72  reqd=8  cond=0  dep=5  tables=3
+   必填: naming_series, supplier, transaction_date, company, currency, conversion_rate, items, status
+   条件必填: 
+   子表: items, pricing_rules, taxes
+   关键字段: supplier, supplier_name, amended_from, supplier_address, contact_person, address_display, contact_display, contact_mobile, contact_email, currency, conversion_rate, buying_price_list, price_list_currency, plc_conversion_rate, total_qty, tax_category, taxes_and_charges, taxes, base_taxes_and_charges_added, base_taxes_and_charges_deducted, base_total_taxes_and_charges, taxes_and_charges_added, taxes_and_charges_deducted, total_taxes_and_charges, apply_discount_on, base_discount_amount, additional_discount_percentage, discount_amount, terms, status, shipping_address, shipping_address_display, billing_address, billing_address_display
+
+########## 仓配管理 ##########
+stock_reconciliation       Stock Reconciliation           fields=15  reqd=6  cond=0  dep=1  tables=1
+   必填: naming_series, company, purpose, posting_date, posting_time, items
+   条件必填: 
+   子表: items
+   关键字段: cost_center, difference_amount, amended_from, scan_barcode, set_warehouse, last_scanned_warehouse
+batch                      Batch                          fields=17  reqd=2  cond=0  dep=2  tables=0
+   必填: batch_id, item
+   条件必填: 
+   子表: 
+   关键字段: batch_id, parent_batch, expiry_date, supplier, batch_qty, stock_uom, qty_to_produce, produced_qty, use_batchwise_valuation
+serial_no                  Serial No                      fields=22  reqd=3  cond=0  dep=1  tables=0
+   必填: serial_no, item_code, company
+   条件必填: 
+   子表: 
+   关键字段: serial_no, asset_status, maintenance_status, warranty_expiry_date, amc_expiry_date, warehouse, batch_no, purchase_rate, status, customer
+warehouse                  Warehouse                      fields=20  reqd=2  cond=0  dep=2  tables=0
+   必填: warehouse_name, company
+   条件必填: 
+   子表: 
+   关键字段: warehouse_name, address_line_1, address_line_2, parent_warehouse, warehouse_type, default_in_transit_warehouse, is_rejected_warehouse
+bin                        Bin                            fields=15  reqd=2  cond=0  dep=0  tables=0
+   必填: warehouse, item_code
+   条件必填: 
+   子表: 
+   关键字段: warehouse, reserved_qty, actual_qty, ordered_qty, indented_qty, planned_qty, projected_qty, reserved_qty_for_production, reserved_qty_for_sub_contract, stock_uom, valuation_rate, stock_value, reserved_qty_for_production_plan, reserved_stock
+stock_ledger_entry         Stock Ledger Entry             fields=31  reqd=0  cond=0  dep=1  tables=0
+   必填: 
+   条件必填: 
+   子表: 
+   关键字段: serial_no, batch_no, warehouse, actual_qty, incoming_rate, outgoing_rate, stock_uom, qty_after_transaction, valuation_rate, stock_value, stock_value_difference, stock_queue, project, is_cancelled, recalculate_rate, serial_and_batch_bundle, has_batch_no, has_serial_no, auto_created_serial_and_batch_bundle
+packing_slip               Packing Slip                   fields=11  reqd=4  cond=0  dep=0  tables=1
+   必填: delivery_note, naming_series, from_case_no, items
+   条件必填: 
+   子表: items
+   关键字段: net_weight_uom, gross_weight_uom, amended_from
+shipment                   Shipment                       fields=45  reqd=7  cond=3  dep=12 tables=2
+   必填: pickup_address_name, delivery_address_name, value_of_goods, pickup_date, pickup_from, pickup_to, description_of_content
+   条件必填: pickup_contact_name←eval: doc.pickup_from_type !== 'Company'; delivery_contact_name←eval: doc.delivery_from_type !== 'Company'; pickup_contact_person←eval:doc.pickup_from_type === 'Company'
+   子表: shipment_parcel, shipment_delivery_note
+   关键字段: pickup_customer, pickup_supplier, pickup_address_name, pickup_address, pickup_contact_name, pickup_contact_email, pickup_contact, delivery_customer, delivery_supplier, delivery_address_name, delivery_address, delivery_contact_name, delivery_contact_email, delivery_contact, shipment_amount, status, tracking_status, tracking_status_info, amended_from, pickup_contact_person
+stock_entry_type           Stock Entry Type               fields=3   reqd=1  cond=0  dep=1  tables=0
+   必填: purpose
+   条件必填: 
+   子表: 
+   关键字段: 
+landed_cost_voucher        Landed Cost Voucher            fields=9   reqd=8  cond=0  dep=0  tables=3
+   必填: naming_series, company, purchase_receipts, items, taxes, total_taxes_and_charges, distribute_charges_based_on, posting_date
+   条件必填: 
+   子表: purchase_receipts, items, taxes
+   关键字段: taxes, total_taxes_and_charges, amended_from
+delivery_trip              Delivery Trip                  fields=15  reqd=4  cond=0  dep=1  tables=1
+   必填: company, vehicle, departure_time, delivery_stops
+   条件必填: 
+   子表: delivery_stops
+   关键字段: uom, status, amended_from, driver_address
+
+########## 资金管理 ##########
+payment_entry              Payment Entry                  fields=66  reqd=14 cond=3  dep=29 tables=3
+   必填: naming_series, payment_type, posting_date, company, paid_from, paid_from_account_currency, paid_to, paid_to_account_currency, paid_amount, source_exchange_rate, base_paid_amount, received_amount, target_exchange_rate, base_received_amount
+   条件必填: reference_no←eval:(doc.paid_from_account_type == 'Bank' || doc.; reference_date←eval:(doc.paid_from_account_type == 'Bank' || doc.; tax_withholding_category←eval:doc.apply_tax_withholding_amount
+   子表: references, deductions, taxes
+   关键字段: payment_type, cost_center, mode_of_payment, party_type, party, party_name, contact_person, contact_email, party_balance, paid_from_account_currency, paid_to_account_currency, paid_amount, source_exchange_rate, base_paid_amount, received_amount, target_exchange_rate, base_received_amount, total_allocated_amount, base_total_allocated_amount, unallocated_amount, difference_amount, project, bank, bank_account_no, payment_order, amended_from, bank_account, party_bank_account, payment_order_status, status, tax_withholding_category, apply_tax_withholding_amount, purchase_taxes_and_charges_template, sales_taxes_and_charges_template
+journal_entry              Journal Entry                  fields=42  reqd=5  cond=3  dep=9  tables=1
+   必填: voucher_type, naming_series, posting_date, company, accounts
+   条件必填: cheque_no←eval:doc.voucher_type == "Bank Entry"; cheque_date←eval:doc.voucher_type == "Bank Entry"; tax_withholding_category←eval:doc.apply_tds
+   子表: accounts
+   关键字段: total_credit, multi_currency, total_amount_currency, total_amount, total_amount_in_words, due_date, write_off_amount, mode_of_payment, payment_order, stock_entry, amended_from, tax_withholding_category, process_deferred_accounting, is_system_generated, party_not_required
+bank_account               Bank Account                   fields=17  reqd=2  cond=2  dep=2  tables=0
+   必填: account_name, bank
+   条件必填: account←is_company_account; company←is_company_account
+   子表: 
+   关键字段: bank, party_type, party, bank_account_no
+bank_transaction           Bank Transaction               fields=23  reqd=1  cond=0  dep=0  tables=1
+   必填: naming_series
+   条件必填: 
+   子表: payment_entries
+   关键字段: status, bank_account, currency, payment_entries, allocated_amount, amended_from, unallocated_amount, party_type, party, bank_party_name, bank_party_iban, bank_party_account_number
+payment_request            Payment Request                fields=40  reqd=3  cond=0  dep=7  tables=1
+   必填: payment_request_type, naming_series, grand_total
+   条件必填: 
+   子表: subscription_plans
+   关键字段: payment_request_type, mode_of_payment, party_type, party, currency, bank_account, bank, bank_account_no, cost_center, project, payment_gateway_account, status, payment_url, payment_gateway, payment_account, payment_channel, payment_order, amended_from, outstanding_amount, party_account_currency, party_name
+expense_claim              MISSING
+gl_entry                   GL Entry                       fields=32  reqd=0  cond=0  dep=0  tables=0
+   必填: 
+   条件必填: 
+   子表: 
+   关键字段: party_type, party, cost_center, credit, account_currency, debit_in_account_currency, credit_in_account_currency, project, is_advance, due_date, is_cancelled, transaction_currency, transaction_exchange_rate, debit_in_transaction_currency, credit_in_transaction_currency
+payment_ledger_entry       Payment Ledger Entry           fields=20  reqd=0  cond=0  dep=0  tables=0
+   必填: 
+   条件必填: 
+   子表: 
+   关键字段: party_type, party, amount, account_currency, amount_in_account_currency, cost_center, project, due_date
+dunning                    Dunning                        fields=34  reqd=3  cond=0  dep=0  tables=1
+   必填: company, posting_date, customer
+   条件必填: 
+   子表: overdue_payments
+   关键字段: customer_name, amended_from, rate_of_interest, address_display, contact_display, contact_mobile, company_address_display, contact_email, customer, status, overdue_payments, total_outstanding, customer_address, contact_person, dunning_amount, cost_center, company_address, currency, conversion_rate, base_dunning_amount
+account                    Account                        fields=17  reqd=3  cond=0  dep=2  tables=0
+   必填: account_name, company, parent_account
+   条件必填: 
+   子表: 
+   关键字段: account_currency, tax_rate
+cost_center                Cost Center                    fields=9   reqd=3  cond=0  dep=0  tables=0
+   必填: cost_center_name, parent_cost_center, company
+   条件必填: 
+   子表: 
+   关键字段: cost_center_name, cost_center_number, parent_cost_center
+mode_of_payment            Mode of Payment                fields=4   reqd=1  cond=0  dep=0  tables=1
+   必填: mode_of_payment
+   条件必填: 
+   子表: accounts
+   关键字段: mode_of_payment
+tax_rule                   Tax Rule                       fields=25  reqd=0  cond=0  dep=6  tables=0
+   必填: 
+   条件必填: 
+   子表: 
+   关键字段: tax_type, sales_tax_template, purchase_tax_template, customer, supplier, tax_category, customer_group, supplier_group
+bank_guarantee             Bank Guarantee                 fields=24  reqd=3  cond=0  dep=2  tables=0
+   必填: bg_type, amount, start_date
+   条件必填: 
+   子表: 
+   关键字段: customer, supplier, project, amount, bank, bank_account, bank_account_no, bank_guarantee_number, amended_from
+
+########## 档案管理 ##########
+item                       Item                           fields=77  reqd=3  cond=3  dep=32 tables=8
+   必填: item_code, item_group, stock_uom
+   条件必填: asset_category←is_fixed_asset; shelf_life_in_days←eval:doc.has_batch_no && doc.has_expiry_date; attributes←eval:(doc.has_variants || doc.variant_of) && doc.v
+   子表: barcodes, reorder_levels, uoms, attributes, item_defaults, supplier_items, customer_items, taxes
+   关键字段: stock_uom, is_stock_item, opening_stock, valuation_rate, standard_rate, barcodes, shelf_life_in_days, valuation_method, weight_uom, uoms, has_batch_no, create_new_batch, batch_number_series, has_expiry_date, sample_quantity, has_serial_no, serial_no_series, purchase_uom, min_order_qty, safety_stock, last_purchase_rate, is_customer_provided_item, customer, delivered_by_supplier, supplier_items, sales_uom, max_discount, customer_items, taxes, customer_code, total_projected_qty, grant_commission, allow_negative_stock
+customer                   Customer                       fields=47  reqd=2  cond=0  dep=4  tables=5
+   必填: customer_name, customer_type
+   条件必填: 
+   子表: companies, accounts, sales_team, credit_limits, portal_users
+   关键字段: customer_name, customer_type, default_bank_account, customer_group, territory, tax_id, tax_category, is_internal_customer, default_currency, default_price_list, customer_primary_contact, customer_primary_address, primary_address, payment_terms, customer_details, default_commission_rate, customer_pos_id, credit_limits, tax_withholding_category
+supplier                   Supplier                       fields=38  reqd=2  cond=0  dep=4  tables=3
+   必填: supplier_name, supplier_type
+   条件必填: 
+   子表: companies, accounts, portal_users
+   关键字段: supplier_name, default_bank_account, tax_id, tax_category, tax_withholding_category, is_internal_supplier, supplier_group, supplier_type, default_currency, default_price_list, payment_terms, supplier_details, supplier_primary_contact, primary_address, supplier_primary_address
+item_group                 Item Group                     fields=9   reqd=1  cond=0  dep=0  tables=2
+   必填: item_group_name
+   条件必填: 
+   子表: item_group_defaults, taxes
+   关键字段: taxes
+brand                      Brand                          fields=4   reqd=1  cond=0  dep=0  tables=1
+   必填: brand
+   条件必填: 
+   子表: brand_defaults
+   关键字段: 
+uom                        UOM                            fields=3   reqd=1  cond=0  dep=0  tables=0
+   必填: uom_name
+   条件必填: 
+   子表: 
+   关键字段: uom_name
+price_list                 Price List                     fields=7   reqd=2  cond=0  dep=0  tables=1
+   必填: price_list_name, currency
+   条件必填: 
+   子表: countries
+   关键字段: price_list_name, currency, price_not_uom_dependent
+item_price                 Item Price                     fields=19  reqd=4  cond=0  dep=2  tables=0
+   必填: item_code, uom, price_list, price_list_rate
+   条件必填: 
+   子表: 
+   关键字段: uom, price_list, customer, supplier, currency, price_list_rate, batch_no
+employee                   Employee                       fields=69  reqd=6  cond=1  dep=5  tables=3
+   必填: first_name, company, status, gender, date_of_birth, date_of_joining
+   条件必填: relieving_date←eval:doc.status == "Left"
+   子表: education, external_work_history, internal_work_history
+   关键字段: status, person_to_be_contacted, scheduled_confirmation_date, bank_name, bank_ac_no, prefered_contact_email, permanent_address, current_address, marital_status, salary_currency
+territory                  Territory                      fields=8   reqd=1  cond=0  dep=0  tables=1
+   必填: territory_name
+   条件必填: 
+   子表: targets
+   关键字段: territory_name, parent_territory, territory_manager
+address                    MISSING
+contact                    MISSING
+company                    Company                        fields=81  reqd=4  cond=2  dep=17 tables=0
+   必填: company_name, abbr, default_currency, country
+   条件必填: default_advance_received_account←book_advance_payments_as_liability; default_advance_paid_account←book_advance_payments_as_liability
+   子表: 
+   关键字段: default_currency, default_warehouse_for_sales_return, tax_id, default_bank_account, round_off_cost_center, exchange_gain_loss_account, unrealized_exchange_gain_loss_account, cost_center, credit_limit, payment_terms, stock_adjustment_account, stock_received_but_not_billed, expenses_included_in_valuation, expenses_included_in_asset_valuation, depreciation_cost_center, exception_budget_approver_role, default_selling_terms, default_buying_terms, default_in_transit_warehouse, default_discount_account, enable_provisional_accounting_for_non_stock_items, default_advance_received_account, default_advance_paid_account, book_advance_payments_in_separate_party_account, auto_exchange_rate_revaluation, reconcile_on_advance_payment_date, default_sales_contact
+item_barcode               Item Barcode                   fields=3   reqd=1  cond=0  dep=0  tables=0
+   必填: barcode
+   条件必填: 
+   子表: 
+   关键字段: barcode, barcode_type, uom
+item_supplier              Item Supplier                  fields=2   reqd=1  cond=0  dep=0  tables=0
+   必填: supplier
+   条件必填: 
+   子表: 
+   关键字段: supplier, supplier_part_no
+party_type                 Party Type                     fields=2   reqd=2  cond=0  dep=0  tables=0
+   必填: party_type, account_type
+   条件必填: 
+   子表: 
+   关键字段: party_type
+
+########## 标准报表（按模块） ##########
+
+-- Accounts --
+   Account Balance                                  Script Report    ref=Bank Account
+   Accounts Payable                                 Script Report    ref=Purchase Invoice
+   Accounts Payable Summary                         Script Report    ref=Purchase Invoice
+   Accounts Receivable                              Script Report    ref=Sales Invoice
+   Accounts Receivable Summary                      Script Report    ref=Sales Invoice
+   Asset Depreciation Ledger                        Script Report    ref=Asset
+   Asset Depreciations and Balances                 Script Report    ref=Asset
+   Balance Sheet                                    Script Report    ref=GL Entry
+   Bank Clearance Summary                           Script Report    ref=Journal Entry
+   Bank Reconciliation Statement                    Script Report    ref=Journal Entry
+   Billed Items To Be Received                      Script Report    ref=Purchase Invoice
+   Budget Variance Report                           Script Report    ref=Cost Center
+   Calculated Discount Mismatch                     Script Report    ref=Version
+   Cash Flow                                        Script Report    ref=GL Entry
+   Cheques and Deposits Incorrectly cleared         Script Report    ref=Payment Entry
+   Consolidated Financial Statement                 Script Report    ref=Account
+   Customer Ledger Summary                          Script Report    ref=Sales Invoice
+   Deferred Revenue and Expense                     Script Report    ref=GL Entry
+   Delivered Items To Be Billed                     Script Report    ref=Sales Invoice
+   Dimension-wise Accounts Balance Report           Script Report    ref=GL Entry
+   Financial Ratios                                 Script Report    ref=Account
+   General Ledger                                   Script Report    ref=GL Entry
+   General and Payment Ledger Comparison            Script Report    ref=GL Entry
+   Gross Profit                                     Script Report    ref=Sales Invoice
+   Gross and Net Profit Report                      Script Report    ref=GL Entry
+   Inactive Sales Items                             Script Report    ref=Sales Invoice
+   Invalid Ledger Entries                           Script Report    ref=GL Entry
+   Item-wise Purchase Register                      Script Report    ref=Purchase Invoice
+   Item-wise Sales Register                         Script Report    ref=Sales Invoice
+   POS Register                                     Script Report    ref=POS Invoice
+   Payment Ledger                                   Script Report    ref=Payment Ledger Entry
+   Payment Period Based On Invoice Date             Script Report    ref=Journal Entry
+   Profit and Loss Statement                        Script Report    ref=GL Entry
+   Profitability Analysis                           Script Report    ref=GL Entry
+   Purchase Invoice Trends                          Script Report    ref=Purchase Invoice
+   Purchase Register                                Script Report    ref=Purchase Invoice
+   Received Items To Be Billed                      Script Report    ref=Purchase Invoice
+   Sales Invoice Trends                             Script Report    ref=Sales Invoice
+   Sales Partners Commission                        Query Report     ref=Sales Invoice
+   Sales Payment Summary                            Script Report    ref=Sales Invoice
+   Sales Register                                   Script Report    ref=Sales Invoice
+   Share Balance                                    Script Report    ref=Share Transfer
+   Share Ledger                                     Script Report    ref=Share Transfer
+   Supplier Ledger Summary                          Script Report    ref=Purchase Invoice
+   TDS Computation Summary                          Script Report    ref=Purchase Invoice
+   Tax Withholding Details                          Script Report    ref=Purchase Invoice
+   Trial Balance                                    Script Report    ref=GL Entry
+   Trial Balance (Simple)                           Query Report     ref=GL Entry
+   Trial Balance for Party                          Script Report    ref=GL Entry
+   Voucher-wise Balance                             Script Report    ref=GL Entry
+
+-- Assets --
+   Asset Activity                                   Report Builder   ref=Asset Activity
+   Asset Maintenance                                Report Builder   ref=Asset Maintenance
+   Fixed Asset Register                             Script Report    ref=Asset
+
+-- Buying --
+   Item-wise Purchase History                       Script Report    ref=Purchase Order
+   Procurement Tracker                              Script Report    ref=Purchase Order
+   Purchase Analytics                               Script Report    ref=Purchase Order
+   Purchase Order Analysis                          Script Report    ref=Purchase Order
+   Purchase Order Trends                            Script Report    ref=Purchase Order
+   Requested Items to Order and Receive             Script Report    ref=Material Request
+   Subcontract Order Summary                        Script Report    ref=Subcontracting Order
+   Subcontracted Item To Be Received                Script Report    ref=Subcontracting Order
+   Subcontracted Raw Materials To Be Transferred    Script Report    ref=Subcontracting Order
+   Supplier Quotation Comparison                    Script Report    ref=Supplier Quotation
+
+-- CRM --
+   Campaign Efficiency                              Script Report    ref=Lead
+   First Response Time for Opportunity              Script Report    ref=Opportunity
+   Lead Conversion Time                             Script Report    ref=Communication
+   Lead Details                                     Script Report    ref=Lead
+   Lead Owner Efficiency                            Script Report    ref=Lead
+   Lost Opportunity                                 Script Report    ref=Opportunity
+   Opportunity Summary by Sales Stage               Script Report    ref=Opportunity
+   Prospects Engaged But Not Converted              Script Report    ref=Lead
+   Sales Pipeline Analytics                         Script Report    ref=Opportunity
+
+-- Manufacturing --
+   BOM Explorer                                     Script Report    ref=BOM
+   BOM Operations Time                              Script Report    ref=BOM
+   BOM Stock Calculated                             Script Report    ref=BOM
+   BOM Stock Report                                 Script Report    ref=BOM
+   BOM Variance Report                              Script Report    ref=Stock Entry
+   Completed Work Orders                            Query Report     ref=Work Order
+   Cost of Poor Quality Report                      Script Report    ref=Job Card
+   Downtime Analysis                                Script Report    ref=Downtime Entry
+   Exponential Smoothing Forecasting                Script Report    ref=Sales Order
+   Issued Items Against Work Order                  Query Report     ref=Work Order
+   Job Card Summary                                 Script Report    ref=Job Card
+   Open Work Orders                                 Query Report     ref=Work Order
+   Process Loss Report                              Script Report    ref=Work Order
+   Production Analytics                             Script Report    ref=Work Order
+   Production Plan Summary                          Script Report    ref=Production Plan
+   Production Planning Report                       Script Report    ref=Work Order
+   Quality Inspection Summary                       Script Report    ref=Quality Inspection
+   Work Order Consumed Materials                    Script Report    ref=Work Order
+   Work Order Stock Report                          Script Report    ref=Work Order
+   Work Order Summary                               Script Report    ref=Work Order
+   Work Orders in Progress                          Query Report     ref=Work Order
+
+-- Projects --
+   Daily Timesheet Summary                          Script Report    ref=Timesheet
+   Delayed Tasks Summary                            Script Report    ref=Task
+   Employee Billing Summary                         Script Report    ref=Timesheet
+   Project Billing Summary                          Script Report    ref=Timesheet
+   Project Summary                                  Script Report    ref=Project
+   Project wise Stock Tracking                      Script Report    ref=Project
+
+-- Quality Management --
+   Review                                           Query Report     ref=Quality Action
+
+-- Regional --
+   Electronic Invoice Register                      Script Report    ref=Sales Invoice
+   IRS 1099                                         Script Report    ref=Supplier
+   UAE VAT 201                                      Script Report    ref=GL Entry
+   VAT Audit Report                                 Script Report    ref=GL Entry
+
+-- Selling --
+   Address And Contacts                             Script Report    ref=Address
+   Available Stock for Packing Items                Script Report    ref=Product Bundle
+   Customer Acquisition and Loyalty                 Script Report    ref=Customer
+   Customer Credit Balance                          Script Report    ref=Customer
+   Customer-wise Item Price                         Script Report    ref=Customer
+   Customers Without Any Sales Transactions         Query Report     ref=Sales Invoice
+   Inactive Customers                               Script Report    ref=Sales Order
+   Item-wise Sales History                          Script Report    ref=Sales Order
+   Lost Quotations                                  Script Report    ref=Quotation
+   Payment Terms Status for Sales Order             Script Report    ref=Sales Order
+   Pending SO Items For Purchase Request            Script Report    ref=Sales Order
+   Quotation Trends                                 Script Report    ref=Quotation
+   Sales Analytics                                  Script Report    ref=Sales Order
+   Sales Order Analysis                             Script Report    ref=Sales Order
+   Sales Order Trends                               Script Report    ref=Sales Order
+   Sales Partner Commission Summary                 Script Report    ref=Sales Order
+   Sales Partner Target Variance based on Item Grou Script Report    ref=Sales Order
+   Sales Partner Transaction Summary                Script Report    ref=Sales Order
+   Sales Person Commission Summary                  Script Report    ref=Sales Order
+   Sales Person Target Variance Based On Item Group Script Report    ref=Sales Order
+   Sales Person-wise Transaction Summary            Script Report    ref=Sales Order
+   Territory Target Variance Based On Item Group    Script Report    ref=Sales Order
+   Territory-wise Sales                             Script Report    ref=Opportunity
+
+-- Stock --
+   Available Batch Report                           Script Report    ref=Stock Ledger Entry
+   Available Serial No                              Script Report    ref=Stock Ledger Entry
+   BOM Search                                       Script Report    ref=BOM
+   Batch Item Expiry Status                         Script Report    ref=Stock Ledger Entry
+   Batch-Wise Balance History                       Script Report    ref=Stock Ledger Entry
+   COGS By Item Group                               Script Report    ref=GL Entry
+   Delayed Item Report                              Script Report    ref=Delivery Note
+   Delayed Order Report                             Script Report    ref=Delivery Note
+   Delivery Note Trends                             Script Report    ref=Delivery Note
+   FIFO Queue vs Qty After Transaction Comparison   Script Report    ref=Stock Ledger Entry
+   Incorrect Balance Qty After Transaction          Script Report    ref=Stock Ledger Entry
+   Incorrect Serial No Valuation                    Script Report    ref=Stock Ledger Entry
+   Incorrect Serial and Batch Bundle                Script Report    ref=Serial and Batch Bundle
+   Incorrect Stock Value Report                     Script Report    ref=Stock Ledger Entry
+   Item Balance (Simple)                            Query Report     ref=Bin
+   Item Price Stock                                 Script Report    ref=Item
+   Item Prices                                      Script Report    ref=Stock Ledger Entry
+   Item Shortage Report                             Script Report    ref=Bin
+   Item Variant Details                             Script Report    ref=Item
+   Item-wise Price List Rate                        Report Builder   ref=Item Price
+   Items To Be Requested                            Query Report     ref=Material Request
+   Itemwise Recommended Reorder Level               Script Report    ref=Item
+   Material Requests for which Supplier Quotations  Query Report     ref=Material Request
+   Negative Batch Report                            Script Report    ref=Serial and Batch Bundle
+   Product Bundle Balance                           Script Report    ref=Stock Ledger Entry
+   Purchase Receipt Trends                          Script Report    ref=Purchase Receipt
+   Requested Items To Be Transferred                Query Report     ref=Stock Entry
+   Reserved Stock                                   Script Report    ref=Stock Reservation Entry
+   Serial No Ledger                                 Script Report    ref=Stock Ledger Entry
+   Serial No Service Contract Expiry                Report Builder   ref=Serial No
+   Serial No Status                                 Report Builder   ref=Serial No
+   Serial No Warranty Expiry                        Report Builder   ref=Serial No
+   Serial and Batch Summary                         Script Report    ref=Serial and Batch Bundle
+   Stock Ageing                                     Script Report    ref=Item
+   Stock Analytics                                  Script Report    ref=Stock Entry
+   Stock Balance                                    Script Report    ref=Stock Ledger Entry
+   Stock Ledger                                     Script Report    ref=Stock Ledger Entry
+   Stock Ledger Invariant Check                     Script Report    ref=Stock Ledger Entry
+   Stock Ledger Variance                            Script Report    ref=Stock Ledger Entry
+   Stock Projected Qty                              Script Report    ref=Item
+   Stock Qty vs Batch Qty                           Script Report    ref=Item
+   Stock Qty vs Serial No Count                     Script Report    ref=Item
+   Stock and Account Value Comparison               Script Report    ref=Stock Ledger Entry
+   Supplier-Wise Sales Analytics                    Script Report    ref=Stock Ledger Entry
+   Total Stock Summary                              Script Report    ref=Stock Entry
+   Warehouse Wise Stock Balance                     Script Report    ref=Stock Ledger Entry
+   Warehouse wise Item Balance Age and Value        Script Report    ref=Stock Ledger Entry
+
+-- Support --
+   First Response Time for Issues                   Script Report    ref=Issue
+   Issue Analytics                                  Script Report    ref=Issue
+   Issue Summary                                    Script Report    ref=Issue
+   Maintenance Schedules                            Query Report     ref=Maintenance Schedule
+   Support Hour Distribution                        Script Report    ref=Issue
+
+-- Utilities --
+   YouTube Interactions                             Script Report    ref=Video
+
+########## Workspace 页面 ##########
+
+-- Buying (Buying) 54 links --
+   Buying / Material Request / Purchase Order / Purchase Invoice / Request for Quotation / Supplier Quotation / Items & Pricing / Item / Item Price / Price List / Product Bundle / Item Group / Promotional Scheme / Pricing Rule / Settings / Buying Settings / Purchase Taxes and Charges Template / Terms and Conditions Template / Supplier / Supplier / Supplier Group / Contact / Address / Supplier Scorecard / Supplier Scorecard / Supplier Scorecard Variable / Supplier Scorecard Criteria / Supplier Scorecard Standing / Key Reports / Purchase Analytics / Purchase Order Analysis / Supplier-Wise Sales Analytics / Items to Order and Receive / Purchase Order Trends / Procurement Tracker / Other Reports / Items To Be Requested / Item-wise Purchase History / Purchase Receipt Trends / Purchase Invoice Trends / Subcontracted Raw Materials To Be Transferred / Subcontracted Item To Be Received / Supplier Quotation Comparison / Material Requests for which Supplier Quotations are not created / Supplier Addresses And Contacts
+
+-- Selling (Selling) 63 links --
+   Selling / Customer / Quotation / Sales Order / Sales Invoice / Blanket Order / Sales Partner / Sales Person / Items and Pricing / Item / Item Price / Price List / Item Group / Product Bundle / Promotional Scheme / Pricing Rule / Shipping Rule / Coupon Code / Settings / Selling Settings / Terms and Conditions Template / Sales Taxes and Charges Template / Lead Source / Customer Group / Contact / Address / Territory / Campaign / Point of Sale / Point-of-Sale Profile / POS Settings / POS Opening Entry / POS Closing Entry / Loyalty Program / Loyalty Point Entry / Key Reports / Sales Analytics / Sales Order Analysis / Sales Funnel / Sales Order Trends / Quotation Trends / Customer Acquisition and Loyalty / Inactive Customers / Sales Person-wise Transaction Summary / Item-wise Sales History
+
+-- Quality (Quality Management) 19 links --
+   Goal and Procedure / Quality Goal / Quality Procedure / Tree of Procedures / Feedback / Quality Feedback / Quality Feedback Template / Meeting / Quality Meeting / Review and Action / Non Conformance / Quality Review / Quality Action / Quality Goal / Quality Procedure / Quality Inspection / Quality Review / Quality Action / Non Conformance
+
+-- Projects (Projects) 23 links --
+   Projects / Project / Task / Project Template / Project Type / Project Update / Time Tracking / Timesheet / Activity Type / Activity Cost / Reports / Daily Timesheet Summary / Project wise Stock Tracking / Project Billing Summary / Delayed Tasks Summary / Settings / Projects Settings / Learn Project Management / Task / Project / Timesheet / Project Billing Summary / Dashboard
+
+-- CRM (CRM) 44 links --
+   Reports / Lead Details / Sales Pipeline Analytics / Opportunity Summary by Sales Stage / Sales Funnel / Prospects Engaged But Not Converted / First Response Time for Opportunity / Inactive Customers / Campaign Efficiency / Lead Owner Efficiency / Maintenance / Maintenance Schedule / Maintenance Visit / Warranty Claim / Masters / Territory / Customer Group / Contact / Prospect / Sales Person / Sales Stage / Lead Source / Sales Pipeline / Lead / Opportunity / Customer / Contract / Appointment / Newsletter / Communication / Settings / CRM Settings / SMS Settings / Campaign / Campaign / Email Campaign / SMS Center / SMS Log / Email Group / Lead / Opportunity / Customer / Sales Analytics / Dashboard
+
+-- Home (Setup) 26 links --
+   Accounting / Chart of Accounts / Company / Customer / Supplier / Stock / Item / Warehouse / Brand / Unit of Measure (UOM) / Stock Reconciliation / CRM / Lead / Customer Group / Territory / Data Import and Settings / Import Data / Opening Invoice Creation Tool / Chart of Accounts Importer / Letter Head / Email Account / Item / Customer / Supplier / Sales Invoice / Leaderboard
+
+-- ERPNext Settings (Setup) 48 links --
+   Import Data / Export Data / Bulk Update / Download Backups / Deleted Documents / Email / Notifications / Email Account / Email Domain / Notification / Email Template / Auto Email Report / Newsletter / Notification Settings / Website / Website Settings / Website Theme / Website Script / About Us Settings / Contact Us Settings / Printing / Print Format Builder / Print Settings / Print Format / Print Style / Workflow / Workflow / Workflow State / Workflow Action / Core / System Settings / Domain Settings / Global Defaults / Module Settings / Accounts Settings / Stock Settings / Selling Settings / Buying Settings / Manufacturing Settings / CRM Settings / Projects Settings / Support Settings / Print Settings / System Settings / Accounts Settings / Global Defaults
+
+-- Manufacturing (Manufacturing) 39 links --
+   Production / Work Order / Production Plan / Stock Entry / Job Card / Downtime Entry / Tools / BOM Update Tool / BOM Comparison Tool / Settings / Manufacturing Settings / Bill of Materials / Item / Bill of Materials / Workstation Type / Workstation / Operation / Routing / Reports / Production Planning Report / Work Order Summary / Quality Inspection Summary / Downtime Analysis / Job Card Summary / BOM Search / BOM Stock Report / Production Analytics / BOM Operations Time / Work Order Consumed Materials / Learn Manufacturing / Plant Floor / BOM Creator / BOM / Production Plan / Work Order / Job Card / Forecasting / BOM Stock Report / Production Planning Report
+
+-- ERPNext Integrations (ERPNext Integrations) 21 links --
+   Backup / Dropbox Settings / S3 Backup Settings / Google Drive / Authentication / Social Login / LDAP Settings / OAuth Client / OAuth Provider Settings / Communication Channels / Webhook / SMS Settings / Slack Webhook URL / Google Services / Google Settings / Google Contacts / Google Calendar / Google Drive / Payments / Plaid Settings / Browse Apps
+
+-- Accounting (Accounts) 64 links --
+   Multi Currency / Currency / Currency Exchange / Exchange Rate Revaluation / Subscription Management / Subscription Plan / Subscription / Subscription Settings / Share Management / Shareholder / Share Transfer / Share Ledger / Share Balance / Cost Center and Budgeting / Chart of Cost Centers / Budget / Accounting Dimension / Cost Center Allocation / Budget Variance Report / Monthly Distribution / Opening and Closing / Opening Invoice Creation Tool / Chart of Accounts Importer / Period Closing Voucher / Banking / Bank / Bank Account / Bank Clearance / Bank Reconciliation Tool / Bank Reconciliation Statement / Plaid Settings / Tax Masters / Sales Taxes and Charges Template / Purchase Taxes and Charges Template / Item Tax Template / Tax Category / Tax Rule / Tax Withholding Category / Lower Deduction Certificate / Accounting Masters / Company / Chart of Accounts / Accounts Settings / Fiscal Year / Accounting Dimension
+
+-- Receivables (Accounts) 24 links --
+   Invoicing / Sales Invoice / Customer / Payments / Payment Entry / Payment Request / Payment Reconciliation / Payment Gateway Account / Dunning / Dunning / Dunning Type / Reports / Accounts Receivable / Accounts Receivable Summary / Sales Register / Item-wise Sales Register / Sales Order Analysis / Delivered Items To Be Billed / POS Invoice / Cost Center / Sales Invoice / Journal Entry / Payment Entry / Accounts Receivable
+
+-- Payables (Accounts) 19 links --
+   Invoicing / Purchase Invoice / Supplier / Payments / Payment Entry / Journal Entry / Payment Reconciliation / Reports / Accounts Payable / Accounts Payable Summary / Purchase Register / Item-wise Purchase Register / Purchase Order Analysis / Received Items To Be Billed / Supplier Ledger Summary / Accounts Payable / Purchase Invoice / Journal Entry / Payment Entry
+
+-- Financial Reports (Accounts) 23 links --
+   Profitability / Gross Profit / Profitability Analysis / Sales Invoice Trends / Purchase Invoice Trends / Financial Statements / Trial Balance / Profit and Loss Statement / Balance Sheet / Cash Flow / Consolidated Financial Statement / Ledgers / General Ledger / Customer Ledger Summary / Supplier Ledger Summary / Other Reports / Trial Balance for Party / Payment Period Based On Invoice Date / Sales Partners Commission / Customer Credit Balance / Sales Payment Summary / Address And Contacts / UAE VAT 201
+
+-- Support (Support) 19 links --
+   Issues / Issue / Issue Type / Issue Priority / Maintenance / Maintenance Schedule / Maintenance Visit / Service Level Agreement / Service Level Agreement / Warranty / Warranty Claim / Serial No / Settings / Support Settings / Reports / First Response Time for Issues / Issue / Maintenance Visit / Service Level Agreement
+
+-- Stock (Stock) 79 links --
+   Item / Item Group / Product Bundle / Price List / Item Price / Shipping Rule / Pricing Rule / Item Alternative / Item Manufacturer / Customs Tariff Number / Stock Transactions / Material Request / Stock Entry / Delivery Note / Purchase Receipt / Pick List / Delivery Trip / Settings / Stock Settings / Warehouse / Unit of Measure (UOM) / Item Variant Settings / Brand / Item Attribute / UOM Conversion Factor / Serial No and Batch / Serial No / Batch / Installation Note / Serial No Service Contract Expiry / Serial No Status / Serial No Warranty Expiry / Tools / Stock Reconciliation / Landed Cost Voucher / Packing Slip / Quality Inspection / Quality Inspection Template / Quick Stock Balance / Other Reports / Requested Items To Be Transferred / Batch Item Expiry Status / Item Prices / Itemwise Recommended Reorder Level / Item Variant Details
+
+-- Assets (Assets) 21 links --
+   Assets / Asset / Location / Asset Category / Asset Movement / Maintenance / Asset Maintenance Team / Asset Maintenance / Asset Maintenance Log / Asset Value Adjustment / Asset Repair / Asset Capitalization / Reports / Asset Depreciation Ledger / Asset Depreciations and Balances / Asset Maintenance / Asset Activity / Asset / Asset Category / Fixed Asset Register / Dashboard
