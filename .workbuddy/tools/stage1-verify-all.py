@@ -20,15 +20,15 @@ PY = sys.executable
 # → 上一轮链路对照 → 对账卡。
 STEPS = [
     ('补丁↔开发副本自证', 'stage1-dev-src-rebuild.py', ['--check']),
-    ('库存写入点静态护栏', 'stage1-stock-write-guard.py', []),
     ('状态写入点静态护栏', 'stage1-doc-state-guard.py', []),
     ('状态机内核验收（含坏样本）', 'stage1-doc-state-verify.py', []),
     ('字段锁 + 乐观锁内核验收（含坏样本）', 'stage1-field-lock-verify.py', []),
     ('字段锁 + 乐观锁 函数级 e2e（真实 purchase_order_update）', 'stage1-field-lock-e2e.py', []),
     ('doc_versions 时间线 内核验收（含坏样本）', 'stage1-doc-versions-verify.py', []),
     ('doc_versions 时间线 函数级 e2e（真实业务函数）', 'stage1-doc-versions-e2e.py', []),
-    ('统一三写演示数据验证', 'stage1-stock-movement-e2e.py', []),
+    ('stock_ledger 三写一致性（合并产物，跳过第1项）', 'stage1-stock-ledger-e2e.py', []),
     ('状态跃迁端到端（真实业务函数）', 'stage1-doc-state-e2e.py', []),
+    ('链路演练 合并产物（生产+第3/4/5项）', 'stage1-demo-e2e.py', ['--merge']),
     ('链路演练 C 组（录生产日期 + 收敛版）', 'stage1-demo-e2e.py', ['--with-fix', '--prod-date']),
     ('链路演练 D 组（不录 + 收敛版）', 'stage1-demo-e2e.py', ['--with-fix']),
     ('链路演练 A 组（生产快照现状，向后兼容）', 'stage1-demo-e2e.py', []),

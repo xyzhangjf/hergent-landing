@@ -54,9 +54,12 @@ def log(tag, msg):
 
 
 DEV_SRC = ROOT / '.workbuddy/stage1/dev-src/db/queries'
+# 阶段 1 落地合并产物：当前生产(prod-src-latest) + 第 3/4/5 项（**跳过第 1 项**，不引入 write_stock_movement）。
+# 重定位版：相对「当前生产」而非 11-06 快照，故生产已漂移的预付款/预测召回/员工附件函数一个不少。
+MERGE_SRC = ROOT / '.workbuddy/stage1/prod-merge/db/queries'
 
 
-def build_sandbox(reset=True, with_fix=False):
+def build_sandbox(reset=True, with_fix=False, merge=False):
     if reset and SAND.exists():
         shutil.rmtree(SAND)
     SAND.mkdir(parents=True, exist_ok=True)
@@ -67,17 +70,22 @@ def build_sandbox(reset=True, with_fix=False):
             '__pycache__', '*.pyc', '*.db', '*.db-*', '*.db-wal', '*.db-shm',
             'backups', '_backup', '_rollback', '.pytest_cache', '*.log',
             '*.png', '*.jpg', '*.xlsx', '*.pdf', '.git', 'venv', '.venv'))
-    # 核心查询层总是按所选来源覆盖（生产快照 / 打了修复补丁的开发副本）
-    src_queries = DEV_SRC if with_fix else PROD_SNAP / 'db/queries'
+    # 核心查询层总是按所选来源覆盖（生产快照 / 打了修复补丁的开发副本 / 落地合并产物）
+    if merge:
+        src_queries = MERGE_SRC
+    elif with_fix:
+        src_queries = DEV_SRC
+    else:
+        src_queries = PROD_SNAP / 'db/queries'
     for name in CORE_QUERIES + EXTRA_QUERIES:
         p = src_queries / name
         if name in EXTRA_QUERIES and not p.is_file():
-            continue  # 未收敛版本本来就没有统一内核
+            continue  # 未收敛版本本来就没有统一内核（合并产物里 stock_movement.py 已删除）
         if not p.is_file():
-            raise RuntimeError('查询层来源缺少 %s' % p)
+            raise RuntimeError('查询层来源缺少 %s（%s）' % (name, src_queries))
         shutil.copy2(p, SRC / 'db/queries' / name)
     log('build', '源码副本就绪，db/queries 来源=%s'
-        % ('修复后开发副本' if with_fix else '生产快照'))
+        % ('落地合并产物(跳过第1项)' if merge else ('修复后开发副本' if with_fix else '生产快照')))
 
     # 库副本（每次重建，保证基线干净）
     if reset or not DB.is_file():
@@ -93,35 +101,35 @@ def build_sandbox(reset=True, with_fix=False):
 
 
 def patch_schema():
-    """给**副本库**补上生产已有、本地开发库缺的列。
+    """给**副本库**跑「版本化迁移」，让副本库 schema 与生产部署后一致。
 
-    本地 `~/Documents/hergent-erp/server/erp.db` schema 落后：inventory 没有
-    `stock_value`，inventory_logs 没有 `stock_value_*` 三列；而生产版
-    `db/queries/inventory.py` 的 `batch_in` / `inventory_adjust` 无条件写这些列。
-    不补齐会在演练第一步就抛 `no column named stock_value`（实测踩到）。
-    🔴 只改副本库，绝不碰本地开发库与生产库。
+    🔴 之前是手工补列（inventory.stock_value / inventory_logs.stock_value_*），但合并产物
+    还引用了迁移 0012 的 inventory_balance、迁移 0013 的 party_ledger 等——手写补列是打地鼠。
+    改为直接跑仓库自带的迁移运行器（migrations.runner.apply_all），与生产部署「跑迁移」同一条路径，
+    既忠实又不会被新缺的表反复绊倒。
+
+    🔴 只改副本库（SAND 下的 *.db），绝不碰本地开发库与生产库。
     """
-    need = {
-        'inventory': {'stock_value': 'REAL DEFAULT 0'},
-        'inventory_logs': {
-            'stock_value_before': 'REAL DEFAULT 0',
-            'stock_value_after': 'REAL DEFAULT 0',
-            'stock_value_difference': 'REAL DEFAULT 0',
-        },
-    }
-    c = sqlite3.connect(DB)
-    try:
-        added = []
-        for table, cols in need.items():
-            have = {r[1] for r in c.execute('PRAGMA table_info(%s)' % table)}
-            for name, ddl in cols.items():
-                if name not in have:
-                    c.execute('ALTER TABLE %s ADD COLUMN %s %s' % (table, name, ddl))
-                    added.append('%s.%s' % (table, name))
-        c.commit()
-        log('build', '副本库补列：%s' % (', '.join(added) if added else '无需补齐'))
-    finally:
-        c.close()
+    import importlib.util as _ilu
+    import sys as _sys
+    mig_pkg_dir = SRC / 'migrations'          # 让 `migrations` 成为可导入的包
+    if str(mig_pkg_dir.parent) not in _sys.path:
+        _sys.path.insert(0, str(mig_pkg_dir.parent))
+    import migrations.runner as _runner        # 运行器（与生产部署共用）
+    patches = _runner.discover(patches_dir=str(mig_pkg_dir / 'patches'))
+    applied_any = False
+    for dbfile in sorted(SAND.glob('*.db')):
+        c = sqlite3.connect(dbfile)
+        try:
+            res = _runner.apply_all(c, patches)
+            done = res.get('applied') or []
+            if done:
+                applied_any = True
+                log('migrate', '%s：应用 %d 个迁移 → %s' % (
+                    dbfile.name, len(done), ', '.join('%04d' % d['version'] for d in done)))
+        finally:
+            c.close()
+    log('build', '副本库迁移：%s' % ('已应用待执行迁移' if applied_any else '已是最新（无需迁移）'))
 
 
 def connect():
@@ -193,9 +201,11 @@ def main():
                      help='演示数据里录生产日期（验证「录了能不能落库」）')
     ap.add_argument('--with-fix', action='store_true',
                      help='把生产日期落库修复应用到沙箱源码副本（对照组：不打此参数=现状）')
+    ap.add_argument('--merge', action='store_true',
+                     help='用落地合并产物（生产+第3/4/5项，跳过第1项）覆盖沙箱源码副本')
     args = ap.parse_args()
 
-    build_sandbox(reset=not args.no_reset, with_fix=args.with_fix)
+    build_sandbox(reset=not args.no_reset, with_fix=args.with_fix, merge=args.merge)
 
     # 🔴 必须在 import 任何后端模块之前设置：db/connection.py 在 import 时读 DB_PATH
     os.environ['ERP_DB_PATH'] = str(DB)

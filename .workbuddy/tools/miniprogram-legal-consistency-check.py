@@ -238,6 +238,24 @@ def _is_scan_scope(sent):
     return '扫码' in sent and '条码' in sent
 
 
+def login_cam_conflicts(text):
+    """v761 起：登录同意弹窗里仍把摄像头/相册列入「不收集」的旧口径句。
+
+    审核员会点开这个弹窗再对照后台申报。D 组的 scan_overclaim 只扫 legal/*.wxml，
+    且否定句被 NEG 整体豁免 ⇒ 弹窗写「不收集摄像头」时 48 项全绿也照样放行，
+    11-07 已实际踩到。这里单独判，不套 NEG 豁免。
+    """
+    out = []
+    for sent in re.split(r'[。；;]', norm(text)):
+        if not sent:
+            continue
+        if any(n in sent for n in ('不收集', '不获取', '不使用')) \
+                and any(w in sent for w in CAMERA_WORDS) \
+                and not _is_scan_scope(sent):
+            out.append(sent.strip()[:40])
+    return out
+
+
 def scan_overclaim(path):
     text = norm(read(path))
     hits = []
@@ -308,6 +326,26 @@ def group_d():
     check(g, '申报了摄像头 ⇒ 填报页确实有扫码入口（反之即多申报）',
           (not declared) or ok_scan_entry,
           '隐私页申报了摄像头，但 fill.wxml 里找不到 onScanTap 入口')
+
+    # ---- 2026-11-07 补：登录首启同意弹窗也要和后台申报同口径 ----
+    # 11-04「三处同批改」实际漏了这一处，弹窗仍写「不收集…相册、摄像头…」，
+    # 与平台申报版 / 隐私页自相矛盾；审核员点开弹窗即可发现。
+    login_txt = read(os.path.join(PAGES, 'login', 'login.wxml'))
+    conflicts = login_cam_conflicts(login_txt)
+    check(g, '登录同意弹窗不再把摄像头/相册列入「不收集」', not conflicts,
+          '旧口径: ' + ' | '.join(conflicts[:2]) if conflicts else '')
+
+    login_declared = any(_is_scan_scope(s) and '摄像头' in s and '相册' in s
+                         for s in re.split(r'[。；;]', norm(login_txt)))
+    check(g, '登录同意弹窗同步申报扫码用途（与隐私页同口径）',
+          (not uses_scan) or login_declared,
+          '代码里调了 wx.scanCode，但登录同意弹窗没有「扫码识别条码 + 摄像头/相册」的申报句')
+
+    bad_sample = ('我们不收集：微信 OpenID / 昵称 / 头像、位置、相册、摄像头、'
+                  '麦克风、通讯录、蓝牙。')
+    check(g, '弹窗旧口径扫描器有判别力（坏样本必须判红）',
+          bool(login_cam_conflicts(bad_sample)),
+          '扫描器对旧口径无判别力，断言形同虚设')
 
 
 # ========================= E PIPL 第 17 条要素 ===============================
@@ -488,6 +526,33 @@ def group_h():
           '橙色是「待办/撤回」语义色，用在说明上语义错位（v764 已改为品牌 tint）')
 
 
+def group_i():
+    """I 后台隐私指引勾选项口径：防止把「相册（仅写入）权限」当成扫码要勾的相册。
+
+    2026-11-07 后台实测：弹窗同时列出「选中的照片或视频」（读取相册）与
+    「相册（仅写入）权限」（保存图片/视频到手机相册）。旧清单只写「相册」，
+    导致实际勾选时误选了后者；平台官方明确后者不含扫码/上传能力。
+    """
+    path = os.path.join(MP_DIR, '微信提审材料清单.md')
+    txt = read(path) if os.path.exists(path) else ''
+
+    check('I 后台勾选项口径', '清单按平台实际选项名区分「选中的照片或视频」与「相册（仅写入）权限」',
+          '选中的照片或视频' in txt and '相册（仅写入）权限' in txt,
+          '§4 必须用平台弹窗里的逐字选项名，不能只写笼统的「相册」')
+
+    check('I 后台勾选项口径', '「相册（仅写入）权限」被明确标为绝对不要勾',
+          bool(re.search(r'相册（仅写入）权限[^\n]*⛔[^\n]*绝对不要勾', txt)),
+          '该项只对应 wx.saveImageToPhotosAlbum，勾了会被判描述与接口不符')
+
+    check('I 后台勾选项口径', '不再出现「| 相册 | ✅」这类笼统勾选行',
+          not re.search(r'\|\s*\*{0,2}相册\*{0,2}\s*\|\s*✅', txt),
+          '笼统写「相册」会让人误勾「相册（仅写入）权限」')
+
+    check('I 后台勾选项口径', '提示「可补充选择」弹窗只列未申报项，回主页面核对剪切板',
+          '可补充选择' in txt and '剪切板' in txt,
+          '已申报项不会重复出现在补充选择弹窗里')
+
+
 def self_test():
     """H 组坏样本自证（`--self-test`）。
 
@@ -601,6 +666,8 @@ def self_test():
 def main():
     for fn in (group_a, group_b, group_c, group_d, group_e, group_f, group_g, group_h):
         fn()
+    # I 组单独注册：契约「摘掉 group_h」的篡改自证依赖上面那一行逐字不变，勿合并
+    group_i()
     groups = {}
     for grp, name, ok, detail in RESULTS:
         groups.setdefault(grp, []).append((name, ok, detail))
