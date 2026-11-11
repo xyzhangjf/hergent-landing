@@ -1,0 +1,128 @@
+{
+  "进销存": [
+    {
+      "label": "0 v850 修复态 · 无最近打开",
+      "popW": 687,
+      "colSum": 673,
+      "noTailMin": 14,
+      "noTailMax": 27,
+      "tailMax": 103
+    },
+    {
+      "label": "1 +最近打开（现状缺陷）",
+      "popW": 1051,
+      "colSum": 673,
+      "noTailMin": 14,
+      "noTailMax": 27,
+      "tailMax": 103
+    },
+    {
+      "label": "2 +最近打开 + contain:inline-size",
+      "popW": 687,
+      "colSum": 673,
+      "noTailMin": 14,
+      "noTailMax": 27,
+      "tailMax": 103
+    },
+    {
+      "label": "3 +最近打开 + DOM 包裹 .sb-pop-body",
+      "popW": 687,
+      "colSum": 673,
+      "noTailMin": 14,
+      "noTailMax": 27,
+      "tailMax": 103
+    },
+    {
+      "label": "4 ③ + 无尾行不 grow（圆点贴名字）",
+      "popW": 687,
+      "colSum": 673,
+      "noTailMin": 14,
+      "noTailMax": 14,
+      "tailMax": 103
+    }
+  ],
+  "仓配管理": [
+    {
+      "label": "0 v850 修复态 · 无最近打开",
+      "popW": 877,
+      "colSum": 863,
+      "noTailMin": 14,
+      "noTailMax": 92,
+      "tailMax": null
+    },
+    {
+      "label": "1 +最近打开（现状缺陷）",
+      "popW": 1241,
+      "colSum": 863,
+      "noTailMin": 14,
+      "noTailMax": 92,
+      "tailMax": null
+    },
+    {
+      "label": "2 +最近打开 + contain:inline-size",
+      "popW": 877,
+      "colSum": 863,
+      "noTailMin": 14,
+      "noTailMax": 92,
+      "tailMax": null
+    },
+    {
+      "label": "3 +最近打开 + DOM 包裹 .sb-pop-body",
+      "popW": 877,
+      "colSum": 863,
+      "noTailMin": 14,
+      "noTailMax": 92,
+      "tailMax": null
+    },
+    {
+      "label": "4 ③ + 无尾行不 grow（圆点贴名字）",
+      "popW": 877,
+      "colSum": 863,
+      "noTailMin": 14,
+      "noTailMax": 14,
+      "tailMax": null
+    }
+  ],
+  "数据报表": [
+    {
+      "label": "0 v850 修复态 · 无最近打开",
+      "popW": 1301,
+      "colSum": 1287,
+      "noTailMin": 14,
+      "noTailMax": 110,
+      "tailMax": 84
+    },
+    {
+      "label": "1 +最近打开（现状缺陷）",
+      "popW": 1339,
+      "colSum": 1287,
+      "noTailMin": 14,
+      "noTailMax": 110,
+      "tailMax": 84
+    },
+    {
+      "label": "2 +最近打开 + contain:inline-size",
+      "popW": 1316,
+      "colSum": 1287,
+      "noTailMin": 14,
+      "noTailMax": 110,
+      "tailMax": 84
+    },
+    {
+      "label": "3 +最近打开 + DOM 包裹 .sb-pop-body",
+      "popW": 1301,
+      "colSum": 1287,
+      "noTailMin": 14,
+      "noTailMax": 110,
+      "tailMax": 84
+    },
+    {
+      "label": "4 ③ + 无尾行不 grow（圆点贴名字）",
+      "popW": 1301,
+      "colSum": 1287,
+      "noTailMin": 14,
+      "noTailMax": 14,
+      "tailMax": 84
+    }
+  ]
+}

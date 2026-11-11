@@ -120,35 +120,49 @@
                     <router-link v-for="r in recentFor(it)" :key="r.key" :to="r.to"
                                  class="sb-pop-recent-chip" @click="onPick(r.to)">{{ r.name }}</router-link>
                   </div>
-                  <div v-for="sg in it.groups" :key="sg.label" class="sb-pop-col">
-                    <div v-if="sg.label" class="sb-pop-hd">{{ sg.label }}</div>
-                    <!-- v390 · L1「双入口」：一行 = 两个可点区域。
-                         左 = 对象名 → 列表页（或页内页签）；右 = 「创建」→ 新建页。
-                         ⚠️ 右边的「＋」是否出现，**已经**在 `resolveNavItem` 里按
-                            `canDo(create.module,'create')` 判过了 ⇒ 模板里不补判据。 -->
-                    <!-- v395：`key` 必须带上 `q` —— 「自提订单 / 自提退单 / 车销订单 …」
-                         是**同一 path、不同 query** 的几条，只按 path 拼 key 会重复。 -->
-                    <div v-for="x in sg.items" :key="x.path + (x.tab || '') + (x.q ? JSON.stringify(x.q) : '')" class="sb-pop-row">
-                      <!-- v850：已从「条目链接内部」搬到**整行最末**（见下方 `.sb-pop-dot`）。
-                           旧位置 + `margin-left:auto` 会把圆点顶到条目链接右端，
-                           正好夹在名字与「创建」按钮之间 ⇒ 看着像「创建」按钮前面的点。 -->
-                      <router-link :to="navTo(x)" class="sb-pop-item" :class="{cur: isCur(x)}" @click="onPick(x)"><Icon :name="x.icon" :size="16" /><span>{{ x.name }}</span></router-link>
-                      <!-- v640（2026-10-22）：借鉴舟谱「弹窗内汇总行直接挂明细入口 + 状态标签」。
-                           ① `x.drill`（明细）：与舟谱「明细」次级入口同形态 —— 点开对应明细报表，
-                              一步从汇总下钻到明细，不用另去侧栏找。仅当目标页真实存在才配，
-                              绝不挂空链接（未接通的行保持纯汇总，避免死链）。
-                           ② `x.badge`（状态标签）：与舟谱「可催收」同形态 —— 在入口层就提示"有事要做"。
-                              tone=danger 沿用舟谱红（这是逾期催收状态、非股价涨跌，红=紧急合理）；
-                              其余场景默认 warn（琥珀）以防与 A 股红涨惯例混淆。 -->
-                      <span v-if="badgeOf(x)" class="sb-pop-badge" :class="'tone-' + (badgeOf(x).tone || 'warn')">{{ badgeOf(x).text }}</span>
-                      <router-link v-if="x.drill" :to="navTo({ path: x.drill })" class="sb-pop-drill"
-                                   :title="'查看『' + x.name + '』明细'" :aria-label="'查看『' + x.name + '』明细'" @click="onPick(x.drill)">明细</router-link>
-                      <router-link v-if="x.create" :to="navTo(x.create.to)" class="sb-pop-new"
-                                   :title="x.create.title || ('新建' + x.name)"
-                                   :aria-label="x.create.title || ('新建' + x.name)" @click="areaClose"><Icon name="plus" :size="14" /><span>创建</span></router-link>
-                      <!-- v850：「已打开」圆点在**「创建」按钮之后**（整行最末）。
-                           v849 的身份判据一字未动 —— 只是换渲染位置，不碰 isTabOpen。 -->
-                      <i v-if="isTabOpen(x)" class="sb-pop-dot" title="已打开" aria-label="已打开"></i>
+                  <!-- 🔴 v851（2026-11-11）：各组列统一包进 `.sb-pop-body`。
+                       旧结构里「最近打开」与列是 `.sb-pop` 的**同级 flex 子项**；`position:fixed`
+                       的弹窗按内容 max-content 定宽 ⇒ 一行 6 个 chip 会把弹窗从 282px 撑到
+                       646px（11 个区实测普遍 +364px），而列宽一字不变 ⇒ 右侧一大片空白。
+                       现在弹窗只按 body（= 列宽总和）定宽，chip 行自己换行：实测弹窗宽
+                       = 列宽和 + 14px 内距，且与「最近打开」出现/消失无关。
+                       窄屏列折行由 body 的 `flex-wrap` 承接（原本挂在 `.sb-pop` 上）。 -->
+                  <div class="sb-pop-body">
+                    <div v-for="sg in it.groups" :key="sg.label" class="sb-pop-col">
+                      <div v-if="sg.label" class="sb-pop-hd">{{ sg.label }}</div>
+                      <!-- v390 · L1「双入口」：一行 = 两个可点区域。
+                           左 = 对象名 → 列表页（或页内页签）；右 = 「创建」→ 新建页。
+                           ⚠️ 右边的「＋」是否出现，**已经**在 `resolveNavItem` 里按
+                              `canDo(create.module,'create')` 判过了 ⇒ 模板里不补判据。 -->
+                      <!-- v395：`key` 必须带上 `q` —— 「自提订单 / 自提退单 / 车销订单 …」
+                           是**同一 path、不同 query** 的几条，只按 path 拼 key 会重复。 -->
+                      <div v-for="x in sg.items" :key="x.path + (x.tab || '') + (x.q ? JSON.stringify(x.q) : '')" class="sb-pop-row">
+                        <!-- v851：圆点按「这一行有没有常驻右侧按钮」分两处渲染。
+                             · 有「创建 / 明细」⇒ 排在所有按钮之后（v850 老板要求）；
+                             · 没有 ⇒ 紧跟条目名。否则 `.sb-pop-item{flex:1}` 会把行末圆点
+                               甩到列右端 —— 11 个区实测名字→圆点 14~110px（数据报表最远）。
+                             `rowTail()` 只看静态 create/drill，**不含动态徽标**：徽标随后端
+                             待办数出现/消失，拿它定位置会让圆点来回跳。
+                             v849 身份判据一字未动，两个分支互斥 ⇒ 不会一行出两个点。 -->
+                        <router-link :to="navTo(x)" class="sb-pop-item" :class="{cur: isCur(x)}" @click="onPick(x)"><Icon :name="x.icon" :size="16" /><span>{{ x.name }}</span>
+                          <i v-if="isTabOpen(x) && !rowTail(x)" class="sb-pop-dot" title="已打开" aria-label="已打开"></i>
+                        </router-link>
+                        <!-- v640（2026-10-22）：借鉴舟谱「弹窗内汇总行直接挂明细入口 + 状态标签」。
+                             ① `x.drill`（明细）：与舟谱「明细」次级入口同形态 —— 点开对应明细报表，
+                                一步从汇总下钻到明细，不用另去侧栏找。仅当目标页真实存在才配，
+                                绝不挂空链接（未接通的行保持纯汇总，避免死链）。
+                             ② `x.badge`（状态标签）：与舟谱「可催收」同形态 —— 在入口层就提示"有事要做"。
+                                tone=danger 沿用舟谱红（这是逾期催收状态、非股价涨跌，红=紧急合理）；
+                                其余场景默认 warn（琥珀）以防与 A 股红涨惯例混淆。 -->
+                        <span v-if="badgeOf(x)" class="sb-pop-badge" :class="'tone-' + (badgeOf(x).tone || 'warn')">{{ badgeOf(x).text }}</span>
+                        <router-link v-if="x.drill" :to="navTo({ path: x.drill })" class="sb-pop-drill"
+                                     :title="'查看『' + x.name + '』明细'" :aria-label="'查看『' + x.name + '』明细'" @click="onPick(x.drill)">明细</router-link>
+                        <router-link v-if="x.create" :to="navTo(x.create.to)" class="sb-pop-new"
+                                     :title="x.create.title || ('新建' + x.name)"
+                                     :aria-label="x.create.title || ('新建' + x.name)" @click="areaClose"><Icon name="plus" :size="14" /><span>创建</span></router-link>
+                        <!-- v850/v851：有常驻右侧按钮时，圆点在**「创建」按钮之后**（整行最末）。 -->
+                        <i v-if="isTabOpen(x) && rowTail(x)" class="sb-pop-dot" title="已打开" aria-label="已打开"></i>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -552,7 +566,8 @@ const NAV = [
          （收进来 / 发出去 / 对数与定规矩），平铺一列 6 行要逐行读完才知道谁跟谁是一对；
          拆成 3 列后「进出」的方向感一眼可见，与舟谱弹窗「同方向相邻」的排法一致。
          ⚠️ 条目本身一个没增没减（仍 6 项），只是分了列；可见性仍由 `pages.js` 的 `stock` + BIZ_ROLES 决定，
-            本处不补任何判据。列数变多 → `.sb-pop` 的 `flex-wrap` 会在窄屏自动折行，不会挤没。 */
+            本处不补任何判据。列数变多 → `.sb-pop-body` 的 `flex-wrap` 会在窄屏自动折行，
+            不会挤没（v851 起 flex-wrap 挂在列容器上，原挂在 `.sb-pop`）。 */
       { label: '入库', items: [
         { path: '/wh/inbound',      name: '入库单',     icon: 'inbox' },
         { path: '/wh/other-in',     name: '其它入库单', icon: 'inbox' }
@@ -1299,6 +1314,12 @@ function onPick(x) {
 function isTabOpen(x) {
   return tabs.value.some((t) => entryMatches(x, t.path, t.query))
 }
+/** v851：这一行有没有**常驻**右侧按钮（创建 / 明细）⇒ 决定「已打开」圆点放哪儿。
+ *  ⚠️ 动态徽标 `badgeOf(x)` 故意不计入：它随后端待办数出现/消失，拿它定位置会让
+ *     圆点在「贴名字」与「行末」之间来回跳。徽标本身仍由 item 的 `flex:1` 顶到右端。 */
+function rowTail(x) {
+  return !!(x && (x.create || x.drill))
+}
 
 /* v649：徽标的**动态待办数**（后端 /api/reports/badges，与对应报表同源）。
    🔴 取不到就不显示（回落 NAV 里的静态 badge 或隐藏），绝不显示一个"永远不变"的假数。 */
@@ -1847,14 +1868,19 @@ function stopResize() {
      坐标处命中的是正文元素，弹窗不在命中树上 ⇒ 看得见、点不到。
    · Teleport 出侧栏子树后，裁剪消失、包含块回到视口，坐标即 `getBoundingClientRect` 值。 */
 /* v395（2026-10-08）：**横向多列面板**（对齐舟谱）。改之前是纵向窄条堆叠。
-   `flex-wrap:wrap` 是列数过多时的兜底（配合 `_placePop` 给的 `maxWidth`）。 */
-.sb-pop{position:fixed;min-width:168px;display:flex;align-items:flex-start;flex-wrap:wrap;
+   🔴 v851：`flex-wrap` 从 `.sb-pop` 移到 `.sb-pop-body`（列容器），`.sb-pop` 改回 block ——
+     目的是让「最近打开」chip 行**不再参与弹窗的 max-content 定宽**（详见模板 v851 注释）。
+     `maxWidth` / `maxHeight` 仍由 `_placePop` 夹取，滚动落在 `.sb-pop` 上，行为不变。 */
+.sb-pop{position:fixed;min-width:168px;display:block;
   background:var(--glass-bg-strong);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
   border:1px solid var(--bd);border-radius:var(--radius-md);padding:var(--sp-h6);z-index:var(--z-shell-pop);
   /* v643：`maxHeight` 由 `_placePop` 按视口算好 ⇒ 内容超长时在弹窗**内部滚动**，
      不再溢出屏幕底部（改之前无高度约束，长列会被截断且无法滚到）。 */
   overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
   box-shadow:0 8px 24px rgba(0,0,0,.12)}
+/* v851：列容器。弹窗宽度 = 这个容器的列宽总和（+ 14px 内距）；
+   `flex-wrap:wrap` 是列数过多时的兜底（配合 `_placePop` 给的 `maxWidth`）。 */
+.sb-pop-body{display:flex;align-items:flex-start;flex-wrap:wrap}
 /* 一个分组 = 一列。列宽自适应：`min-width` 保底、`max-width` 防某列过长，
    条目名字长的列自然更宽（同舟谱「设置」弹窗各列宽窄不一）。
    🔴 v850：`flex:1 1 auto` → `flex:0 1 auto`（不再 grow）。旧值会把 `_placePop`
@@ -1899,15 +1925,25 @@ function stopResize() {
 .sb-pop-badge.tone-info{background:var(--p-bg);color:var(--p-ink)}
 /* v645 P2：最近打开（弹窗顶部一行 chip）+ 已打开小圆点。 */
 .sb-pop-recent{display:flex;align-items:center;gap:var(--sp-h6);flex-wrap:wrap;
-  padding:var(--sp-1) var(--sp-2) var(--sp-2);margin:var(--sp-h2) 0 var(--sp-h6);border-bottom:1px solid var(--bd);width:100%}
+  padding:var(--sp-1) var(--sp-2) var(--sp-2);margin:var(--sp-h2) 0 var(--sp-h6);border-bottom:1px solid var(--bd);
+  /* 🔴 v851：`width:100%` / `width:auto` 都会让 chip 行参与 `.sb-pop` 的 shrink-to-fit
+     定宽 —— 真实构建产物实测：窄区（预报 / 目标与返利 / 核算 / 经营分析）列宽只有
+     248~276px，6 个 chip 会把弹窗顶到 378px，右侧留 102~130px 空白。
+     `width:0` 让它的 **intrinsic 宽度贡献为 0**（百分比 min-width 在固有尺寸计算里
+     同样不计），`min-width:100%` 再把它撑回父内容宽度；`flex-wrap:wrap` 让窄区
+     chip 自然换成两行。与 `contain:inline-size` A/B 等效，但这是纯 CSS 2.1 写法，
+     不依赖新版浏览器。⚠️ 不要改回 `width:auto` / `width:100%`。 */
+  width:0;min-width:100%}
 .sb-pop-recent-lb{font-size:var(--fs-xs);color:var(--t3);letter-spacing:.5px;flex-shrink:0}
 .sb-pop-recent-chip{font-size:var(--fs-sm);padding:3px var(--sp-2);border-radius:var(--radius-pill);background:var(--bg);
   color:var(--t2);text-decoration:none;white-space:nowrap;max-width:160px;overflow:hidden;
   text-overflow:ellipsis;transition:all var(--dur-base)}
 .sb-pop-recent-chip:hover{background:var(--p-bg);color:var(--p-ink)}
-/* v850：**整行最末**（「创建」按钮之后）一个小圆点，不占额外行高。
-   旧版挂在 `.sb-pop-item` 内 + `margin-left:auto` ⇒ 被顶到条目链接右端，
-   恰好落在「创建」按钮**前面**；现在靠 DOM 顺序定位，不再需要 auto 推。 */
+/* 已打开小圆点，不占额外行高。两处渲染共用同一份样式：
+   · v850 有「创建 / 明细」的行 ⇒ 排在按钮**之后**（整行最末，创建→点 4px）；
+   · v851 没有常驻按钮的行 ⇒ 挂在条目链接内**紧跟名字**（item 的 gap 9px）。
+   🔴 旧版挂在 `.sb-pop-item` 内 + `margin-left:auto` ⇒ 被顶到链接右端，恰好落在
+      「创建」按钮**前面**；现在靠 DOM 顺序定位，**任何形态都不要再加 auto 推**。 */
 .sb-pop-dot{width:5px;height:5px;border-radius:var(--radius-circle);background:var(--p);flex-shrink:0}
 
 .md-group-hd{font-size:var(--fs-xs);font-weight:500;color:var(--t3);padding:var(--sp-4) var(--sp-5) var(--sp-1);letter-spacing:.8px}

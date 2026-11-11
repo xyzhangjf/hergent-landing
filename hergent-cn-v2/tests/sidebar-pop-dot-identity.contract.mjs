@@ -144,7 +144,11 @@ function staticGuard (shell) {
   /* 🔴 负向断言必须先看「剥掉注释的源码」：解释根因的注释里本来就写着旧写法
      `isTabOpen(x.path)` / `badges.value[x.path]`，拿整份文件搜会恒红（假红）。 */
   const code = stripComments(shell)
-  has(shell.includes('v-if="isTabOpen(x)"'), '模板必须传整个条目 isTabOpen(x)')
+  /* v851：圆点按「有没有常驻右侧按钮」分两处渲染，两个分支都必须传**整个条目** x。
+     不能用裸 `v-if="isTabOpen(x)"` 做锚点 —— 那会一行出两个点（v850 单分支时才是它）。 */
+  has(shell.includes('v-if="isTabOpen(x) && !rowTail(x)"') &&
+      shell.includes('v-if="isTabOpen(x) && rowTail(x)"'),
+    '模板必须传整个条目 isTabOpen(x)（v851 两分支）')
   has(!code.includes('isTabOpen(x.path)'), '不许残留 isTabOpen(x.path)')
   const isTabOpen = fnSource(shell, 'isTabOpen') || ''
   const isCur = fnSource(shell, 'isCur') || ''
@@ -175,7 +179,7 @@ console.log('\n① 静态护栏（含坏样本自证）')
 const gb = staticGuard(shell)
 ok(gb.length === 0, '真身护栏全绿', gb.join('；'))
 const mutations = [
-  ['模板退回只传 path', (s) => s.replace('v-if="isTabOpen(x)"', 'v-if="isTabOpen(x.path)"')],
+  ['模板退回只传 path', (s) => s.replace('v-if="isTabOpen(x) && !rowTail(x)"', 'v-if="isTabOpen(x.path)"')],
   ['圆点退回只比 path', (s) => s.replace('return tabs.value.some((t) => entryMatches(x, t.path, t.query))', 'return tabs.value.some((t) => t.path === x.path)')],
   ['徽标退回裸 path', (s) => s.replace('return badges.value[entryKey(x)] || x.badge || null', 'return badges.value[x.path] || x.badge || null')],
   ['最近打开退回按 path 找', (s) => s.replace('const byKey = new Map(items.map((x) => [entryKey(x), x]))', 'const byKey = new Map()')]
