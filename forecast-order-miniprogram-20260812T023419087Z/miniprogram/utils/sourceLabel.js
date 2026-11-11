@@ -32,7 +32,7 @@ const SENTINEL_TEXT = {
 /**
  * @param {string} source 后端 sources[].source（mini / web / web_adjust / ''）
  * @param {string} role   后端 sources[].role（真实角色 / 中文哨兵 / 期 3 起可能为空）
- * @returns {string} 界面与「一键复制表格」共用的中文显示名，永不为空
+ * @returns {string} 界面与「复制汇总」共用的中文显示名，永不为空
  */
 function sourceLabel(source, role) {
   const s = String(source || '').trim().toLowerCase()

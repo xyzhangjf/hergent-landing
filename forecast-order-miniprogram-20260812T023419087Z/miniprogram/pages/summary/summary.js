@@ -3,6 +3,7 @@ const { request } = require('../../utils/api')
 const { isApprover } = require('../../utils/roles')
 const { sourceLabel } = require('../../utils/sourceLabel')
 const { normalizePeriodName } = require('../../utils/periodName')
+const { isLongName } = require('../../utils/fullName')
 
 /* v814（2026-11-08）：筛选维度由「日期」改为「期次」。
  *
@@ -74,9 +75,12 @@ Page({
     periodLabel: '',    // 当前期次的显示名（按钮 + 副标题共用，只算一次）
     periodTip: '',      // 期次列表异常时的提示条（空串 = 不显示）
     // v821（第 2 稿）：来源随行展开。srcOpen 用下标数组，避免给 rows 塞状态字段
-    // 污染「一键复制表格」的数据源；allSrcOpen 是「展开全部 / 收起全部」的开关。
+    // 污染「复制汇总」的数据源；allSrcOpen 是「展开全部 / 收起全部」的开关。
     srcOpen: [],
-    allSrcOpen: false
+    allSrcOpen: false,
+    // 长名全称浮层：只存展示态，绝不写回 rows（那里是「复制汇总」的数据源）
+    fullNameOpen: false,
+    fullName: ''
   },
   onShow() {
     const token = app.globalData.token || wx.getStorageSync('fs_token')
@@ -84,7 +88,7 @@ Page({
     // P0-5: 权限前置判断，不再依赖后端错误文案匹配
     const role = (app.globalData.user && app.globalData.user.role) || ((wx.getStorageSync('fs_user') || {}).role) || ''
     if (!isApprover(role)) {
-      this.setData({ noAuth: true, rows: [], loading: false })
+      this.setData({ noAuth: true, rows: [], loading: false, fullNameOpen: false, fullName: '' })
       return
     }
     this.setData({ noAuth: false })
@@ -176,15 +180,17 @@ Page({
       const rows = (d.rows || []).map(r => ({
         ...r,
         srcCount: (r.sources || []).length,
+        // 纯显示态：只决定这一行的商品名可不可点，不改任何后端字段
+        nameLong: isLongName(r.product_name),
         sources: (r.sources || []).map(s => ({ ...s, roleText: sourceLabel(s.source, s.role) }))
       }))
       // 换期次后旧行的展开态必须清掉，否则第 3 行还开着、却是上一期的数据
-      this.setData({ rows, loading: false, srcOpen: [], allSrcOpen: false })
+      this.setData({ rows, loading: false, srcOpen: [], allSrcOpen: false, fullNameOpen: false, fullName: '' })
     } catch (e) {
       // 🔴 失败时**清空**而不是保留上一期的行：切换期次后若残留上一期的数字，
-      //    老板会把它当成当前期次的数据复制出去（「一键复制表格」就在旁边）。
+      //    老板会把它当成当前期次的数据复制出去（「复制汇总」就在旁边）。
       //    宁可空表 + 一句原因，也不给错数据。
-      this.setData({ rows: [], loading: false, srcOpen: [], allSrcOpen: false })
+      this.setData({ rows: [], loading: false, srcOpen: [], allSrcOpen: false, fullNameOpen: false, fullName: '' })
       wx.showToast({ title: e.message || '加载失败', icon: 'none' })
     }
   },
@@ -200,6 +206,18 @@ Page({
     const open = all ? this.data.rows.map(() => true) : []
     this.setData({ srcOpen: open, allSrcOpen: all })
   },
+  /* 长名点开看全称：只从 rows 读 product_name，不改写任何行、不触发来源展开。
+     🔴 wxml 用的是 catchtap，冒泡已在父级 .row-tap 之前被拦住 ⇒
+        这里不必、也不能动 srcOpen，否则会变成「看个名字顺带收起来源」。 */
+  showFullName(e) {
+    const i = Number(e.currentTarget.dataset.index)
+    if (isNaN(i) || i < 0 || i >= this.data.rows.length) return
+    this.setData({ fullName: String(this.data.rows[i].product_name || ''), fullNameOpen: true })
+  },
+  closeFullName() {
+    this.setData({ fullNameOpen: false, fullName: '' })
+  },
+  noop() {},   // 阻断浮层内部点击冒泡到遮罩（照 fill.js / login.js 既有范式）
   copyAll() {
     const { rows } = this.data
     if (!rows.length) { wx.showToast({ title: '没有数据可复制', icon: 'none' }); return }
@@ -209,6 +227,27 @@ Page({
     for (const r of rows) {
       const ai = (r.ai_suggested_qty !== null && r.ai_suggested_qty !== undefined) ? r.ai_suggested_qty : ''
       text += `${r.product_name}${r.spec ? '(' + r.spec + ')' : ''}\t${r.unit}\t${r.total_qty}\t${ai}\n`
+    }
+    // v838：合计行 —— 老板把汇总发群里，第一句被问的就是「总共多少」，以前得人工加。
+    //   🔴🔴 绝对不能把 rows 的 total_qty 直接相加：低温奶同时有箱 / 提 / 袋 / 瓶，
+    //      「120 箱 + 30 袋 = 150」是个没有物理意义的假数，比不给合计更糟
+    //      （拿它去下单会直接报错量）。必须**按单位分组**求和，单位空的分到 '' 一组。
+    //   单位种类 = 1 时说「共 N 项 · 206 箱」；多种单位才列明细「共 N 项 · 206 箱 / 30 袋」。
+    const byUnit = new Map()
+    for (const r of rows) {
+      const u = String(r.unit || '').trim()
+      const q = Number(r.total_qty)
+      if (!Number.isFinite(q)) continue
+      byUnit.set(u, (byUnit.get(u) || 0) + q)
+    }
+    if (byUnit.size === 1) {
+      const [u, q] = [...byUnit][0]
+      text += `合计：共 ${rows.length} 项` + (u ? ` · ${+q.toFixed(2)} ${u}` : '') + '\n'
+    } else if (byUnit.size > 1) {
+      const parts = [...byUnit].map(([u, q]) => `${+q.toFixed(2)} ${u || '件'}`)
+      text += `合计：共 ${rows.length} 项 · ${parts.join(' / ')}\n`
+    } else {
+      text += `合计：共 ${rows.length} 项\n`
     }
     // 来源明细
     text += '\n来源明细\n'
@@ -220,7 +259,7 @@ Page({
     }
     wx.setClipboardData({
       data: text,
-      success: () => wx.showToast({ title: '已复制完整表格', icon: 'success' })
+      success: () => wx.showToast({ title: '已复制汇总', icon: 'success' })
     })
   }
 })

@@ -7,7 +7,13 @@
 
   <view class="hd" wx:if="{{!noAuth}}">
     <view class="hd-title">预报汇总总表</view>
-    <view class="hd-sub">{{periodLabel || '最近一期'}} · 共 {{rows.length}} 项商品</view>
+    <!-- v839（2026-11-09 老板拍板）**删掉副标题整行**，三段逐段盘过：
+         ① 期次 —— 正下方 `.period-txt` 就是同一个 `periodLabel`，纯重复；
+         ② 共 N 项 —— 唯一真信息，已搬进表头「商品 N 项」（更贴数据，见下）；
+         ③ 长名点开看全称 —— v829 曾以「删了 v824 全称功能不可发现」为由保留，但它
+            真正的失效点在位置：提示在标题下、长名在第 20 行以后，滚到那里早看不见。
+            发现性实际由 `.pname.tap{color:var(--brand-ink)}` 承担（长名深绿 / 短名黑，
+            本身即在说「我和别人不一样」）。🔴 前提：这条变色必须留着。 -->
   </view>
 
   <view class="actions" wx:if="{{!noAuth}}">
@@ -17,20 +23,32 @@
         <text class="period-caret">▾</text>
       </view>
     </picker>
-    <button class="copy-btn" bindtap="copyAll">一键复制表格</button>
+    <!-- v838：按钮文案「一键复制表格」→「复制汇总」。
+         原名把"粘到 Excel 才是表格、粘到微信只是一段文字"说成了保证；
+         这个按钮实际干的是"把本期汇总（含来源明细）整段放进剪贴板"。
+         缩短后也顺手缓解了 actions 行的宽度压力（picker + 按钮挤一行）。 -->
+    <button class="copy-btn" bindtap="copyAll">复制汇总</button>
   </view>
   <view class="period-tip" wx:if="{{!noAuth && periodTip}}">{{periodTip}}</view>
 
   <view class="table" wx:if="{{rows.length}}">
     <view class="tr th">
-      <view class="td w1">商品</view>
+      <!-- v839：「共 N 项商品」从删掉的副标题搬到这里。表头就在数据上方，
+           滚两屏也不会像原来那样和数字分离；`.table` 本身 wx:if="{{rows.length}}"，
+           所以 0 项时表头根本不渲染，不会出现「商品 0 项」的空表头。 -->
+      <view class="td w1">商品 {{rows.length}} 项</view>
       <view class="td w3">合计</view>
       <view class="td w4">AI 建议</view>
     </view>
     <block wx:for="{{rows}}" wx:key="index">
       <view class="tr row-tap {{srcOpen[index] ? 'on' : ''}}" bindtap="toggleSrc" data-index="{{index}}">
         <view class="td w1">
-          <view class="pname">{{item.product_name}}</view>
+          <!-- 长名：省略号仍由 .pname 负责（那条样式一字未改），额外可点开看全称。
+               🔴 必须用 catchtap：父级 .row-tap 是 bindtap="toggleSrc"（点行展开来源），
+                  换成 bindtap 会冒泡 ⇒ 看个名字顺带把来源展开/收起，属于误触。
+               🔴 短名走 wx:else，节点与改前逐字一致（点击行为也照旧：展开来源）。 -->
+          <view class="pname tap" wx:if="{{item.nameLong}}" catchtap="showFullName" data-index="{{index}}">{{item.product_name}}</view>
+          <view class="pname" wx:else>{{item.product_name}}</view>
           <view class="pspec">{{item.spec || ''}}{{item.spec ? ' · ' : ''}}{{item.unit || ''}}</view>
           <view class="src-caret">{{item.srcCount}} 条来源 {{srcOpen[index] ? '▴ 收起' : '▾ 展开'}}</view>
         </view>
@@ -59,4 +77,14 @@
     <view class="all-src" bindtap="toggleAllSrc">{{allSrcOpen ? '收起全部' : '展开全部'}}</view>
   </view>
   <view class="empty" wx:elif="{{!noAuth && !loading}}">本期次还没有预报提交</view>
+
+  <!-- 长名全称弹层：与 .table 同级、不嵌在行内 ⇒ 不撑列宽、不改行高、不碰任何一行的数据。
+       mask 用 catchtap 关闭，同时拦住点击穿透到下面的表格行；
+       box 用 catchtap="noop" 拦住内部点击，避免「正在读长名」却把弹层关掉（照 login 页 A3 范式）。 -->
+  <view class="fullname-mask" wx:if="{{fullNameOpen}}" catchtap="closeFullName">
+    <view class="fullname-box" catchtap="noop">
+      <view class="fullname-text">{{fullName}}</view>
+      <button class="fullname-close" bindtap="closeFullName">关闭</button>
+    </view>
+  </view>
 </view>

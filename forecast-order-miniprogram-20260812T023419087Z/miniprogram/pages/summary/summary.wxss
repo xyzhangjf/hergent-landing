@@ -1,11 +1,13 @@
 .page{min-height:100vh;background:#f5f5f7;padding-bottom:60rpx}
 .hd{padding:40rpx 32rpx 8rpx}
 .hd-title{font-size:40rpx;font-weight:700;color:#1d1d1f}
-.hd-sub{font-size:24rpx;color:#86868b;margin-top:8rpx}
+/* v839 删除：`.hd-sub`（副标题「期次 · 共 N 项 · 长名点开看全称」）。
+   summary 页这套样式是本地定义的，其它页（password / forgot / privacy-settings）
+   各有自己的 `.hd-sub`，删这条**不影响它们**。节点已删 ⇒ 规则一并删掉，不留死样式。 */
 .actions{display:flex;align-items:center;justify-content:space-between;padding:24rpx 32rpx 8rpx}
 /* v814：picker 由 mode="date" 改 mode="selector"。期次名比日期长得多
    （「11月8日报单 · 11月10日到货（已关闭）」），必须让它成为**可压缩项**，
-   否则会把右边的「一键复制表格」挤出屏幕。picker 是块级自定义组件，
+   否则会把右边的「复制汇总」挤出屏幕。picker 是块级自定义组件，
    不给 flex:1 + min-width:0 的话内部 view 的省略号不会生效。 */
 .actions picker{flex:1;min-width:0;margin-right:16rpx}
 .period-btn{display:flex;align-items:center;font-size:26rpx;color:var(--brand);background:var(--brand-bg);border-radius:12rpx;padding:12rpx 24rpx}
@@ -67,3 +69,17 @@
 .hint-row{display:flex;align-items:center;padding:0 40rpx;margin-top:-8rpx}
 .hint-row .ai-hint{flex:1;min-width:0;padding:0;margin:0}
 .all-src{flex:none;font-size:22rpx;color:var(--brand);padding:6rpx 0 6rpx 16rpx}
+
+/* ── 长名称查看 ──
+   本段只新增类名，不覆盖任何既有规则：.pname 原有的 overflow / text-overflow /
+   white-space 一字不改，省略号截断与列宽、行高全部由它继续负责。
+   唯一的表格内差异是给「可能被截断的名称」一个可点的弱提示色。 */
+.pname.tap{color:var(--brand-ink)}
+/* 浮层与 .table 同级、position:fixed ⇒ 不参与 flex 列宽计算 */
+.fullname-mask{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:1000;padding:0 48rpx}
+.fullname-box{width:100%;max-width:640rpx;background:#fff;border-radius:24rpx;padding:40rpx 36rpx 28rpx;display:flex;flex-direction:column;max-height:80vh}
+/* 完整名自动换行、大字号高对比；超长名内部滚动，不把卡片撑出屏幕 */
+.fullname-text{font-size:34rpx;line-height:1.6;color:#1d1d1f;font-weight:600;word-break:break-all;max-height:52vh;overflow-y:auto}
+/* flex 居中替代 line-height 撑高，沿用登录页 v812 的三屏对齐做法 */
+.fullname-close{margin-top:28rpx;height:84rpx;line-height:normal;font-size:28rpx;color:#fff;background:var(--brand);border-radius:14rpx;display:flex;align-items:center;justify-content:center;padding:0}
+.fullname-close::after{border:none}
