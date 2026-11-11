@@ -8212,7 +8212,16 @@ async function zhoupuGen(tid) {
   const lab = LAB[tid] || tid
   zhoupuBusy.value = tid
   try {
-    const r = await forecastApi.zhoupuGenerate(tid, { start: p.order_start || '', end: p.order_end || '' })
+    /* v844（2026-11-11 报障）：品牌筛选此前**只是显示过滤** —— `brandSelSet` 仅参与
+       `rowBaseShown`，舟谱导出从没收到过它 ⇒ 用户筛了「新希望」，模板照样出全部品牌。
+       这里把当前选中的品牌一并传给后端（后端按 `products.brand` 过滤，与 `rowBrand` 同源）。
+       · 空数组 = 不过滤，与改动前行为逐字一致；
+       · 必须**在发请求这一刻取快照**（`[...brandSel.value]`）：请求是异步的，
+         若传 ref 本身，用户在等待期间改勾选会让「导出的品牌」与「屏幕上的品牌」对不上。 */
+    const _brands = Array.isArray(brandSel.value) ? [...brandSel.value] : []
+    const r = await forecastApi.zhoupuGenerate(tid, {
+      start: p.order_start || '', end: p.order_end || '', brands: _brands,
+    })
     const url = URL.createObjectURL(r.blob)
     const a = document.createElement('a')
     a.href = url

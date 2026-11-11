@@ -332,7 +332,9 @@ export const forecastApi = {
   payConfirm: (body) => api('/api/forecast/payments/confirm', { method: 'POST', body }),
   zhoupuTemplate: (body) => api('/api/forecast/zhoupu-template', { method: 'POST', body }),
   // 舟谱订单导入模板附件下载（确定性生成不依赖 LLM）：tid=zhoupu-pickup/transfer/all；窗口=当前期次 order_start~order_end
-  zhoupuGenerate: async (tid, { start, end }) => {
+  // v844：`brands` = 「按品牌（供货方）筛选报单」当前选中的品牌（空数组 = 不过滤）。
+  //   传空数组与不传等价 —— 后端把空/缺省都当不过滤，老调用方不受影响。
+  zhoupuGenerate: async (tid, { start, end, brands }) => {
     // P0-4：凭证在 httpOnly cookie，不再从 localStorage 取 token
     const csrf = auth.csrf
     const res = await fetch(`/api/forecast/import-templates/${tid}/generate`, {
@@ -342,7 +344,7 @@ export const forecastApi = {
         ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
       },
       credentials: 'same-origin',
-      body: JSON.stringify({ start, end }),
+      body: JSON.stringify({ start, end, brands: Array.isArray(brands) ? brands : [] }),
     })
     if (!res.ok) {
       const d = await res.json().catch(() => ({}))
