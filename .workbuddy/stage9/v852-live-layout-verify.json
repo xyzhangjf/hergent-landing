@@ -1,0 +1,321 @@
+[
+  {
+    "label": "预报订单管理",
+    "plain": {
+      "label": "预报订单管理 无最近打开",
+      "ok": true,
+      "bad": [],
+      "popW": 295,
+      "colSum": 281,
+      "rows": 7,
+      "tail": 0,
+      "plain": 7,
+      "gapPlain": "9~9",
+      "gapCreate": "—",
+      "recentChips": 0
+    },
+    "withRecent": {
+      "label": "预报订单管理 +6 chip",
+      "ok": true,
+      "bad": [],
+      "popW": 295,
+      "colSum": 281,
+      "rows": 7,
+      "tail": 0,
+      "plain": 7,
+      "gapPlain": "9~9",
+      "gapCreate": "—",
+      "recentChips": 6
+    }
+  },
+  {
+    "label": "进销存",
+    "plain": {
+      "label": "进销存 无最近打开",
+      "ok": true,
+      "bad": [],
+      "popW": 712,
+      "colSum": 698,
+      "rows": 10,
+      "tail": 7,
+      "plain": 3,
+      "gapPlain": "9~9",
+      "gapCreate": "14~40",
+      "recentChips": 0
+    },
+    "withRecent": {
+      "label": "进销存 +6 chip",
+      "ok": true,
+      "bad": [],
+      "popW": 712,
+      "colSum": 698,
+      "rows": 10,
+      "tail": 7,
+      "plain": 3,
+      "gapPlain": "9~9",
+      "gapCreate": "14~40",
+      "recentChips": 6
+    }
+  },
+  {
+    "label": "仓配管理",
+    "plain": {
+      "label": "仓配管理 无最近打开",
+      "ok": true,
+      "bad": [],
+      "popW": 937,
+      "colSum": 923,
+      "rows": 21,
+      "tail": 0,
+      "plain": 21,
+      "gapPlain": "9~9",
+      "gapCreate": "—",
+      "recentChips": 0
+    },
+    "withRecent": {
+      "label": "仓配管理 +6 chip",
+      "ok": true,
+      "bad": [],
+      "popW": 937,
+      "colSum": 923,
+      "rows": 21,
+      "tail": 0,
+      "plain": 21,
+      "gapPlain": "9~9",
+      "gapCreate": "—",
+      "recentChips": 6
+    }
+  },
+  {
+    "label": "资金管理",
+    "plain": {
+      "label": "资金管理 无最近打开",
+      "ok": true,
+      "bad": [],
+      "popW": 783,
+      "colSum": 769,
+      "rows": 32,
+      "tail": 0,
+      "plain": 32,
+      "gapPlain": "9~9",
+      "gapCreate": "—",
+      "recentChips": 0
+    },
+    "withRecent": {
+      "label": "资金管理 +6 chip",
+      "ok": true,
+      "bad": [],
+      "popW": 783,
+      "colSum": 769,
+      "rows": 32,
+      "tail": 0,
+      "plain": 32,
+      "gapPlain": "9~9",
+      "gapCreate": "—",
+      "recentChips": 6
+    }
+  },
+  {
+    "label": "目标与返利",
+    "plain": {
+      "label": "目标与返利 无最近打开",
+      "ok": true,
+      "bad": [],
+      "popW": 269,
+      "colSum": 255,
+      "rows": 6,
+      "tail": 0,
+      "plain": 6,
+      "gapPlain": "9~9",
+      "gapCreate": "—",
+      "recentChips": 0
+    },
+    "withRecent": {
+      "label": "目标与返利 +6 chip",
+      "ok": true,
+      "bad": [],
+      "popW": 269,
+      "colSum": 255,
+      "rows": 6,
+      "tail": 0,
+      "plain": 6,
+      "gapPlain": "9~9",
+      "gapCreate": "—",
+      "recentChips": 6
+    }
+  },
+  {
+    "label": "市场营销",
+    "plain": {
+      "label": "市场营销 无最近打开",
+      "ok": true,
+      "bad": [],
+      "popW": 577,
+      "colSum": 563,
+      "rows": 18,
+      "tail": 0,
+      "plain": 18,
+      "gapPlain": "9~9",
+      "gapCreate": "—",
+      "recentChips": 0
+    },
+    "withRecent": {
+      "label": "市场营销 +6 chip",
+      "ok": true,
+      "bad": [],
+      "popW": 577,
+      "colSum": 563,
+      "rows": 18,
+      "tail": 0,
+      "plain": 18,
+      "gapPlain": "9~9",
+      "gapCreate": "—",
+      "recentChips": 6
+    }
+  },
+  {
+    "label": "核算",
+    "plain": {
+      "label": "核算 无最近打开",
+      "ok": true,
+      "bad": [],
+      "popW": 304,
+      "colSum": 290,
+      "rows": 4,
+      "tail": 0,
+      "plain": 4,
+      "gapPlain": "9~9",
+      "gapCreate": "—",
+      "recentChips": 0
+    },
+    "withRecent": {
+      "label": "核算 +6 chip",
+      "ok": true,
+      "bad": [],
+      "popW": 304,
+      "colSum": 290,
+      "rows": 4,
+      "tail": 0,
+      "plain": 4,
+      "gapPlain": "9~9",
+      "gapCreate": "—",
+      "recentChips": 6
+    }
+  },
+  {
+    "label": "经营分析",
+    "plain": {
+      "label": "经营分析 无最近打开",
+      "ok": true,
+      "bad": [],
+      "popW": 282,
+      "colSum": 268,
+      "rows": 2,
+      "tail": 0,
+      "plain": 2,
+      "gapPlain": "9~9",
+      "gapCreate": "—",
+      "recentChips": 0
+    },
+    "withRecent": {
+      "label": "经营分析 +6 chip",
+      "ok": true,
+      "bad": [],
+      "popW": 282,
+      "colSum": 268,
+      "rows": 2,
+      "tail": 0,
+      "plain": 2,
+      "gapPlain": "9~9",
+      "gapCreate": "—",
+      "recentChips": 6
+    }
+  },
+  {
+    "label": "数据报表",
+    "plain": {
+      "label": "数据报表 无最近打开",
+      "ok": true,
+      "bad": [],
+      "popW": 1306,
+      "colSum": 1292,
+      "rows": 38,
+      "tail": 3,
+      "plain": 35,
+      "gapPlain": "9~9",
+      "gapCreate": "—",
+      "recentChips": 0
+    },
+    "withRecent": {
+      "label": "数据报表 +6 chip",
+      "ok": true,
+      "bad": [],
+      "popW": 1306,
+      "colSum": 1292,
+      "rows": 38,
+      "tail": 3,
+      "plain": 35,
+      "gapPlain": "9~9",
+      "gapCreate": "—",
+      "recentChips": 6
+    }
+  },
+  {
+    "label": "档案管理",
+    "plain": {
+      "label": "档案管理 无最近打开",
+      "ok": true,
+      "bad": [],
+      "popW": 551,
+      "colSum": 537,
+      "rows": 8,
+      "tail": 0,
+      "plain": 8,
+      "gapPlain": "9~9",
+      "gapCreate": "—",
+      "recentChips": 0
+    },
+    "withRecent": {
+      "label": "档案管理 +6 chip",
+      "ok": true,
+      "bad": [],
+      "popW": 551,
+      "colSum": 537,
+      "rows": 8,
+      "tail": 0,
+      "plain": 8,
+      "gapPlain": "9~9",
+      "gapCreate": "—",
+      "recentChips": 6
+    }
+  },
+  {
+    "label": "系统",
+    "plain": {
+      "label": "系统 无最近打开",
+      "ok": true,
+      "bad": [],
+      "popW": 859,
+      "colSum": 845,
+      "rows": 19,
+      "tail": 0,
+      "plain": 19,
+      "gapPlain": "9~9",
+      "gapCreate": "—",
+      "recentChips": 0
+    },
+    "withRecent": {
+      "label": "系统 +6 chip",
+      "ok": true,
+      "bad": [],
+      "popW": 859,
+      "colSum": 845,
+      "rows": 19,
+      "tail": 0,
+      "plain": 19,
+      "gapPlain": "9~9",
+      "gapCreate": "—",
+      "recentChips": 6
+    }
+  }
+]
