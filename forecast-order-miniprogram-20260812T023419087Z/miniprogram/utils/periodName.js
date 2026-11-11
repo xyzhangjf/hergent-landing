@@ -41,4 +41,43 @@ function periodNameHasBothDates(text) {
   return hits.length >= 2
 }
 
-module.exports = { normalizePeriodName, periodNameHasBothDates }
+/**
+ * v835（2026-11-09）：填报页把「门店 + 期次」并到同一行 ⇒ 期次名必须压短。
+ * 老板拍板的写法：`11/11报单 · 11/13到货`（把「月/日」换成「/」，语义一个不少）。
+ *
+ * 🔴 只压**显示**：`period.display` 仍是完整名（picker 弹层里要能看清全称），
+ *   后端数据、picker 的 range-key 一律不动。
+ * 🔴 老期次名里没写到货日的（如「9月7日报单 · 蒙牛+简爱」），用 `arrival_date`
+ *   补一段「M/D到货」—— 这原本是右侧那条「到货 YYYY-MM-DD」兜底提示要说的
+ *   同一件事；并进名字之后就不再单列，否则一行放不下、信息还重复。
+ * 🔴 **两个日期必须排在名字最前面**，品牌名之类的"其它文字"一律挪到最后：
+ *   这一行会按 CSS 截断（max-width 约 13 个字），排在后面的会被省略号吃掉。
+ *   品牌名丢了还有「本期可报品牌」横幅兜着，**到货日丢了没有任何地方补** ——
+ *   而它正是决定"报多少"的依据。所以宁可截掉品牌名，也不能截掉日期。
+ * ⚠️ 两处日期都取不到（名称是纯文字，如「特殊加单期」）就原样回（仅做月/日缩写）；
+ *   宁可长，不许空。
+ */
+function shortPeriodName(name, arrivalDate) {
+  const s = normalizePeriodName(name)
+  if (!s) return ''
+  const RE_ORDER = /(\d{1,2})月(\d{1,2})日\s*报单/
+  const RE_ARRIVE = /(\d{1,2})月(\d{1,2})日\s*到货/
+  const mo = s.match(RE_ORDER)
+  const ma = s.match(RE_ARRIVE)
+  const parts = []
+  let rest = s
+  if (mo) { parts.push(mo[1] + '/' + mo[2] + '报单'); rest = rest.replace(mo[0], '') }
+  if (ma) { parts.push(ma[1] + '/' + ma[2] + '到货'); rest = rest.replace(ma[0], '') }
+  // 一个日期都没认出来 ⇒ 不是「M月D日报单」这种结构化名称，只做月/日缩写
+  if (!parts.length) return s.replace(/(\d{1,2})月(\d{1,2})日/g, '$1/$2')
+  if (!ma) {
+    // 名称只说报单日：到货日从 arrival_date 补（去前导零，与「9/7」的写法对齐）
+    const m = String(arrivalDate || '').match(/(\d{1,2})[-/](\d{1,2})\s*$/)
+    if (m) parts.push((+m[1]) + '/' + (+m[2]) + '到货')
+  }
+  const extra = rest.replace(/^[\s·]+|[\s·]+$/g, '')
+  if (extra) parts.push(extra)
+  return parts.join(' · ')
+}
+
+module.exports = { normalizePeriodName, periodNameHasBothDates, shortPeriodName }

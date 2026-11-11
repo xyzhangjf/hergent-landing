@@ -1,11 +1,13 @@
 .page{min-height:100vh;background:#f5f5f7;padding-bottom:180rpx}
-.store-bar{display:flex;align-items:center;justify-content:space-between;background:#fff;padding:24rpx 32rpx;border-bottom:1rpx solid #e5e5ea}
-.store-sel{display:flex;align-items:center}
-.store-name{font-size:32rpx;font-weight:600;color:#1d1d1f}
+.store-bar{display:flex;align-items:center;background:#fff;padding:24rpx 32rpx;border-bottom:1rpx solid #e5e5ea}
+/* v835：门店与期次并排 ⇒ store-sel 必须能"让位"（min-width:0 才允许内部 text 收缩到省略号）。 */
+.store-sel{display:flex;align-items:center;min-width:0}
+/* v835：名字统统单行 + 省略号兜底。真正"超过 8 字才截断"由 .store-name-cut 的 max-width 控制，
+   这里只是保证不被撑开、也不换行（换行会把整行顶高，正是这次要省掉的那一行）。 */
+.store-name{font-size:32rpx;font-weight:600;color:#1d1d1f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* v294：本人仓标识 —— 与门店区分（两者报的是不同的单：自提 vs 调拨） */
-.store-kind-tag{font-size:20rpx;font-weight:500;color:var(--brand);background:var(--brand-bg);border:1rpx solid var(--brand-border);border-radius:6rpx;padding:2rpx 10rpx;margin-left:12rpx}
-.store-arrow{font-size:24rpx;color:var(--brand);margin-left:12rpx}
-.store-count{font-size:26rpx;color:#86868b}
+.store-kind-tag{font-size:20rpx;font-weight:500;color:var(--brand);background:var(--brand-bg);border:1rpx solid var(--brand-border);border-radius:6rpx;padding:2rpx 10rpx;margin-left:8rpx;flex:none}
+.store-arrow{font-size:24rpx;color:var(--brand);margin-left:8rpx;flex:none}
 .search-bar{display:flex;align-items:center;padding:24rpx 32rpx 0}
 /* v761：输入框 + ✕ + 扫一扫 合成一个"盒子" —— 扫码图标必须在**框内**，
    所以白底/圆角/描边从 input 挪到外层容器，input 本体透明无边框。 */
@@ -52,7 +54,7 @@
 .filter-chips{display:inline-flex;align-items:center;gap:14rpx}
 .fchip{flex:0 0 auto;font-size:24rpx;line-height:1.4;padding:10rpx 24rpx;border-radius:28rpx;
   background:#fff;border:1rpx solid #e5e5ea;color:#1d1d1f}
-/* 品牌选中态：靛蓝（与 .recent-chip 同族）—— 品牌维度只能选中一个 */
+/* 品牌选中态：靛蓝 —— 品牌维度只能选中一个（与下一行青绿的「常报」是两回事） */
 .fchip-on{background:#4338ca;border-color:#4338ca;color:#fff;font-weight:600}
 /* 「我的常报」用**青色系**与品牌区分：两者可叠加（品牌 ∧ 常报），同色会被读成单选 */
 .fchip-freq{background:var(--brand-bg);border-color:var(--brand-border);color:var(--brand);font-weight:600}
@@ -81,12 +83,10 @@
    补回，与 no-store-note 同族（都是"你现在做不了这件事，原因在别处"）。
    🔴 教训：删一条 CSS 前要 grep **全部**引用点，而不是只看自己正在改的那个。 */
 .reported-note{margin:16rpx 32rpx 0;background:#fffbeb;border:1rpx solid #fde68a;border-radius:14rpx;padding:18rpx 24rpx;font-size:26rpx;color:#92400e;line-height:1.6}
-/* 2026-10-17：分享到群条 —— 青色系（与 .fchip-freq-on / .store-arrow 同族），
-   区别于 amber 的 pending / red 的 warn；提供常驻「分享到群」入口。 */
-.share-bar{display:flex;align-items:center;justify-content:space-between;margin:16rpx 32rpx 0;background:var(--brand-bg);border:1rpx solid var(--brand-border);border-radius:14rpx;padding:18rpx 24rpx}
-.share-tip{flex:1;font-size:24rpx;color:var(--brand);line-height:1.5;margin-right:16rpx}
-.share-btn{margin:0;background:var(--brand);color:#fff;font-size:24rpx;line-height:1.6;padding:8rpx 28rpx;border-radius:24rpx}
-.share-btn::after{border:none}
+/* v835 删除：`.share-bar` / `.share-tip` / `.share-btn`（原「分享到群」条，2026-10-17 加）。
+   节点已从 fill.wxml 一并移除 —— 填报页右上角菜单的「转发」本来就能用（载体是
+   onShareAppMessage，不是按钮的 open-type），这条横幅只是把同一件事说了第二遍。
+   ⚠️ 删样式前已 grep 全工程：这三个类只在填报页出现，删除不留悬空引用。 */
 /* v304（2026-09-28）：本期报单进度提醒条 —— 与 .reported-note 同族（amber 底），
    但它是**可行动的进度提示**（"还差几个没报"），故底色更暖一档 + 左侧色条，
    与"仅说明原因"的那几条（period-warn / reported-note）在视觉上区分开。
@@ -98,7 +98,7 @@
 .pending-sub{font-size:22rpx;color:#c2410c;line-height:1.5;margin-top:4rpx}
 /* v318（2026-09-29）：未读通知条 —— 与 .pending-bar **同构**（左色条 + 两行文案 + 右侧箭头），
    但**换成青色系**：两条可能同屏（"该报单" 与 "有人改了我的量"），
-   同色会被读成同一件事的两个状态；青色 = 品牌主色（与 .sample-bar / .store-kind-tag 同族），
+   同色会被读成同一件事的两个状态；青色 = 品牌主色（与 .store-kind-tag / .sample-info 同族），
    琥珀 = 待办紧迫感。颜色分工是这套样式唯一的表达职责，别改。
    ⚠️ 文字色必须与底色同族（--brand 配 --brand-bg 浅染底；v736 前这里是
       #0f766e 标题 + #0891b2 副标题两档青，后者压浅青底只有 3.4:1，已并回一档）：直接沿用 .pending-title 的
@@ -109,10 +109,12 @@
 .msg-title{font-size:26rpx;color:var(--brand);font-weight:600;line-height:1.5}
 .msg-sub{font-size:22rpx;color:var(--brand);line-height:1.5;margin-top:4rpx}
 .msg-go{font-size:36rpx;color:var(--brand);flex:none;padding:0 24rpx 0 8rpx;line-height:1}
-/* v227（2026-09-21）：复制生成样单 —— 入口条 + 来源回执 */
-.sample-bar{display:flex;align-items:center;justify-content:space-between;gap:16rpx;margin:16rpx 32rpx 0;background:#fff;border:1rpx dashed var(--brand-border);border-radius:14rpx;padding:18rpx 24rpx}
-.sample-txt{font-size:24rpx;color:#86868b;flex:1;line-height:1.5}
-.sample-go{font-size:26rpx;color:var(--brand);font-weight:600;flex:0 0 auto}
+/* v227（2026-09-21）：复制生成样单 —— 来源回执（入口条本身 v835 已删，见下） */
+/* v835 删除：`.sample-bar` / `.sample-txt` / `.sample-go`（原「往期报过的单，改完直接提交」条）。
+   复制样单功能仍在「我的提交 → 该期的『复制』」，走同一套 fill.js::genSample；
+   这条横幅只是顶部的一个二次入口，老板拍板去掉以省纵向空间。
+   🔴 下面的 .sample-info* 是「这些数从哪来 / 跟本期清单合不合」的回执，
+      复制样单或继续修改之后照旧会出现 —— 删的是入口，不是回执，两者别混。 */
 .sample-info{display:flex;flex-direction:column;gap:6rpx;margin:12rpx 32rpx 0;background:var(--brand-bg);border:1rpx solid var(--brand-border);border-radius:14rpx;padding:18rpx 24rpx;position:relative}
 .sample-info-t{font-size:24rpx;color:var(--brand);font-weight:600;line-height:1.5;padding-right:70rpx}
 .sample-info-s{font-size:22rpx;color:var(--brand);line-height:1.5}
@@ -186,10 +188,8 @@
 .submit-btn{display:flex;align-items:center;justify-content:center;background:var(--brand);color:#fff;font-size:32rpx;border-radius:16rpx;padding:0 64rpx;height:88rpx;line-height:normal}
 .submit-btn[disabled]{opacity:.5}
 
-/* M10: 最近报单门店快捷入口 */
-.recent-stores{display:flex;align-items:center;flex-wrap:wrap;gap:14rpx;padding:16rpx 32rpx 0}
-.recent-label{font-size:24rpx;color:#86868b}
-.recent-chip{background:#eef2ff;color:#4338ca;font-size:24rpx;padding:8rpx 22rpx;border-radius:28rpx}
+/* v836 删除：M10「最近报单」快捷入口的 .recent-stores / .recent-label / .recent-chip
+   （横幅与 fill.js 的 loadRecentStores/pickRecent 一并下线，切门店走头部 picker） */
 
 /* M11: 离线草稿补传横幅 */
 .draft-banner{display:flex;align-items:center;justify-content:space-between;margin:16rpx 32rpx 0;background:#fff7ed;border:1rpx solid #fed7aa;border-radius:14rpx;padding:18rpx 24rpx}
@@ -387,27 +387,49 @@
       语义底色（橙进度 / 绿已报 / 红阻塞 / 灰参考）全部保留，不引入新色值。
    🔴 品牌色一律走 var(--brand) 系列，不写字面量（check-miniprogram-brand.mjs 守卫）。 */
 .brief-head{margin:16rpx 24rpx 0;background:#fff;border:1rpx solid var(--brand-border);border-radius:16rpx;overflow:hidden}
-.brief-head .store-bar{padding:18rpx 24rpx;background:transparent;border-bottom:1rpx solid #f0f3f2}
-.brief-head .store-bar-sub{padding-top:14rpx;padding-bottom:14rpx;border-bottom:0}
+/* v835：一行两块 —— 门店（可压缩）｜ 竖线 ｜ 期次（**不许压缩**）。
+   🔴 期次必须 flex:0 0 auto。给 `flex:0 1 auto` 时实测会出事：门店名一长，
+      浏览器按 basis 比例把期次也压窄几个像素，`11/13到货` 直接被省略号吃掉 ——
+      而那正是决定"报多少"的依据。要缩只能缩门店名。
+   · 期次上限 56%：历史期次里有带品牌名的长名（如「9/7报单 · 9/11到货 · 蒙牛+简爱」），
+     不设上限会把门店挤到只剩一两个字的宽度；超上限时走期次自身的省略号。
+   🔴 每一层都要 min-width:0，flex 的收缩才不会在中间某一层被"内容最小宽度"卡住
+      （表现是：明明给了 max-width，文字还是把整行撑出去）。 */
+.brief-head .store-bar{padding:18rpx 24rpx;background:transparent;border-bottom:0}
+.brief-head .hd-cell{display:flex;align-items:center;min-width:0}
+.brief-head .hd-cell-main{flex:1 1 auto;min-width:0}
+.brief-head .hd-cell-period{flex:0 0 auto;min-width:0;max-width:56%;margin-left:16rpx;padding-left:16rpx;border-left:1rpx solid #e5e5ea}
+.brief-head .hd-pick{display:flex;min-width:0}
 .brief-head .store-name{font-size:28rpx}
-.brief-head .store-count{font-size:24rpx}
+/* v835：8 个字以上截断。max-width 与 fill.wxml 的 `store.name.length > 8` 是同一把尺子 ——
+   两处判据必须同为「8 个字」，否则会出现"看着被截断、点下去不弹全名"这种死路。
+   用 8.4em 而不是 8em：中文字宽≈1em，但字距与 600 字重会让 8 个字略超 8em，
+   留 5% 余量才不会"第 8 个字就被吃成省略号"；9 个字（9em）必然超出，省略号照常出现。 */
+.brief-head .store-name-cut{max-width:8.4em}
+.brief-head .store-name-period{font-weight:500}
 
 .notice-card{margin:16rpx 24rpx 0;background:#fff;border:1rpx solid var(--brand-border);border-radius:16rpx;overflow:hidden}
-.notice-hd{display:flex;align-items:center;justify-content:space-between;padding:16rpx 24rpx;border-bottom:1rpx solid #eef3f2}
-.notice-hd-t{font-size:28rpx;font-weight:700;color:var(--brand-ink)}
+/* v837 删除：`.notice-hd` / `.notice-hd-t`（卡头「本期要点」整行，实测 ≈37px）。
+   🔴 故意**不给** `.notice-sticky` 补上内边距：卡内第一行（可报品牌橙色条 / 阻塞红条 /
+      黄底提示）本身带 18rpx 内边距和底色，`margin:0` 时会顶到卡的 16rpx 圆角上，
+      被 `overflow:hidden` 裁成圆角首段 —— 这正是 iOS 分段卡片该有的样子。
+      补 8rpx 反而在彩色条上方留一条白缝，既不好看也把省下的空间还回去一半。 */
 /* 卡内统一成「行」：去外边距、去圆角、只留一条分隔线 */
-.notice-card .period-warn,.notice-card .reported-note,.notice-card .share-bar,
-.notice-card .pending-bar,.notice-card .msg-bar,.notice-card .sample-bar,
-.notice-card .sample-info,.notice-card .no-store-note,.notice-card .recent-stores,
+.notice-card .period-warn,.notice-card .reported-note,
+.notice-card .pending-bar,.notice-card .msg-bar,
+.notice-card .sample-info,.notice-card .no-store-note,
 .notice-card .draft-banner,.notice-card .last-bar,.notice-card .offline-banner,
 .notice-card .bw-bar,.notice-card .fresh-bar{
   margin:0;border-radius:0;border-top:0;border-left:0;border-right:0;
   border-bottom:1rpx solid #f0f3f2;
 }
-.notice-card .recent-stores{padding:14rpx 24rpx}
-/* 阻塞类左侧红条：一眼区分「影响能不能提交」与「仅供参考」 */
+/* 阻塞类左侧红条：一眼区分「影响能不能提交」与「仅供参考」。
+   v835：`.last-bar-srv` / `.last-bar-done`（本期已报回执）已从常显区挪进折叠区，
+   选择器跟着从 .notice-sticky 换成 .notice-card —— 折叠后用红条保持它"这是结论、
+   不是提示"的分量，否则它会和「销量新鲜度」「样单来源」这类参考信息长得一样。 */
 .notice-sticky .period-warn,.notice-sticky .reported-note,
-.notice-sticky .no-store-note,.notice-sticky .last-bar-srv,.notice-sticky .last-bar-done{
+.notice-sticky .no-store-note,
+.notice-card .last-bar-srv,.notice-card .last-bar-done{
   border-left:6rpx solid #dc2626;
 }
 .notice-toggle{display:flex;align-items:center;justify-content:space-between;gap:16rpx;padding:18rpx 24rpx;background:#f7f9f8}

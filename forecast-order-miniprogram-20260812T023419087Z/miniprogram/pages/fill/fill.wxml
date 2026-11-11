@@ -2,46 +2,87 @@
   <!-- v820：门店 + 期次合成一个紧凑头部（原来两条整宽白条）。
        picker 的 range / range-key / value / bindchange 一字未改，只压内距与字号。 -->
   <view class="brief-head">
-  <!-- 门店选择 -->
+  <!-- v835（2026-11-09）：门店与期次**并排一行**（老板要求「期次名称调到期次后面，省一行」）。
+       原来两条整宽白条：门店一行、期次一行，各自右侧还有一条附注（「N 项」/「到货 DATE」）。
+       现在：门店 ▾ ｜ 期次 ▾ —— 项数按老板要求**移除**；「到货」并进压短的期次名
+       （`11/11报单 · 11/13到货`，见 utils/periodName.js::shortPeriodName），
+       否则一行里三个信息块必然互相挤。
+       picker 的 range / range-key / value / bindchange 一字未改。 -->
   <view class="store-bar">
+    <view class="hd-cell hd-cell-main">
+    <!-- 门店选择 -->
     <!-- v294：下拉的 range-key 由 name 换成 label —— 「本人仓」那几项要能一眼认出来。
          门店与本人仓报的是**完全不同的单**（自提 vs 调拨），只显示名字用户会选错，
          而选错不会报错（只会生成一张归属不对的单）。 -->
-    <picker mode="selector" range="{{stores}}" range-key="label" value="{{storeIdx}}" bindchange="onStoreChange">
+    <picker class="hd-pick" mode="selector" range="{{stores}}" range-key="label" value="{{storeIdx}}" bindchange="onStoreChange">
       <view class="store-sel">
-        <text class="store-name">{{store.name || '选择门店'}}</text>
+        <!-- v835：名字超过 8 个字 ⇒ 只显示前 8 字 + 省略号（老板要求），点击看全名。
+             🔴 只有**真被截断**的这一支才挂 catchtap：名字没超长时点击行为一字不变，
+                仍是原生的「点一下换门店」；超长时点名字弹全名，点右侧 ▾ 才是换门店
+                （picker 是整块包裹的，不加 catchtap 就拦不住）。
+             🔴 判据与 CSS 的 max-width 必须同为「8 个字」，否则会出现
+                「看着被截断了、点下去却没反应」这种死路。
+             ⚠️ 已知边界（不是缺陷）：名字正好 8 个字、又带「本人仓」标签、期次名又长时，
+                CSS 会因可用宽度不足把它截成 6~7 字并出省略号，而这里走的是 wx:else 那支
+                （不拦截）⇒ 点名字仍是打开门店列表，而列表项的 label 是完整名
+                （「XX店（本人仓 · 调拨单）」）⇒ 「点击后可看全名」在两条分支下都成立。 -->
+        <text class="store-name store-name-cut" wx:if="{{store.name && store.name.length > 8}}" catchtap="showStoreFull">{{store.name}}</text>
+        <text class="store-name" wx:else>{{store.name || '选择门店'}}</text>
         <text class="store-kind-tag" wx:if="{{store.kind === 'warehouse'}}">本人仓</text>
         <text class="store-arrow">▾</text>
       </view>
     </picker>
-    <view class="store-count">{{cartCount}} 项</view>
-  </view>
-  <!-- A 方案：报单周期选择（按名称选，对齐到货窗口） -->
-  <view class="store-bar store-bar-sub">
-    <picker mode="selector" range="{{periods}}" range-key="display" value="{{periodIdx}}" bindchange="onPeriodChange">
+    </view>
+    <!-- 期次选择（按名称选，对齐到货窗口） -->
+    <view class="hd-cell hd-cell-period">
+    <picker class="hd-pick" mode="selector" range="{{periods}}" range-key="display" value="{{periodIdx}}" bindchange="onPeriodChange">
       <view class="store-sel">
-        <text class="store-name">{{period.name || '选择报单周期'}}</text>
+        <!-- 🔴 显示 shortName（压短），picker 弹层里仍用 display（完整名）：
+            弹层是"挑哪一期"，必须看得清全称；头部是"确认当前是哪一期"，要短。
+             ⚠️ 兜底顺序 shortName → name → 文案：期次对象来自本地缓存时没有 shortName，
+                name 兜住；两者都空说明还没加载，给引导文案。 -->
+        <text class="store-name store-name-period">{{period.shortName || period.name || '选择报单周期'}}</text>
         <text class="store-arrow">▾</text>
       </view>
     </picker>
-    <!-- v803：新期次名称已写成「M月D日报单 · M月D日到货」，右侧「到货」是重复信息 ⇒ 隐藏。
-         🔴 needArrivalHint 由 fill.js::_applyPeriods 统一算（含本地缓存入口）：
-            历史名称没写到货日 / 名称为空 / 后端未部署时仍为 true ⇒ 老期次照旧显示，不丢信息。 -->
-    <text class="store-count" wx:if="{{period.needArrivalHint && period.arrival_date}}">到货 {{period.arrival_date}}</text>
+    </view>
   </view>
+  <!-- v835 删除：期次行右侧原有一条「到货 {{period.arrival_date}}」（v803 用 needArrivalHint 控制显示）。
+       它要说的「哪天到货」现在已经并进 shortName（老期次名没写到货日的，由
+       shortPeriodName 用 arrival_date 补一段「M/D到货」，且**排在品牌名之前**）⇒
+       再留着就是同一句话说两遍，且一行里放不下。
+       🔴 连带删除 period.needArrivalHint 字段：消费方只有这一条，留着是死代码。
+          「历史期次不许丢到货日」这条 v803 铁律没有放松，只是改由 shortPeriodName 保证
+          （hergent-cn-v2/tests/period-name-dates.contract.mjs 有对应断言）。 -->
   </view>
 
   <!-- v820：「本期要点」卡 —— 12 类横幅收成一张卡。
-       🔴 所有横幅节点、wx:if 条件、bind 事件、open-type 全部原样保留，只重排位置：
-         · sticky = 阻塞类（已报单 / 期次截止 / 无门店）与关键回执，永不折叠（老张拍板）；
-         · brief  = 非阻塞默认只露 2 条（进度、未读通知）；
-         · more   = 其余功能入口与参考提示，点卡底展开。
+       v835（2026-11-09）老板重排露出策略：**默认只露「本期可报品牌」一条**，其余全部折叠。
+         改动前的三段式 vs 现在：
+           · 旧 sticky = 阻塞类 + 关键回执，永不折叠 ⇒ 常态就占 1~3 行；
+           · 旧 brief  = 默认露 2 条（进度、未读通知）；
+           · 旧 more   = 点卡底展开。
+         现在 sticky 只剩「报不了单的原因」+「本期可报品牌」：
+           🔴 阻塞类（无期次 / 窗口已过或未开始 / 无门店）**故意不折叠** —— 它们不是
+              "要点"，是"为什么不能报单"；藏起来用户会白填一场、提交才被拒。
+              正常报单时这几条本来就恒空，所以常态下这里**只有可报品牌一条**，
+              老板要的"省空间"照样达成。
+           · 其余（已报回执 / 样单来源 / 进度 / 未读通知 / 最近门店 / 草稿 / 断网 / 新鲜度）
+             全部收进 more，点卡底展开；折叠条会点名「含本期已报」「含未提交草稿」，
+             免得"查我到底报上了没有"这类刚需被折叠掉就找不到。
        ⚠️ reported-note(wx:if) / period-warn(wx:elif×2) 与 last-bar(wx:if / wx:elif×2)
-          两条 wx:elif 链必须各自连续，中间不许插入任何元素节点（注释不受影响）。 -->
-  <view class="notice-card">
-    <view class="notice-hd">
-      <text class="notice-hd-t">本期要点</text>
-    </view>
+          两条 wx:elif 链必须各自连续，中间不许插入任何元素节点（注释不受影响）。
+       v837（2026-11-09）**删掉卡头「本期要点」整行**（老板：「这四个字去掉，少一行」）。
+         该行 = 16rpx×2 padding + 28rpx 字（行高 ≈1.4）+ 1rpx 分隔线 ≈ 72rpx（375 屏 ≈36px）。
+         标题删得起：卡内每一行都是自解释的完整句（「本期可报…」「本期已报…」），
+         不需要"要点"二字来定义它们是什么。
+         🔴 必须连带加**整卡 wx:if**：这张卡原先恒渲染，删标题后遇到
+            「无阻塞 + bwBanner 空 + 折叠条条件全假」（新用户首开 / 没报过单 / 没上次单 /
+            没未读通知 / 没草稿 / 销量新鲜）就只剩一个 1rpx 描边 + 16rpx 圆角的空框，
+            看起来像渲染失败。条件与下面 .notice-toggle 的 wx:if **同源**：
+            前半段是常显区（阻塞四类 + 可报品牌），后半段与折叠条逐项相同。
+            改一处必须改另一处 —— verify-fill-notice-card-v820.py 有对账断言（G-N1）。 -->
+  <view class="notice-card" wx:if="{{!periods.length || period.wstate === 'past' || period.wstate === 'future' || storeEmpty || bwBanner || serverSub || submittedInfo || lastOrder || sampleInfo || pendingOn || msgUnread > 0 || (pendingSubmit && cartCount) || offline || salesFresh}}">
     <view class="notice-sticky">
   <view class="reported-note" wx:if="{{!periods.length}}">当前没有可报单的期次，请联系管理员建期次</view>
   <!-- v227（2026-09-21）：窗口状态由两态改**三态** —— 「尚未开始」≠「已过」。
@@ -56,6 +97,25 @@
     <text>你还没有被配置报单门店，因此无法提交。请让管理员在电脑上打开【预报订单管理 → 报单配置】，把你的门店加上。</text>
     <text class="no-store-lnk" bindtap="copyStoreHint">复制提示发给管理员</text>
   </view>
+  <!-- v772（2026-11-05）：**本期可报品牌**横幅。
+       用户口径：「不要搞那么绕，把没设规则的品牌自动归为本期可报品牌」
+       +「你要看本期预报里有哪些品牌，而不是看整个系统有几个品牌」。
+       ⇒ 后端按**本期预报清单**取品牌全集，没配报单日的直接算可报，主句一次列全；
+       不再有「其它品牌均可报」这种把白名单拆成两段的兜底话术，也不再点开明细
+       （主句已经是完整清单，再展开就是重复一遍同样的话）。
+       · `bwBanner` 空串 ⇒ 整条不渲染（没清单 / 开关关 / 接口失败），不留孤立标签、不报错。
+       · 文案全部由后端拼，本文件不出现任何星期字样（星期映射只许有一份实现）。
+       v835：从折叠区提到**常显区** —— 老板指定「默认只显示这一条」的就是它，因为它是
+         唯一回答"这期能报什么"的信息。位置留在阻塞类之后：报不了单时先说道理。
+         与下面「本期已报」那两条仍分开（语义不同："这期能报什么" vs "报过没有"，见 v759）。 -->
+  <view class="bw-bar" wx:if="{{bwBanner}}">
+    <view class="bw-accent"></view>
+    <view class="bw-body">
+      <text class="bw-title">{{bwBanner}}</text>
+    </view>
+  </view>
+    </view>
+    <view class="notice-more" wx:if="{{noticeOpen}}">
   <!-- v759（2026-11-04 · 方案 B）：**服务端**的「本期已有单」—— 排在第一位。
        它替代的不是"锦上添花"，而是把下面那条本机回执从"唯一真相"降为"兜底"：
        本机回执换手机/清缓存就消失，而单还在库里；它也永远只会说"已报"，
@@ -97,8 +157,6 @@
     <text class="sample-info-s {{sampleInfo.outOfScope ? 'sample-info-warn' : ''}}">{{sampleInfo.outTip}}</text>
     <text class="sample-info-x" bindtap="dismissSample">收起</text>
   </view>
-    </view>
-    <view class="notice-brief">
   <!-- v304（2026-09-28）：本期报单进度提醒条 —— 让「还没报单」在**打开小程序时就看得见**。
        与 period-warn 同族（都是"你现在该关注这件事"），但它是**可行动**的进度提示，
        故用更醒目的一档底色 + 左侧色条。
@@ -125,26 +183,20 @@
     </view>
     <text class="msg-go">›</text>
   </view>
-    </view>
-    <view class="notice-more" wx:if="{{noticeOpen}}">
-  <view class="share-bar" wx:if="{{periods.length}}">
-    <text class="share-tip">同事点开直接报</text>
-    <button open-type="share" class="share-btn">分享到群</button>
-  </view>
-  <!-- ================= v227（2026-09-21）：复制生成样单 =================
-       需求：报单人可以先"照往期"生成一份样单，改或不改，再切到已开放的期次提交。
-       · 入口**常驻**（不做成"有历史单才显示"）：否则每次进页都要多发一次请求才知道该不该
-         显示；而"这个门店还没有可复制的往期单据"本身就是一句有效提示，点击时再说即可。
-       · 完整交互与约束见 fill.js::genSample 的头注释（源 / 落点 / 不落库三条边界）。 -->
-  <view class="sample-bar" wx:if="{{periods.length && !submitResult}}">
-    <text class="sample-txt">往期报过的单，改完直接提交</text>
-    <text class="sample-go" bindtap="genSample">复制生成样单</text>
-  </view>
-  <!-- M10: 最近报单门店快捷入口 -->
-  <view class="recent-stores" wx:if="{{recentStores.length}}">
-    <text class="recent-label">最近报单</text>
-    <view class="recent-chip" wx:for="{{recentStores}}" wx:key="sig" data-name="{{item.name}}" data-kind="{{item.kind}}" bindtap="pickRecent">{{item.name}}</view>
-  </view>
+  <!-- v835 删除：两条横幅（老板拍板）
+       · `.share-bar`「分享到群」—— 填报页本身已支持转发（右上角 ··· → 转发；
+         `onShareAppMessage` 一字未动，群成员点开仍自动选中当期期次），此按钮纯重复。
+         ⚠️ 转发的载体是 `onShareAppMessage`，不是按钮的 `open-type="share"`；
+            删掉按钮不影响右上角菜单里的「转发」。
+       · `.sample-bar`「往期报过的单，改完直接提交」—— 复制样单功能仍在
+         「我的提交 → 某期的『复制』」，走同一套 `fill.js::genSample`
+         （同门店同期次、越界商品照样提示）。删的是二次入口，不是功能。 -->
+  <!-- v836 删除：M10「最近报单」门店快捷入口（老板拍板）。
+       原作用 = 把最近报过单的 4 家店列成 chips，点一下切过去。
+       删它不丢切门店的能力：头部门店 picker 的数据源是 `/stores` 全量
+       （含本人仓，见 fill.js::loadStores），同一批门店照样能选到。
+       连带删除 fill.js 的 state `recentStores` / `loadRecentStores()` / `pickRecent()`
+       —— 留着就只剩一次多余的 `/api/forecast-submissions/my` 请求（每次 onShow 都发）。 -->
   <!-- M11: 离线/失败草稿一键补传横幅 -->
   <view class="draft-banner" wx:if="{{pendingSubmit && cartCount}}">
     <text class="draft-txt">有未提交草稿（{{cartCount}} 项），联网后可补传</text>
@@ -155,22 +207,7 @@
   </view>
   <!-- P2-3: 断网横幅 -->
   <view class="offline-banner" wx:if="{{offline}}">网络已断开，已填的数量不会丢，联网后继续提交</view>
-  <!-- v772（2026-11-05）：**本期可报品牌**横幅。
-       用户口径：「不要搞那么绕，把没设规则的品牌自动归为本期可报品牌」
-       +「你要看本期预报里有哪些品牌，而不是看整个系统有几个品牌」。
-       ⇒ 后端按**本期预报清单**取品牌全集，没配报单日的直接算可报，主句一次列全；
-       不再有「其它品牌均可报」这种把白名单拆成两段的兜底话术，也不再点开明细
-       （主句已经是完整清单，再展开就是重复一遍同样的话）。
-       · `bwBanner` 空串 ⇒ 整条不渲染（没清单 / 开关关 / 接口失败），不留孤立标签、不报错。
-       · 文案全部由后端拼，本文件不出现任何星期字样（星期映射只许有一份实现）。
-       ⚠️ 位置刻意放在 `.prod-head` 之上、与「本期已报」那两条分开：语义不同
-          （"这期能报什么" vs "报过没有"），挤在一起会互相削弱（v759 的互斥纪律）。 -->
-  <view class="bw-bar" wx:if="{{bwBanner}}">
-    <view class="bw-accent"></view>
-    <view class="bw-body">
-      <text class="bw-title">{{bwBanner}}</text>
-    </view>
-  </view>
+  <!-- v835：`.bw-bar`（本期可报品牌）已上移到常显区，不在这里重复渲染。 -->
   <!-- v370（2026-10-03）：销量数据新鲜度提示（老板选项 B）。
        🔴 为什么必须有：「日均」的统计窗口锚在**库里最后一笔销售单**（不是今天），
        数据停更时那个数会静默漂移 —— 生产实测最后一笔 2026-09-25、已停更 8 天，
@@ -183,10 +220,12 @@
     <text class="fresh-text">{{salesFresh}}</text>
   </view>
     </view>
-    <!-- 0 条时整条不渲染（不给「展开 0 条」这种假入口）；有草稿时在文案里点名，
-         免得破坏性操作被折叠后找不到。 -->
-    <view class="notice-toggle" wx:if="{{periods.length || recentStores.length || (pendingSubmit && cartCount) || offline || bwBanner || salesFresh}}" bindtap="toggleNotice">
-      <text class="notice-toggle-t">其余 {{(periods.length ? 1 : 0) + (periods.length ? (!submitResult ? 1 : 0) : 0) + (recentStores.length ? 1 : 0) + (pendingSubmit ? (cartCount ? 1 : 0) : 0) + (offline ? 1 : 0) + (bwBanner ? 1 : 0) + (salesFresh ? 1 : 0)}} 条{{pendingSubmit && cartCount ? ' · 含未提交草稿' : ''}}</text>
+    <!-- 0 条时整条不渲染（不给「展开 0 条」这种假入口）。
+         v835：计数口径改成**折叠区实际条数**（常显的可报品牌不再计入），并且点名三类
+         「折叠了也必须找得到」的东西 —— 报过没有、有人改了我的量、破坏性的未提交草稿。
+         这是 v835 把已报回执从常显挪进折叠区后的补偿：靠折叠条上的一句话保住可发现性。 -->
+    <view class="notice-toggle" wx:if="{{serverSub || submittedInfo || lastOrder || sampleInfo || pendingOn || msgUnread > 0 || (pendingSubmit && cartCount) || offline || salesFresh}}" bindtap="toggleNotice">
+      <text class="notice-toggle-t">其余 {{(serverSub || submittedInfo || lastOrder ? 1 : 0) + (sampleInfo ? 1 : 0) + (pendingOn ? 1 : 0) + (msgUnread > 0 ? 1 : 0) + (pendingSubmit && cartCount ? 1 : 0) + (offline ? 1 : 0) + (salesFresh ? 1 : 0)}} 条{{(serverSub || submittedInfo) ? ' · 含本期已报' : ''}}{{msgUnread > 0 ? ' · 含 ' + msgUnread + ' 条未读通知' : ''}}{{pendingSubmit && cartCount ? ' · 含未提交草稿' : ''}}</text>
       <text class="notice-toggle-a">{{noticeOpen ? '收起 ▴' : '展开 ▾'}}</text>
     </view>
   </view>
