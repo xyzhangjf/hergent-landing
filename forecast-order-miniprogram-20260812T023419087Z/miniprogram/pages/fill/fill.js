@@ -2,7 +2,7 @@ const app = getApp()
 const { request } = require('../../utils/api')
 const { track, EVENTS } = require('../../utils/track')
 const { peekPerms } = require('../../utils/perm')
-const { normalizePeriodName, periodNameHasBothDates } = require('../../utils/periodName')
+const { shortPeriodName } = require('../../utils/periodName')
 
 Page({
   data: {
@@ -39,7 +39,6 @@ Page({
           （v759 的教训 —— 文案与状态机必须同处一地，才可能一眼看出有没有漏）。 */
     scanRes: null,
     offline: false,          // P2-3/5: 断网提示（顶部横幅 + 恢复自动补传）
-    recentStores: [],          // M10: 最近报单门店快捷入口
     pendingSubmit: false,      // M11: 存在未提交草稿（离线/失败），待联网补传
     // 2026-09-06 跨期次沿用：提交后不清空，记住「上次报了什么」，下期可一键带入
     lastOrder: null,           // { periodId, periodName, at, count, qty, items[] } 同门店上次报单快照
@@ -359,8 +358,7 @@ Page({
     this._facetsKey = ''
     Promise.all([
       this.loadStores(),
-      this.loadPeriods(),
-      this.loadRecentStores()
+      this.loadPeriods()
     ]).then(() => this.syncProductsForPeriod()).then(() => {
       wx.stopPullDownRefresh()
     }).catch(() => {
@@ -416,7 +414,6 @@ Page({
     // 现在统一由 `_applyPeriods()` → `syncProductsForPeriod()` 决定要不要重拉：
     // 期次没变则不重拉（保留滚动位置与已加载内容），期次变了才重拉。
     this.loadPeriods()       // A 方案：拉取当前可报单期次（内部带 5min 缓存）
-    this.loadRecentStores()  // M10
     this.loadPending()       // v304: 本期报单进度提醒条（只读接口，60s 节流，失败静默）
     this.loadMsgUnread()     // v318: 未读通知条（同上：只读、60s 节流、失败静默）
     /* P2-3/v224: 自动补传**不在**这里同步调用。
@@ -604,14 +601,25 @@ Page({
     }
   },
   _applyPeriods(periods) {
-    /* v803：期次名称已自带「报单日 · 到货日」⇒ 右侧「到货 YYYY-MM-DD」是重复信息，隐藏。
+    /* v803 立的规矩（v835 仍然有效，只是换了承载方式）：期次名称自带「报单日 · 到货日」，
+       右侧那条「到货 YYYY-MM-DD」是重复信息 ⇒ 不单列。
        🔴 历史原名不动：像「9月7日报单 · 蒙牛+简爱」这种没写到货日的老期次，
-          以及后端未部署 / 名称为空的异常数据，必须**继续显示**到货日期，不能丢信息。
+          以及后端未部署 / 名称为空的异常数据，必须**继续显示**到货日期，不能丢信息
+          —— v835 之后由 shortPeriodName 把它并进名称（`9/7报单 · 9/11到货 · 蒙牛+简爱`），
+          且**日期排在品牌名之前**，保证一行放不下被截断时先截品牌名、不截到货日。
        🔴 在这里统一算，而不是只在 loadPeriods 的 map 里算：本函数还有「读本地缓存」
           那条入口（loadPeriods 失败兜底），缓存里的期次对象没有这个字段。
           onPeriodChange 从 this.data.periods 取，归一化后自然带上。 */
     periods = (periods || []).map(p => Object.assign({}, p, {
-      needArrivalHint: !periodNameHasBothDates(normalizePeriodName(p.name))
+      /* v835（取代 v803 的 needArrivalHint）：头部一行要同时放门店与期次 ⇒ 另给一份压短的名字。
+         它顺带接管了 v803 那条「到货 YYYY-MM-DD」兜底提示要说的事 ——
+         老期次名里没写到货日的，shortPeriodName 会用 arrival_date 补一段「M/D到货」，
+         所以右侧那条独立提示删掉之后仍然不丢信息（v803 定的铁律：历史期次不许丢到货日）。
+         🔴 原 needArrivalHint 字段已删除：它唯一的消费方就是那条被删的提示行，
+            留着只会让后来的人以为「到货日还有另一条兜底」。
+         ⚠️ 在这里算（而不是 loadPeriods 的 map 里）：本函数还有「读本地缓存」那条入口，
+            缓存里的期次对象没有这个字段。 */
+      shortName: shortPeriodName(p.name, p.arrival_date)
     }))
     const savedId = wx.getStorageSync('fs_period_id')
     // 二期: 默认选中「未过窗口」的有效期次 —— 用户上次停留在已过期期次时，
@@ -693,6 +701,10 @@ Page({
     // `periodEmpty` 也算"铺过了"—— 否则本期清单为空的用户每次 onShow 都要空跑一次请求。
     if (String(this._loadedPeriodId) === String(pid) &&
         (this.data.products.length || this.data.periodEmpty)) {
+      /* v841：商品没重拉 ⇒ `loadProducts` 里那一挂不会跑，但车可能刚被换过
+         （切店 `restoreCart(true)`、断网恢复）。这里补一次：`_prodIndex` 是上次铺开的、
+         仍然有效，判定条件是齐的；同期次靠 `_bwPurgePid` 短路，零成本。 */
+      this._bwPurgeCartOnLoad(pid)
       this._maybeApplyPendingCopy()   // v434：商品已就绪 ⇒ 若有「复制源」待带入，此刻落
       return Promise.resolve()
     }
@@ -792,6 +804,11 @@ Page({
       } else {
         this.cartMap = {}
       }
+      /* v841：整车被整体换掉 ⇒ 上一轮的"已清零"标记作废，让下一轮重判。
+         （键只按门店、不含期次，所以这里恢复出来的数量可能有一半是上期的，
+           而那些商品这一期未必可报 —— 正是老板报的那场事故。判定交给
+           `_bwPurgeCartOnLoad()`，它要等商品铺开才敢下结论。） */
+      this._bwPurgePid = ''
       this.syncCart()
     } catch (e) { console.warn('[fill] restoreCart failed:', e) }
   },
@@ -1562,6 +1579,60 @@ Page({
     return { n: n, brands: Object.keys(blocked) }
   },
 
+  /* v841（2026-11-09）：**恢复购物车之后的自动清零**（老板要求的主体功能）。
+     业务事故：新希望只每周一、五可下单，11/10 那期本不该报，但系统把上期数量自动
+     带了出来（`restoreCart` 的键只按门店、不含期次，跨期沿用是有意的），于是
+     「带出来了 → 删不掉 → 提交被拦」三方互锁，最后只能整车清空重填。
+
+     🔴 挂钩点必须在 `_prodIndex` 重建**之后**。`restoreCart()` 在 onShow 就跑
+        （408 行），那时商品清单还没铺开、`_prodIndex` 是空的 ⇒ `_bwPurgeCart()` 里
+        「查不到索引就放行」会空跑一次、返回 0 项 —— 看起来做了其实没做（假绿）。
+     两个入口都要调：
+       · `loadProducts` 首次全量铺开后（冷启动 / 切期次）；
+       · `syncProductsForPeriod` 的"已铺过"短路分支（切店后恢复购物车，不重拉商品）。
+     同期次只跑一次（`_bwPurgePid`）：清完立即落盘，下次进来车里已经没有这些项，
+        不必每次 onShow 都扫一遍。而 `restoreCart()` 会把这个标记清空 —— 那是
+        "整车被换掉"的信号（切店 / 网络恢复），必须重判。
+     🔴 只清「品牌本期不可报」这一类（行级 `orderable === false`，与 `setQty`、
+        提交闸门**同一把尺子**，都是服务端下发的同一个字段）。
+        **不清**「不在本期清单」的商品：恢复购物车时清单可能还没导完，误清就是丢数
+        （`fill.js:754` 已有口径：清单外的交给后端剔除并逐项说明）。 */
+  _bwPurgeCartOnLoad(pid) {
+    const p = (pid === undefined || pid === null || pid === '') ? '' : String(pid)
+    if (!p) return
+    if (this._bwPurgePid === p) return
+    if (!Object.keys(this.cartMap || {}).length) return
+    this._bwPurgePid = p
+    const purged = this._bwPurgeCart()
+    if (!purged.n) return
+    this.syncCart()
+    this.applyQtyToRows()
+    /* 🔴 必须点名：静默少几行数量，用户会以为系统吃单了（`_bwPurgeCart` 头注释的纪律）。 */
+    wx.showToast({
+      title: '已清零 ' + purged.n + ' 项（' + purged.brands.join('、') + '本期不可报）',
+      icon: 'none', duration: 3000
+    })
+  },
+
+  /* v841：提交前那 N 项「本期不可报」的**一键移除**（老板要求的第 3 层兜底）。
+     为什么不能只把文案改成"可以删了"、然后靠 `setQty` 让用户自己删：车里有一部分商品
+     **根本不在已加载的页里**（分页 30 条/页）。`bwBad` 判得到它们 —— 判据是 `_prodIndex`，
+     而那是由「已铺开的行」建的 —— 但用户滚到列表里翻不到那一行，手动删无从下手
+     （`_bwPurgeCart` 头注释里写明的那个盲区，代码 2618 行也承认过）。
+     🔴 剔完**不自动提交**：让用户自己再按一次。两个理由 ——
+        ① 剔掉之后车里可能一件不剩，自动提交只会换来一句"还没填数量"；
+        ② 用户有权先看一眼剩下的是什么，再决定要不要报。 */
+  _bwPurgeAtSubmit(keys) {
+    let n = 0
+    for (const k of keys || []) {
+      if (this.cartMap[k]) { delete this.cartMap[k]; n++ }
+    }
+    if (!n) return
+    this.syncCart()
+    this.applyQtyToRows()
+    wx.showToast({ title: '已移除 ' + n + ' 项，请确认后再次提交', icon: 'none', duration: 3000 })
+  },
+
   async loadProducts(keyword, append) {
     // F3 修复：请求序号，响应返回时若已不是最新请求则丢弃，避免竞态覆盖
     const seq = (this._seq = (this._seq || 0) + 1)
@@ -1651,6 +1722,10 @@ Page({
         if (!keyword && !filtered) patch.periodEmpty = (!list.length && d.scope === 'period')
       }
       this.setData(patch)
+      /* v841：商品清单铺开、`_prodIndex` 重建**之后**才谈得上判定 —— 见
+         `_bwPurgeCartOnLoad()` 的头注释（为什么不能挂在 `restoreCart` 里）。
+         只在首屏/重铺（`!append`）跑：翻页时 products 是累积的，不需要重扫。 */
+      if (!append) this._bwPurgeCartOnLoad(pid)
       // v264c：商品铺开后拉一次均单目标（按期次缓存，翻页/搜索不重复请求），
       //   再贴到刚渲染的行上 —— 「目标先到 / 商品先到」两种时序都能收敛。
       this.loadAvgTargets(pid)
@@ -2114,30 +2189,28 @@ Page({
              sub: '已定位「' + (d.name || '') + '」· 若不是这个，直接按名称搜更准' }
   },
 
-  /* M10: 拉取我的历史报单，提取最近报单门店作为快捷入口
-     二期: 复用 _fsCache 5min 缓存（原每次 onShow 都发请求） */
-  async loadRecentStores() {
-    const cached = this._fsCacheGet('recentStores')
-    if (cached) { this.setData({ recentStores: cached }); return }
-    try {
-      const d = await request('/api/forecast-submissions/my?limit=20')
-      const recs = d.records || []
-      const seen = []
-      const names = []
-      for (const r of recs) {
-        const nm = r.store_name || r.store || ''
-        // v294：**名字 + 类型** 才是唯一标识 —— 门店与本人仓可以同名，
-        // 只按名字去重会把两个对象合并成一个（点进去是另一个对象，且不报错）。
-        const kd = r.store_kind || 'store'
-        const sig = kd + '|' + nm
-        if (nm && names.indexOf(sig) < 0) { names.push(sig); seen.push({ name: nm, kind: kd, sig: sig }) }
-        if (seen.length >= 4) break
-      }
-      if (seen.length) {
-        this._fsCacheSet('recentStores', seen)
-        this.setData({ recentStores: seen })
-      }
-    } catch (e) { console.warn('[fill] loadRecentStores failed:', e && e.message) }
+  /* v836 删除：M10「最近报单」快捷入口相关的 loadRecentStores() / pickRecent()。
+     横幅已按老板要求下线，切门店统一走头部 picker（数据源 = `/stores` 全量）。
+     留着这两个方法只会每次 onShow 多打一次 `/api/forecast-submissions/my`，
+     而结果没有任何消费者 —— 属于「UI 删了、请求还在」的半截活，一并清掉。 */
+
+  /* v835（2026-11-09）：门店名超过 8 个字时，头部只显示 8 字 + 省略号 ⇒ 点它看全名。
+     为什么要拦：`picker` 是整块包裹的，点名字本来会直接拉起选择器，没有"读全名"的机会。
+     拦截只在**真被截断**时发生（见 fill.wxml 的 wx:if 分支）：
+       · 名字 ≤8 字 ⇒ 这一支根本不渲染，点击行为与以前一字不差（点一下换门店）；
+       · 名字 >8 字 ⇒ 点名字弹全名，点右侧 ▾ 才是换门店。
+     🔴 判据 `length > 8` 必须与 CSS 的 `max-width:8.4em` 同尺（理由见 fill.wxss 注释）。
+     🔴 弹窗里要明说"怎么换门店"：用户点名字被弹窗接住后，若不知道 ▾ 才是换门店，
+        会以为选择器坏了。 */
+  showStoreFull() {
+    const name = (this.data.store || {}).name || ''
+    if (!name) return
+    wx.showModal({
+      title: '门店全名',
+      content: name + '\n\n要更换门店请点右侧 ▾',
+      showCancel: false,
+      confirmText: '知道了'
+    })
   },
 
   onStoreChange(e) {
@@ -2169,16 +2242,6 @@ Page({
     this.loadFacets().then(() => {
       if (this.data.freqOn) this.loadProducts(this.data.kw, false)
     })
-  },
-
-  /* M10: 点击最近报单门店快捷入口 */
-  pickRecent(e) {
-    const nm = e.currentTarget.dataset.name
-    const kd = e.currentTarget.dataset.kind || 'store'
-    // v294：按「名字 + 类型」定位 —— 只按名字会在同名的门店/本人仓之间选错那一个。
-    let i = this.data.stores.findIndex(s => s.name === nm && (s.kind || 'store') === kd)
-    if (i < 0) i = this.data.stores.findIndex(s => s.name === nm)   // 降级：旧数据无 kind 时按名字
-    if (i >= 0) this._switchStore(i)
   },
 
   /* 行内填报（2026-09-06）：直接在铺开的商品行上填数量，无需先加入购物车再改
@@ -2219,7 +2282,16 @@ Page({
          真值判断会把「字段缺失」当成「不许报」⇒ 一次后端降级就让全员报不了单。
        🔴 不能做成"点了没反应"：不可报**必须**说出可报时间，否则用户以为界面卡了
           （v761 扫码 `fail:()=>{}` 吞掉 auth deny 的同一个坑）。 */
-    if (p.orderable === false) {
+    /* 🔴 v841（2026-11-09）：**只拦"加"，放行"删"** —— `&& qty > 0` 是这道闸的全部要害。
+       事故现场（老板转述业务员原话）：新希望只每周一、五可下单，报 11/10 那期时系统把
+       上期数量自动带了出来；业务员删不掉（手输 0 / 点「−」都落到这里被弹窗退回），
+       提交又被拦「请先把这几项的件数删掉再提交」—— 而这句话在当前代码下**做不到**。
+       病根：这道闸对"从 0 加到 5"和"从 5 减到 0"一视同仁，可**减到 0 是纠正错误，
+       不是填进去**。删掉任何商品在任何时候都是安全动作，拦住它等于让用户没有出路
+       （唯一出口是整车清空 `clearCart`，把这一期其它已填的一起丢掉）。
+       ⇒ 写入正数量才拦；`qty <= 0` 一律放行（下面 else 分支 `delete` 掉）。
+       ⚠️ 不要改成 `qty >= 0`：`0` 必须放行，否则"改成 0"这种最自然的删除动作还是被挡。 */
+    if (p.orderable === false && qty > 0) {
       /* v765d：toast → 弹窗（理由见 `_bwLock`）。
          🔴 这里**仍然 return**，不改数量：弹窗是"说清楚"，不是"允许填了再说"。 */
       this._bwLock(p, this._bwMsg(p))
@@ -2624,6 +2696,9 @@ Page({
        🔴 这里**绝不自动剔**：不打招呼地删掉几行数量，比拒绝提交更糟（用户以为提交了 23 项）。
        🔴 文案点名**品牌 + 可报星期**，不说"有 3 项不合法" —— 后者用户无法行动。 */
     const bwBad = []
+    /* v841：`bwBad` 存名字（文案用），`bwBadKeys` 存购物车键（**真正要剔的**）。
+       只存名字剔不了 —— 同一个商品可能有箱/件两种键，按名字反查一定会漏或错。 */
+    const bwBadKeys = []
     const bwByBrand = {}
     for (const c of cart) {
       const i = (this._prodIndex || {})[String(c.id)]
@@ -2631,6 +2706,7 @@ Page({
       const p = this.data.products[i]
       if (!p || p.orderable !== false) continue
       bwBad.push(c.name)
+      bwBadKeys.push(c.key)
       bwByBrand[String(p.brand || '未分类')] = this._bwMsg(p)
     }
     if (bwBad.length) {
@@ -2639,10 +2715,21 @@ Page({
         title: '本期有商品不可提报',
         /* v765d：明细行由 `_bwMsg()` 给**整句**（品牌 + 每周X、Y + 具体哪天再来）。
            末尾不再写「其它品牌不受影响」—— 本期可能一个品牌都不可报（生产上就有），
-           那句话在全禁时是假的，而这正是用户最需要准确信息的时刻。 */
+           那句话在全禁时是假的，而这正是用户最需要准确信息的时刻。
+           v841：末尾那句从「请先把这几项的件数删掉再提交」改成给**出路**。
+           原来那句在当前代码下曾经是**做不到的事**（`setQty` 连减到 0 一起拦），
+           现在两条路都通：点「一键移除」，或返回自己在列表里删（第 1 层已放开）。
+           为什么这里仍然**不默认自动剔**（v765 的纪律）：不打招呼地删掉几行数量，
+           比拒绝提交更糟 —— 用户以为提交了 23 项。所以是「问一句、点了才剔」。 */
         content: '下面 ' + bwBad.length + ' 项商品本期不可提报：\n' + lines
-               + '\n\n请先把这几项的件数删掉再提交。',
-        showCancel: false, confirmText: '返回修改', confirmColor: '#0f766e'
+               + '\n\n可一键移除这 ' + bwBad.length + ' 项（其它已填数量不受影响），'
+               + '也可以返回自己改。',
+        /* ⚠️ 微信 `confirmText` / `cancelText` 上限 4 个字符，超了会被截断或直接不生效
+           —— 所以是「一键移除」而不是「移除这 N 项」。 */
+        confirmText: '一键移除',
+        cancelText: '返回修改',
+        confirmColor: '#0f766e',
+        success: (res) => { if (res.confirm) this._bwPurgeAtSubmit(bwBadKeys) }
       })
       return
     }
