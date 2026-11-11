@@ -1105,6 +1105,19 @@ if (has('skip-sfc')) {
   results.push({ name: '改单网格方向键', ok: r.code === 0, code: r.code })
 }
 
+// ── 侧栏弹窗「已打开」圆点身份契约（v849）──────────────────────
+/* 报障：「打开『本期预报』后，预报订单管理下所有功能入口都显示圆点」。
+   根因是圆点只比 path，而 8 组入口同 path 不同 tab/q。本块做行为级验证：
+   抽真实 Shell.vue 判据 + 真实 NAV + 真实 useTabs 状态，跑复现/开/关/多开/
+   全组逐条，并带旧版判据对照与 4 个静态坏样本。 */
+{
+  console.log('\n── 侧栏弹窗圆点身份契约（本期预报复现）──')
+  const r = run('sidebar-pop-dot-identity.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '侧栏弹窗圆点身份', ok: r.code === 0, code: r.code })
+}
+
 // ── 汇总 ────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('\n' + '='.repeat(66))

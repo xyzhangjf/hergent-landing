@@ -115,8 +115,10 @@
                           （与侧栏同一套判据，不另立名单）。数据存 localStorage，仅本区显示。 -->
                   <div v-if="recentFor(it).length" class="sb-pop-recent">
                     <span class="sb-pop-recent-lb">最近打开</span>
-                    <router-link v-for="r in recentFor(it)" :key="r.path" :to="r.path"
-                                 class="sb-pop-recent-chip" @click="onPick(r.path)">{{ r.name }}</router-link>
+                    <!-- v849：最近打开按**完整身份**存取 —— 旧版只存 path，打开「历史期次」
+                         后这里显示的是「本期预报」、点回去也落在主表（同 path 子页串台）。 -->
+                    <router-link v-for="r in recentFor(it)" :key="r.key" :to="r.to"
+                                 class="sb-pop-recent-chip" @click="onPick(r.to)">{{ r.name }}</router-link>
                   </div>
                   <div v-for="sg in it.groups" :key="sg.label" class="sb-pop-col">
                     <div v-if="sg.label" class="sb-pop-hd">{{ sg.label }}</div>
@@ -127,9 +129,10 @@
                     <!-- v395：`key` 必须带上 `q` —— 「自提订单 / 自提退单 / 车销订单 …」
                          是**同一 path、不同 query** 的几条，只按 path 拼 key 会重复。 -->
                     <div v-for="x in sg.items" :key="x.path + (x.tab || '') + (x.q ? JSON.stringify(x.q) : '')" class="sb-pop-row">
-                      <router-link :to="navTo({ path: x.path, tab: x.tab, q: x.q })" class="sb-pop-item" :class="{cur: isCur(x)}" @click="onPick(x.path)"><Icon :name="x.icon" :size="16" /><span>{{ x.name }}</span>
-                        <!-- v645 P2：已打开标记（读 useTabs，与标签栏同源）—— 避免重复开同一张表。 -->
-                        <i v-if="isTabOpen(x.path)" class="sb-pop-dot" title="已打开" aria-label="已打开"></i>
+                      <router-link :to="navTo(x)" class="sb-pop-item" :class="{cur: isCur(x)}" @click="onPick(x)"><Icon :name="x.icon" :size="16" /><span>{{ x.name }}</span>
+                        <!-- v645 P2：已打开标记（读 useTabs，与标签栏同源）—— 避免重复开同一张表。
+                             v849：传**整个条目**而不是 x.path，按 path+tab+q 判身份。 -->
+                        <i v-if="isTabOpen(x)" class="sb-pop-dot" title="已打开" aria-label="已打开"></i>
                       </router-link>
                       <!-- v640（2026-10-22）：借鉴舟谱「弹窗内汇总行直接挂明细入口 + 状态标签」。
                            ① `x.drill`（明细）：与舟谱「明细」次级入口同形态 —— 点开对应明细报表，
@@ -294,8 +297,10 @@ import { canSee } from '../constants/pages'
    🔴 侧栏这里只引用、不重抄 —— 路径字符串抄两份，改一处漏一处就是一堆静默 404
       （侧栏点「＋」没反应，而控制台干干净净）。 */
 import { DOC_PATHS } from '../pages/inventory/new/docTypes.js'
-/* v396（2026-10-08）：全局标签栏状态（模块级单例，见该文件头）。 */
-import { useTabs, tabTitle } from '../composables/useTabs'
+/* v396（2026-10-08）：全局标签栏状态（模块级单例，见该文件头）。
+   v849：`tabKey` 一并引过来 —— 弹窗「最近打开」的身份键必须用标签栏**同一份**归一实现，
+   不另造第二套 query 拼接。 */
+import { useTabs, tabTitle, tabKey } from '../composables/useTabs'
 /* v396：`effTab` = 「有效子页」—— URL 省了 `?tab=` 时按默认子页算（见该文件头）。 */
 import { effTab } from '../constants/tabTitles'
 
@@ -1027,13 +1032,54 @@ const mnavItems = computed(() => {
  *    探针、护栏、文档三处都得跟着记住这件事。分开写则一眼可读。
  */
 function navTo(loc) {
-  if (!loc) return ''
-  if (typeof loc === 'string') return loc
+  const l = locOf(loc)
+  if (!l) return ''
+  return Object.keys(l.query).length ? l : l.path
+}
+
+/* ---------------------------------------------------------------------------
+   v849（2026-11-11）：弹窗入口的**身份**统一在这里算，不能只比 path
+   ---------------------------------------------------------------------------
+   报障：打开「本期预报」后，「预报订单管理」下 7 个入口**全部**亮「已打开」圆点。
+   根因：旧 `isTabOpen(x.path)` 只比 `path`，而本区 7 条全是 `/forecast`、靠 `?tab=`
+   区分。全站同形共 8 组：`/rebate` 6 条、`/connect` 9 条、`/settings` 5 条、
+   `/print` 3 条、`/loss-accounting` 2 条、`/inventory/purchase` 2 条、
+   `/inventory/sale` 4 条（按 `q` 分单据类型）。
+
+   🔴 为什么不是「给圆点单独补一份 tab/q 判断」：高亮 `isCur` 早就按 tab/q 算对了，
+      圆点是后来加的、另写了一份「只比 path」的简化版 ⇒ 正是本仓反复踩的
+      「同一条规则抄两份」。现在 `.cur` 高亮、圆点共用 `entryMatches` 一份实现；
+      最近打开 / 动态徽标的键也改用同一个 `entryKey`，避免日后第三份漂移。
+   --------------------------------------------------------------------------- */
+/** 条目 / router location / 纯路径 → 统一的 `{ path, query }`。`navTo` 也走它。 */
+function locOf(x) {
+  if (!x) return null
+  if (typeof x === 'string') return { path: x, query: {} }
+  if (!x.path) return null
   /* v395：条目可再带 `q`（任意 query，与 `tab` 同一套机制）—— 销售单据的
      `type`（自提/车销/调拨）与 `kind`（订单/退单）就靠它进 URL
-     ⇒ 同一列表页的多个入口能各自直达、各自可分享，不必为每个单据类型造新页。 */
-  const query = { ...(loc.tab ? { tab: loc.tab } : {}), ...(loc.q || {}) }
-  return Object.keys(query).length ? { path: loc.path, query } : loc.path
+     ⇒ 同一列表页的多个入口能各自直达、各自可分享，不必为每个单据类型造新页。
+     `query` 是「已经组装好的 router location」形态（最近打开回填用）。 */
+  const query = { ...(x.tab ? { tab: x.tab } : {}), ...(x.q || {}), ...(x.query || {}) }
+  return { path: x.path, query }
+}
+/** 稳定身份键：直接复用标签栏的 `tabKey`（同一份 query 归一规则，不另造）。 */
+function entryKey(x) {
+  const l = locOf(x)
+  return l ? tabKey(l.path, l.query) : ''
+}
+/** 条目 x 是否命中给定 path/query —— `.cur` 高亮与「已打开」圆点的**唯一**判据。
+ *  · tab 走 `effTab` 归一：URL 省略 `?tab=` 时与默认子页算同一个功能；
+ *  · q 逐键相等：同 path 不同 `kind`/`type` 的单据入口互不串扰；
+ *  · 未声明的 query 不参与比较 ⇒ 页面自己追加的过滤参数不会让圆点莫名消失。 */
+function entryMatches(x, path, query) {
+  if (!x || path !== x.path) return false
+  if (effTab(x.path, query && query.tab) !== effTab(x.path, x.tab)) return false
+  const q = x.q || {}
+  for (const k of Object.keys(q)) {
+    if (String((query && query[k]) || '') !== String(q[k])) return false
+  }
+  return true
 }
 
 /**
@@ -1206,44 +1252,61 @@ function areaClose() {
    --------------------------------------------------------------------------- */
 const RECENT_KEY = 'hergent_recent_pages'
 const recents = ref([])
-try { recents.value = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]') } catch (_) { recents.value = [] }
+try {
+  const raw = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]')
+  /* v849：历史数据是「纯路径字符串」数组，用 `locOf` 归一成 `{path,query}`，老记录不丢。 */
+  recents.value = (Array.isArray(raw) ? raw : []).map(locOf).filter(Boolean)
+} catch (_) { recents.value = [] }
 
-/** 记录一次访问（最多 12 条，去重后最新的在前）。写失败（隐私模式）不影响使用。 */
-function pushRecent(path) {
-  if (!path) return
-  const arr = recents.value.filter((p) => p !== path)
-  arr.unshift(path)
+/** 记录一次访问（最多 12 条，按**完整身份**去重，最新的在前）。写失败（隐私模式）不影响使用。
+ *  v849：旧版只存 `path` ⇒ 打开「历史期次」后「最近打开」里显示成「本期预报」，
+ *  点回去也落在主表；同 path 的 7 个子页共用一条记录，状态互相串台。 */
+function pushRecent(x) {
+  const loc = locOf(x)
+  if (!loc || !loc.path) return
+  const key = entryKey(loc)
+  const arr = recents.value.filter((r) => entryKey(r) !== key)
+  arr.unshift(loc)
   recents.value = arr.slice(0, 12)
   try { localStorage.setItem(RECENT_KEY, JSON.stringify(recents.value)) } catch (_) { /* 忽略 */ }
 }
-/** 本区「最近打开」：与本区条目求交集 ⇒ 只显示属于本区的、且当前角色仍有权访问的。 */
+/** 本区「最近打开」：与本区条目求交集 ⇒ 只显示属于本区的、且当前角色仍有权访问的。
+ *  v849：交集改按 `entryKey`（path+tab+q）算，名字与落点都取自命中的那个条目。 */
 function recentFor(it) {
   if (!it || !it.groups) return []
   const items = it.groups.flatMap((g) => g.items)
+  const byKey = new Map(items.map((x) => [entryKey(x), x]))
   const out = []
-  for (const p of recents.value) {
+  for (const loc of recents.value) {
     if (out.length >= 6) break
-    if (!canSee(p)) continue                      // 🔴 判据与侧栏同源，不另立名单
-    const hit = items.find((x) => x.path === p)
-    if (hit) out.push({ path: p, name: hit.name })
+    if (!canSee(loc.path)) continue                      // 🔴 判据与侧栏同源，不另立名单
+    const key = entryKey(loc)
+    const hit = byKey.get(key)
+    if (!hit) continue
+    out.push({ key, name: hit.name, to: Object.keys(loc.query || {}).length ? loc : loc.path })
   }
   return out
 }
 /** 点击弹窗条目：记最近 + 收起（收起行为与原来一致）。 */
-function onPick(path) {
-  pushRecent(path)
+function onPick(x) {
+  pushRecent(x)
   areaClose()
 }
-/** 该页面是否已在标签栏打开（读 useTabs，与 TabBar 同一份状态）。 */
-function isTabOpen(path) {
-  return tabs.value.some((t) => t.path === path)
+/** 该功能是否已在标签栏打开（读 useTabs，与 TabBar 同一份状态）。
+ *  v849：按 `entryMatches` 判身份 —— 打开「本期预报」不再把同区 7 条一起点亮。 */
+function isTabOpen(x) {
+  return tabs.value.some((t) => entryMatches(x, t.path, t.query))
 }
 
 /* v649：徽标的**动态待办数**（后端 /api/reports/badges，与对应报表同源）。
    🔴 取不到就不显示（回落 NAV 里的静态 badge 或隐藏），绝不显示一个"永远不变"的假数。 */
 const badges = ref({})
 function badgeOf(x) {
-  return badges.value[x.path] || x.badge || null
+  /* v849：动态徽标也按**条目身份**取，不回落裸 `path`。
+     后端当前只发 `/reports/ar-summary`（该入口无 tab/q ⇒ 身份键就是 path，行为一字不变）；
+     但若仍用 `badges.value[x.path]`，将来给 `/forecast` 这类同 path 多入口的页发一个徽标，
+     会一次性贴到整组 7 条上 —— 与圆点同型的批量误显示，这里提前堵住。 */
+  return badges.value[entryKey(x)] || x.badge || null
 }
 async function loadBadges() {
   try {
@@ -1394,18 +1457,10 @@ watch(() => store.ui.sidebarOpen, areaClose)
      所以不存在"两套判据各亮一半"。
    --------------------------------------------------------------------------- */
 function isCur(x) {
-  if (!x || route.path !== x.path) return false
-  /* v396：tab 这一维改走 `effTab` —— 条目写了默认 tab、URL 却省了 `?tab=` 时，
-     两者**是同一页**（否则 `/rebate` 与 `/rebate?tab=dashboard` 会各亮各的）。 */
-  if (effTab(x.path, route.query && route.query.tab) !== effTab(x.path, x.tab)) return false
-  /* v395：`q` 也要**逐键相等**才算当前 —— 否则「自提订单 / 自提退单 / 车销订单 …」
-     这几条是**同一 path、不同 query**，会像 v390 那三条页签一样**一起亮**。
-     （`.cur` 是弹窗里唯一的高亮来源，判据必须自己算全。） */
-  const q = x.q || {}
-  for (const k of Object.keys(q)) {
-    if (String((route.query && route.query[k]) || '') !== String(q[k])) return false
-  }
-  return true
+  /* v849：判据搬到 `entryMatches`，与「已打开」圆点共用**同一份实现**。
+     原来这里逐条写 effTab + q 的逐键比较，圆点却另写「只比 path」—— 两份实现
+     漂移的结果就是本次报障。行为一字未变（同一段逻辑，换个调用点）。 */
+  return entryMatches(x, route.path, route.query)
 }
 
 /** 一级项高亮：本区声明了锚点、且正停在锚点页 ⇒ 亮；或**任一子条目**是当前页 ⇒ 亮。
