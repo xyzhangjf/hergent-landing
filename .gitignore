@@ -96,3 +96,45 @@ desktop-app/*.tar.gz
 /.workbuddy/stage1/dev-src/domain/
 # 阶段 1 第 3 项：审批引擎是生产源码副本（仅改了状态规则），同样由补丁重建
 /.workbuddy/stage1/dev-src/db/queries/approvals.py
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 2026-11-11：未跟踪清单收敛（633 项 → 目标 <50）
+#   判据沿用本文件既有的三条老规矩：
+#     ① 可再生/可重建的不入库（截图、测量产物、源码镜像）
+#     ② 产品的真资源（图标、头像、landing-page）一律不受影响
+#     ③ 已跟踪文件不受本段影响 —— gitignore 只作用于未跟踪
+#   ⚠️ gitignore 不支持行尾内联注释（`#` 会被并入 pattern ⇒ 静默失效），注释必须独占一行
+# ══════════════════════════════════════════════════════════════════════════════
+
+# ── 整份生产源码副本（stage0 / stage1）──────────────────────────────────────
+# 理由与上面 stage1/dev-src 那几条完全一致：后端唯一源是 hergent-erp。
+# 这些目录是「为了 diff / rebase / 验收而从生产拉下来的镜像」，会随生产漂移，
+# 每次改造都要重拉一遍（memory 里已记：拿旧快照当基线曾导致把生产回退 82 行）。
+# 入库只会让这个前端仓长出第二、第三套后端源码，且下次没人知道哪个是新的。
+/.workbuddy/stage0/prod-src-*/
+/.workbuddy/stage0/prod-merge/
+/.workbuddy/stage1/prod-src-*/
+/.workbuddy/stage1/prod-merge/
+/.workbuddy/stage1/merge-sandbox/
+
+# ── 一次性测量 / 探针产物 ──────────────────────────────────────────────────
+# tools/ 下的 png 全是「打开页面截图看一眼」的中间证据；json 是探针吐的原始量测值，
+# 结论已写进各自的 verify 脚本与 commit message，数值本身可再生。
+# 注意：`/.workbuddy/tools/.*` 只匹配隐藏文件名（.v714-*、.orderDays.* 这类临时探针），
+#      不会碰 tools/ 下的正式脚本；已跟踪的 849 个脚本一个都不受影响。
+/.workbuddy/tools/*.png
+/.workbuddy/tools/.*
+/outputs/**/*.mp3
+/outputs/**/*.json
+# 视觉回归的临时抓图（基线 .workbuddy/visual-baseline/ 仍要入库，见上文）
+/.workbuddy/outputs/**
+# 小程序旧色图标备份（568K）
+**/_bak_icons_*/
+
+# ── 临时工作区 ────────────────────────────────────────────────────────────
+# 日报摘要与随手探针，过期即废
+/workspace-tmp/
+
+# 文档配图（2026-11-11）：hergent-cn-v2/docs/assets 历来 0 张入库（实测），
+# 沿用同一政策 —— md 正文入库、截图本地保留。1.5M / 9 张，省下来不亏。
+/hergent-cn-v2/docs/assets/*.png
