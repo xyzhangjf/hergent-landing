@@ -7639,6 +7639,12 @@ function keepCellClear(el) {
   if (r.top < topGuard + M) wrap.scrollTop -= (topGuard + M - r.top)
   else if (r.bottom > wr.bottom - M) wrap.scrollTop += (r.bottom - (wr.bottom - M))
 }
+/* v845：**本次聚焦后真的打过字**的那个输入框元素。
+   `cellTyping` 只能表达「是不是输入态」，表达不了「用户是否已经动了内容」——
+   而方向键该移光标还是该跳格，恰好取决于后者（详见 onGridKey 顶部注释）。
+   ⚠️ 存**元素引用**而不是行列号：换格后新旧格子行列号可能相同（跳回去），
+      元素引用天然唯一，也免了在每条跳格路径上同步清理（focusCell 里顺手清一次即可）。 */
+let _typedEl = null
 function focusCell(r, c, opts) {
   const doSelect = !opts || opts.select !== false
   /* v210：**所有键盘跳格都走这里**（方向键 / Enter / Tab / Home / End / PageUp·Down / Ctrl+方向键，
@@ -7648,6 +7654,8 @@ function focusCell(r, c, opts) {
         那里面要读 cellTyping 才能决定「要不要全选」。放到 nextTick 里就晚了一步 ⇒
         用 F2 进输入态时会被 @focus 抢先把内容全选掉（正好把 F2 的语义做反）。 */
   cellTyping.value = !doSelect
+  /* v845：换格 ⇒ 新格尚未打过字（否则会沿用上一格的「已键入」⇒ 一进去方向键就跳格）。 */
+  _typedEl = null
   /* v666：目标行可能还没挂载（编辑网格分批渲染）⇒ 先把渲染窗口撑到它。
      下面 nextTick 里的 querySelector 是在本次 flush **之后**跑的，所以这里改了
      editRenderCount 就能查到新行；漏了这一行 = 跳到未挂载的行**静默无反应**。 */
@@ -7710,8 +7718,35 @@ function onGridKey(e) {
      ⚠️ 必须 `&& editing`，不能只判 `cellTyping`：拖框选（onCellOver）会把输入框 blur 掉，
         但 cellTyping 仍是上次的 true ⇒ 只判它会**让拖框选之后方向键整体失效**（不报错、就是不动，
         与「键盘坏了」长得一样）。带上 editing 后，焦点不在输入框里就一律按导航处理，自愈。 */
-  if (cellTyping.value && editing && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'ArrowRight'
-    || e.key === 'Home' || e.key === 'End' || e.key === 'PageUp' || e.key === 'PageDown')) return
+  /* v845（2026-11-11 用户报障「手动输入一个数据后方向键没反应」）：
+     原判据是 `cellTyping && editing` ⇒ 方向键**整族**放行给浏览器。当年的目的是「能在数字中间
+     移光标改一位」（见下 Q21 引文），但代价被严重低估：
+       · 双击 / 在同一格再点一次 / F2 都会进输入态，而输入态**只能靠键盘跳格或鼠标点别格退出**
+         —— 恰恰是方向键失效的那一刻，用户没有别的键盘出路，于是「按了完全没反应」；
+       · 数量格内容通常只有 1~3 位，光标在末尾时按 ←→ 无处可移、↑↓ 在单行输入框里天然无效
+         ⇒ 视觉上逐字坐实了「方向键坏了」。老板的原话就是「不能移动光标」。
+     ⇒ 收窄为**按格分键**放行（单行输入框里这几条严格不损失任何既有能力）：
+       · 本格**还没打过字**（刚双击进来想挑候选 / 改一位数字）⇒ 整族照旧放行，
+         原生 datalist 候选的 ↑↓ 选择、字内 ←→ 移光标一字不变；
+       · 本格**打过字**（用户报障的真实场景：输完数就想走）⇒ ↑↓ 交给下面的跳格分支；
+         ←→ 只在光标已顶到行首 / 行尾时才跳格，中间照旧移光标 ⇒ Q21 的「改一位」不复发；
+       · Home / End / PageUp / PageDown 永远放行（它们在输入框里有明确语义，且不承担「离开这一格」）。
+     ⚠️ 判据是「**这个 input 元素**打过字」（`_typedEl`），不是 `cellTyping`：
+        后者在整个输入态期间恒 true，用它判会让上面第一条永远命中、修复完全失效。 */
+  const arrowKey = e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'ArrowRight'
+  if (cellTyping.value && editing && (e.key === 'Home' || e.key === 'End' || e.key === 'PageUp' || e.key === 'PageDown')) return
+  if (cellTyping.value && editing && arrowKey) {
+    if (e.target !== _typedEl) return                      // 还没打字 ⇒ 放行（候选 / 移光标）
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      let s = null, s2 = null
+      try { s = e.target.selectionStart; s2 = e.target.selectionEnd } catch (err) {}
+      if (s == null || s !== s2) return                    // 有选区（含全选）⇒ 先让浏览器收掉选区
+      const len = String(e.target.value == null ? '' : e.target.value).length
+      if (e.key === 'ArrowRight' && s < len) return        // 光标还能右移 ⇒ 移光标
+      if (e.key === 'ArrowLeft' && s > 0) return           // 光标还能左移 ⇒ 移光标
+    }
+    /* 其余情形（↑↓ / 已到边界）落到下面的跳格分支 ⇒ 提交本格并移动 */
+  }
   // Ctrl+A 在输入框内放行（选中本格文本），非编辑态才是「全选表格」
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
     if (editing) return
@@ -8941,6 +8976,10 @@ function numInput(e, obj, key, immediate) {
   /* v666：记一次「刚在格子里敲过键」—— 编辑网格的分批补齐见到它就主动让路
      （否则补齐的 24 行会在两次击键之间抢走一帧，连打时手感一顿一顿）。 */
   _lastGridTypeAt = Date.now()
+  /* v845：标记「这个格子已经被用户打过字」—— 方向键据此决定移光标还是跳格（见 onGridKey）。
+     ⚠️ 只认**表格里的格子**（带 data-r）：批量填值框 / 列宽输入框等也会走 numInput；
+        若把那些元素记进来，格内输入框的 `e.target !== _typedEl` 恒成立 ⇒ 修复当场失效。 */
+  if (el.dataset && el.dataset.r != null) _typedEl = el
   const before = el.value
   const after = toHalfNum(before)
   if (after !== before) {

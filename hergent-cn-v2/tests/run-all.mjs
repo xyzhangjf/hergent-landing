@@ -1093,6 +1093,18 @@ if (has('skip-sfc')) {
   results.push({ name: '改名后列序不跳位', ok: r.code === 0, code: r.code })
 }
 
+// ── 改单网格方向键契约（v845）──────────────────────────────
+/* 报障：「手动输入一个数据后，按方向键没有反应，不能移动光标」。
+   根因是输入态把方向键**整族**放行（v210 为治「改一位数字」），代价是输完数的人
+   键盘上没有出路。本块做**行为级**验证：把源码判据段抽出来跑，不是数关键字。 */
+{
+  console.log('\n── 改单网格方向键契约（输完数能走）──')
+  const r = run('forecast-arrow-nav.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '改单网格方向键', ok: r.code === 0, code: r.code })
+}
+
 // ── 汇总 ────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('\n' + '='.repeat(66))
