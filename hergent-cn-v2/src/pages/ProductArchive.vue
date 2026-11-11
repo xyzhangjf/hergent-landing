@@ -200,10 +200,16 @@
             · **不误清空** —— 表单没渲染到的字段永远不会被覆盖（与 bulk-upsert 那个坑同源）；
             · **并发更安全** —— 两人同时编辑各改各的字段，后保存的不吃掉先保存的。
 
-         ② **条码 / 厂家编码只读**。条码是唯一索引（`v89_products_barcode_unique`，`WHERE barcode!=''`）
-            且是**至少 5 条链路**的关联键（扫码查询 `routers/barcode.py`、导入匹配 `import_router`、
-            返利达成 `rebate_achievements`、档案弹层 `products.py`、预报配置），改它 = 断链路 ——
-            故此处不给入口，要改得走专门的条码冲突处理流程（`barcode_conflicts`）。
+         ② **条码可改（v804），厂家编码仍只读**。历史注释曾把条码锁成只读，理由是
+            「唯一索引 + 关联键」；2026-11-07 生产只读探针实测，两条前提都不成立：
+              · `PRAGMA index_list(products)` 里 `idx_products_barcode` 的 unique=0 ——
+                v89 唯一索引迁移当年被跳过，生产长期有 24 组合法共码（多规格 / 赠品占位码 / 两个户头）；
+              · 后端 `db/queries/products.py::product_update` 白名单里 `barcode` 一直就位，
+                扫码 / 导入 / 报单搜索都是实时按主档查，改了自然跟随；FTS 有 AFTER UPDATE 触发器
+                自动重建，历史单据存的是当时快照、本就不该改。
+            ⇒ 真正跟着动的只有 `forecast_barcode_units`（按条码存的人工报单单位映射，
+              后端改码时会把旧码映射搬迁到新码）。故这里放开编辑，并配三道护栏：
+              格式校验、同名同规格「真重复建档」拦截、清空 / 共码的界面提示。
 
          ③ **「留空 = 清空该字段」**（数值即 0），与「新增商品」弹窗的「留空 = 不改动」**相反**：
             这里是**定向动作**（你专门点开这一个商品），留空只能是「我要清掉它」；
@@ -264,15 +270,16 @@
                 <!-- v240：报单默认单位已从本 Tab 迁到「包装单位」Tab 的「默认单位」区块（与销售默认单位同排），
                      字段仍是 `products.order_unit`（v233 落地的报单单位真身），只是控件由手填文本改为下拉。 -->
                 <label class="pa-f"><span>分类</span><input v-model="editForm.category" class="input" placeholder="如 液态奶"></label>
-                <!-- v241：disabled → readonly。差别：disabled 元素**不进 Tab 焦点序列**，
-                     屏幕阅读器会整段跳过，用户既读不到也复制不了条码；readonly 保留焦点与复制能力，
-                     视觉由全局 .input[readonly] 表达「不可编辑」。 -->
-                <!-- v689：新增时条码 / 厂家编码**可填**（建档必须有入口）；编辑时仍只读。
-                     编辑侧只读的理由不变：条码是唯一索引且是至少 5 条链路的关联键，
-                     给它一个输入框就是给一把能断链路的钥匙（见上方 ② ）。 -->
-                <label class="pa-f"><span>条码<span class="pa-hint">{{ isAdd ? '选填，扫码与导入靠它匹配' : '关联键，不可改' }}</span></span>
-                  <input v-if="isAdd" v-model="editForm.barcode" class="input" data-f="barcode" placeholder="选填；留空则不参与扫码匹配">
-                  <input v-else :value="detailTarget?.barcode || '—'" class="input" readonly aria-readonly="true" title="条码是关联键，不可修改">
+                <!-- v804：条码放开编辑 —— 文员建档时输错一位就得能改，锁死只会逼出重复档案。
+                     新增 / 编辑共用同一个 v-model（不再分 isAdd 两套控件），改动走 diff 提交，
+                     只有真改过才进 PUT body；字段级修改记录由后端 log_product_changes 留痕。 -->
+                <label class="pa-f"><span>条码<span class="pa-hint">{{ isAdd ? '选填，扫码与导入靠它匹配' : '填错可在这里改' }}</span></span>
+                  <input v-model="editForm.barcode" class="input" data-f="barcode"
+                         :class="{err: !!errors.barcode}" :aria-invalid="!!errors.barcode"
+                         aria-describedby="err-barcode" placeholder="选填；留空则不参与扫码匹配">
+                  <span id="err-barcode" class="field-err" v-if="errors.barcode">{{ errors.barcode }}</span>
+                  <span class="pa-bc-note" v-if="barcodeClearHint">{{ barcodeClearHint }}</span>
+                  <span class="pa-bc-note" v-if="barcodeShareHint">{{ barcodeShareHint }}</span>
                 </label>
                 <label class="pa-f"><span>厂家编码<span class="pa-hint">{{ isAdd ? '选填' : '不可改' }}</span></span>
                   <input v-if="isAdd" v-model="editForm.product_code" class="input" data-f="product_code" placeholder="选填，上游厂家编码">
@@ -304,7 +311,7 @@
                 <div class="sub-card-hd">小单位（基础单位）</div>
                 <div class="pa-form">
                   <label class="pa-f"><span>单位名</span><input v-model="editForm.unit" class="input" placeholder="件"></label>
-                  <label class="pa-f"><span>条码</span><input :value="isAdd ? (editForm.barcode || '—') : (detailTarget?.barcode || '—')" class="input" readonly aria-readonly="true" title="小单位条码就是这个商品的条码，在「基本信息」页签填"></label>
+                  <label class="pa-f"><span>条码</span><input :value="editForm.barcode || '—'" class="input" readonly aria-readonly="true" title="小单位条码就是这个商品的条码，在「基本信息」页签填或改"></label>
                   <label class="pa-f"><span>换算比</span><input class="input" value="1" readonly aria-readonly="true" title="小单位是基准单位，换算比恒为 1"></label>
                 </div>
               </div>
@@ -313,7 +320,12 @@
                 <div class="sub-card-hd">中单位</div>
                 <div class="pa-form">
                   <label class="pa-f"><span>中单位名<span class="pa-hint">如 条 / 组 / 板；留空 = 无中单位层级</span></span><input v-model="editForm.medium_unit" class="input" maxlength="8" placeholder="如 条"></label>
-                  <label class="pa-f"><span>中单位条码</span><input v-model="editForm.medium_barcode" class="input" maxlength="20" placeholder="选填"></label>
+                  <label class="pa-f"><span>中单位条码<span class="pa-hint">选填，扫中包装码用</span></span>
+                    <input v-model="editForm.medium_barcode" class="input" data-f="medium_barcode"
+                           :class="{err: !!errors.medium_barcode}" :aria-invalid="!!errors.medium_barcode"
+                           aria-describedby="err-medium_barcode" placeholder="选填">
+                    <span id="err-medium_barcode" class="field-err" v-if="errors.medium_barcode">{{ errors.medium_barcode }}</span>
+                  </label>
                   <label class="pa-f"><span>换算比<span class="pa-hint">1 中单位 = ? 个小单位</span></span><input v-model="editForm.medium_ratio" class="input" type="number" min="0" step="1" placeholder="如 5"></label>
                 </div>
               </div>
@@ -322,7 +334,12 @@
                 <div class="sub-card-hd">大单位</div>
                 <div class="pa-form">
                   <label class="pa-f"><span>大单位名<span class="pa-hint">如 件 / 箱；留空 = 无大单位层级</span></span><input v-model="editForm.large_unit" class="input" maxlength="8" placeholder="如 件"></label>
-                  <label class="pa-f"><span>大单位条码</span><input v-model="editForm.large_barcode" class="input" maxlength="20" placeholder="选填"></label>
+                  <label class="pa-f"><span>大单位条码<span class="pa-hint">选填，扫箱码用</span></span>
+                    <input v-model="editForm.large_barcode" class="input" data-f="large_barcode"
+                           :class="{err: !!errors.large_barcode}" :aria-invalid="!!errors.large_barcode"
+                           aria-describedby="err-large_barcode" placeholder="选填">
+                    <span id="err-large_barcode" class="field-err" v-if="errors.large_barcode">{{ errors.large_barcode }}</span>
+                  </label>
                   <label class="pa-f"><span>换算比<span class="pa-hint">1 大单位 = ? 个小单位</span></span><input v-model="editForm.large_ratio" class="input" type="number" min="0" step="1" placeholder="如 40"></label>
                 </div>
               </div>
@@ -836,7 +853,7 @@ const editModal = ref(null)
    到货周期在「库存效期」、名称在「基本信息」，若用户当前在别的 Tab，
    只弹 toast 会让人完全找不到错误在哪（这是字段级错误呈现能生效的前提）。 */
 const FIELD_TAB = {
-  name: 'base', spec: 'base', category: 'base', brand: 'base', alias: 'base',
+  name: 'base', barcode: 'base', spec: 'base', category: 'base', brand: 'base', alias: 'base',
   order_seq: 'base', min_order_qty: 'base',
   can_sale: 'base', can_return: 'base', can_purchase: 'base',
   unit: 'pack', medium_unit: 'pack', medium_barcode: 'pack', medium_ratio: 'pack',
@@ -961,11 +978,18 @@ async function saveUnitPrices() {
 }
 
 /* 可编辑字段清单 —— **同时是提交白名单**（只有这里列的才可能进 PUT body）。
-   ⚠️ 条码 / 厂家编码**有意不在**清单里：条码是唯一索引（`WHERE barcode!=''`）且是至少 5 条链路的
-      关联键（扫码查询、导入匹配、返利达成、档案弹层、预报配置），给它一个输入框就是给一把能
-      断链路的钥匙。要改条码得走专门的冲突处理流程。 */
+   v804：条码纳入本清单（编辑时能改、改动进 diff、后端落字段级修改记录）。
+   🔴 v805 补漏：`medium_barcode` / `large_barcode` 两个输入框一直在「包装单位」页签里，
+      后端 `product_update` / `product_create` 白名单也一直认，却**漏在本清单之外** ⇒
+      改动既不算 dirtyCount（保存按钮永远灰），也不会进 POST/PUT body（新增同样静默丢弃）。
+      与 v277「large_ratio 漏在后端白名单」同一类「漏一个」缺陷，不是设计取舍。
+      ⇒ 加一个「模板绑定字段 ⊆ EDIT_FIELDS」的契约护栏，见 tests/product-barcode-editable.contract.mjs。
+   ⚠️ 厂家编码仍不在这里：它由上游同步，不是手输纠错场景（仅新增态单独提交）。
+   后端 `db/queries/products.py::product_update` 白名单里 `barcode` 一直存在，
+   配套护栏在 `routers/data.py::update_product`（格式 / 真重复拦截 / 映射搬迁）。 */
 const EDIT_FIELDS = [
-  'name', 'spec', 'unit', 'order_unit', 'large_unit', 'large_ratio', 'medium_unit', 'medium_ratio',
+  'name', 'barcode', 'spec', 'unit', 'order_unit', 'large_unit', 'large_ratio', 'medium_unit', 'medium_ratio',
+  'medium_barcode', 'large_barcode',
   'category', 'brand', 'alias',
   'sale_price', 'purchase_price', 'factory_price', 'dist_price',
   'safety_stock', 'expiry_days', 'arrival_lead_days', 'description',
@@ -1045,6 +1069,42 @@ const dirtyCount = computed(() => {
   return n
 })
 
+/* v804：条码格式 —— 与后端 `routers/data.py::_clean_barcode` 同一份口径。
+   生产只读实测：最长 15 位、仅 1 条测试档案含下划线 ⇒ 放行数字 / 字母 / - / _，最多 32 位；
+   空格、中文、全角符号一律拒（文员从 Excel 复制粘贴最常见的错就是带空格或多一位）。 */
+const BARCODE_RE = /^[0-9A-Za-z_-]{0,32}$/
+const BARCODE_ERR = '条码只能填数字、字母、- 或 _，最多 32 位，且不能带空格'
+function isBarcodeOk(v) { return BARCODE_RE.test(String(v == null ? '' : v).trim()) }
+
+/* v805：三档条码（小单位 = 主条码 / 中单位 / 大单位）共用同一份格式口径。
+   文员从 Excel 往中、大单位条码框里粘贴同样会带空格或多一位，不该只防主条码。
+   ⚠️ 输入框**不要 maxlength**：那会在用户看不见的情况下静默截断（v804 已定原则），
+      超长一律在保存时拦下并说明，让人自己决定怎么改。 */
+const UNIT_BARCODE_FIELDS = ['medium_barcode', 'large_barcode']
+function barcodeErr(k) {
+  return k === 'barcode' ? BARCODE_ERR
+    : `${FIELD_CN[k] || '条码'}只能填数字、字母、- 或 _，最多 32 位，且不能带空格`
+}
+
+/* v804：条码纠错的两条**行内提示**（是提示不是错误 ⇒ 不拦保存、不进错误汇总条）。
+   ① 清空：原本有码改成空 ⇒ 扫码、舟谱导入都匹配不到这个商品；
+   ② 共码：生产存在多规格共码 / 赠品占位码，属合法业务，但扫码按建档顺序命中其中一条，
+      必须让文员看见，不能静默放行。 */
+const barcodeClearHint = computed(() => {
+  if (isAdd.value) return ''
+  const old = String(editBaseline.value?.barcode || '').trim()
+  const now = String(editForm.value?.barcode || '').trim()
+  return (old && !now) ? '清空后扫码、舟谱导入都匹配不到这个商品，请确认是不是真要清空' : ''
+})
+const barcodeShareHint = computed(() => {
+  const now = String(editForm.value?.barcode || '').trim()
+  if (!now || !isBarcodeOk(now)) return ''
+  const others = (allProducts.value || []).filter(p =>
+    String(p.barcode || '').trim() === now && p.id !== detailTarget.value?.id)
+  if (!others.length) return ''
+  return `已有 ${others.length} 个商品用这个条码（如「${others[0].name}」）；多规格共码属正常，保存后扫码会匹配其中一条`
+})
+
 /* v689：新增与编辑**共用同一份弹窗模板**（靠 `formMode` 切换），不再各写一套。
    🔴 为什么必须共用：此前「新增」是另一个独立弹窗（`.pa-modal` 平铺 12 个字段），
       与编辑那套（4 个页签 + 包装单位 + 价格矩阵 + 业务范围）越改越不像 ——
@@ -1052,10 +1112,10 @@ const dirtyCount = computed(() => {
       天然一致，将来加字段也只需改一处。 */
 const formMode = ref('edit')              // 'edit' | 'add'
 const isAdd = computed(() => formMode.value === 'add')
-/** 弹窗是否「有未保存内容」（关闭时要问一句）。新增模式额外算条码/厂家编码 ——
- *  这两个不在 `EDIT_FIELDS` 里（编辑只读），所以 `dirtyCount` 看不见它们。 */
+/** 弹窗是否「有未保存内容」（关闭时要问一句）。v804 起条码已进 `EDIT_FIELDS`、
+ *  `dirtyCount` 能看见；只需额外补上仍只读、由新增单独提交的「厂家编码」。 */
 const hasUnsaved = computed(() => isAdd.value
-  ? (dirtyCount.value > 0 || !!String(editForm.value.barcode || '').trim() || !!String(editForm.value.product_code || '').trim())
+  ? (dirtyCount.value > 0 || !!String(editForm.value.product_code || '').trim())
   : dirtyCount.value > 0)
 /** 新增时「保存」按钮的可用条件：只要求名称非空（其余字段都有默认值）。 */
 const canSaveAdd = computed(() => !!String(editForm.value.name || '').trim())
@@ -1584,6 +1644,10 @@ async function saveEdit() {
      ③ 自动切到第一个出错字段所在的 Tab 并聚焦（跨 Tab 时 toast 完全找不到目标）。 */
   const errs = {}
   if ('name' in body && !String(body.name).trim()) errs.name = '商品名称不能为空'
+  if ('barcode' in body && !isBarcodeOk(body.barcode)) errs.barcode = BARCODE_ERR
+  for (const k of UNIT_BARCODE_FIELDS) {
+    if (k in body && !isBarcodeOk(body[k])) errs[k] = barcodeErr(k)   // v805：三档条码同一份格式闸
+  }
   if ('arrival_lead_days' in body) {
     const r = parseArrivalDays(body.arrival_lead_days)
     if (!r.ok) errs.arrival_lead_days = `请填 0~${ARRIVAL_MAX} 之间的整数（留空或 0 = 取消设置）`
@@ -1600,13 +1664,16 @@ async function saveEdit() {
   }
   saving.value = true
   try {
-    await api('/api/products/' + p.id, { method: 'PUT', body })
+    const res = await api('/api/products/' + p.id, { method: 'PUT', body })
     // 就地更新列表行 + 全量索引：切页回来、后续金额/补价计算都读到新值
     Object.assign(p, body)
     const hit = allProducts.value.find(x => x.id === p.id)
     if (hit) Object.assign(hit, body)
     if ('brand' in body) loadBrandOptions()   // 品牌可能是新值 → 刷新下拉候选
-    toast(`已保存 ${Object.keys(body).length} 处改动`, 'ok')
+    // v804：合法共码（多规格 / 赠品占位码）后端放行但回执带提示 ⇒ 一定要让文员看见
+    const savedMsg = `已保存 ${Object.keys(body).length} 处改动`
+    toast(res?.barcode_warning ? `${savedMsg}；${res.barcode_warning}` : savedMsg,
+      res?.barcode_warning ? 'warn' : 'ok')
     detailOpen.value = false
     if (changesLoaded.value) loadChanges(p.id)   // 记录已展开 → 顺手刷新，让刚改的立即可见
   } catch (e) { toast(e.message || '保存失败', 'err') }
@@ -1672,8 +1739,9 @@ async function loadChanges(pid) {
 /** 新增时的空表单 —— 字段清单与编辑**完全一致**（同一个 `editForm` 结构），
  *  再按 `products` 表的列默认值预填。预填值来自生产 schema 实查（不是猜）：
  *  `can_sale/can_return/can_purchase=1`、`mobile_order_units=7`、`min_order_qty=1`、`unit='件'`。
- *  ⚠️ `barcode` / `product_code` 不在 `EDIT_FIELDS` 里（编辑时只读、不进 diff），
- *     但新增必须能填 ⇒ 单独挂在这份表单对象上，提交时单独带。 */
+ *  ⚠️ `product_code` 不在 `EDIT_FIELDS` 里（上游同步、编辑只读），
+ *     但新增必须能填 ⇒ 单独挂在这份表单对象上，提交时单独带。
+ *     v804 起 `barcode` 已在 `EDIT_FIELDS` 里，循环自然会给它铺空值。 */
 function emptyAddForm() {
   const f = {}
   for (const k of EDIT_FIELDS) f[k] = ''
@@ -1683,7 +1751,6 @@ function emptyAddForm() {
   f.mobile_order_units = 7
   f.min_order_qty = 1
   f.unit = '件'
-  f.barcode = ''
   f.product_code = ''
   return f
 }
@@ -1734,6 +1801,10 @@ function validateAdd() {
   const f = editForm.value
   const errs = {}
   if (!String(f.name || '').trim()) errs.name = '商品名称不能为空'
+  if (!isBarcodeOk(f.barcode)) errs.barcode = BARCODE_ERR   // v804：新增也要过同一份格式闸
+  for (const k of UNIT_BARCODE_FIELDS) {
+    if (!isBarcodeOk(f[k])) errs[k] = barcodeErr(k)         // v805：中 / 大单位条码一并校验
+  }
   const r = parseArrivalDays(f.arrival_lead_days)
   if (!r.ok) errs.arrival_lead_days = `请填 0~${ARRIVAL_MAX} 之间的整数（留空或 0 = 不设置）`
   for (const k of EDIT_NUM_FIELDS) {
@@ -1933,6 +2004,9 @@ onMounted(async () => {
    「大字」无豁免）⇒ 说明性文字对弱视用户基本不可读。字号提到 --fs-sm(12px)、
    颜色换 --t2(#6e6e73 ≈ 5.0:1 达标)。--t3 今后只用于**装饰性/非说明性**文字。 */
 .pa-hint{font-size:var(--fs-sm);color:var(--t2);font-weight:400;margin-left:var(--sp-1)}
+/* v804：条码纠错的行内提示（清空 / 合法共码）。只换文字色不换底色，
+   与字段级红框错误区分开；--warn 在深色段会自动反向，不写死色值。 */
+.pa-bc-note{display:block;font-size:var(--fs-sm);color:var(--warn);line-height:var(--lh-normal);margin-top:var(--sp-1)}
 /* v683：默认开单单位配错时的提示条。用告警色而不是错误红框 —— 它是"保存前先提醒"，
    还没发生提交失败；红框会让人以为已经存坏了。 */
 .pa-warn{margin:var(--sp-h6) 0 0;padding:var(--sp-h6) var(--sp-h10);border-radius:var(--radius-sm);
@@ -2021,7 +2095,7 @@ onMounted(async () => {
 .pa-name{font-weight:600;color:var(--t1)}
 .pa-mono{font-size:var(--fs-sm);color:var(--t3);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .pa-brand{display:inline-block;min-width:48px;padding:var(--sp-h2) var(--sp-2);border-radius:var(--radius-sm);background:var(--bg2);color:var(--t1);cursor:pointer;transition:var(--dur-base)}
-.pa-brand:hover{background:rgba(var(--p-rgb,6,182,212),.14);color:var(--p-ink)}
+.pa-brand:hover{background:rgba(var(--p-rgb,111,173,168),.14);color:var(--p-ink)}
 .pa-brand-input{height:32px;min-width:120px}
 /* v717：前景色改用状态胶囊令牌 —— 原 --suc(#34c759) 对本浅绿底仅 2.01:1，
    商品档案单页 46 个「启用」是浅字印浅纸，老板核对时读不出来。底色不动。 */

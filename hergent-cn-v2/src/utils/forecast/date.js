@@ -75,3 +75,42 @@ export function parsePeriodDates(text) {
   }
   return dedup
 }
+
+/* ------------------------------------------------------------------
+   v803（2026-11-07）：期次名称从「人手敲」升级为「由结构化日期派生」。
+
+   🔴 为什么必须改：期次名不是纯展示 —— 它一直被 `parsePeriodDates` 反解析成
+      三个日期字段（`onPeriodNameInput` / `applyNameDatesNow`），复制期次又由
+      `shiftPeriodNameDates` 按名称里的「M月D日」整体平移。名称与日期字段是
+      **两个真相**，一旦对不上就是错期导出（舟谱模板按报单窗口取数）。
+      ⇒ 新建期次时名称改由「下单截止（= 报单日）+ 预计到货」自动生成，
+        人不再敲；日期是唯一真相。
+
+   🔴 格式为什么是「11月7日报单 · 11月11日到货」：
+      ① 沿用老板与文员已有的书写习惯（历史名如「9月20日报单9月25日到货」），
+         不引入新认知；② 不含年份 ⇒ `shiftPeriodNameDates` 的
+         `(\d{1,2})月(\d{1,2})[日号]` 正则照常命中，复制期次零改动；
+      ③ 实测约 150px，装得下 `.sel-period` 的 208px 限宽（带年份会被截）。
+
+   ⚠️ 「报单日」统一取 **order_end（下单截止）**：生产里手工期次是
+      start=end=报单日，自动开表是 (D-1, D)，只有 order_end 两边一致。
+   ------------------------------------------------------------------ */
+export function buildPeriodName(orderEndIso, arrivalIso) {
+  const a = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(orderEndIso || ''))
+  const b = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(arrivalIso || ''))
+  if (!a || !b) return ''
+  return `${Number(a[2])}月${Number(a[3])}日报单 · ${Number(b[2])}月${Number(b[3])}日到货`
+}
+
+/* 名称自己是否已经把「报单日 + 到货日」都说全了。
+   判据刻意保守：既要有「到货」二字，又要有 ≥2 个日期 token —— 历史名
+   「9月7日报单 · 蒙牛+简爱」只有 1 个日期且不含「到货」⇒ false，
+   这类老期次在小程序里必须继续显示裸日期兜底，不能一刀切删掉。
+   🔴 小程序 utils/periodName.js 里有逐字同源的实现（跨工程无法 import），
+      契约 period-name-dates.contract.mjs 断言两边正则字面量一致。 */
+export function periodNameHasBothDates(text) {
+  const s = String(text || '')
+  if (s.indexOf('到货') < 0) return false
+  const hits = s.match(/\d{1,2}[-月.\/]\d{1,2}/g) || []
+  return hits.length >= 2
+}
