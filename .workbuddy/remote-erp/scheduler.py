@@ -1199,6 +1199,30 @@ def _auto_period_dry_run():
 _EXCLUDED_LOGGED = set()
 
 
+def _v803_auto_period_name(order_end, arrival_date, fallback=""):
+    """v803（2026-11-07）：自动开表期次名由结构化日期派生。
+
+    与 Web `src/utils/forecast/date.js::buildPeriodName` 同为 A 案
+    「M月D日报单 · M月D日到货」，报单日取 **order_end**（下单截止），
+    与手工新建期次、导出确认条口径一致。
+    ⚠️ 只影响**本函数新建的期次**，历史期次名称一律不动（老板拍板）。
+    ⚠️ 日期缺失 / 格式异常 ⇒ 逐字回落到原来的「YYYY-MM-DD 报单期次」，
+       自动开表是每 5 分钟一轮的定时任务，宁可名字旧也绝不能建表失败。
+    """
+    try:
+        def _md(s):
+            parts = str(s or "").strip().split("-")
+            if len(parts) != 3:
+                return ""
+            return "%d月%d日" % (int(parts[1]), int(parts[2]))
+        _a, _b = _md(order_end), _md(arrival_date)
+        if _a and _b:
+            return "%s报单 · %s到货" % (_a, _b)
+    except Exception:
+        pass
+    return fallback or ("%s 报单期次" % (order_end or ""))
+
+
 def _auto_period_open(p, dry, close_time="", open_time=""):
     """到点开表。
 
@@ -1234,7 +1258,7 @@ def _auto_period_open(p, dry, close_time="", open_time=""):
         if dry:
             print(f"[Scheduler] auto_period(DRY): 将创建期次 ({os_}~{oe}, 到货 {arr})")
             return
-        pid = db.forecast_period_create(f"{p['order_date']} 报单期次", os_, oe, arr)
+        pid = db.forecast_period_create(_v803_auto_period_name(oe, arr, f"{p['order_date']} 报单期次"), os_, oe, arr)
         # v273（2026-09-25）：**自动建表也沿用上一期的商品清单** —— 与手工「新建期次」
         #   （routers/forecast.py::create_period）**同一条规则**。用户诉求原话：
         #   「系统自动创建一个期次后……新建期次时应自动带出上一个期次的商品信息」。
@@ -1910,7 +1934,7 @@ def _forecast_external_account_map():
     return out
 
 
-def forecast_pending_summary(my_employee_id=0):
+def forecast_pending_summary(my_employee_id=0, my_external_uid=0):
     """给前端「本期还差谁没报」用的精简结构（v304 · 小程序首页提醒条）。
 
     🔴 **口径不另写一份** —— 直接复用 `_forecast_reminder_state()`。
@@ -1919,7 +1943,9 @@ def forecast_pending_summary(my_employee_id=0):
 
     ⚠️ 只读：本函数自身不写库（`_forecast_reminder_state` 内部会幂等建表）。
     ⚠️ 不返回**全部**门店名：业务员不该看到别家门店。全局只回计数，
-       `my_missing` 只含**他负责的**（按 `report_mapping.employee_id` 绑定）。
+       `my_missing` 只含**他负责的**：内部销售按 `report_mapping.employee_id`
+       绑定；外部报单账号（分销商，`employee_id` 恒 0）按 `external_user_id`
+       通道绑定（v783b 新增，与 v776 催单同源，复用 `_forecast_external_account_map`）。
     """
     out = {"has_period": False, "period": None,
            "units_total": 0, "units_reported": 0, "units_missing": 0,
@@ -1939,10 +1965,28 @@ def forecast_pending_summary(my_employee_id=0):
     try:
         me = int(my_employee_id or 0)
         if me > 0:
+            # ① 内部销售：store_name → employee_id（只认 employee_id>0）
             owner = _forecast_store_owner_map()
             out["owner_bound"] = True
             out["my_missing"] = [s for s in (st.get("missing") or [])
                                  if owner.get(s) == me]
+        else:
+            # ② v783b：外部报单账号（分销商）`employee_id` 恒 0，走 `external_user_id` 通道。
+            #    🔴 与 v776 催单**同源**：复用 `_forecast_external_account_map()`
+            #       （store_name → 外部账号字典，双键 report_alias+system_name 兼容易胜玲异字），
+            #       按登录账号 `users.id`（≡ report_mapping.external_user_id）命中所负责单元。
+            #    🔴 生产 tenant_1 实测：唐成/朱青峰/黄家伟/易胜玲/胡奎奎 5 个分销商
+            #       `users.id` 与 `external_user_id` 完全一致（999908/999944/999945/999946/999952），
+            #       全部 `role='distributor'`、`is_active=1` —— 之前 `pending-summary`
+            #       只认 `employee_id>0` ⇒ 这 5 人手机上「负责的店未报」永远为空、提醒条永不出现。
+            #    ⚠️ 失败安全：外部账号停用 / 收口不到当前租户 ⇒ 该单元不在 map ⇒ my_missing 留空，
+            #       绝不静默多给（与 `owner_bound` 语义一致：没绑定就不报"我的"）。
+            ext = int(my_external_uid or 0)
+            if ext > 0:
+                out["owner_bound"] = True
+                ext_map = _forecast_external_account_map()
+                out["my_missing"] = [s for s in (st.get("missing") or [])
+                                     if (ext_map.get(s) or {}).get("id") == ext]
     except Exception as e:
         print(f"[Scheduler] forecast pending summary owner error: {e}")
     return out

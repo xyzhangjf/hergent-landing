@@ -140,3 +140,43 @@ desktop-app/*.tar.gz
 /hergent-cn-v2/docs/assets/*.png
 # 巡检脚本的「上次跑到哪」游标（临时状态，每次重跑覆盖）
 docs/prod-inspection/tools/.pss-last.txt
+# 改造前的整目录备份（_bak_barcode_editable_*/ _bak_brand_v80x_*/ …）：
+# 改造脚本 apply-*.py 每次动手前都会整份拷贝一份原文件到这里。它们的价值在「改造当次」，
+# 事后就是重复内容 —— 真需要看改前长什么样，git 历史里有更权威的那一版。
+# ⚠️ 已在库的备份目录不受影响（gitignore 只作用于未跟踪）。
+**/_bak_*/
+
+# ── 改造工作区里的源码镜像（stage2~stage6）────────────────────────────────
+# 这些目录存的是「从生产拉下来做 diff / rebase / 验收」的整份源码副本，
+# 一份 erp_db.py 就 1.4MB，六七个 stage 叠起来十几 MB，而它们的**改动内容**
+# 已由同目录的 *.patch 完整记录、结论由 verify 脚本守着。
+# 沿用本文件既有纪律：后端唯一源是 hergent-erp，前端仓不长第二套后端源码。
+# ⚠️ 已跟踪的 stage1/dev-src、stage5/v840-src/forecast.py、stage6/v843-src/*.py 不受影响。
+/.workbuddy/stage2/v816-src/*.py
+/.workbuddy/stage3/v818-src/**/*.py
+/.workbuddy/stage4/v819-src/**/*.py
+/.workbuddy/stage5/v840-src/*.prod
+/.workbuddy/stage6/v843-src/*.prod
+
+# ── artifacts：只留 md 与设计对照板，其余是产物 ──────────────────────────
+# 既有政策是「artifacts 已跟踪文件全是 md 交付说明，png 整体排除」。
+# 这里补三类一直漏排的：
+#   · vNNN-*-backup/   改造前整目录拷贝（同 _bak_* 逻辑）
+#   · 线上入口快照 html（每次部署抓的 index.html，事后无意义）
+#   · png 母版 / .iconset（图标是产物，源在 gen-teal-icons.py，成品在小程序图标目录）
+/.workbuddy/artifacts/*-backup/
+/.workbuddy/artifacts/v82*-*.html
+/.workbuddy/artifacts/v834-*/
+/.workbuddy/artifacts/**/*.png
+/.workbuddy/artifacts/**/*.iconset/
+# 对比度审计的量测原始值（结论进 verify 脚本）
+/.workbuddy/contrast-audit/
+
+# 部署/上传过程的日志类产物（v834/v835 的上传回执与小程序上传信息），事后只有「传了没」这一点价值
+/artifacts/v83[0-9]-*.txt
+/artifacts/v83[0-9]-*.json
+# 线上入口快照 html 的完整形态（v827~v834，含改前 index.html 与入口 md5）
+/.workbuddy/artifacts/v8[0-9][0-9]-*.html
+# stage 里与改造版并存的「生产基线」副本（改前是什么，由同目录 .patch 反推即可）
+/.workbuddy/stage*/**/*.prod-baseline
+/.workbuddy/stage*/*.prod-baseline

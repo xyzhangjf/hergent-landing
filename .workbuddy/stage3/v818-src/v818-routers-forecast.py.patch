@@ -1,0 +1,29 @@
+--- routers/forecast.py.prod-baseline	2026-11-08 14:46:54
++++ routers/forecast.py	2026-11-08 14:47:45
+@@ -1474,7 +1474,7 @@
+     with db.get_db() as conn:
+         subs = conn.execute(
+             "SELECT id, store_id, store_name, order_date FROM forecast_submissions "
+-            "WHERE role='导入' AND order_date>=? AND order_date<=? ORDER BY order_date, id",
++            "WHERE source='web' AND order_date>=? AND order_date<=? ORDER BY order_date, id",
+             (start, end),
+         ).fetchall()
+         result = []
+@@ -2068,7 +2068,7 @@
+ def _zhoupu_empty_reason(tid: str, start: str, end: str) -> str:
+     """空模板时给用户的**人话解释**（v305，2026-09-28）。
+ 
+-    🔴 为什么必须单独写这一段：`_fetch_submissions` 只取 `role='导入'` 的单
++    🔴 为什么必须单独写这一段：`_fetch_submissions` 只取 `source='web'` 的单（v818 起；原 `role='导入'`）
+     （舟谱模板的语义 = 「把**已导入的下单表**转成舟谱格式」—— 见其 docstring），
+     而销售/老板在网页或小程序**直接报**的单**天然不参与**。
+     原文案「请确认下单表已导入且报单配置已维护」把两类完全不同的原因混成一句，
+@@ -2106,7 +2106,7 @@
+                         ).fetchall()}
+             for r in conn.execute(
+                 "SELECT DISTINCT store_name FROM forecast_submissions "
+-                "WHERE role='导入' AND order_date>=? AND order_date<=?",
++                "WHERE source='web' AND order_date>=? AND order_date<=?",
+                 (start, end),
+             ).fetchall():
+                 _nm = str(r["store_name"] or "").strip()

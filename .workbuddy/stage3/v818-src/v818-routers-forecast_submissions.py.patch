@@ -1,0 +1,37 @@
+--- routers/forecast_submissions.py.prod-baseline	2026-11-08 14:50:12
++++ routers/forecast_submissions.py	2026-11-08 14:47:45
+@@ -1056,7 +1056,8 @@
+ 
+ @router.post("/save-matrix")
+ async def save_matrix(request: Request):
+-    """保存交叉表编辑结果：把编辑后的矩阵重写为该窗口的『导入』报单（幂等：先清 role='导入' 再建）。
++    """保存交叉表编辑结果：把编辑后的矩阵重写为该窗口的『电脑录入』报单
++    （幂等：先清 `source IN ('web','web_adjust')` 再建，v818 起；原按 `role='导入'`）。
+     body: {start, end, period_id?, customers: [name...], hidden_customers: [name...], rows: [{product_id, product_name, spec, unit, price, qty_by_unit: {客户名: qty}}], base_rev?, force?}
+     - period_id：可选。前端知道自己在编哪一期，传了就直接用（最准）；不传才按 start/end 窗口解析。
+     - base_rev（v213-B1，可选）：前端打开矩阵时 `GET /summary` 给的 `matrix_rev`。传了且与当前
+@@ -1068,12 +1069,13 @@
+     - 新增行 product_id=0 原样保留名称；删客户=不生成该客户提交；删行=不生成该商品 item
+     - hidden_customers（v199, 2026-09-19）：用户在界面上**删掉的客户列**。仅「不生成提交」是不够的 ——
+       客户列的来源是 all_units（**全历史聚合名册**，见 erp_db.py::forecast_submission_summary），
+-      非本函数的作用域（本期 role='导入'），所以删列后刷新列必然回来（用户 2026-09-19 报障）。
++      非本函数的作用域（本期电脑录入，v818 起按 `source IN ('web','web_adjust')`），
++      所以删列后刷新列必然回来（用户 2026-09-19 报障）。
+       这里把被删的列名落进 `forecast_hidden_units` ⇒ 名册里的 NOT EXISTS 过滤生效，列真正消失。
+       **双向**：customers 里出现的名字会从隐藏名册中 DELETE ⇒ 用「新增客户」填回同名即可加回该列。
+       ⚠️ 只隐藏**真实出现过的**客户名（INSERT ... WHERE EXISTS 那条）：避免用户删掉一个从未存在
+          的自建列（如「新客户1」）时留下无意义的名册残留。
+-    不触碰 role 非『导入』的小程序报单。"""
++    不触碰小程序报单（v818 起判据 = `source='mini'`）。"""
+     u = _auth(request)
+     try:
+         b = await request.json()
+@@ -1418,7 +1420,7 @@
+                     saved_adjusts += len(adj_items)
+             # v199：用户**删掉的**客户列 → 落隐藏名册（名册侧的 NOT EXISTS 过滤见
+             #   erp_db.py::forecast_submission_summary 的 all_units）。这是「删列」这个动作
+-            #   第一次有了持久化载体 —— 旧实现只删「本期 role='导入' 的记录」，而列来自
++            #   第一次有了持久化载体 —— 旧实现只删「本期电脑录入的记录」（现为 source IN web/web_adjust），而列来自
+             #   全历史名册 ⇒ 刷新后列必然回来（用户 2026-09-19 报障的根因）。
+             #   ⚠️ 顺序在「加回列」的 DELETE 之后：同一名字若同时出现在两个列表，以「还在」为准。
+             #   ⚠️ `WHERE EXISTS` 守卫：只隐藏**真实出现过的**客户名 —— 用户删掉一个从未存在

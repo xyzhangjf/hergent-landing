@@ -1,0 +1,50 @@
+--- server.py.prod-baseline	2026-11-08 17:40:07
++++ server.py	2026-11-08 17:39:46
+@@ -6270,7 +6270,7 @@
+     name = (d.get("name") or "").strip()
+     if not name:
+         raise HTTPException(400, "员工姓名必填")
+-    allowed = ['employee_no','department_id','position','hire_date','id_card','bank_name','bank_account','social_insurance_city','social_insurance_base','housing_fund_base','salary_structure','warehouse_id']
++    allowed = ['employee_no','department_id','position','hire_date','id_card','bank_name','bank_account','social_insurance_city','social_insurance_base','housing_fund_base','salary_structure','warehouse_id','contract_no','contract_type','contract_sign_date','contract_start','contract_end','perf_period','perf_level','perf_score']
+     kw = {k: d[k] for k in allowed if k in d and d[k] is not None and d[k] != ''}
+     # v294：`warehouse_id` 做一次 int 归一 —— 前端下拉值可能以字符串到达（"3"）。
+     #  SQLite 的 INTEGER 亲和性本会替我们转，但显式转换让「传了脏值」当场变成 0（未设）
+@@ -6292,7 +6292,7 @@
+     emp = db._get_employee(eid)
+     if not emp:
+         raise HTTPException(404, "员工不存在")
+-    allowed = ['employee_no','department_id','position','hire_date','id_card','bank_name','bank_account','social_insurance_city','social_insurance_base','housing_fund_base','salary_structure','warehouse_id']
++    allowed = ['employee_no','department_id','position','hire_date','id_card','bank_name','bank_account','social_insurance_city','social_insurance_base','housing_fund_base','salary_structure','warehouse_id','contract_no','contract_type','contract_sign_date','contract_start','contract_end','perf_period','perf_level','perf_score']
+     sets, params = [], []
+     name = (d.get("name") or "").strip()
+     # v326（2026-09-29）：先留一份**改名前**的姓名 —— 下面要靠「新旧是否相同」来决定
+@@ -6300,8 +6300,28 @@
+     old_name = str(emp.get("name") or "").strip()
+     if name:
+         sets.append("name=?"); params.append(name)
++    # v706（2026-11-01）：合同 / 绩效里这 7 个**文本**列允许被清空（传 '' 即清空）。
++    #   为什么必须单列白名单：下面那句 `d[k] != ''` 把空串一律当作"没传" —— 对既有字段
++    #   这是**对的**（多数调用方只传要改的键，传 '' 的本意就是"别动"）。但合同一到期，
++    #   老板要在弹窗里把「合同编号 / 到期日」清空，他发出的正是空串 ⇒ 被当成"没传" ⇒
++    #   界面提示保存成功、库里旧值还在（典型静默失效）。
++    #   🔴 只放开本次新增的这 7 列，既有字段语义一个不动（`warehouse_id` 仍走它自己的
++    #      传 0 清空口径，见下）。
++    #   🔴 v737（2026-11-03）：把**基本信息区**的 7 个自由文本列也放进来。老板实测：
++    #      「柏万红是导购，档案里岗位写的是老板，删掉保存后又变回老板」。
++    #      这是 v706 那条注释的**同族第二次踩**：当时只放开了合同/绩效 7 列，
++    #      而「岗位 / 工号 / 入职日期 / 身份证 / 开户行 / 银行账号 / 社保城市」在界面上
++    #      同样是**用户能删空的输入框**，删空后走的是完全一样的静默失效路径。
++    #      ⇒ 判据不是"新加的列"才要放开，而是**界面上能清空的列**一律要放开：
++    #        用户能删掉它，就必须能落库，否则"保存成功"是假的。
++    #      ⚠️ 放开空串的代价已核过：全仓 `PUT /api/employees/*` 的调用方只有本页与
++    #        tools/ 下两个探针脚本（只传 `warehouse_id`），没有"传空串表示别动"的调用方。
++    _clearable = {'contract_no','contract_type','contract_sign_date','contract_start',
++                  'contract_end','perf_period','perf_level',
++                  'employee_no','position','hire_date','id_card','bank_name',
++                  'bank_account','social_insurance_city'}
+     for k in allowed:
+-        if k in d and d[k] is not None and d[k] != '':
++        if k in d and d[k] is not None and (d[k] != '' or k in _clearable):
+             v = d[k]
+             # v294：`warehouse_id` 允许被**清空**（传 0 = 取消个人仓绑定）。
+             # ⚠️ 上面那道 `d[k] != ''` 会把空串当"没传"，所以清空必须由前端发数字 0；

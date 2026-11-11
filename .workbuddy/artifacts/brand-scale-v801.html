@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hergent 品牌色阶 v801</title>
+<style>
+  :root{--ink:#1f2937;--t2:#4b5563;--t3:#9ca3af;--bd:#e5e7eb;--bg:#f5f5f7;--card:#fff;--p:#0f766e}
+  *{box-sizing:border-box}
+  body{margin:0;padding:32px 20px 64px;background:var(--bg);color:var(--ink);font:14px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:960px;margin:0 auto}
+  h1{font-size:24px;font-weight:600;margin:0 0 6px}
+  .sub{color:var(--t2);margin:0 0 28px}
+  h2{font-size:16px;font-weight:600;margin:32px 0 14px;padding-left:10px;border-left:3px solid var(--p)}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:20px}
+  .hero{display:flex;gap:24px;align-items:center}
+  .hero .big{width:200px;height:140px;border-radius:12px;background:var(--p);color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;flex:none}
+  .hero .big b{font-size:26px;letter-spacing:.5px}
+  .hero .big span{font-size:12px;opacity:.85;margin-top:6px}
+  .hero dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 18px}
+  .hero dt{color:var(--t3)}.hero dd{margin:0}
+  .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+  .sw{border:1px solid var(--bd);border-radius:10px;overflow:hidden;background:#fff}
+  .sw .chip{height:76px;display:flex;align-items:flex-end;padding:8px;font-size:11px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+  .sw .chip.light{color:#1f2937;text-shadow:none}
+  .sw .meta{padding:9px 10px 11px}
+  .sw .n{font-size:11px;color:var(--t3)}
+  .sw .h{font:600 13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+  .sw .u{font-size:11px;color:var(--t2);margin-top:3px}
+  .sw .c{font-size:11px;color:var(--t3);margin-top:2px}
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--bd);border-radius:10px;overflow:hidden}
+  th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--bd);font-size:13px}
+  th{background:#fafafa;color:var(--t2);font-weight:500}
+  tr:last-child td{border-bottom:none}
+  code{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:#f3f4f6;padding:1px 5px;border-radius:4px}
+  .ok{color:#0f766e;font-weight:500}
+  .todo{color:#b45309;font-weight:500}
+  .note{color:var(--t2);font-size:13px;margin-top:16px}
+  .why{background:#fff;border:1px solid var(--bd);border-left:3px solid var(--p);border-radius:8px;padding:14px 18px;margin-top:16px;color:var(--t2);font-size:13px}
+  footer{color:var(--t3);font-size:12px;margin-top:36px;border-top:1px solid var(--bd);padding-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Hergent 品牌色阶 v801</h1>
+  <p class="sub">2026-11-07 · 主色回到沉稳青绿，保留 v800 建立的十档色阶结构。品牌图标与界面主色同色。</p>
+
+  <div class="card hero">
+    <div class="big"><b>#0F766E</b><span>品牌主色 · brand-8</span></div>
+    <dl>
+      <dt>色相</dt><dd>175 度（沉稳青绿）</dd>
+      <dt>RGB</dt><dd>15, 118, 110</dd>
+      <dt>白字对比度</dt><dd>5.47 : 1（过 AA 4.5）</dd>
+      <dt>单一事实源</dt><dd><code>--brand-1</code> … <code>--brand-10</code></dd>
+      <dt>旧值（已废弃）</dt><dd><code>#0e7490</code> 深青蓝 v800、<code>#0D9488</code> 装饰青</dd>
+    </dl>
+  </div>
+
+  <div class="why">
+    <strong>为什么回到青绿</strong>：v800 的深青蓝放在 38px 图标上克制、高级，但铺满按钮、导航、图表后偏冷发灰，整套界面显得闷；青绿更暖、长时间盯经营报表更顺眼。上一版把「主色离状态色 14 度」当成必须换主色的硬理由并不成立——那也可以靠拉开状态色解决。<br>
+    <strong>保留的是什么</strong>：不是退回 v751 的零散令牌，而是留下 v800 的十档色阶与语义映射，只把基准色换掉。语义令牌现在全部按档位取值（<code>--p-ink</code> 也收归 brand-10），以后换色只改这一组。
+  </div>
+
+  <h2>10 档色阶</h2>
+  <div class="grid">
+    <div class="sw"><div class="chip light" style="background:#f5faf9">4%</div><div class="meta"><div class="n">brand-1</div><div class="h">#f5faf9</div><div class="u">最浅底</div><div class="c">白字 1.05 : 1</div></div></div>
+    <div class="sw"><div class="chip light" style="background:#ecf4f3">8%</div><div class="meta"><div class="n">brand-2</div><div class="h">#ecf4f3</div><div class="u">选中浅染</div><div class="c">白字 1.12 : 1</div></div></div>
+    <div class="sw"><div class="chip light" style="background:#dbeae9">15%</div><div class="meta"><div class="n">brand-3</div><div class="h">#dbeae9</div><div class="u">浅底</div><div class="c">白字 1.24 : 1</div></div></div>
+    <div class="sw"><div class="chip light" style="background:#c3dddb">25%</div><div class="meta"><div class="n">brand-4</div><div class="h">#c3dddb</div><div class="u">浅描边</div><div class="c">白字 1.43 : 1</div></div></div>
+    <div class="sw"><div class="chip light" style="background:#9fc8c5">40%</div><div class="meta"><div class="n">brand-5</div><div class="h">#9fc8c5</div><div class="u">禁用实心底</div><div class="c">白字 1.82 : 1</div></div></div>
+    <div class="sw"><div class="chip" style="background:#6fada8">60%</div><div class="meta"><div class="n">brand-6</div><div class="h">#6fada8</div><div class="u">中间档</div><div class="c">白字 2.56 : 1</div></div></div>
+    <div class="sw"><div class="chip" style="background:#3f918b">80%</div><div class="meta"><div class="n">brand-7</div><div class="h">#3f918b</div><div class="u">装饰 / 边框</div><div class="c">白字 3.73 : 1</div></div></div>
+    <div class="sw"><div class="chip" style="background:#0f766e">主色</div><div class="meta"><div class="n">brand-8</div><div class="h">#0f766e</div><div class="u">实心底 / 主交互</div><div class="c">白字 5.47 : 1</div></div></div>
+    <div class="sw"><div class="chip" style="background:#0c615a">压黑 18%</div><div class="meta"><div class="n">brand-9</div><div class="h">#0c615a</div><div class="u">hover</div><div class="c">白字 7.31 : 1</div></div></div>
+    <div class="sw"><div class="chip" style="background:#0a4c46">压黑 36%</div><div class="meta"><div class="n">brand-10</div><div class="h">#0a4c46</div><div class="u">pressed / 强调文字</div><div class="c">白字 9.84 : 1</div></div></div>
+  </div>
+  <p class="note">1 至 7 档是主色按不同比例叠白后的实色；9、10 档是主色压黑。以后换品牌色只改这一组，下面语义令牌按档位取值，不再各处另挑色相。</p>
+
+  <h2>语义令牌映射</h2>
+  <table>
+    <tr><th>用途</th><th>Web 令牌</th><th>小程序令牌</th><th>取值</th></tr>
+    <tr><td>主色 / 实心底</td><td><code>--p-dark</code> · <code>--p-solid</code></td><td><code>--brand</code></td><td><code>#0f766e</code> brand-8</td></tr>
+    <tr><td>装饰 / 边框</td><td><code>--p</code></td><td>—</td><td><code>#3f918b</code> brand-7</td></tr>
+    <tr><td>悬停</td><td><code>--p-solid-h</code></td><td>—</td><td><code>#0c615a</code> brand-9</td></tr>
+    <tr><td>强调文字</td><td><code>--p-ink</code></td><td><code>--brand-ink</code></td><td><code>#0a4c46</code> brand-10</td></tr>
+    <tr><td>选中浅染底</td><td><code>--p-bg</code></td><td><code>--brand-bg</code></td><td><code>rgba(15,118,110,.10)</code> / <code>#ecf4f3</code></td></tr>
+    <tr><td>浅描边</td><td><code>--p-border</code></td><td><code>--brand-border</code></td><td><code>rgba(15,118,110,.28)</code> / <code>#b7d6d4</code></td></tr>
+    <tr><td>禁用实心底</td><td>—</td><td><code>--brand-mute</code></td><td><code>#9fc8c5</code></td></tr>
+    <tr><td>图表主色 / RGB</td><td><code>--chart-1</code> · <code>--p-rgb</code></td><td>—</td><td><code>#0f766e</code> / <code>15,118,110</code></td></tr>
+  </table>
+
+  <h2>对比度验收</h2>
+  <table>
+    <tr><th>检查项</th><th>实测</th><th>闸门</th><th>结果</th></tr>
+    <tr><td>brand-8 上白字</td><td>5.47 : 1</td><td>≥ 4.5</td><td class="ok">通过</td></tr>
+    <tr><td>brand-9 上白字（hover）</td><td>7.31 : 1</td><td>≥ 4.5</td><td class="ok">通过</td></tr>
+    <tr><td>Web 强调文字压浅染底</td><td>8.54 : 1</td><td>≥ 7（护栏硬闸）</td><td class="ok">通过</td></tr>
+    <tr><td>小程序横幅正文压浅染底</td><td>8.81 : 1</td><td>≥ 7</td><td class="ok">通过</td></tr>
+    <tr><td>小程序主色压浅染底</td><td>4.90 : 1</td><td>≥ 4.5</td><td class="ok">通过</td></tr>
+    <tr><td>装饰色压白底（边框）</td><td>3.73 : 1</td><td>≥ 3（界面组件）</td><td class="ok">通过</td></tr>
+  </table>
+
+  <h2>全渠道落点</h2>
+  <table>
+    <tr><th>渠道</th><th>载体</th><th>状态</th></tr>
+    <tr><td>Web（hergent.cn）</td><td>favicon-v3.svg（换名绕开一年强缓存）、设计令牌、legal 两页、图表与打印样式</td><td class="ok">已部署生产，线上验证通过</td></tr>
+    <tr><td>桌面 App</td><td>icon.icns（已换入已构建的 Hergent.app，Dock 已刷新）</td><td class="ok">已生效</td></tr>
+    <tr><td>小程序</td><td>app.wxss / app.json / 原生载体 5 处 / 两张 tabBar 图标 / 登录页 logo</td><td class="todo">源码已改并过守卫，需重新上传代码包并发布；头像也需重传</td></tr>
+    <tr><td>Flutter PWA</td><td>Icon-192 / 512 / maskable / favicon / manifest</td><td class="todo">资产就绪，尚未构建部署</td></tr>
+  </table>
+
+  <footer>
+    生成于 2026-11-07 · 改造脚本 <code>.workbuddy/tools/apply-brand-v801.py</code>（可复现，改前备份在 <code>.workbuddy/artifacts/_bak_brand_v801_20261107/</code>，图标备份在 <code>_bak_icons_v801_20261107/</code>）<br>
+    换色纪律：Web 的 <code>.svg</code> 带一年 immutable 强缓存，每次换图标必须改文件名并改全部引用（本次 v2 → v3）；小程序品牌色由 <code>check-miniprogram-brand.mjs</code> 守卫，Web 由 <code>check-tokens.mjs</code> 守卫，两者与契约测试锚点必须同批同步。
+  </footer>
+</div>
+</body>
+</html>

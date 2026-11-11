@@ -823,6 +823,7 @@ def pending_summary(request: Request):
     # 当前登录账号 → 员工 id。`employee_account_map()` 是「员工→账号」方向，这里反查。
     # 拿不到就填 0 ⇒ 只回全局计数（fail-safe，绝不因为取不到归属就报错）。
     my_emp = 0
+    my_external_uid = 0
     try:
         uid = int((u or {}).get("id") or 0)
         if uid:
@@ -830,6 +831,12 @@ def pending_summary(request: Request):
                 if int((a or {}).get("id") or 0) == uid:
                     my_emp = int(eid)
                     break
+            # v783b：分销商 `employee_id` 恒 0、不在 `employee_account_map` ⇒ my_emp 仍为 0。
+            #   其登录 `users.id` 即 `report_mapping.external_user_id`（生产 tenant_1 实测
+            #   唐成等 5 人 `users.id` ≡ `external_user_id`），直接作为外部归属身份传入，
+            #   让 `forecast_pending_summary` 走 external 通道（与 v776 催单同源）。
+            if my_emp == 0:
+                my_external_uid = uid
     except Exception as e:
         print(f"[forecast] pending-summary 反查员工失败（降级为全局）: {e}")
 
@@ -848,7 +855,7 @@ def pending_summary(request: Request):
     self_scope = not (_roles & _MGMT)          # 角色取不到 ⇒ 空集合 ⇒ True ⇒ 不给全局
 
     try:
-        data = forecast_pending_summary(my_emp)
+        data = forecast_pending_summary(my_emp, my_external_uid)
     except Exception as e:
         raise HTTPException(500, f"读取报单进度失败: {str(e)[:120]}")
 

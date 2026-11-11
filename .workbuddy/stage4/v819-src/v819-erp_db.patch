@@ -1,0 +1,290 @@
+--- erp_db.py.prod-baseline	2026-11-08 17:40:07
++++ erp_db.py	2026-11-08 17:36:12
+@@ -72,6 +72,8 @@
+ # 🔴 口径是**租户级**（不设 user_id）—— 理由见该模块 docstring：同一张表不同账号看到
+ #    不同的列 = 第二套口径，与 `forecast_hidden_units` 的既定口径一致。
+ from db.queries.ui_prefs import (COL_PREF_PAGES, col_pref_get, col_pref_save, col_pref_pages)
++# v7xx（2026-10-30）报单汇总表「客户列顺序」：老板指定顺序的唯一实现（见该模块 docstring）
++from db.queries.forecast_unit_order import apply_unit_order
+ from db.queries.entity_logs import log_entity_changes, get_entity_changes, get_entity_changes_by_type
+ from db.queries.inventory import (inventory_query, inventory_adjust, get_fefo_suggestions,
+     transfer_stock, stock_take_start, stock_take_update, stock_take_finalize,
+@@ -545,7 +547,13 @@
+     social_insurance_city TEXT DEFAULT '', social_insurance_base REAL DEFAULT 0,
+     housing_fund_base REAL DEFAULT 0, salary_structure TEXT DEFAULT '{}',
+     is_active INTEGER DEFAULT 1, created_at TEXT DEFAULT (datetime('now','localtime')),
+-    warehouse_id INTEGER DEFAULT 0);""")
++    warehouse_id INTEGER DEFAULT 0,
++    -- v706（2026-11-01）：合同 / 绩效 8 列。建表 DDL 与 `v706_hr_*` 那 8 条 ALTER
++    --   **必须同时存在**：ALTER 只在库已存在时生效，而新建库走的是这里的 DDL ⇒
++    --   只改 ALTER 会让新租户库缺列（v89 那轮已踩过同类：迁移早于建表直接跳过）。
++    contract_no TEXT DEFAULT '', contract_type TEXT DEFAULT '', contract_sign_date TEXT DEFAULT '',
++    contract_start TEXT DEFAULT '', contract_end TEXT DEFAULT '',
++    perf_period TEXT DEFAULT '', perf_level TEXT DEFAULT '', perf_score REAL DEFAULT 0);""")
+ 
+ # 🔴 v167 (2026-09-15)：**不要**再给 `hr_employees` 加「登录账号」列。
+ # v166 曾在此加 `user_id INTEGER DEFAULT 0`，想解决「工资条通知定位不到收件人」—— 但那是个
+@@ -1163,6 +1171,27 @@
+     _safe_migrate('v234_products_default_sale_unit', "ALTER TABLE products ADD COLUMN default_sale_unit TEXT DEFAULT ''")
+     _safe_migrate('v234_products_default_gift_unit', "ALTER TABLE products ADD COLUMN default_gift_unit TEXT DEFAULT ''")
+     _safe_migrate('v234_products_mobile_order_units', "ALTER TABLE products ADD COLUMN mobile_order_units INTEGER DEFAULT 7")
++    # v670 (2026-10-30)：商品「永辉代码」（永辉门店系统的商品编码）。
++    #   来源 = 厂家下单模板的「永辉代码」列（老板手工维护，**非全量**：模板 187 行里 77 行有值）。
++    #   🔴 与 product_code（厂家编码）是**两套编码体系**，不可互相替代：
++    #     厂家系统认 product_code，永辉门店系统认 yonghui_code。
++    #   租户库由启动期列对账（v131e）自动补列，重启后可见 [schema-sync] 补列。
++    _safe_migrate('v670_products_yonghui_code',
++                  "ALTER TABLE products ADD COLUMN yonghui_code TEXT DEFAULT ''")
++    # v673 (2026-10-31)：商品「下单日」节奏 —— 解决「今天该下哪些单品还要自己算」。
++    #   与 `arrival_lead_days`（下单后第 N 天到货）是**两个正交维度**：
++    #     到货周期 = 下了单几天到（lag）；下单日 = 哪天该下单（cadence）。同品牌两者都可能不同。
++    #   存储格式（紧凑串，空串 = 未设置 = 按「每天」处理，不让用户一上来被筛空）：
++    #     'd'                    每天
++    #     'w:1,3,5'              每周几（1=周一 … 7=周日）
++    #     'p:odd' / 'p:even'     单号 / 双号（按日期日号奇偶）
++    #     'm:3,7,11,15,19,23,27' 每月几号
++    #     多条用 '|' 连接 = **任一命中即算**（如 'w:2|p:even'）
++    #   🔴 判定的唯一实现在前端 `src/utils/orderDays.js`（`orderRuleHit`），后端只存取原文，
++    #     不做语义解析 —— 免得出现「后端说是、前端说不是」两套口径。
++    #   租户库由启动期列对账（v131e）自动补列，重启后可见 [schema-sync] 补列。
++    _safe_migrate('v673_products_order_days',
++                  "ALTER TABLE products ADD COLUMN order_days TEXT DEFAULT ''")
+     # v159b: 报单对象可显式指定取价渠道（绑定第二层；0 = 继承默认渠道）
+     _safe_migrate('v159b_report_mapping_channel',
+                   "ALTER TABLE report_mapping ADD COLUMN channel_id INTEGER DEFAULT 0")
+@@ -1506,6 +1535,26 @@
+                     ("sale_orders.handler", "ALTER TABLE sale_orders ADD COLUMN handler TEXT DEFAULT ''"),
+                     ("return_orders.handler", "ALTER TABLE return_orders ADD COLUMN handler TEXT DEFAULT ''"),
+                     ("purchase_returns.handler", "ALTER TABLE purchase_returns ADD COLUMN handler TEXT DEFAULT ''"),
++                    # v706（2026-11-01）：员工档案「合同 / 绩效」8 列 —— 与主库 `v706_hr_*`
++                    #   **成对**。口径同 v403 / v449 / v686 那几段：这里是「**当次启动就生效**」的
++                    #   那一路；只靠启动期列对账（`_sync_tenant_columns_on`）会留一个
++                    #   「租户库还没有这列」的窗口，窗口内编辑员工档案会 `no such column` ⇒ 500。
++                    #   🔴 列名与主库**逐字相同** —— 拼错一个字符就变成"主库有、租户库没有"的
++                    #      偏科状态，且只在非默认租户上才暴露。
++                    #   ⚠️ 日期一律 TEXT（与 hire_date 同口径，存 'YYYY-MM-DD' 字符串），
++                    #      不引入 DATETIME —— 本表历史列全是 TEXT，混类型会让 SQLite 比较走
++                    #      字符串序，前端 `contract_end` 与今天比大小时会得到反直觉结果。
++                    ("hr_employees.contract_no", "ALTER TABLE hr_employees ADD COLUMN contract_no TEXT DEFAULT ''"),
++                    ("hr_employees.contract_type", "ALTER TABLE hr_employees ADD COLUMN contract_type TEXT DEFAULT ''"),
++                    ("hr_employees.contract_sign_date", "ALTER TABLE hr_employees ADD COLUMN contract_sign_date TEXT DEFAULT ''"),
++                    ("hr_employees.contract_start", "ALTER TABLE hr_employees ADD COLUMN contract_start TEXT DEFAULT ''"),
++                    ("hr_employees.contract_end", "ALTER TABLE hr_employees ADD COLUMN contract_end TEXT DEFAULT ''"),
++                    ("hr_employees.perf_period", "ALTER TABLE hr_employees ADD COLUMN perf_period TEXT DEFAULT ''"),
++                    ("hr_employees.perf_level", "ALTER TABLE hr_employees ADD COLUMN perf_level TEXT DEFAULT ''"),
++                    # 绩效得分用 REAL 而非 TEXT：若存字符串，前端 `perf_score > 80` 这类比较
++                    # 会走文本序（'9' > '80'），与「分数」语义相反。默认 0 表示"未打分"，
++                    # 前端必须靠 `perf_level` 是否为空区分「0 分」与「未评」，不能只看 0。
++                    ("hr_employees.perf_score", "ALTER TABLE hr_employees ADD COLUMN perf_score REAL DEFAULT 0"),
+                 ):
+                     try:
+                         tdb.execute(_ddl)
+@@ -2274,6 +2323,23 @@
+         _safe_migrate('v89_stock_locks_released_at', "ALTER TABLE stock_locks ADD COLUMN released_at TEXT")
+         _safe_migrate('v89_stock_locks_released_by', "ALTER TABLE stock_locks ADD COLUMN released_by TEXT DEFAULT ''")
+ 
++        # v706（2026-11-01）：员工档案「合同 / 绩效」8 列。
++        #   为什么现在加：老板要求员工档案「按业务逻辑分区」，其中「合同与薪资」「绩效与附件」
++        #   两区此前**一个字段都没有** —— 档案里只能看到底薪和社保基数，合同到期时间、
++        #   绩效考核结果没有任何落点，于是「谁该续签」只能靠 Excel 另记一份。
++        #   🔴 与租户库那段清单（`_sync_tenant_columns_on` 之前的手工补列 tuple）**成对**，
++        #      两路都写才算完；只写一路 = 主库有列、租户库没有（或反之），且只在非默认租户暴露。
++        #   🔴 读端不用改：`employee_list` 是 `SELECT *`，新列自动下发；
++        #      写端要在 `server.py` 的 POST/PUT `allowed` 白名单里补这 8 个键，否则静默丢弃。
++        _safe_migrate('v706_hr_contract_no', "ALTER TABLE hr_employees ADD COLUMN contract_no TEXT DEFAULT ''")
++        _safe_migrate('v706_hr_contract_type', "ALTER TABLE hr_employees ADD COLUMN contract_type TEXT DEFAULT ''")
++        _safe_migrate('v706_hr_contract_sign_date', "ALTER TABLE hr_employees ADD COLUMN contract_sign_date TEXT DEFAULT ''")
++        _safe_migrate('v706_hr_contract_start', "ALTER TABLE hr_employees ADD COLUMN contract_start TEXT DEFAULT ''")
++        _safe_migrate('v706_hr_contract_end', "ALTER TABLE hr_employees ADD COLUMN contract_end TEXT DEFAULT ''")
++        _safe_migrate('v706_hr_perf_period', "ALTER TABLE hr_employees ADD COLUMN perf_period TEXT DEFAULT ''")
++        _safe_migrate('v706_hr_perf_level', "ALTER TABLE hr_employees ADD COLUMN perf_level TEXT DEFAULT ''")
++        _safe_migrate('v706_hr_perf_score', "ALTER TABLE hr_employees ADD COLUMN perf_score REAL DEFAULT 0")
++
+         # v91 migrations - Phase 3: procurement lead time + review period
+         _safe_migrate('v91_products_lead_time_days', "ALTER TABLE products ADD COLUMN lead_time_days INTEGER DEFAULT 7")
+         _safe_migrate('v91_products_review_period_days', "ALTER TABLE products ADD COLUMN review_period_days INTEGER DEFAULT 7")
+@@ -4291,7 +4357,16 @@
+ # v14: 附件、阶梯折扣、提成、固定资产、退货增强、Dashboard自定义
+ # ============================================================
+ def attachment_create(ref_type, ref_id, filename, file_data_b64, operator_id=''):
+-    import base64, os, re
++    import base64, os, re, uuid
++    # v706（2026-11-01）：`ref_type` 此前**不做任何过滤**就拼进文件名 ——
++    #   `fname = f"{ref_type}_{ref_id}_{safe_name}"` ⇒ ref_type 传 "../../x" 就能把文件
++    #   写到上传目录之外（路径穿越，写任意可写路径）；它还会被原样写进
++    #   `attachments.ref_type`，让按 ref_type 查的读端把不同业务的数据混在一起。
++    #   收紧为「小写标识符」白名单：现有/规划中的调用方（employee / sale_order /
++    #   commission_asset …）全部符合，既堵穿越又不破坏既有用法。
++    #   🔴 校验必须在拼路径**之前**；`filename` 那边已有 `safe_name` 正则，两侧都要。
++    if not re.fullmatch(r'[a-z][a-z0-9_]{0,31}', str(ref_type or '')):
++        raise ValueError(f"非法的 ref_type: {ref_type!r}")
+     # Security: validate file extension and size
+     ALLOWED_EXTENSIONS = {'.pdf','.jpg','.jpeg','.png','.gif','.xlsx','.xls','.csv','.docx','.doc','.txt','.zip'}
+     MAX_SIZE_MB = 10
+@@ -4304,7 +4379,13 @@
+     safe_name = re.sub(r'[^\w\.\-]', '_', filename)
+     upload_dir = os.path.join(os.path.dirname(__file__), "static", "uploads")
+     os.makedirs(upload_dir, exist_ok=True)
+-    fname = f"{ref_type}_{ref_id}_{safe_name}"
++    # v706（2026-11-01）：落盘文件名必须**唯一** —— 原规则
++    #   `{ref_type}_{ref_id}_{safe_name}` 是确定性的，同一个员工传两次同名文件，
++    #   第二次会覆盖盘上第一份，而库里两条记录指向同一个 file_path
++    #   ⇒ 删掉任一条，另一条的下载立刻 404（静默数据丢失，界面上两条都在）。
++    #   加 8 位随机后缀：`employee_7_a1b2c3d4_劳动合同.pdf`。
++    #   `filename` 列仍存**原名**，下载走 FileResponse(filename=原名) ⇒ 用户看到的名字不变。
++    fname = f"{ref_type}_{ref_id}_{uuid.uuid4().hex[:8]}_{safe_name}"
+     fpath = os.path.join(upload_dir, fname)
+     with open(fpath, "wb") as f: f.write(raw)
+     with get_db() as db:
+@@ -4335,15 +4416,17 @@
+ def attachment_delete(aid):
+     """删一条附件：先删行，再**视情况**删盘上文件。
+ 
+-    🔴 **为什么不能「删行即删文件」**：`attachment_create` 的磁盘名是
++    🔴 **为什么不能「删行即删文件」**：磁盘名历史上是
+        `f"{ref_type}_{ref_id}_{安全文件名}"` —— **同名文件会得到同一个磁盘名**。
+        于是「同一张单传两次同名文件」会留下**两行、指向同一个文件**；
+        此时删掉其中一行就把另一行的文件也删了 ⇒ 另一条记录变成**打不开的幽灵**。
+        ⇒ 这里只在「**没有其它行**引用同一个 `file_path`」时才真正删文件。
+ 
+-    ⚠️ 同名覆盖的根本修法在 `attachment_create`（磁盘名要唯一），但那是**共享函数**、
+-       被既有 `/api/attachments` 用着 ⇒ 不在本轮改（避免动到别的 ref_type）。
+-       本轮在**调用方**（psi 采购单附件端点）做「同名拒绝」，把这个坑堵在使用处。
++    ✅ v706（2026-11-01）：同名覆盖已**在 `attachment_create` 里根治** —— 磁盘名改成
++       `{ref_type}_{ref_id}_{8位随机}_{安全文件名}`，新写入的附件不再共享文件名。
++       本函数这段「还有别的行引用就不删」的判定**保留**（它是旧记录的护栏：历史行仍可能
++       同路径；且它是幂等安全的，新规则下 `still` 恒为 0）。
++       ⚠️ 不要把这里的判定当成"文件名可预测"的依据 —— 那是旧行为，已废弃。
+     """
+     import os as _os
+     att = attachment_get_one(aid)
+@@ -8461,7 +8544,7 @@
+ 	try:
+ 		with get_db() as db:
+ 			db.executescript("""
+-				CREATE TABLE IF NOT EXISTS hr_employees (id INTEGER PRIMARY KEY AUTOINCREMENT,employee_no TEXT DEFAULT '',name TEXT NOT NULL,department_id INTEGER DEFAULT 0,position TEXT DEFAULT '',hire_date TEXT DEFAULT '',id_card TEXT DEFAULT '',bank_name TEXT DEFAULT '',bank_account TEXT DEFAULT '',social_insurance_city TEXT DEFAULT '',social_insurance_base REAL DEFAULT 0,housing_fund_base REAL DEFAULT 0,salary_structure TEXT DEFAULT '{}',warehouse_id INTEGER DEFAULT 0,is_active INTEGER DEFAULT 1,created_at TEXT DEFAULT (datetime('now','localtime')));
++				CREATE TABLE IF NOT EXISTS hr_employees (id INTEGER PRIMARY KEY AUTOINCREMENT,employee_no TEXT DEFAULT '',name TEXT NOT NULL,department_id INTEGER DEFAULT 0,position TEXT DEFAULT '',hire_date TEXT DEFAULT '',id_card TEXT DEFAULT '',bank_name TEXT DEFAULT '',bank_account TEXT DEFAULT '',social_insurance_city TEXT DEFAULT '',social_insurance_base REAL DEFAULT 0,housing_fund_base REAL DEFAULT 0,salary_structure TEXT DEFAULT '{}',warehouse_id INTEGER DEFAULT 0,is_active INTEGER DEFAULT 1,created_at TEXT DEFAULT (datetime('now','localtime')),contract_no TEXT DEFAULT '',contract_type TEXT DEFAULT '',contract_sign_date TEXT DEFAULT '',contract_start TEXT DEFAULT '',contract_end TEXT DEFAULT '',perf_period TEXT DEFAULT '',perf_level TEXT DEFAULT '',perf_score REAL DEFAULT 0);
+ 				CREATE TABLE IF NOT EXISTS social_insurance_config (id INTEGER PRIMARY KEY AUTOINCREMENT,city TEXT DEFAULT '',config_json TEXT DEFAULT '{}',effective_from TEXT DEFAULT '',is_active INTEGER DEFAULT 1);
+ 				CREATE TABLE IF NOT EXISTS salary_details (id INTEGER PRIMARY KEY AUTOINCREMENT,employee_id INTEGER,employee_name TEXT NOT NULL,month TEXT NOT NULL,base_salary REAL DEFAULT 0,performance REAL DEFAULT 0,commission REAL DEFAULT 0,bonus REAL DEFAULT 0,allowance REAL DEFAULT 0,overtime_pay REAL DEFAULT 0,gross_salary REAL DEFAULT 0,social_pension_ee REAL DEFAULT 0,social_medical_ee REAL DEFAULT 0,social_unemployment_ee REAL DEFAULT 0,housing_fund_ee REAL DEFAULT 0,taxable_income REAL DEFAULT 0,tax_amount REAL DEFAULT 0,deduction_other REAL DEFAULT 0,net_salary REAL DEFAULT 0,social_insurance_base REAL DEFAULT 0,social_pension_er REAL DEFAULT 0,social_medical_er REAL DEFAULT 0,social_unemployment_er REAL DEFAULT 0,social_work_injury_er REAL DEFAULT 0,social_maternity_er REAL DEFAULT 0,housing_fund_er REAL DEFAULT 0,total_employer_cost REAL DEFAULT 0,status TEXT DEFAULT 'draft',operator_id TEXT DEFAULT '',created_at TEXT DEFAULT (datetime('now','localtime')),UNIQUE(employee_id, month));
+ 			""")
+@@ -8984,7 +9067,7 @@
+ 	#    「员工档案里没有设置个人仓的入口，所以刘小顶没设」。
+ 	#    ⚠️ 三处白名单必须同时改（本处 + server.py 新建 + server.py 更新），
+ 	#    只改一处 = 仍然进不去（这正是它当初被漏掉的方式）。
+-	allowed = ['employee_no','department_id','position','hire_date','id_card','bank_name','bank_account','social_insurance_city','social_insurance_base','housing_fund_base','salary_structure','warehouse_id']
++	allowed = ['employee_no','department_id','position','hire_date','id_card','bank_name','bank_account','social_insurance_city','social_insurance_base','housing_fund_base','salary_structure','warehouse_id','contract_no','contract_type','contract_sign_date','contract_start','contract_end','perf_period','perf_level','perf_score']
+ 	fields = {'name': name}
+ 	for k in allowed:
+ 		if k in kw: fields[k] = kw[k]
+@@ -21833,7 +21916,8 @@
+         前 50 条若恰好全是空单，后过滤就得到「空列表」—— 而真单在第 51 条之后。
+         这是本项目反复栽的「先取后滤」坑。
+     ⚠️ 与催单口径的关系（已用生产数据验过，**不要顺手改那边**）：`scheduler._forecast_reminder_state`
+-       的「已报」判据是 `role!='导入'`，而占位单全是 `role='导入'` ⇒ 天然被排除
++       的「已报」判据是 `source='mini'`（v818 起；原为 `role!='导入'`），
++       而占位单全是 `source='web'` ⇒ 天然被排除
+        （实测期次 #23 的差集为空）。本条过滤只管「列表」，不碰「已报/未报」语义。
+     """
+     with get_db() as db:
+@@ -22000,7 +22084,7 @@
+ #    两处各写一份 = 「同一规则两处实现」⇒ 迟早分叉（指纹说「没变」而保存删了别的行，
+ #    或反过来）。所以**只允许从这里取**，不要在调用方手抄。
+ #    它由 `forecast_period_scope_sql()`（上方唯一实现）拼出 —— 连归属口径也只有一个来源。
+-# ⚠️ 本条件在 period_id=0 时会**退化**成 `role='导入' AND period_id=0`（不带日期限定）——
++# ⚠️ 本条件在 period_id=0 时会**退化**成 `source='web' AND period_id=0`（不带日期限定）——
+ #    见 forecast_matrix_rev 的 Z3 说明。指纹忠实镜像该退化（两边同时生效）；
+ #    是否收窄属**口径决定**，留用户拍板，改动时**只动这一处**。
+ #
+@@ -22013,7 +22097,12 @@
+ #    （生产库至今 `主管调整` = 0 条，故尚未爆发；属「等着被触发」的 P1。）
+ #    清理域与写入点必须同进同出 —— 静态守卫 G1（tools/v816-forecast-source-verify.py）
+ #    会扫源码里的写入字面量，只要有一个不在本常量里就报红。
+-FORECAST_IMPORT_SCOPE_SQL = "role IN ('导入','主管调整') AND " + forecast_period_scope_sql()
++#
++# 🔴 v818（2026-11-08）期 2：本常量已从 `role` 字面量切到 `source` —— **等价重构**，
++#    生产库实测「旧判据 vs 新判据」行集合**差异 0 行**（tools/v818-source-equivalence.py）。
++#    `role` 仍在写、仍有值（期 3 才停写），但**读点已全部切到 source** ⇒ 期 3 停写时
++#    本常量无需再改。不要再把判据写回 `role`，否则期 3 会静默漏掉新数据。
++FORECAST_IMPORT_SCOPE_SQL = "source IN ('web','web_adjust') AND " + forecast_period_scope_sql()
+ 
+ 
+ def forecast_import_scope_params(period_id, start_date, end_date):
+@@ -22068,7 +22157,7 @@
+        ⇒ 宁可放行，也不能因为一次查询失败把用户挡在门外。失败会打 warning。
+ 
+     ⚠️ **period_id=0 的退化（Z3 特征化）**：`FORECAST_IMPORT_SCOPE_SQL` 在 pid=0 时等价于
+-       `role IN ('导入','主管调整') AND period_id=0`（**不带日期限定**）⇒ 指纹会把**全库所有
++       `source IN ('web','web_adjust') AND period_id=0`（**不带日期限定**）⇒ 指纹会把**全库所有
+        period_id=0 的导入/减单行**都算进来（包括窗口外日期的）。这不是指纹的取舍，而是它
+        **忠实镜像**了清理口径 —— 保存侧同样会把这些行一并清掉重建。是否收窄属口径决定，
+        见常量处注释。
+@@ -22317,7 +22406,7 @@
+         ).fetchall()
+         # 明细同样按主档口径输出，保证与 rows 的分组键一致（否则 sources 匹配不上会丢来源明细）
+         detail = db.execute(
+-            "SELECT s.id AS submission_id, s.role, s.store_name, s.store_id, "
++            "SELECT s.id AS submission_id, s.role, s.source, s.store_name, s.store_id, "
+             "COALESCE(s.store_kind,'store') AS store_kind, s.user_id, "
+             "i.product_id, " + _master_name + " AS product_name, "
+             + _master_spec + " AS spec, " + _master_unit + " AS unit, i.quantity "
+@@ -22345,6 +22434,12 @@
+             "AND NOT EXISTS (SELECT 1 FROM forecast_hidden_units h WHERE h.store_name = s.store_name) "
+             "GROUP BY s.store_name ORDER BY mn",
+         ).fetchall()]
++        # 🔴 v7xx（2026-10-30）列顺序 = 老板指定的事业顺序，不再是「谁先报过谁在前」。
++        # 老板原话：「我需要按这个顺序，你调整一下」「从现在开始每期顺序不要变」。
++        # 排序只换位置：成员仍由上面这条 SQL（含 hidden 过滤）决定 —— 本步不增不减任何列，
++        # 未列入顺序的新客户排在其后（保持原相对顺序），见 db/queries/forecast_unit_order.py。
++        # fail-safe：取不到配置 / 读库失败 ⇒ 原样返回（排序坏掉不该让汇总表打不开）。
++        all_units = apply_unit_order(all_units)
+         # 租户库无 users 表（在主库）——人名在 controller 层补，这里先用 user_id
+         # 分组键含 product_name/spec：未匹配主档的商品 product_id=0，仅用 (product_id, unit) 会让不同商品坍缩进同一桶
+         by_product = {}
+@@ -22357,6 +22452,12 @@
+                 # v294：来源明细带**类型轴** —— 前端要能分辨这一行来自「门店 5」还是
+                 # 「本人仓 5」（两者 id 会撞号；不带类型则两个来源在界面上长得一样）。
+                 "store_kind": d["store_kind"],
++                # v818（期 2）：来源明细**同时带渠道与身份** ——
++                #   `source`（mini/web/web_adjust）= 在哪儿录的，前端/小程序按它显示来源；
++                #   `role`   = 谁的身份（期 3 起电脑录入行会留空）。
++                # 两个都下发是**有意的**：旧版前端（尚未发版的小程序）仍读 `role`，
++                # 新版读 `source`；只下发一个会让其中一端在过渡期显示空白。
++                "source": d["source"],
+             })
+         # v163：户头分布明细 —— 同一商品被多个户头下单时，上面那个 `ordering_entity` 只能取一个，
+         # 这里给出**完整分布** [{entity, qty}]，供前端对多主体商品显示多个徽标（不丢信息）。
+@@ -22471,6 +22572,12 @@
+                 imported_products = [dict(r) for r in db.execute(
+                     "SELECT r.product_id AS id,"
+                     " COALESCE(NULLIF(p.name,''), r.product_name) AS name,"
++                    # v673：**报单快照名**单独下发（与上面的展示名并存，不是替代）。
++                    #   由来：本期 187 行里有 20 行的品名写着下单节奏（「单号下单」「（3.7.11…）」），
++                    #   而那行字只在**导入模板的快照名**里，商品档案名早被改成了规范品名
++                    #   （实测 187 行里 91 行这两个名字不一致）⇒ 「批量设置下单日 → 从品名识别」
++                    #   若只看展示名会漏掉这 20 个。前端只把它当识别的第二依据，不展示。
++                    " COALESCE(r.product_name,'') AS import_name,"
+                     " COALESCE(p.spec,'') AS spec,"
+                     " COALESCE(NULLIF(p.unit,''),'件') AS unit,"
+                     " COALESCE(NULLIF(p.barcode,''), r.barcode) AS barcode,"
+@@ -22495,6 +22602,12 @@
+                     #   而库里/导入结果明明是 +3天 —— 正是「页面显示与导入解析不一致」。
+                     #   实测沙箱 tenant_9999：期 13 有 5 行属此类（1160/1196/1293/1294/1395）。
+                     " COALESCE(p.arrival_lead_days,0) AS arrival_lead_days,"
++                    # v670：永辉代码。汇总表新增的「永辉编码」列靠它 —— 这条 SQL 是
++                    #   summary 主档行的**唯一来源**，漏了它前端该列恒空（与 v184 到货周期同一个坑）。
++                    " COALESCE(p.yonghui_code,'') AS yonghui_code,"
++                    # v673：下单日节奏。同样必须随行下发 —— 「今日下单」筛选与「下单日」列
++                    #   都要按行判定，off-archive 行不经过 products/grid（v184 到货周期同一个坑）。
++                    " COALESCE(p.order_days,'') AS order_days,"
+                     " COALESCE(p.is_active,1) AS is_active,"
+                     # v202：**模板行序**必须随行下发 —— 前端 buildRowBase 靠它重排行底。
+                     #   ⚠️ 不能指望这条 SQL 的返回顺序（视图层要按导入序排，但前端还要与原
+@@ -23096,7 +23209,7 @@
+                     _tdb.execute(f"ALTER TABLE sale_orders ADD COLUMN {_cn} {_ct}")
+             # P1-4 结构化字段（下单主体/到货提前天数）——租户库 products 补丁
+             _p_have = {r[1] for r in _tdb.execute("PRAGMA table_info(products)").fetchall()}
+-            for _cn, _ct in (("ordering_entity", "TEXT DEFAULT ''"), ("arrival_lead_days", "INTEGER DEFAULT 0"), ("dist_price", "REAL DEFAULT 0")):
++            for _cn, _ct in (("ordering_entity", "TEXT DEFAULT ''"), ("arrival_lead_days", "INTEGER DEFAULT 0"), ("dist_price", "REAL DEFAULT 0"), ("yonghui_code", "TEXT DEFAULT ''"), ("order_days", "TEXT DEFAULT ''")):
+                 if _cn not in _p_have:
+                     _tdb.execute(f"ALTER TABLE products ADD COLUMN {_cn} {_ct}")
+             # P2-4 经验闭环：ai_advice_log 补 override_json（用户改后值 Delta）+ param_key

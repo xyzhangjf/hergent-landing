@@ -21784,6 +21784,10 @@ def forecast_submission_list(user_id, order_date="", limit=50, store_ids=None,
 
     v771（2026-11-05）：逐条新增 `arrival_date`（到货日期），取自 `forecast_periods` 同列。
     ⚠️ 小程序旧版忽略该键亦无副作用；空值归一为 ''，**不参与**任何判据/排序/过滤。
+
+    v803（2026-11-07）：同一批查询顺带新增 `period_name`（期次名称，历史原名原样）。
+    ⚠️ 与 arrival_date 同规则：只新增键、不改既有键；查不到/空值一律 ''，
+       小程序据此回落到原来的「报单／到货」两处日期显示，老版本零影响。
     """
     with get_db() as db:
         _ensure_forecast_tables(db)
@@ -21885,7 +21889,12 @@ def forecast_submission_list(user_id, order_date="", limit=50, store_ids=None,
         #   🔴 用 `SELECT *` 后按列名取值，绝不在 SQL 里硬写新列：不同租户的期次表列数
         #      不一致（v765c 的 `order_end_date` 缺列教训），硬引用会让整个列表接口 500。
         #   🔴 只**新增**键、不动既有键；查不到/空值一律 ''，失败方向＝不展示（不影响原功能）。
+        #   v803（2026-11-07）：同一批查询顺带补 `period_name` —— 「我的预报提交」要
+        #      显示期次名称（名称自带「报单日 · 到货日」，替代两处裸日期）。
+        #      ⚠️ 不新开 SQL、不硬写列：与 arrival_date 共用 `SELECT *` 的结果，
+        #         历史原名原样返回（不改名、不格式化）；查不到一律 '' ⇒ 前端回落旧显示。
         _parr = {}
+        _pname = {}
         if _pids:
             try:
                 _ph2 = ",".join(["?"] * len(_pids))
@@ -21893,13 +21902,18 @@ def forecast_submission_list(user_id, order_date="", limit=50, store_ids=None,
                     "SELECT * FROM forecast_periods WHERE id IN (%s)" % _ph2, _pids
                 ).fetchall():
                     _prd = dict(_pr)
-                    _parr[int(_prd.get("id") or 0)] = str(_prd.get("arrival_date") or "").strip()
+                    _k = int(_prd.get("id") or 0)
+                    _parr[_k] = str(_prd.get("arrival_date") or "").strip()
+                    _pname[_k] = str(_prd.get("name") or "").strip()
             except Exception:
                 _parr = {}
+                _pname = {}
         for d in result:
             _pid = int(d.get("period_id") or 0)
             # v771：period_id<=0 的历史行 / 期次已被删 ⇒ ''，前端整段不渲染
             d["arrival_date"] = _parr.get(_pid, "")
+            # v803：期次名称同源补齐；'' ⇒ 前端显示原来的「报单／到货」两处日期
+            d["period_name"] = _pname.get(_pid, "")
             if _pid <= 0:
                 _writable = True                      # 未归属期次：与 forecast_period_writable(pid<=0) 同口径
             else:

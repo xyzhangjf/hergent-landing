@@ -1,0 +1,181 @@
+--- erp_db.prod-baseline.py	2026-11-08 12:57:48
++++ erp_db.py	2026-11-08 13:15:17
+@@ -2611,6 +2611,7 @@
+             store_id INTEGER DEFAULT 0,
+             store_name TEXT DEFAULT '',
+             store_kind TEXT DEFAULT 'store',
++            source TEXT DEFAULT '',
+             order_date TEXT DEFAULT (CURRENT_DATE),
+             status TEXT DEFAULT 'draft',
+             total_qty INTEGER DEFAULT 0,
+@@ -19990,8 +19991,10 @@
+ 
+ # 不带别名（用于 `forecast_submissions` 单表上下文）
+ FORECAST_PERIOD_SCOPE_SQL = forecast_period_scope_sql()
+-# 带角色前缀：本期『导入』数据的作用域 —— 幂等清理与内容指纹共用（见各自注释）。
+-FORECAST_IMPORT_SCOPE_SQL = "role='导入' AND " + FORECAST_PERIOD_SCOPE_SQL
++# ⚠️ v817（2026-11-08）：`FORECAST_IMPORT_SCOPE_SQL` 曾同时在此处与下方 v213-B1 段落
++#   各定义一次 —— Python 后定义覆盖先定义，于是「改上面这行」等于没改（本次 P1 修复差点
++#   踩到：只改这里，静态守卫照样全绿）。已删除此处这份，**唯一定义**见下方 v213-B1 段落。
++#   不要在此重新定义。
+ 
+ 
+ # v215（2026-09-20）：**本期清单**的商品 id 集合 —— 报单侧的唯一判据来源。
+@@ -21335,6 +21338,7 @@
+             store_id INTEGER DEFAULT 0,
+             store_name TEXT DEFAULT '',
+             store_kind TEXT DEFAULT 'store',
++            source TEXT DEFAULT '',
+             order_date TEXT DEFAULT (CURRENT_DATE),
+             status TEXT DEFAULT 'pending',
+             total_qty INTEGER DEFAULT 0,
+@@ -21366,8 +21370,21 @@
+     #   （改类型要动所有读端，风险远大于收益）。
+     #   SQLite 的 `ADD COLUMN ... DEFAULT 'store'` 会让存量行**读到** 'store'（不重写表），
+     #   故历史上全部报单（都是门店）自动归位，无需回填脚本。
++    #
++    # v816（2026-11-08）：`source` —— **录入渠道**从 `role` 里拆出来的独立列。
++    #   🔴 为什么必须拆：`role` 这一列一直在装两样东西 —— 「人是谁」（sales/guide/boss…）
++    #      和「在哪儿录的」（`导入`=电脑端汇总表保存、`主管调整`=电脑端减单）。
++    #      后果一：小程序汇总总表同一列里一半英文一半中文（v815 只能在显示层兜住）；
++    #      后果二：凡是要问「这条是员工自报还是电脑代录」的地方，都得写 `role != '导入'`，
++    #      而这句判据**同时**把「谁是 sales」这类身份问题也一起框进去了 —— 两件事从此分不开。
++    #   ⚠️ 取值只有三个 + 空串：'mini'（小程序本人提交）/ 'web'（电脑端汇总表保存）/
++    #      'web_adjust'（电脑端主管减单）/ ''（v816 之前的历史行，未回填）。**不可写身份值。**
++    #   ⚠️ `DEFAULT ''` 而非 `DEFAULT 'mini'`：带默认值会让 260 条 `role='导入'` 的历史行
++    #      **全部读成 'mini'**，渠道判据当场全错且毫无报错（`store_kind` 能靠默认值白拿，
++    #      是因为它的默认值与历史真相一致；这里不一致，回填必须显式做）。
++    #      回填与验收见 `tools/v816-forecast-source-migrate.py`；期 1 只写不读，读点仍走 `role`。
+     for _col, _ddl in (("updated_by", "TEXT DEFAULT ''"), ("updated_at", "TEXT DEFAULT ''"),
+-                       ("store_kind", "TEXT DEFAULT 'store'")):
++                       ("store_kind", "TEXT DEFAULT 'store'"), ("source", "TEXT DEFAULT ''")):
+         try:
+             db.execute("ALTER TABLE forecast_submissions ADD COLUMN %s %s" % (_col, _ddl))
+         except Exception:
+@@ -21539,14 +21556,49 @@
+     return "warehouse" if str(v or "").strip().lower() == "warehouse" else "store"
+ 
+ 
+-def forecast_submission_create(user, role, store, items, note="", order_date="", period_id=0, db_conn=None):
++SUB_SOURCE_VALUES = ("mini", "web", "web_adjust")
++
++
++def _norm_sub_source(role, source=""):
++    """v816：把「录入渠道」从 `role` 里拆出来 —— 唯一判定点。
++
++    返回 `'mini'` / `'web'` / `'web_adjust'` / `''`（无法判定）。
++
++    为什么集中成一个函数：`role` 里的两个哨兵值（`导入` / `主管调整`）目前由
++    **四个写入点**（save-matrix 正数行、save-matrix 减单行、Excel 交叉表导入、
++    小程序提交）各自传字符串。判据一旦在四处手抄，迟早分叉成「一处认 `导入`、
++    另一处认 `导入 `（带空格）」这种静默失效 —— 与 `forecast_period_scope_sql`
++    收敛前的老毛病同型。故渠道只在这里判。
++
++    `source` 显式传入时**原样采信**（期 2/3 里调用方可以直说渠道，不必再靠 role 反推）；
++    非法值/空值则回退到按 `role` 反推 —— 反推是**期 1 的兼容桥**，
++    期 3 停写 `role='导入'` 之后，反推只剩「真实角色 ⇒ mini」这一条还有用。
++    """
++    s = str(source or "").strip().lower()
++    if s in SUB_SOURCE_VALUES:
++        return s
++    r = str(role or "").strip()
++    if r == "导入":
++        return "web"
++    if r == "主管调整":
++        return "web_adjust"
++    if not r:
++        return ""
++    return "mini"
++
++
++def forecast_submission_create(user, role, store, items, note="", order_date="", period_id=0, db_conn=None,
++                               source=""):
+     """创建一条预报提交（含明细）。items: [{product_id, product_name, spec, unit, quantity, price, barcode?}]
+     order_date 可选：指定报单归属日期（Excel 导入周期对齐用），默认今天。
+     period_id 可选：报单归属期次（accuracy 命中率关联键；小程序/矩阵保存按解析期次落库）。
+     store 可选带 `kind`（'store' | 'warehouse'，v294）—— 决定 `store_id` 落在哪个 id 空间；
+     缺省 'store'（Excel 导入 / Web 矩阵等全部既有调用方零改动）。
+     db_conn 可选：传入外部事务连接时复用（由调用方统一 commit/rollback，实现原子保存），
+-    否则自行开启独立事务（保持原行为）。"""
++    否则自行开启独立事务（保持原行为）。
++    source 可选（v816）：**录入渠道** 'mini' / 'web' / 'web_adjust'。不传则按 `role` 反推
++    （`导入`→web、`主管调整`→web_adjust、其余→mini），故**全部既有调用方零改动**即自动正确；
++    传了则以传入值为准（期 3 里 Web 侧可以直说渠道，不必再借 `role` 当暗号）。"""
+     uid = int(user.get("id") or 0)
+     store_id = int(store.get("id") or 0) if isinstance(store, dict) else int(store or 0)
+     store_name = store.get("name", "") if isinstance(store, dict) else str(store or "")
+@@ -21559,10 +21611,14 @@
+ 
+     def _insert(db):
+         _ensure_forecast_tables(db)
++        # v816：`source` 由 `role` 反推（期 1 兼容桥，见 `_norm_sub_source`）。
++        # 🔴 `role` 本期的值**一个字没动** —— 期 1 只写不读，所有读点仍按 `role` 走，
++        #    口径零变化。期 2 才把读点切到 `source`，两期分开上线，任何一期出问题都能单独回滚。
++        src = _norm_sub_source(role, source)
+         cur = db.execute(
+-            "INSERT INTO forecast_submissions (user_id, role, store_id, store_name, store_kind, order_date, status, total_qty, total_amount, note, period_id) "
+-            "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+-            (uid, role, store_id, store_name, store_kind, od, "pending", total_qty, total_amount, note, pid),
++            "INSERT INTO forecast_submissions (user_id, role, store_id, store_name, store_kind, source, order_date, status, total_qty, total_amount, note, period_id) "
++            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
++            (uid, role, store_id, store_name, store_kind, src, od, "pending", total_qty, total_amount, note, pid),
+         )
+         sid = cur.lastrowid
+         for it in items:
+@@ -21606,6 +21662,10 @@
+          **继承「已撤回」** ⇒ 不计入本期汇总，而用户看到的是「提交成功」（典型静默失效）。
+       ② **`user_id` / `role` 有意不动** —— 保持「首报人」归属稳定。若改成"最后提交人"，
+          两人先后改同一门店时，历史单的归属会反复易主；「最后改的人是谁」改由 `updated_by` 承载。
++         ⚠️ v816：不动的是 `user_id` / `role`，**`source`（录入渠道）必须跟着改** ——
++         渠道回答的是「这一次的内容是从哪儿写进去的」，不是归属。主管先导入一版、
++         员工随后在小程序改，这一行的渠道就该从 `'web'` 变成 `'mini'`（见下方 UPDATE）；
++         否则期 2 把读点切到 `source` 后，「本人报的单」这条判据会继续按旧渠道判错。
+       ③ 单事务内 UPDATE 主行 + 重建明细 —— 与 v158「要么完整覆盖、要么原样不动」同一纪律，
+          绝不出现「主行已改、明细没换」或反过来。
+     """
+@@ -21631,9 +21691,10 @@
+         _ensure_forecast_tables(db)
+         cur = db.execute(
+             "UPDATE forecast_submissions SET store_id=?, store_name=?, store_kind=?, order_date=?, status='pending', "
+-            "total_qty=?, total_amount=?, note=?, period_id=?, updated_by=?, "
++            "total_qty=?, total_amount=?, note=?, period_id=?, updated_by=?, source=?, "
+             "updated_at=datetime('now','localtime') WHERE id=?",
+-            (store_id, store_name, store_kind, od, total_qty, total_amount, note, pid, by, sid),
++            (store_id, store_name, store_kind, od, total_qty, total_amount, note, pid, by,
++             _norm_sub_source(role), sid),
+         )
+         hit = bool(cur and cur.rowcount > 0)
+         if hit:
+@@ -21942,7 +22003,17 @@
+ # ⚠️ 本条件在 period_id=0 时会**退化**成 `role='导入' AND period_id=0`（不带日期限定）——
+ #    见 forecast_matrix_rev 的 Z3 说明。指纹忠实镜像该退化（两边同时生效）；
+ #    是否收窄属**口径决定**，留用户拍板，改动时**只动这一处**。
+-FORECAST_IMPORT_SCOPE_SQL = "role='导入' AND " + forecast_period_scope_sql()
++#
++# 🔴 v817（2026-11-08）P1 修复：**写进去的角色，清理范围必须装得下。**
++#    电脑端交叉表把某个客户列合计**下调**时，除「导入」行外还会另写一条 `role='主管调整'`
++#    的负数单（routers/forecast_submissions.py::save_matrix，v741 起就在线）。
++#    而本常量原先只认 `role='导入'` —— 即「写入两个值、只清理一个值」：
++#      ① 每次保存都会**再叠一条**负数单，旧负数单永不删除 ⇒ 合计越存越小且不可逆；
++#      ② 内容指纹看不见这类行 ⇒ 「刚被别人改过」校验对减单形同不存在。
++#    （生产库至今 `主管调整` = 0 条，故尚未爆发；属「等着被触发」的 P1。）
++#    清理域与写入点必须同进同出 —— 静态守卫 G1（tools/v816-forecast-source-verify.py）
++#    会扫源码里的写入字面量，只要有一个不在本常量里就报红。
++FORECAST_IMPORT_SCOPE_SQL = "role IN ('导入','主管调整') AND " + forecast_period_scope_sql()
+ 
+ 
+ def forecast_import_scope_params(period_id, start_date, end_date):
+@@ -21997,9 +22068,10 @@
+        ⇒ 宁可放行，也不能因为一次查询失败把用户挡在门外。失败会打 warning。
+ 
+     ⚠️ **period_id=0 的退化（Z3 特征化）**：`FORECAST_IMPORT_SCOPE_SQL` 在 pid=0 时等价于
+-       `role='导入' AND period_id=0`（**不带日期限定**）⇒ 指纹会把**全库所有 period_id=0 的
+-       导入行**都算进来（包括窗口外日期的）。这不是指纹的取舍，而是它**忠实镜像**了清理口径
+-       —— 保存侧同样会把这些行一并清掉重建。是否收窄属口径决定，见常量处注释。
++       `role IN ('导入','主管调整') AND period_id=0`（**不带日期限定**）⇒ 指纹会把**全库所有
++       period_id=0 的导入/减单行**都算进来（包括窗口外日期的）。这不是指纹的取舍，而是它
++       **忠实镜像**了清理口径 —— 保存侧同样会把这些行一并清掉重建。是否收窄属口径决定，
++       见常量处注释。
+ 
+     db_conn：传入外部连接（save_matrix 的**事务连接**）时复用。在事务内必须走这条 ——
+        另开一条连接读同一个 SQLite 文件会与外层写事务互锁。

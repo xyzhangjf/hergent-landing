@@ -1,0 +1,58 @@
+--- scheduler.py.prod-baseline	2026-11-08 14:46:54
++++ scheduler.py	2026-11-08 14:47:45
+@@ -1793,8 +1793,9 @@
+ def _forecast_reminder_state():
+     """催单状态（当前租户上下文）：当前报单周期 + 应报/已报/未报单元。
+     返回 dict 或 None（无开放周期 / 无候选单元 → 不催）。
+-    应报名单默认口径：近30天非『导入』报单过的单元（store_name 去重）——自动跟随历史习惯，无需配置。
+-    注：role='导入'（Excel 导入）不参与应报/已报统计，避免把文员导入的数据当员工报单。
++    应报名单默认口径：近30天**小程序报单**过的单元（store_name 去重）——自动跟随历史习惯，无需配置。
++    注：`source='web'`（电脑端录入 / Excel 导入）不参与应报/已报统计，避免把文员录的数据
++        当员工报单。v818 期 2 起判据由 `role!='导入'` 切为 `source='mini'`（等价重构）。
+     """
+     today = datetime.now().strftime("%Y-%m-%d")
+     try:
+@@ -1810,7 +1811,7 @@
+             p = dict(per)
+             cand = [r[0] for r in c.execute(
+                 "SELECT DISTINCT store_name FROM forecast_submissions "
+-                "WHERE role!='导入' AND store_name!='' AND order_date >= date('now','localtime','-30 days')"
++                "WHERE source='mini' AND store_name!='' AND order_date >= date('now','localtime','-30 days')"
+             ).fetchall()]
+             if not cand:
+                 return None
+@@ -1823,12 +1824,12 @@
+             _attr = "(period_id=? OR (period_id=0 AND order_date BETWEEN ? AND ?))"
+             reported = [r[0] for r in c.execute(
+                 f"SELECT DISTINCT store_name FROM forecast_submissions "
+-                f"WHERE role!='导入' AND store_name!='' AND {_attr}",
++                f"WHERE source='mini' AND store_name!='' AND {_attr}",
+                 (_pid, os_, oe),
+             ).fetchall()]
+             tot = c.execute(
+                 f"SELECT COUNT(DISTINCT store_name) AS units, COALESCE(SUM(total_qty),0) AS qty, COALESCE(SUM(total_amount),0) AS amount "
+-                f"FROM forecast_submissions WHERE role!='导入' AND {_attr}",
++                f"FROM forecast_submissions WHERE source='mini' AND {_attr}",
+                 (_pid, os_, oe),
+             ).fetchone()
+     except Exception as e:
+@@ -2365,8 +2366,8 @@
+     （「点了没反应」）。他选的是"保留开关但默认关闭"⇒ 开关一勾就必须真发。
+ 
+     统计口径：取**最近关单的那个期次**（`order_end` = 今天或昨天，`status='closed'`），
+-    统计非「导入」报单的单元数与总量。口径与 `_forecast_reminder_state` 保持同向
+-    （都排除 `role='导入'`，因为那是文员导入的数据、不是销售报的单）。
++    统计**小程序报单**的单元数与总量。口径与 `_forecast_reminder_state` 保持同向
++    （都按 `source='mini'`，因为电脑端录入的不是销售自己报的单；v818 期 2 起）。
+     """
+     try:
+         from datetime import date as _date
+@@ -2389,7 +2390,7 @@
+                 "       COALESCE(SUM(i.quantity), 0) AS qty "
+                 "FROM forecast_submissions s "
+                 "LEFT JOIN forecast_submission_items i ON i.submission_id = s.id "
+-                "WHERE s.period_id = ? AND (s.role IS NULL OR s.role <> '导入')",
++                "WHERE s.period_id = ? AND COALESCE(s.source,'') NOT IN ('web','web_adjust')",
+                 (pid,)).fetchone()
+         st = dict(st) if st else {}
+         units = int(st.get("units") or 0)

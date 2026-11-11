@@ -1,0 +1,1876 @@
+--- .workbuddy/stage0/prod-src-latest/db/queries/approvals.py	2026-10-16 14:59:51
++++ .workbuddy/stage1/prod-merge/db/queries/approvals.py	2026-11-07 10:12:10
+@@ -17,7 +17,18 @@
+ import json
+ from db.connection import get_db, get_db_tx
+ from erp_db import audit_log
++# 阶段 1（第 3 项）：本引擎写的是**业务表 status**，所以跃迁规则必须取自
++# `doc_state`（唯一源）。原先这里自己判 `status != 'draft'`、自己报文，等于第二份状态机。
++from db.queries.doc_state import check_transition, guard_sql, status_label, IllegalTransition
+ 
++# 本引擎的单据键 → doc_state 的单据键
++_STATE_KEY = {
++    'purchase': 'purchase_order',
++    'sale': 'sale_order',
++    'transfer': 'transfer_order',
++    'return': 'return_order',
++}
++
+ # 单据类型 → 物理表。新增类型只需在此登记。
+ DOC_TABLES = {
+     'purchase': 'purchase_orders',
+@@ -107,13 +118,17 @@
+     if err:
+         return {'error': err}
+     if row['status'] != 'draft':
+-        return {'error': f'只有草稿可提交审核（当前状态：{row["status"]}）'}
++        return {'error': '只有草稿可以提交审核（当前是「%s」）'
++                         % status_label(_STATE_KEY[doc_type], row['status'])}
+     chain = get_flow(doc_type)
++    _gs, _gp = guard_sql(_STATE_KEY[doc_type], 'pending_approval')
+     with get_db_tx() as db:
+-        db.execute(
+-            f"UPDATE {DOC_TABLES[doc_type]} SET status='pending_approval', approval_node=0, approval_chain=? WHERE id=?",
+-            (json.dumps(chain, ensure_ascii=False), oid))
++        cur = db.execute(
++            f"UPDATE {DOC_TABLES[doc_type]} SET status='pending_approval', approval_node=0, approval_chain=? WHERE id=?" + _gs,
++            [json.dumps(chain, ensure_ascii=False), oid] + _gp)
+         db.commit()
++        if not cur.rowcount:
++            return {'error': '这张单刚被别人改过状态，本次提交审核未生效，请刷新后重试'}
+     audit_log(user_name or 'system', f'提交审批 #{oid}', doc_type, str(oid),
+               '链条=' + json.dumps(chain, ensure_ascii=False))
+     return {'ok': True, 'status': 'pending_approval', 'node': 0, 'chain': chain}
+@@ -125,17 +140,21 @@
+     if err:
+         return {'error': err}
+     if row['status'] != 'pending_approval':
+-        return {'error': '该单不在待审批状态'}
++        return {'error': '这张单不在待审批状态（当前是「%s」）'
++                         % status_label(_STATE_KEY[doc_type], row['status'])}
+     chain = _jload(row['approval_chain'], get_flow(doc_type))
+     node = int(row['approval_node'] or 0)
+     if not _can_approve(user_role, chain, node):
+         need = chain[node].get('name') if chain and 0 <= node < len(chain) else '?'
+         return {'error': f'当前节点需【{need}】审批，您无权限'}
+     last = (node >= len(chain) - 1)
++    _gs, _gp = guard_sql(_STATE_KEY[doc_type], 'approved')
+     with get_db_tx() as db:
+         if last:
+-            db.execute(f"UPDATE {DOC_TABLES[doc_type]} SET status='approved', approval_node=? WHERE id=?",
+-                       (len(chain), oid))
++            cur = db.execute(f"UPDATE {DOC_TABLES[doc_type]} SET status='approved', approval_node=? WHERE id=?" + _gs,
++                             [len(chain), oid] + _gp)
++            if not cur.rowcount:
++                return {'error': '这张单刚被别人改过状态，本次审批未生效，请刷新后重试'}
+             # 沿用既有 auditor_id / audit_time 列语义（首次写入，幂等保留）
+             db.execute(
+                 f"UPDATE {DOC_TABLES[doc_type]} SET "
+@@ -158,16 +177,20 @@
+     if err:
+         return {'error': err}
+     if row['status'] != 'pending_approval':
+-        return {'error': '该单不在待审批状态'}
++        return {'error': '这张单不在待审批状态（当前是「%s」）'
++                         % status_label(_STATE_KEY[doc_type], row['status'])}
+     chain = _jload(row['approval_chain'], get_flow(doc_type))
+     node = int(row['approval_node'] or 0)
+     if not _can_approve(user_role, chain, node):
+         return {'error': '驳回需当前节点审批人操作'}
++    _gs, _gp = guard_sql(_STATE_KEY[doc_type], 'draft')
+     with get_db_tx() as db:
+-        db.execute(
+-            f"UPDATE {DOC_TABLES[doc_type]} SET status='draft', approval_node=0, reject_reason=? WHERE id=?",
+-            (reason, oid))
++        cur = db.execute(
++            f"UPDATE {DOC_TABLES[doc_type]} SET status='draft', approval_node=0, reject_reason=? WHERE id=?" + _gs,
++            [reason, oid] + _gp)
+         db.commit()
++        if not cur.rowcount:
++            return {'error': '这张单刚被别人改过状态，本次驳回未生效，请刷新后重试'}
+     audit_log(user_name or 'system', f'驳回 #{oid}' + (f'：{reason}' if reason else ''), doc_type, str(oid),
+               f'node={node}')
+     return {'ok': True, 'status': 'draft'}
+--- .workbuddy/stage0/prod-src-latest/db/queries/purchases.py	2026-10-27 07:31:48
++++ .workbuddy/stage1/prod-merge/db/queries/purchases.py	2026-11-07 10:12:10
+@@ -9,6 +9,10 @@
+ from db.queries.units import (
+     ratio_to_base, base_qty_of, unit_options, default_tier, conversion_text, norm_ratio,
+ )
++# 阶段 1（第 3 项）：状态跃迁白名单的唯一源（见 `db/queries/doc_state.py`）。
++from db.queries.doc_state import (check_transition, guard_sql, status_label,
++                                 IllegalTransition, _phase, editable_fields,
++                                 status_token_clause, record_doc_version)
+ # v415（P2-7）：采购单「自定义字段」—— 定义层与校验层**复用**报单矩阵那套唯一实现
+ #   （`db/queries/forecast_columns.py`），本文件**只负责把值落进/读出 `purchase_orders.extra_json`**。
+ #   🔴 绝不在这里另写一份"字段存不存在 / 值是不是数字"的校验 —— 抄两份必然在边界上分岔。
+@@ -445,6 +449,8 @@
+                 _ivals.append(_vn)
+             db.execute("INSERT INTO purchase_order_items (%s) VALUES (%s)" % (
+                            ",".join(_icols), ",".join("?" * len(_icols))), _ivals)
++        # 阶段 1（第 5 项 · C）：建单留痕（时间线第一条 = create）。
++        record_doc_version(db, 'purchase_order', oid, 'create', status_to=st, actor=operator_id)
+         if db_conn is None:
+             db.commit()
+     return {'order_id':oid,'order_no':no,'total_amount':total}
+@@ -452,12 +458,16 @@
+ 
+ def purchase_order_update(oid, supplier_id=0, items=None, warehouse_id=1, note='',
+                          operator_id='', expected_date='', order_date='', handler='',
+-                         department_id=0, mark='', extra=None, source=''):
+-    """P1-4 编辑一张**尚未入库**的采购单（draft / pending_approval / cancelled）。
++                         department_id=0, mark='', extra=None, source='',
++                         expected_status=None):
++    """P1-4 编辑一张**尚未入库**的采购单（draft / cancelled 可整单重写）。
+ 
+-    🔴 闸门：只有这三个状态可改。一旦 `confirmed` / `received` / `partial` / `returned`，
+-      库存 / 应付 / 批次都已落账，再改明细就是「改已发生的历史」⇒ 返回 `ok=False` 拒绝，
+-      由调用方如实报出（不能假装保存成功）。这是进销存「写已发生事实」的硬边界。
++    🔴 闸门（阶段 1 第 4 项「提交后字段锁定」）：只有 `_phase == 'full'` 的状态能整单改。
++      原闸门放行 (draft, pending_approval, cancelled)；现 `pending_approval` 已提交，核心字段
++      锁死 ⇒ 整单重写被拦（备注/经手人/期望日期等走 `purchase_order_update_header`）。
++      保留 `cancelled` 整单可改是既有怪癖（本函数会把作废单重存并维持作废）。
++      一旦 `confirmed` / `received` / `partial` / `returned`，库存/应付/批次已落账，再改明细
++      就是「改已发生的历史」⇒ 拒绝。这是进销存「写已发生事实」的硬边界。
+ 
+     实现：整单重写 —— 更新表头 + **删旧明细、按新 items 重插**。对未入库的单这是安全的
+       （明细还没变成库存，没有外键 / 批次引用需要保留）。已入库的单走「退货」而不是「编辑」。
+@@ -465,8 +475,8 @@
+     🔴 复刻 `purchase_order_create` 的明细写入纪律：批次三列 / 单位换算 / 自定义字段 / 空则不加列
+       一切照旧，保证「编辑后保存」与「新建」走**同一套**落库逻辑（唯一实现，不抄第二份）。
+ 
+-    状态：若当前是 draft / pending_approval，按金额阈值重新判定（与建单一致）；否则保持原状态
+-      （cancelled 编辑后仍 cancelled —— 取消态不该被编辑偷偷改回进行中）。
++    乐观锁：`expected_status` 是客户端加载时读到的状态，UPDATE 末尾拼 `AND status=?`；
++      并发下有人先把单子提交了（status 变了），本次 rowcount=0 ⇒ 如实报「已被他人改」。
+     """
+     items = items or []
+     if not supplier_id:
+@@ -480,16 +490,22 @@
+             return {'ok': False, 'error': '采购单不存在'}
+         o = dict(o)
+         _st = o['status']
+-        if _st not in ('draft', 'pending_approval', 'cancelled'):
+-            return {'ok': False, 'error': '该单据已%s，不能编辑（如需改，请走退货流程）' % _st}
++        # 阶段 1（第 4 项）：提交后字段锁定 —— 离开草稿类的整单重写不再允许。
++        # 原闸门放行 (draft, pending_approval, cancelled)；现 `pending_approval` 已提交，
++        # 核心字段锁死 ⇒ 整单改被拦（备注/经手人等走 update_header）。cancelled 保留整单可改。
++        _ph = _phase('purchase_order', _st)
++        if _ph != 'full':
++            return {'ok': False, 'error': '该单据已%s，不能整单编辑（如需调整交易内容，请走退/换流程；'
++                                          '备注、经手人、期望日期可在详情页行内修改）'
++                    % status_label('purchase_order', _st)}
+ 
+         def _line_amount(it):
+             a = it.get('amount')
+             return float(a) if a is not None else it['quantity'] * it['unit_price']
+ 
+         total = sum(_line_amount(it) for it in items)
+-        # 重新判定状态（仅对草稿类有效）。
+-        if _st in ('draft', 'pending_approval'):
++        # 重新判定状态（仅草稿有效；cancelled 保持取消）。
++        if _st == 'draft':
+             try:
+                 r = db.execute("SELECT value FROM system_config WHERE key='approval_threshold'").fetchone()
+                 threshold = int(r['value']) if r else DEFAULT_APPROVAL_THRESHOLD
+@@ -500,14 +516,26 @@
+             new_st = _st  # cancelled 保持取消
+ 
+         # —— 表头更新（只改可编辑字段，其余原样保留）——
+-        db.execute(
++        # 阶段 1（第 4 项）：乐观锁 —— 用加载时的 status 作令牌，并发下有人先把单子提交
++        #   （status 变了），本次 rowcount=0 ⇒ 整单未生效、如实报「已被他人改」。
++        _tok_sql, _tok_params = status_token_clause(expected_status if expected_status else _st)
++        _hdr_cur = db.execute(
+             "UPDATE purchase_orders SET supplier_id=?, warehouse_id=?, total_amount=?, note=?, "
+             "expected_date=?, order_date=?, handler=?, department_id=?, mark=?, status=? "
+-            + ("WHERE id=?" if True else ""),
++            "WHERE id=?" + _tok_sql,
+             (supplier_id, warehouse_id, total, note, expected_date,
+              str(order_date).strip() if str(order_date or '').strip() else o.get('order_date') or '',
+              str(handler or '').strip(), int(department_id or 0), str(mark or '').strip(),
+-             new_st, oid))
++             new_st, oid) + tuple(_tok_params))
++        if not _hdr_cur.rowcount:
++            return {'ok': False, 'error': '该采购单刚被别人改过状态（现为%s），本次整单编辑未生效，请刷新后重试'
++                    % status_label('purchase_order', expected_status if expected_status else _st)}
++        # 阶段 1（第 5 项 · C）：整单重写留痕（草稿/作废单的编辑也进时间线）。
++        record_doc_version(db, 'purchase_order', oid, 'field_edit',
++                           status_from=_st, status_to=new_st, actor=operator_id,
++                           fields_changed=['supplier_id', 'warehouse_id', 'total_amount',
++                                           'note', 'expected_date', 'order_date', 'handler',
++                                           'department_id', 'mark', 'items'])
+         # v415（P2-7）自定义字段：随编辑写入（空 dict ⇒ 清空 extra_json）。
+         _extra = {}
+         if extra is not None:
+@@ -622,11 +650,14 @@
+       （否则"谁把它退回待审的"永远查不出来）。
+     """
+     _st, _sp = _po_stamp(operator_id)
++    # 阶段 1（第 3 项）：来源集合改由白名单生成（原先手写 `IN ('draft','confirmed')`，
++    # 与 `doc_state` 里 pending_approval 的两条入边逐字相同 —— 抄两份就会在将来分岔）。
++    _gs, _gp = guard_sql('purchase_order', 'pending_approval')
+     with get_db() as db:
+         cur = db.execute(
+             "UPDATE purchase_orders SET status='pending_approval', audit_time='', auditor_id='' "
+             + (", " + _st if _st else "")
+-            + " WHERE id=? AND status IN ('draft','confirmed')", _sp + [oid])
++            + " WHERE id=?" + _gs, _sp + [oid] + _gp)
+         db.commit()
+         if not cur.rowcount:
+             return {'order_id': oid, 'ok': False,
+@@ -646,14 +677,21 @@
+     """
+     _st, _sp = _po_stamp(operator_id)
+     with get_db() as db:
++        # 阶段 1（第 3 项）：这里的来源集合**刻意窄于**白名单 —— 白名单放
++        # `received/partial → cancelled` 是给 AI 回滚用的系统通道；人工作废一张
++        # 已入库的单会让库存与应付凭空消失，只能走采购退货冲回。
++        # 两者的分工写在此处，避免以后有人「统一一下」把它放宽。
+         cur = db.execute(
+             "UPDATE purchase_orders SET status='cancelled' "
+             + (", " + _st if _st else "")
+             + " WHERE id=? AND status IN ('draft','pending_approval','confirmed')", _sp + [oid])
+         db.commit()
+         if not cur.rowcount:
++            _row = db.execute("SELECT status FROM purchase_orders WHERE id=?", (oid,)).fetchone()
++            _now = status_label('purchase_order', _row['status']) if _row else '（单据不存在）'
+             return {'order_id': oid, 'ok': False,
+-                    'reason': '该单已入库 / 部分入库，不能作废；请走采购退货单冲回'}
++                    'reason': '当前是「%s」，不能作废；已入库 / 部分入库请走采购退货单冲回'
++                              % _now}
+         return {'order_id': oid, 'ok': True, 'status': 'cancelled'}
+ 
+ 
+@@ -751,12 +789,14 @@
+     try: from erp_db import check_period_open; check_period_open()
+     except Exception: _logger.warning("check_period_open failed in purchase_order_confirm", exc_info=True)
+     with get_db_tx() as db:
+-        # v697c：守卫补 `confirmed`。审核落库写的是 `confirmed`（v417「保存并审核」），
+-        #   而这里原本只收 ('draft','approved') ⇒ **审核通过的单根本入不了库**
+-        #   （前端 canConfirm 与后端逐字对齐，所以按钮也不显示 —— 老板看到的「没有入库入口」）。
+-        #   `approved` 保留：存量/其他链路可能有这个值，去掉是破坏性变更。
+-        o = db.execute("SELECT * FROM purchase_orders WHERE id=? AND status IN ('draft','approved','confirmed')",(oid,)).fetchone()
+-        if not o: return {'error': '状态错误：该单已作废 / 已入库，不能重复入库'}
++        o = db.execute("SELECT * FROM purchase_orders WHERE id=?", (oid,)).fetchone()
++        if not o:
++            return {'error': '采购单不存在'}
++        if o['status'] not in ('draft', 'approved', 'confirmed'):
++            # 集合**不放宽**（未审批 / 部分入库各有自己的入口），只把「当前是什么」
++            # 说出来 —— 原提示把几种情况压成一句「状态错误」，用户无从判断。
++            return {'error': '当前是「%s」，不能整单入库；只有草稿 / 审批通过 / 已确认的单可以'
++                             % status_label('purchase_order', o['status'])}
+         # QC gate: check if rejected QC records exist for this PO
+         try:
+             qc = db.execute("SELECT result FROM qc_records WHERE ref_type='purchase_order' AND ref_id=? AND result!='pending' ORDER BY id DESC LIMIT 1", (oid,)).fetchone()
+@@ -789,7 +829,8 @@
+             #    只换数量不换价，`inventory.cost_price` 会记成「40 袋 @100 元」（应为 2.5 元/袋），
+             #    加权平均成本随之错几十倍，而且**零报错**（库存看着对、成本全错）。
+             #    两者相乘仍等于原行金额（`qty × price`），金额口径不变。
+-            batch_in(itd['product_id'], o['warehouse_id'], _in_qty, _poi_base_price(itd), batch_no, expiry, db_conn=db)
++            batch_in(itd['product_id'], o['warehouse_id'], _in_qty, _poi_base_price(itd), batch_no, expiry,
++                     db_conn=db)
+             _n_recv += 1
+             # 🔴 v404：把「整单全收」这件事**落到明细行**（`received_qty = quantity`）。
+             #    此前只有 `purchase_order_partial_receive` 会写这一列，`confirm` 从不写 ⇒
+@@ -832,14 +873,20 @@
+         # ⚠️ `audit_time` 只在为空时补：已走显式审核的单不能被覆盖成入库时刻。
+         #    对「金额低于阈值、免审批直接建单」的单，这一步是它**唯一**的审核时间来源 ——
+         #    不补则该列对它永久为空，用户会以为系统坏了。取值 = 「这张单最后一次被人工确认的时刻」。
+-        db.execute(
++        # 阶段 1（第 3 项）：这条 UPDATE 原先**没有任何来源守卫**（`WHERE id=?`），
++        # 注释里写的「状态守卫只放 draft|approved」其实只住在上面的 SELECT 里，
++        # 而校验与写入之间隔着整段逐行入库 + 批次追溯 —— 并发下可被重复收一次货。
++        _gs, _gp = guard_sql('purchase_order', 'received')
++        _cur = db.execute(
+             "UPDATE purchase_orders SET "
+             "  status='received', "
+             "  received_amount=COALESCE(total_amount,0), "
+             "  audit_time=CASE WHEN COALESCE(audit_time,'')='' "
+             "                 THEN datetime('now','localtime') ELSE audit_time END "
+             + (", " + _st if _st else "")
+-            + " WHERE id=?", _sp + [oid])
++            + " WHERE id=?" + _gs, _sp + [oid] + _gp)
++        if not _cur.rowcount:
++            raise ValueError('这张单刚被别人改过状态，本次入库未生效，请刷新后重试')
+         # v408（P0-6）：**入库时间**（`received_at`）—— 与上面的 `audit_time` 是**两个不同事实**，
+         # 所以是**另一条语句、另一个口径**，不要顺手并进上面那条 UPDATE：
+         #   · `audit_time`  = 审核时刻；已审核的单**不能被覆盖**（CASE WHEN 空则补）。
+@@ -849,32 +896,12 @@
+         #    对正常单而言 `_n_recv = 明细行数 > 0`，恒成立，此闸不影响任何真实入库。
+         if _n_recv > 0:
+             db.execute("UPDATE purchase_orders SET received_at=datetime('now','localtime') WHERE id=?", (oid,))
+-        # 🔴 v697：改 UPSERT。分批到货（`purchase_order_partial_receive`）现在会先建应付行，
+-        #    若这里仍是裸 INSERT，同一张单会出现**两条 ap 行** ⇒ 往来账应付翻倍、
+-        #    货款页 `ORDER BY id LIMIT 1` 只读到第一条，第二条永远没人管。
+-        _ap_row = db.execute(
+-            "SELECT id FROM receivables WHERE type='ap' AND ref_type='purchase' AND ref_id=? "
+-            "ORDER BY id LIMIT 1", (oid,)).fetchone()
+-        if _ap_row:
+-            db.execute("UPDATE receivables SET amount=? WHERE id=?",
+-                       (o['total_amount'], _ap_row['id']))
+-            _ap_id = _ap_row['id']
+-        else:
+-            _ap_id = db.execute("INSERT INTO receivables (type,contact_id,ref_type,ref_id,amount) VALUES ('ap',?,'purchase',?,?)",(o['supplier_id'],oid,o['total_amount'])).lastrowid
+-        # 🔴 v697b：**预付款必须在应付行上留痕**。
+-        #    预付走的是 `cash_flow` + `purchase_orders.prepaid_amount`（老板定的口径：
+-        #    不另建预付款台账）。但 `receivables` 是往来账读的那张表 —— 如果不在它的
+-        #    `paid_amount` 上镜像一笔，就会出现：
+-        #       货款页「未结 ¥1,500」  vs  往来账「这笔应付还欠 ¥2,000」
+-        #    两处记账分叉，正是货款页那个黄色警告要报的错，而且老板会真的不知道该信谁。
+-        #    镜像值 = 已预付（**封顶到应付金额**）：多付的部分不进应付，
+-        #    由 `overpaid_amount` 单独提示（不设上限是老板定的，但多付的钱不能悄悄滑进应付）。
+-        _pre_m = min(_po_money(_po_get(o, "prepaid_amount")), _po_money(o['total_amount']))
+-        if _pre_m > 0:
+-            db.execute(
+-                "UPDATE receivables SET paid_amount=?, "
+-                "  status=CASE WHEN amount<=? THEN 'paid' ELSE 'partial' END WHERE id=?",
+-                (_pre_m, _pre_m, _ap_id))
++        db.execute("INSERT INTO receivables (type,contact_id,ref_type,ref_id,amount) VALUES ('ap',?,'purchase',?,?)",(o['supplier_id'],oid,o['total_amount']))
++        # ③ 往来账本：采购应付留痕（与 AP 插入同事务，不脱钩）
++        from db.queries.party_ledger import write_party_ledger
++        write_party_ledger(db_conn=db, party_type="supplier", party_id=o['supplier_id'],
++                           voucher_type="purchase_invoice", voucher_no=o['order_no'], voucher_id=oid,
++                           amount=float(o['total_amount']), remark="采购应付")
+         # Auto-generate journal entry with shared connection
+         from erp_db import auto_journal_for_purchase
+         auto_journal_for_purchase(oid, db_conn=db)
+@@ -892,9 +919,14 @@
+     """
+     _st, _sp = _po_stamp(operator_id)
+     with get_db() as db:
+-        # v697c：同上，补 `confirmed`。
+-        o = db.execute("SELECT * FROM purchase_orders WHERE id=? AND status IN ('draft','approved','confirmed','partial')",(oid,)).fetchone()
+-        if not o: return {'error': '状态错误'}
++        o = db.execute("SELECT * FROM purchase_orders WHERE id=?", (oid,)).fetchone()
++        if not o:
++            return {'error': '采购单不存在'}
++        if o['status'] not in ('draft', 'approved', 'confirmed', 'partial'):
++            # 原提示只有两个字「状态错误」—— 分批到货失败时用户完全不知道该怎么办。
++            return {'error': '当前是「%s」，不能分批到货；只有草稿 / 审批通过 / 已确认 / '
++                             '部分入库的单可以'
++                             % status_label('purchase_order', o['status'])}
+         received_count = 0; total_count = 0
+         for item_input in items:
+             it = db.execute("SELECT * FROM purchase_order_items WHERE order_id=? AND product_id=?",(oid, item_input['product_id'])).fetchone()
+@@ -945,45 +977,22 @@
+         #    盖上入库时间 —— 那是**编**一个事实出来，违背本仓铁律。
+         #    对任何真实到货 `_moved > 0` 恒成立，此闸不影响正常路径。
+         _moved = sum(float(_x.get('quantity') or 0) for _x in items)
+-        # 🔴 v697（缺陷 2）：分批到货**必须同步应付行**。
+-        #    此前本函数只写 `received_amount`，不建 `receivables` ⇒ 状态是「部分入库」，
+-        #    但 `purchase_payment_create` 的「必须有应付行」那道闸会直接把付款拒掉
+-        #    ⇒ **分批到货的货永远付不了一分钱**，而且界面上给的理由是
+-        #    「这张单没有对应的应付单，不用登记付款」—— 看起来像"确实不用付"，属于静默失效。
+-        #    金额口径：到齐用 `total_amount`（与 `confirm` 一致，订单金额可能是外部权威值），
+-        #    未到齐用 `recv_amt`（只欠已到货部分，不该为没到的货付钱）。
+-        _ap_amt = (_po_money(_po_get(o, "total_amount"))
+-                   if received_count >= total_count else recv_amt)
+-        _ap_row = db.execute(
+-            "SELECT id FROM receivables WHERE type='ap' AND ref_type='purchase' AND ref_id=? "
+-            "ORDER BY id LIMIT 1", (oid,)).fetchone()
+-        if _ap_row:
+-            # 只改金额，**不动 paid_amount / status** —— 已付过的钱与状态由付款链路负责。
+-            db.execute("UPDATE receivables SET amount=? WHERE id=?", (_ap_amt, _ap_row["id"]))
+-        else:
+-            _ap_id = db.execute("INSERT INTO receivables (type,contact_id,ref_type,ref_id,amount) "
+-                                "VALUES ('ap',?,'purchase',?,?)",
+-                                (o["supplier_id"], oid, _ap_amt)).lastrowid
+-            # 🔴 v697b：**预付款必须在应付行上留痕**（同 `confirm` 的理由，见那里的长注释）。
+-            #   只在**首次创建**应付行时写这一次；后续每次到货都覆盖的话，会把真实付款额
+-            #   重置回预付额（那是真的会丢账，而且不会报错）。
+-            _pre_m = min(_po_money(_po_get(o, "prepaid_amount")), _ap_amt)
+-            if _pre_m > 0:
+-                db.execute(
+-                    "UPDATE receivables SET paid_amount=?, "
+-                    "  status=CASE WHEN amount<=? THEN 'paid' ELSE 'partial' END WHERE id=?",
+-                    (_pre_m, _pre_m, _ap_id))
+         # Set status
++        # 阶段 1（第 3 项）：两条状态写入都补来源守卫（原先只有 SELECT 校验，
++        # 写入本身裸奔；分批到货会真的动库存与应付，被重复执行就是多收一次货）。
+         if received_count >= total_count:
+             # 全部到齐 ⇒ 与 `purchase_order_confirm` 口径保持一致：入库金额 = 订单金额
+             # （订单金额可能是外部系统给的权威金额，未必等于 Σ数量×采购价，不能现算替它）。
++            _gs, _gp = guard_sql('purchase_order', 'received')
+             db.execute("UPDATE purchase_orders SET status='received', "
+                        "received_amount=COALESCE(total_amount,0)"
+-                       + (", " + _st if _st else "") + " WHERE id=?", _sp + [oid])
++                       + (", " + _st if _st else "") + " WHERE id=?" + _gs,
++                       _sp + [oid] + _gp)
+         else:
++            _gs, _gp = guard_sql('purchase_order', 'partial')
+             db.execute("UPDATE purchase_orders SET status='partial', "
+                        "received_amount=?" + (", " + _st if _st else "")
+-                       + " WHERE id=?", [recv_amt] + _sp + [oid])
++                       + " WHERE id=?" + _gs, [recv_amt] + _sp + [oid] + _gp)
+         if _moved > 0:
+             db.execute("UPDATE purchase_orders SET received_at=datetime('now','localtime') WHERE id=?", (oid,))
+         db.commit()
+@@ -1424,7 +1433,8 @@
+ 
+ 
+ def purchase_order_update_header(oid, note=None, expected_date=None, handler=None,
+-                                 department_id=None, warehouse_id=None, order_date=None):
++                                 department_id=None, warehouse_id=None, order_date=None,
++                                 expected_status=None, operator_id=''):
+     """v452-followup（O10）／v453（R5）：更新采购单头部的**安全字段**。
+ 
+     可写列与各自的闸门（🔴 分三档，**逐个字段**判，不是一个开关管全部）：
+@@ -1449,7 +1459,17 @@
+         if not cur:
+             return {"error": "订单不存在"}
+         cur = dict(cur)
++        # 阶段 1（第 4 项）：字段锁单一源 —— 哪些字段在当前状态可改，统一问 doc_state。
++        # 仓库是否可改由「是否已入库」决定（已入库锁仓库）；其余安全字段任何状态可改。
++        _cur_status = str(cur.get("status") or "")
++        _allow = editable_fields('purchase_order', _cur_status,
++                                include_warehouse=(_cur_status not in _PO_STOCKED_STATUS))
+         sets, vals = [], []
++        # 未来若有人在此函数新增可写列，非安全字段会被这一道直接拦下（单一源兜底）。
++        for _f in ('note', 'expected_date', 'handler', 'department_id', 'order_date'):
++            if locals().get(_f) is not None and _f not in _allow:
++                return {"error": "该单据已处于「%s」，字段「%s」已锁定不可修改"
++                        % (status_label('purchase_order', _cur_status), _f)}
+         if note is not None:
+             sets.append("note=?")
+             vals.append(str(note))
+@@ -1461,7 +1481,7 @@
+         if handler is not None:
+             _h = str(handler or "").strip()
+             if _h and not _h.isdigit():
+-                return {"error": "业务员必须是主库账号编号"}
++                return {"error": "经办人必须是主库账号编号"}
+             sets.append("handler=?")
+             vals.append(_h)
+         # —— v453（R5）部门：0 = 不指定（合法）；非 0 必须在 departments 里存在。
+@@ -1502,8 +1522,21 @@
+             vals.append(_od)
+         if not sets:
+             return {"success": True, "updated": 0}
++        # 阶段 1（第 4 项）：乐观锁 —— 用加载时的 status 作令牌，并发下有人先改了状态，
++        #   本次 rowcount=0 ⇒ 如实报「已被他人改」，不静默覆盖。
++        _tok_sql, _tok_params = status_token_clause(expected_status if expected_status else _cur_status)
+         vals.append(oid)
+-        db.execute("UPDATE purchase_orders SET %s WHERE id=?" % ", ".join(sets), vals)
++        _upd = db.execute(
++            "UPDATE purchase_orders SET %s WHERE id=?%s" % (", ".join(sets), _tok_sql),
++            list(vals) + _tok_params)
++        if not _upd.rowcount:
++            return {"error": "该采购单刚被别人改过状态（现为%s），本次修改未生效，请刷新后重试"
++                    % status_label('purchase_order', expected_status if expected_status else _cur_status)}
++        # 阶段 1（第 5 项 · C）：安全字段编辑留痕（哪些列实际被改，逐列记录）。
++        _changed = [s.split('=?')[0] for s in sets]
++        record_doc_version(db, 'purchase_order', oid, 'field_edit',
++                           status_from=_cur_status, status_to=_cur_status, actor=operator_id,
++                           fields_changed=_changed)
+         db.commit()
+         return {"success": True, "updated": len(sets)}
+ 
+@@ -1789,11 +1822,8 @@
+             "SELECT COALESCE(SUM(amount - used_amount),0) AS v FROM prepayments "
+             " WHERE type='ap' AND contact_id=? AND ref_id=0",
+             (od.get("supplier_id") or 0,)).fetchone()
+-        # 🔴 v697：必须带出 `category` —— 预付与付款在 `cash_flow` 里同为 `type='expense'`，
+-        #    唯一的区分点就是 category（'采购预付款' / '采购付款'）。不返回它，界面只能把
+-        #    两种钱混成一张表，用户看不出「这 500 是货没到就先给的」还是「这是结货款」。
+         flows = [dict(r) for r in db.execute(
+-            "SELECT id, account, amount, note, operator_id, category, created_at FROM cash_flow "
++            "SELECT id, account, amount, note, operator_id, created_at FROM cash_flow "
+             " WHERE ref_type='purchase' AND ref_id=? AND type='expense' "
+             " ORDER BY id DESC", (oid,)).fetchall()]
+         # P1-1：供应商维度应付余额 / 预付余额（跨该供应商**全部**单据，不是本单）。
+@@ -1806,23 +1836,6 @@
+             " WHERE si.ref_type='purchase' AND si.ref_id=? ORDER BY st.id DESC",
+             (oid,)).fetchall()]
+         unpaid = _po_unpaid(od, apd)
+-        # ── 付款 / 预付的**唯一判定**（v697）─────────────────────────────
+-        # 前端不许自己拿 received_amount 去猜，否则「界面说能预付、后端说状态不对」
+-        # 这类自相矛盾迟早出现。三种模式互斥：
+-        #   prepay = 货未到且已审 ⇒ 只能预付
+-        #   pay    = 有到货金额且未结 > 0 ⇒ 只能结货款
+-        #   none   = 其余（草稿/待审/已结清/已取消/已退货）
+-        _st_v = str(od.get("status") or "").strip()
+-        _recv_v = _po_received_amount(od)
+-        if _st_v in ("cancelled", "returned"):
+-            _pay_mode = "none"
+-        elif _recv_v > 0:
+-            _pay_mode = "pay" if unpaid > 0.005 else "none"
+-        # v697c：`confirmed` 才是生产真实的「已审待执行」（v417 定的），`approved` 保留兼容。
+-        elif _st_v in ("approved", "confirmed"):
+-            _pay_mode = "prepay"
+-        else:
+-            _pay_mode = "none"
+         return {
+             "order": {
+                 "id": od["id"],
+@@ -1833,18 +1846,10 @@
+                 "order_date": od.get("order_date") or "",
+                 "audit_time": od.get("audit_time") or "",
+                 "total_amount": _po_money(od.get("total_amount")),
+-                "received_amount": _po_received_amount(od),
++                "received_amount": _po_money(od.get("received_amount")),
+                 "paid_amount": _po_money(od.get("paid_amount")),
+                 "unpaid_amount": unpaid,
+-                # 🔴 v697：本字段**改为本单口径**（原来是该供应商所有预付的余额）。
+-                #    一旦本单能预付，继续用供应商口径就会把别的单的钱显示成这张单的。
+-                #    供应商口径仍在下面 `supplier_prepay`（P1-1 就在返回它）。
+-                "prepaid_amount": _po_money(od.get("prepaid_amount")),
+-                "overpaid_amount": _po_overpaid(od),
+-                # 付款模式：**后端说了算**，前端只渲染。判定见下方 _pay_mode。
+-                "pay_mode": _pay_mode,
+-                # 预付参考上限（不拦，只做界面提示）。老板定了「不设上限」。
+-                "prepay_cap": max(0.0, _po_money(od.get("total_amount")) - _po_money(od.get("prepaid_amount"))),
++                "prepaid_amount": _po_money(pp["v"] if pp else 0),
+                 # P1-1：供应商全口径余额（不是本单）。缺数据 = 0（这两个本就是聚合和，没有就是 0）。
+                 "supplier_payable": sb["payable"],
+                 "supplier_prepay": sb["prepaid"],
+--- .workbuddy/stage0/prod-src-latest/db/queries/sales.py	2026-10-28 18:00:15
++++ .workbuddy/stage1/prod-merge/db/queries/sales.py	2026-11-07 10:12:10
+@@ -3,6 +3,9 @@
+ # v719：`_allow_neg_inv` —— 发货缺货是否降级为提醒，由仓库配置决定
+ from db.queries.inventory import inventory_adjust, fefo_deduct, SALEABLE_BATCH_COND, _allow_neg_inv
+ from db.queries.entity_logs import log_entity_changes
++# 阶段 1（第 3 项）：状态跃迁白名单的**唯一源**。此处只引只读校验，
++# 不是又把一份状态表抄进本文件。
++from db.queries.doc_state import check_transition, guard_sql, status_label, IllegalTransition
+ from contextlib import nullcontext
+ import logging
+ import time
+@@ -319,8 +322,19 @@
+         # 已发货/签收(delivered/signed)、终态(cancelled/rejected) 仍拒绝。
+         # v525d：审批流引入 `approved` 中间态 —— 终审批通过的销售单落到 `approved`，
+         #   发货必须认这个态（否则审批通过的单永远发不了货）。原 `draft`/`confirmed` 一并保留。
+-        o = db.execute("SELECT * FROM sale_orders WHERE id=? AND status IN ('draft','confirmed','approved')",(oid,)).fetchone()
+-        if not o: return {'error':'状态错误：只有草稿或已确认状态的订单才能发货'}
++        # 阶段 1（第 3 项）：守卫改由 `doc_state` 统一给出。
++        # 🔴 修掉两处既有缺陷：
++        #   ① 原守卫写死 `status IN ('draft','confirmed','approved')`，**漏了 `picking`**
++        #      ⇒ 一旦 `generate_pick_list` 把单置成拣货中，这张单就永远发不出货
++        #      （提示还是「只有草稿或已确认才能发货」，用户无从下手）；
++        #   ② 提示语写死，已发货/已签收/已作废都报同一句，看不出当前到底是什么状态。
++        o = db.execute("SELECT * FROM sale_orders WHERE id=?", (oid,)).fetchone()
++        if not o:
++            return {'error': '订单不存在'}
++        try:
++            check_transition('sale_order', o['status'], 'delivered')
++        except IllegalTransition as e:
++            return {'error': str(e)}
+ 
+         # Check inventory for each item before delivering.
+         # Count only SALEABLE stock (G8: expired batches cannot ship — they must go to 报损).
+@@ -346,6 +360,16 @@
+             if not _allow_neg_inv(db, o['warehouse_id']):
+                 return {'error': '库存不足', 'detail': '; '.join(shortage), 'items': shortage}
+             shortage_warnings = shortage
++
++        # W2 ④ 仓配闭环：发货即释放本单此前在拣货波次里建立的预留。
++        # 目的：① 避免预留被"已预留但没释放"导致后续可用量虚低；② 预留量不重复占用实际扣减。
++        # release_reserve 是幂等的——没预留过则空释放，不影响发货。放在扣减前，
++        # 保证 fefo_deduct 时不会因"自己预留了自己"而误判缺货。
++        try:
++            from db.queries.reserve import release_reserve
++            release_reserve(db, "sale_order", oid)
++        except Exception as e:
++            logging.getLogger("hergent").debug(f"release reserve optional: {e}")
+ 
+         # Deduct inventory (FEFO: First Expired First Out) — uses shared db connection
+         fefo_details = []
+@@ -379,7 +403,14 @@
+                 except Exception:
+                     pass
+ 
+-        db.execute("UPDATE sale_orders SET status='delivered' WHERE id=?",(oid,))
++        # 阶段 1（第 3 项）：写入加来源守卫（乐观锁）。前面已按白名单校验过，
++        # 但校验与写入之间还隔着整段 FEFO 扣减 —— 并发下同一张单可能被两个请求
++        # 同时通过校验、各扣一次库存。守卫让第二个请求拿到 rowcount=0 并整体回滚。
++        _gs, _gp = guard_sql('sale_order', 'delivered')
++        _cur = db.execute("UPDATE sale_orders SET status='delivered' WHERE id=?" + _gs,
++                          [oid] + _gp)
++        if not _cur.rowcount:
++            raise ValueError('这张单刚被别人改过状态，本次发货未生效，请刷新后重试')
+         # v107.146: 出库单打通 — 发货即生成拣货波次记录(P2-10 最小版)
+         try:
+             from db.connection import _gen_no
+@@ -416,7 +447,13 @@
+         if not o: return {"error": "状态错误：只有已发货的订单才能签收"}
+ 
+         # Update status
+-        db.execute("UPDATE sale_orders SET status='signed' WHERE id=?", (oid,))
++        # 阶段 1（第 3 项）：来源守卫下沉到写入语句本身（上面的 SELECT 只是取行，
++        # 校验与写入之间仍可能被并发改状态）。
++        _gs, _gp = guard_sql('sale_order', 'signed')
++        _cur = db.execute("UPDATE sale_orders SET status='signed' WHERE id=?" + _gs,
++                          [oid] + _gp)
++        if not _cur.rowcount:
++            return {"error": "这张单刚被别人改过状态，本次签收未生效，请刷新后重试"}
+         # v107.116: 审计日志
+         try: log_entity_changes('sale_order', oid, '', [('status', 'delivered', 'signed')], action='sign')
+         except Exception: pass
+@@ -442,6 +479,11 @@
+                     "INSERT INTO receivables (type,contact_id,ref_type,ref_id,amount,paid_amount,status,due_date) VALUES (?,?,?,?,?,?,?,?)",
+                     ("ar", o["customer_id"], "sale_order", oid, unpaid, 0, "unpaid", due_date),
+                 )
++                # ③ 往来账本：销售应收留痕（与 AR 插入同事务，不脱钩）
++                from db.queries.party_ledger import write_party_ledger
++                write_party_ledger(db_conn=db, party_type="customer", party_id=o["customer_id"],
++                                   voucher_type="sales_invoice", voucher_no=o["order_no"], voucher_id=oid,
++                                   amount=float(unpaid), remark="销售应收")
+ 
+         return {"order_id": oid, "order_no": o["order_no"], "status": "signed", "receivable": unpaid}
+ 
+@@ -458,9 +500,25 @@
+         if not o:
+             return {"error": "订单不存在"}
+         if o["status"] not in ("draft", "confirmed", "pending_approval"):
+-            return {"error": "状态错误：只有草稿/已确认/待审批的订单才能取消"}
+-        db.execute("UPDATE sale_orders SET status='cancelled' WHERE id=?", (oid,))
++            # ⚠️ 人工取消比白名单**更严**：白名单放 `signed → cancelled` 是给
++            #    AI 回滚 / 红冲用的系统通道；人工不能靠「取消」抹掉一张已签收的单
++            #    （货已交付、AR 已生成），必须走销售退货。故此处不用 check_transition。
++            return {"error": "状态错误：当前是「%s」，只有草稿/已确认/待审批的订单才能取消；"
++                             "已发货或已签收请走销售退货"
++                             % status_label('sale_order', o["status"])}
++        # 阶段 1（第 3 项）：写入加来源守卫，防「校验通过后被人抢先改状态」。
++        _gs, _gp = guard_sql('sale_order', 'cancelled')
++        _cur = db.execute("UPDATE sale_orders SET status='cancelled' WHERE id=?" + _gs,
++                          [oid] + _gp)
++        if not _cur.rowcount:
++            return {"error": "这张单刚被别人改过状态，本次取消未生效，请刷新后重试"}
++        # W2 ④ 仓配闭环：取消订单须释放其预留，否则该商品-仓的 available 会永远虚低。
+         try:
++            from db.queries.reserve import release_reserve
++            release_reserve(db, "sale_order", oid)
++        except Exception as e:
++            logging.getLogger("hergent").debug(f"release reserve optional: {e}")
++        try:
+             log_entity_changes('sale_order', oid, '', [('status', o["status"], 'cancelled')], action='cancel')
+         except Exception:
+             pass
+@@ -1531,8 +1589,14 @@
+         if not o:
+             return {"error": "订单不存在"}
+         if o["status"] not in ("draft", "pending_approval"):
+-            return {"error": "状态错误：只有草稿或待审批状态的订单才能拒绝"}
+-        db.execute("UPDATE sale_orders SET status='rejected', operator_id=? WHERE id=?", (operator_id, oid))
++            return {"error": "状态错误：当前是「%s」，只有草稿或待审批状态的订单才能拒绝"
++                             % status_label('sale_order', o["status"])}
++        _gs, _gp = guard_sql('sale_order', 'rejected')
++        _cur = db.execute(
++            "UPDATE sale_orders SET status='rejected', operator_id=? WHERE id=?" + _gs,
++            [operator_id, oid] + _gp)
++        if not _cur.rowcount:
++            return {"error": "这张单刚被别人改过状态，本次驳回未生效，请刷新后重试"}
+         db.commit()
+         # v107.116: 审计日志
+         try: log_entity_changes('sale_order', oid, operator_id, [('status', o["status"], 'rejected')], action='reject')
+--- .workbuddy/stage0/prod-src-latest/erp_db.py	2026-11-05 13:47:01
++++ .workbuddy/stage1/prod-merge/erp_db.py	2026-11-07 10:12:10
+@@ -72,8 +72,6 @@
+ # 🔴 口径是**租户级**（不设 user_id）—— 理由见该模块 docstring：同一张表不同账号看到
+ #    不同的列 = 第二套口径，与 `forecast_hidden_units` 的既定口径一致。
+ from db.queries.ui_prefs import (COL_PREF_PAGES, col_pref_get, col_pref_save, col_pref_pages)
+-# v7xx（2026-10-30）报单汇总表「客户列顺序」：老板指定顺序的唯一实现（见该模块 docstring）
+-from db.queries.forecast_unit_order import apply_unit_order
+ from db.queries.entity_logs import log_entity_changes, get_entity_changes, get_entity_changes_by_type
+ from db.queries.inventory import (inventory_query, inventory_adjust, get_fefo_suggestions,
+     transfer_stock, stock_take_start, stock_take_update, stock_take_finalize,
+@@ -547,13 +545,7 @@
+     social_insurance_city TEXT DEFAULT '', social_insurance_base REAL DEFAULT 0,
+     housing_fund_base REAL DEFAULT 0, salary_structure TEXT DEFAULT '{}',
+     is_active INTEGER DEFAULT 1, created_at TEXT DEFAULT (datetime('now','localtime')),
+-    warehouse_id INTEGER DEFAULT 0,
+-    -- v706（2026-11-01）：合同 / 绩效 8 列。建表 DDL 与 `v706_hr_*` 那 8 条 ALTER
+-    --   **必须同时存在**：ALTER 只在库已存在时生效，而新建库走的是这里的 DDL ⇒
+-    --   只改 ALTER 会让新租户库缺列（v89 那轮已踩过同类：迁移早于建表直接跳过）。
+-    contract_no TEXT DEFAULT '', contract_type TEXT DEFAULT '', contract_sign_date TEXT DEFAULT '',
+-    contract_start TEXT DEFAULT '', contract_end TEXT DEFAULT '',
+-    perf_period TEXT DEFAULT '', perf_level TEXT DEFAULT '', perf_score REAL DEFAULT 0);""")
++    warehouse_id INTEGER DEFAULT 0);""")
+ 
+ # 🔴 v167 (2026-09-15)：**不要**再给 `hr_employees` 加「登录账号」列。
+ # v166 曾在此加 `user_id INTEGER DEFAULT 0`，想解决「工资条通知定位不到收件人」—— 但那是个
+@@ -1171,27 +1163,6 @@
+     _safe_migrate('v234_products_default_sale_unit', "ALTER TABLE products ADD COLUMN default_sale_unit TEXT DEFAULT ''")
+     _safe_migrate('v234_products_default_gift_unit', "ALTER TABLE products ADD COLUMN default_gift_unit TEXT DEFAULT ''")
+     _safe_migrate('v234_products_mobile_order_units', "ALTER TABLE products ADD COLUMN mobile_order_units INTEGER DEFAULT 7")
+-    # v670 (2026-10-30)：商品「永辉代码」（永辉门店系统的商品编码）。
+-    #   来源 = 厂家下单模板的「永辉代码」列（老板手工维护，**非全量**：模板 187 行里 77 行有值）。
+-    #   🔴 与 product_code（厂家编码）是**两套编码体系**，不可互相替代：
+-    #     厂家系统认 product_code，永辉门店系统认 yonghui_code。
+-    #   租户库由启动期列对账（v131e）自动补列，重启后可见 [schema-sync] 补列。
+-    _safe_migrate('v670_products_yonghui_code',
+-                  "ALTER TABLE products ADD COLUMN yonghui_code TEXT DEFAULT ''")
+-    # v673 (2026-10-31)：商品「下单日」节奏 —— 解决「今天该下哪些单品还要自己算」。
+-    #   与 `arrival_lead_days`（下单后第 N 天到货）是**两个正交维度**：
+-    #     到货周期 = 下了单几天到（lag）；下单日 = 哪天该下单（cadence）。同品牌两者都可能不同。
+-    #   存储格式（紧凑串，空串 = 未设置 = 按「每天」处理，不让用户一上来被筛空）：
+-    #     'd'                    每天
+-    #     'w:1,3,5'              每周几（1=周一 … 7=周日）
+-    #     'p:odd' / 'p:even'     单号 / 双号（按日期日号奇偶）
+-    #     'm:3,7,11,15,19,23,27' 每月几号
+-    #     多条用 '|' 连接 = **任一命中即算**（如 'w:2|p:even'）
+-    #   🔴 判定的唯一实现在前端 `src/utils/orderDays.js`（`orderRuleHit`），后端只存取原文，
+-    #     不做语义解析 —— 免得出现「后端说是、前端说不是」两套口径。
+-    #   租户库由启动期列对账（v131e）自动补列，重启后可见 [schema-sync] 补列。
+-    _safe_migrate('v673_products_order_days',
+-                  "ALTER TABLE products ADD COLUMN order_days TEXT DEFAULT ''")
+     # v159b: 报单对象可显式指定取价渠道（绑定第二层；0 = 继承默认渠道）
+     _safe_migrate('v159b_report_mapping_channel',
+                   "ALTER TABLE report_mapping ADD COLUMN channel_id INTEGER DEFAULT 0")
+@@ -1535,26 +1506,6 @@
+                     ("sale_orders.handler", "ALTER TABLE sale_orders ADD COLUMN handler TEXT DEFAULT ''"),
+                     ("return_orders.handler", "ALTER TABLE return_orders ADD COLUMN handler TEXT DEFAULT ''"),
+                     ("purchase_returns.handler", "ALTER TABLE purchase_returns ADD COLUMN handler TEXT DEFAULT ''"),
+-                    # v706（2026-11-01）：员工档案「合同 / 绩效」8 列 —— 与主库 `v706_hr_*`
+-                    #   **成对**。口径同 v403 / v449 / v686 那几段：这里是「**当次启动就生效**」的
+-                    #   那一路；只靠启动期列对账（`_sync_tenant_columns_on`）会留一个
+-                    #   「租户库还没有这列」的窗口，窗口内编辑员工档案会 `no such column` ⇒ 500。
+-                    #   🔴 列名与主库**逐字相同** —— 拼错一个字符就变成"主库有、租户库没有"的
+-                    #      偏科状态，且只在非默认租户上才暴露。
+-                    #   ⚠️ 日期一律 TEXT（与 hire_date 同口径，存 'YYYY-MM-DD' 字符串），
+-                    #      不引入 DATETIME —— 本表历史列全是 TEXT，混类型会让 SQLite 比较走
+-                    #      字符串序，前端 `contract_end` 与今天比大小时会得到反直觉结果。
+-                    ("hr_employees.contract_no", "ALTER TABLE hr_employees ADD COLUMN contract_no TEXT DEFAULT ''"),
+-                    ("hr_employees.contract_type", "ALTER TABLE hr_employees ADD COLUMN contract_type TEXT DEFAULT ''"),
+-                    ("hr_employees.contract_sign_date", "ALTER TABLE hr_employees ADD COLUMN contract_sign_date TEXT DEFAULT ''"),
+-                    ("hr_employees.contract_start", "ALTER TABLE hr_employees ADD COLUMN contract_start TEXT DEFAULT ''"),
+-                    ("hr_employees.contract_end", "ALTER TABLE hr_employees ADD COLUMN contract_end TEXT DEFAULT ''"),
+-                    ("hr_employees.perf_period", "ALTER TABLE hr_employees ADD COLUMN perf_period TEXT DEFAULT ''"),
+-                    ("hr_employees.perf_level", "ALTER TABLE hr_employees ADD COLUMN perf_level TEXT DEFAULT ''"),
+-                    # 绩效得分用 REAL 而非 TEXT：若存字符串，前端 `perf_score > 80` 这类比较
+-                    # 会走文本序（'9' > '80'），与「分数」语义相反。默认 0 表示"未打分"，
+-                    # 前端必须靠 `perf_level` 是否为空区分「0 分」与「未评」，不能只看 0。
+-                    ("hr_employees.perf_score", "ALTER TABLE hr_employees ADD COLUMN perf_score REAL DEFAULT 0"),
+                 ):
+                     try:
+                         tdb.execute(_ddl)
+@@ -2323,23 +2274,6 @@
+         _safe_migrate('v89_stock_locks_released_at', "ALTER TABLE stock_locks ADD COLUMN released_at TEXT")
+         _safe_migrate('v89_stock_locks_released_by', "ALTER TABLE stock_locks ADD COLUMN released_by TEXT DEFAULT ''")
+ 
+-        # v706（2026-11-01）：员工档案「合同 / 绩效」8 列。
+-        #   为什么现在加：老板要求员工档案「按业务逻辑分区」，其中「合同与薪资」「绩效与附件」
+-        #   两区此前**一个字段都没有** —— 档案里只能看到底薪和社保基数，合同到期时间、
+-        #   绩效考核结果没有任何落点，于是「谁该续签」只能靠 Excel 另记一份。
+-        #   🔴 与租户库那段清单（`_sync_tenant_columns_on` 之前的手工补列 tuple）**成对**，
+-        #      两路都写才算完；只写一路 = 主库有列、租户库没有（或反之），且只在非默认租户暴露。
+-        #   🔴 读端不用改：`employee_list` 是 `SELECT *`，新列自动下发；
+-        #      写端要在 `server.py` 的 POST/PUT `allowed` 白名单里补这 8 个键，否则静默丢弃。
+-        _safe_migrate('v706_hr_contract_no', "ALTER TABLE hr_employees ADD COLUMN contract_no TEXT DEFAULT ''")
+-        _safe_migrate('v706_hr_contract_type', "ALTER TABLE hr_employees ADD COLUMN contract_type TEXT DEFAULT ''")
+-        _safe_migrate('v706_hr_contract_sign_date', "ALTER TABLE hr_employees ADD COLUMN contract_sign_date TEXT DEFAULT ''")
+-        _safe_migrate('v706_hr_contract_start', "ALTER TABLE hr_employees ADD COLUMN contract_start TEXT DEFAULT ''")
+-        _safe_migrate('v706_hr_contract_end', "ALTER TABLE hr_employees ADD COLUMN contract_end TEXT DEFAULT ''")
+-        _safe_migrate('v706_hr_perf_period', "ALTER TABLE hr_employees ADD COLUMN perf_period TEXT DEFAULT ''")
+-        _safe_migrate('v706_hr_perf_level', "ALTER TABLE hr_employees ADD COLUMN perf_level TEXT DEFAULT ''")
+-        _safe_migrate('v706_hr_perf_score', "ALTER TABLE hr_employees ADD COLUMN perf_score REAL DEFAULT 0")
+-
+         # v91 migrations - Phase 3: procurement lead time + review period
+         _safe_migrate('v91_products_lead_time_days', "ALTER TABLE products ADD COLUMN lead_time_days INTEGER DEFAULT 7")
+         _safe_migrate('v91_products_review_period_days', "ALTER TABLE products ADD COLUMN review_period_days INTEGER DEFAULT 7")
+@@ -3450,7 +3384,14 @@
+             # Void receivables for this order
+             db.execute("UPDATE receivables SET status='voided' WHERE ref_type='sale_order' AND ref_id=?", (ref_id,))
+             # Mark order cancelled
+-            db.execute("UPDATE sale_orders SET status='cancelled' WHERE id=?", (ref_id,))
++            # 阶段 1（第 3 项）：加写入守卫。函数开头虽已判「已取消/已作废则退出」，
++            # 但那与这条 UPDATE 之间隔着整段库存回滚 —— 并发下同一张单可能被回滚两次。
++            from db.queries.doc_state import guard_sql
++            _gs, _gp = guard_sql('sale_order', 'cancelled')
++            _cur = db.execute("UPDATE sale_orders SET status='cancelled' WHERE id=?" + _gs,
++                              [ref_id] + _gp)
++            if not _cur.rowcount:
++                return False, "这张单刚被别人改过状态，本次回滚未生效，请刷新后重试"
+             db.commit()
+             audit_log(f"[回滚]{user_name}", f"回滚：{action}", module, ref_id,
+                      f"已取消订单 #{order['order_no']} (原审计ID:{log_id})")
+@@ -3476,7 +3417,13 @@
+ 
+             # Void payables
+             db.execute("UPDATE receivables SET status='voided' WHERE ref_type='purchase_order' AND ref_id=?", (ref_id,))
+-            db.execute("UPDATE purchase_orders SET status='cancelled' WHERE id=?", (ref_id,))
++            # 阶段 1（第 3 项）：同上，加写入守卫（理由见销售侧那条）。
++            from db.queries.doc_state import guard_sql
++            _gs, _gp = guard_sql('purchase_order', 'cancelled')
++            _cur = db.execute("UPDATE purchase_orders SET status='cancelled' WHERE id=?" + _gs,
++                              [ref_id] + _gp)
++            if not _cur.rowcount:
++                return False, "这张单刚被别人改过状态，本次回滚未生效，请刷新后重试"
+             db.commit()
+             audit_log(f"[回滚]{user_name}", f"回滚：{action}", module, ref_id,
+                      f"已取消采购单 #{order['order_no']} (原审计ID:{log_id})")
+@@ -4343,16 +4290,7 @@
+ # v14: 附件、阶梯折扣、提成、固定资产、退货增强、Dashboard自定义
+ # ============================================================
+ def attachment_create(ref_type, ref_id, filename, file_data_b64, operator_id=''):
+-    import base64, os, re, uuid
+-    # v706（2026-11-01）：`ref_type` 此前**不做任何过滤**就拼进文件名 ——
+-    #   `fname = f"{ref_type}_{ref_id}_{safe_name}"` ⇒ ref_type 传 "../../x" 就能把文件
+-    #   写到上传目录之外（路径穿越，写任意可写路径）；它还会被原样写进
+-    #   `attachments.ref_type`，让按 ref_type 查的读端把不同业务的数据混在一起。
+-    #   收紧为「小写标识符」白名单：现有/规划中的调用方（employee / sale_order /
+-    #   commission_asset …）全部符合，既堵穿越又不破坏既有用法。
+-    #   🔴 校验必须在拼路径**之前**；`filename` 那边已有 `safe_name` 正则，两侧都要。
+-    if not re.fullmatch(r'[a-z][a-z0-9_]{0,31}', str(ref_type or '')):
+-        raise ValueError(f"非法的 ref_type: {ref_type!r}")
++    import base64, os, re
+     # Security: validate file extension and size
+     ALLOWED_EXTENSIONS = {'.pdf','.jpg','.jpeg','.png','.gif','.xlsx','.xls','.csv','.docx','.doc','.txt','.zip'}
+     MAX_SIZE_MB = 10
+@@ -4365,13 +4303,7 @@
+     safe_name = re.sub(r'[^\w\.\-]', '_', filename)
+     upload_dir = os.path.join(os.path.dirname(__file__), "static", "uploads")
+     os.makedirs(upload_dir, exist_ok=True)
+-    # v706（2026-11-01）：落盘文件名必须**唯一** —— 原规则
+-    #   `{ref_type}_{ref_id}_{safe_name}` 是确定性的，同一个员工传两次同名文件，
+-    #   第二次会覆盖盘上第一份，而库里两条记录指向同一个 file_path
+-    #   ⇒ 删掉任一条，另一条的下载立刻 404（静默数据丢失，界面上两条都在）。
+-    #   加 8 位随机后缀：`employee_7_a1b2c3d4_劳动合同.pdf`。
+-    #   `filename` 列仍存**原名**，下载走 FileResponse(filename=原名) ⇒ 用户看到的名字不变。
+-    fname = f"{ref_type}_{ref_id}_{uuid.uuid4().hex[:8]}_{safe_name}"
++    fname = f"{ref_type}_{ref_id}_{safe_name}"
+     fpath = os.path.join(upload_dir, fname)
+     with open(fpath, "wb") as f: f.write(raw)
+     with get_db() as db:
+@@ -4402,17 +4334,15 @@
+ def attachment_delete(aid):
+     """删一条附件：先删行，再**视情况**删盘上文件。
+ 
+-    🔴 **为什么不能「删行即删文件」**：磁盘名历史上是
++    🔴 **为什么不能「删行即删文件」**：`attachment_create` 的磁盘名是
+        `f"{ref_type}_{ref_id}_{安全文件名}"` —— **同名文件会得到同一个磁盘名**。
+        于是「同一张单传两次同名文件」会留下**两行、指向同一个文件**；
+        此时删掉其中一行就把另一行的文件也删了 ⇒ 另一条记录变成**打不开的幽灵**。
+        ⇒ 这里只在「**没有其它行**引用同一个 `file_path`」时才真正删文件。
+ 
+-    ✅ v706（2026-11-01）：同名覆盖已**在 `attachment_create` 里根治** —— 磁盘名改成
+-       `{ref_type}_{ref_id}_{8位随机}_{安全文件名}`，新写入的附件不再共享文件名。
+-       本函数这段「还有别的行引用就不删」的判定**保留**（它是旧记录的护栏：历史行仍可能
+-       同路径；且它是幂等安全的，新规则下 `still` 恒为 0）。
+-       ⚠️ 不要把这里的判定当成"文件名可预测"的依据 —— 那是旧行为，已废弃。
++    ⚠️ 同名覆盖的根本修法在 `attachment_create`（磁盘名要唯一），但那是**共享函数**、
++       被既有 `/api/attachments` 用着 ⇒ 不在本轮改（避免动到别的 ref_type）。
++       本轮在**调用方**（psi 采购单附件端点）做「同名拒绝」，把这个坑堵在使用处。
+     """
+     import os as _os
+     att = attachment_get_one(aid)
+@@ -6069,6 +5999,9 @@
+     #      ⇒ 不会出现「退货单落库了但采购单没标退货」的半截状态。
+     #   🔴 v451 起「回写」只发生在**过账时**：草稿（`draft`）不退不改 —— 见 `purchase_return_post`。
+     if po_id:
++        # doc-state-exempt: 退货回写「已退货」是附加标记、不是一次跃迁 ——
++        # 源单可能是 received/partial/confirmed/approved，套白名单会按来源把合法退货拦掉；
++        # 真正的状态校验由 `purchase_return_post` 的乐观锁负责（只放 draft → confirmed）。
+         db.execute("UPDATE purchase_orders SET status='returned' WHERE id=?", (po_id,))
+ 
+ 
+@@ -6229,6 +6162,9 @@
+             if draft:
+                 return {"id": rid, "total": total, "status": "draft", "order_no": _pr_no}
+             _pr_apply_effects(db, rid, sup, total, wh, po_id, post_items)
++            # doc-state-exempt: 这一行改的是**刚 INSERT 的新行**（(new) → confirmed），
++            # 不存在「来源状态」可言；草稿路径走 draft，过账由 `purchase_return_post`
++            # 用条件 UPDATE 抢锁，那条才是需要守卫的跃迁。
+             db.execute("UPDATE purchase_returns SET status='confirmed' WHERE id=?", (rid,))
+             return {"id":rid,"total":total,"status":"confirmed","order_no":_pr_no}
+     except ValueError as e:
+@@ -8477,8 +8413,20 @@
+ 	with get_db() as db:
+ 		slip = db.execute("SELECT * FROM packing_slips WHERE id=?", (slip_id,)).fetchone()
+ 		if not slip: return {"error": "包装单不存在"}
++		# 阶段 1（第 3 项）：原先是两条裸写 —— 只要装箱就能把**任何状态**的销售单
++		# 改成「已发货」，包括已签收、已作废。而且先改装箱单再改销售单，
++		# 一旦销售单该拦，装箱单已经被标成 shipped（半截状态）。
++		# 现在：先按白名单改销售单，成功了再标装箱单。
++		from db.queries.doc_state import guard_sql, status_label
++		_sid = slip["sale_order_id"]
++		_gs, _gp = guard_sql('sale_order', 'delivered')
++		_cur = db.execute("UPDATE sale_orders SET status='delivered' WHERE id=?" + _gs,
++		                  [_sid] + _gp)
++		if not _cur.rowcount:
++			_row = db.execute("SELECT status FROM sale_orders WHERE id=?", (_sid,)).fetchone()
++			_now = status_label('sale_order', _row["status"]) if _row else '（销售单不存在）'
++			return {"error": "销售单当前是「%s」，不能装箱发货" % _now}
+ 		db.execute("UPDATE packing_slips SET status='shipped' WHERE id=?", (slip_id,))
+-		db.execute("UPDATE sale_orders SET status='delivered' WHERE id=?", (slip["sale_order_id"],))
+ 		db.commit()
+ 		return {"slip_id": slip_id, "status": "shipped"}
+ 
+@@ -8512,7 +8460,7 @@
+ 	try:
+ 		with get_db() as db:
+ 			db.executescript("""
+-				CREATE TABLE IF NOT EXISTS hr_employees (id INTEGER PRIMARY KEY AUTOINCREMENT,employee_no TEXT DEFAULT '',name TEXT NOT NULL,department_id INTEGER DEFAULT 0,position TEXT DEFAULT '',hire_date TEXT DEFAULT '',id_card TEXT DEFAULT '',bank_name TEXT DEFAULT '',bank_account TEXT DEFAULT '',social_insurance_city TEXT DEFAULT '',social_insurance_base REAL DEFAULT 0,housing_fund_base REAL DEFAULT 0,salary_structure TEXT DEFAULT '{}',warehouse_id INTEGER DEFAULT 0,is_active INTEGER DEFAULT 1,created_at TEXT DEFAULT (datetime('now','localtime')),contract_no TEXT DEFAULT '',contract_type TEXT DEFAULT '',contract_sign_date TEXT DEFAULT '',contract_start TEXT DEFAULT '',contract_end TEXT DEFAULT '',perf_period TEXT DEFAULT '',perf_level TEXT DEFAULT '',perf_score REAL DEFAULT 0);
++				CREATE TABLE IF NOT EXISTS hr_employees (id INTEGER PRIMARY KEY AUTOINCREMENT,employee_no TEXT DEFAULT '',name TEXT NOT NULL,department_id INTEGER DEFAULT 0,position TEXT DEFAULT '',hire_date TEXT DEFAULT '',id_card TEXT DEFAULT '',bank_name TEXT DEFAULT '',bank_account TEXT DEFAULT '',social_insurance_city TEXT DEFAULT '',social_insurance_base REAL DEFAULT 0,housing_fund_base REAL DEFAULT 0,salary_structure TEXT DEFAULT '{}',warehouse_id INTEGER DEFAULT 0,is_active INTEGER DEFAULT 1,created_at TEXT DEFAULT (datetime('now','localtime')));
+ 				CREATE TABLE IF NOT EXISTS social_insurance_config (id INTEGER PRIMARY KEY AUTOINCREMENT,city TEXT DEFAULT '',config_json TEXT DEFAULT '{}',effective_from TEXT DEFAULT '',is_active INTEGER DEFAULT 1);
+ 				CREATE TABLE IF NOT EXISTS salary_details (id INTEGER PRIMARY KEY AUTOINCREMENT,employee_id INTEGER,employee_name TEXT NOT NULL,month TEXT NOT NULL,base_salary REAL DEFAULT 0,performance REAL DEFAULT 0,commission REAL DEFAULT 0,bonus REAL DEFAULT 0,allowance REAL DEFAULT 0,overtime_pay REAL DEFAULT 0,gross_salary REAL DEFAULT 0,social_pension_ee REAL DEFAULT 0,social_medical_ee REAL DEFAULT 0,social_unemployment_ee REAL DEFAULT 0,housing_fund_ee REAL DEFAULT 0,taxable_income REAL DEFAULT 0,tax_amount REAL DEFAULT 0,deduction_other REAL DEFAULT 0,net_salary REAL DEFAULT 0,social_insurance_base REAL DEFAULT 0,social_pension_er REAL DEFAULT 0,social_medical_er REAL DEFAULT 0,social_unemployment_er REAL DEFAULT 0,social_work_injury_er REAL DEFAULT 0,social_maternity_er REAL DEFAULT 0,housing_fund_er REAL DEFAULT 0,total_employer_cost REAL DEFAULT 0,status TEXT DEFAULT 'draft',operator_id TEXT DEFAULT '',created_at TEXT DEFAULT (datetime('now','localtime')),UNIQUE(employee_id, month));
+ 			""")
+@@ -9035,7 +8983,7 @@
+ 	#    「员工档案里没有设置个人仓的入口，所以刘小顶没设」。
+ 	#    ⚠️ 三处白名单必须同时改（本处 + server.py 新建 + server.py 更新），
+ 	#    只改一处 = 仍然进不去（这正是它当初被漏掉的方式）。
+-	allowed = ['employee_no','department_id','position','hire_date','id_card','bank_name','bank_account','social_insurance_city','social_insurance_base','housing_fund_base','salary_structure','warehouse_id','contract_no','contract_type','contract_sign_date','contract_start','contract_end','perf_period','perf_level','perf_score']
++	allowed = ['employee_no','department_id','position','hire_date','id_card','bank_name','bank_account','social_insurance_city','social_insurance_base','housing_fund_base','salary_structure','warehouse_id']
+ 	fields = {'name': name}
+ 	for k in allowed:
+ 		if k in kw: fields[k] = kw[k]
+@@ -16417,7 +16365,14 @@
+     c.execute("SELECT current_state FROM document_states WHERE ref_type=? AND ref_id=?", (ref_type,ref_id))
+     row = c.fetchone(); old_state = row['current_state'] if row else 'draft'
+     if old_state != new_state and new_state not in VALID_STATES.get(old_state,[]):
+-        db.close(); return {"error": f"Invalid state transition: {old_state} -> {new_state}"}
++        db.close()
++        # 阶段 1（第 3 项）：英文 `Invalid state transition` 换成中文。
++        # ⚠️ 这里只管 `document_states` 这张**工作流影子表**（生产 0 行）；
++        #    **业务表**（sale_orders.status 等）的跃迁唯一源是
++        #    `db/queries/doc_state.py`，两者不共用词表，不要在此处扩写业务状态。
++        _next = "、".join(VALID_STATES.get(old_state, [])) or "（终态，不能再变）"
++        return {"error": "审批流状态不能从「%s」直接变成「%s」；当前只能变成：%s"
++                         % (old_state, new_state, _next)}
+     sub_at = f"datetime('now','localtime')" if new_state == 'submitted' else f"COALESCE((SELECT submitted_at FROM document_states WHERE ref_type='{ref_type}' AND ref_id={ref_id}),datetime('now','localtime'))"
+     c.execute(f"INSERT OR REPLACE INTO document_states(ref_type,ref_id,workflow_id,current_state,current_step,total_steps,submitted_at,updated_at) VALUES(?,?,?,?,?,?,{sub_at},datetime('now','localtime'))", (ref_type,ref_id,workflow_id,new_state,current_step,total_steps))
+     db.commit(); db.close(); return {"success":True,"old_state":old_state,"new_state":new_state}
+@@ -18071,7 +18026,16 @@
+             (new_status, auth_by, auth_note, ra["id"]))
+         # If rejected, update return order status
+         if not approved:
+-            db.execute("UPDATE return_orders SET status='rejected' WHERE id=?", (rma_id,))
++            # 阶段 1（第 3 项）：原先裸写 —— 已确认/已退款的退货单也能被"驳回"回 rejected，
++            # 状态与事实（库存已回增、钱已退）直接脱节。白名单只放 draft → rejected。
++            from db.queries.doc_state import guard_sql as _gsql, status_label as _slab
++            _gs, _gp = _gsql('return_order', 'rejected')
++            _cur = db.execute("UPDATE return_orders SET status='rejected' WHERE id=?" + _gs,
++                              [rma_id] + _gp)
++            if not _cur.rowcount:
++                _row = db.execute("SELECT status FROM return_orders WHERE id=?", (rma_id,)).fetchone()
++                raise ValueError("退货单当前是「%s」，不能驳回（只有草稿可以）"
++                                 % (_slab('return_order', _row['status']) if _row else '（不存在）'))
+         db.commit()
+     return {"rma_id": rma_id, "auth_status": new_status}
+ 
+@@ -18119,7 +18083,17 @@
+                 pass  # Inventory already reduced during return
+             # For quarantine/supplier return/rework: record only
+             results.append({"disposition_id": did, "disposition": disp, "quantity": qty})
+-        db.execute("UPDATE return_orders SET status='dispositioned' WHERE id=?", (rma_id,))
++        # 阶段 1（第 3 项）：原先裸写 —— 已退款（refunded）的退货单还能再"处置"一次，
++        # 其中 restock 会**再次回增库存**（上面的幂等只挡同 disposition 的重复，
++        # 挡不住「先退款、再处置」这种顺序）。守卫按白名单只放 confirmed → dispositioned。
++        from db.queries.doc_state import guard_sql, status_label
++        _gs, _gp = guard_sql('return_order', 'dispositioned')
++        _cur = db.execute("UPDATE return_orders SET status='dispositioned' WHERE id=?" + _gs,
++                          [rma_id] + _gp)
++        if not _cur.rowcount:
++            _row = db.execute("SELECT status FROM return_orders WHERE id=?", (rma_id,)).fetchone()
++            raise ValueError("退货单当前是「%s」，不能执行处置"
++                             % (status_label('return_order', _row['status']) if _row else '（不存在）'))
+     return {"rma_id": rma_id, "dispositions": len(results), "details": results}
+ 
+ def rma_refund_create(rma_id, amount=0, method="原路退回", idempotency_key=None):
+@@ -18186,7 +18160,17 @@
+                 (account, 'expense', amount, bal_after,
+                  ro["contact_id"], 'rma_refund', rma_id, '退货退款', f"RMA#{rma_id} {method}"))
+ 
+-        db.execute("UPDATE return_orders SET status='refunded' WHERE id=?", (rma_id,))
++        # 阶段 1（第 3 项）：原先裸写 —— 已退款（refunded）的单能被**再退一次**：
++        # 幂等键只挡「同一个 key 重放」，换个 key 或前端重试就会写出第二笔退款 +
++        # 第二条 cash_flow（资金账直接多出一笔）。守卫只放 confirmed / dispositioned → refunded。
++        from db.queries.doc_state import guard_sql as _gsql, status_label as _slab
++        _gs, _gp = _gsql('return_order', 'refunded')
++        _cur = db.execute("UPDATE return_orders SET status='refunded' WHERE id=?" + _gs,
++                          [rma_id] + _gp)
++        if not _cur.rowcount:
++            _row = db.execute("SELECT status FROM return_orders WHERE id=?", (rma_id,)).fetchone()
++            raise ValueError("退货单当前是「%s」，不能退款（已退款的不重复退）"
++                             % (_slab('return_order', _row['status']) if _row else '（不存在）'))
+         db.commit()
+     if idempotency_key:
+         idempotency_put(idempotency_key, 'rma_refund', rid, '')
+@@ -20007,8 +19991,7 @@
+ # 不带别名（用于 `forecast_submissions` 单表上下文）
+ FORECAST_PERIOD_SCOPE_SQL = forecast_period_scope_sql()
+ # 带角色前缀：本期『导入』数据的作用域 —— 幂等清理与内容指纹共用（见各自注释）。
+-# v741：『主管调整』（减单负数行）与导入行同域，必须一起清、一起进指纹。
+-FORECAST_IMPORT_SCOPE_SQL = "role IN ('导入','主管调整') AND " + FORECAST_PERIOD_SCOPE_SQL
++FORECAST_IMPORT_SCOPE_SQL = "role='导入' AND " + FORECAST_PERIOD_SCOPE_SQL
+ 
+ 
+ # v215（2026-09-20）：**本期清单**的商品 id 集合 —— 报单侧的唯一判据来源。
+@@ -21164,9 +21147,19 @@
+             oid = int(d["result_entity_id"])
+             po = db.execute("SELECT status FROM purchase_orders WHERE id=?", (oid,)).fetchone()
+             if po and po["status"] in ("draft", "pending_approval"):
+-                db.execute("UPDATE purchase_orders SET status='cancelled' WHERE id=?", (oid,))
++                # 阶段 1（第 3 项）：加写入守卫（上面的 Python 判断与这条 UPDATE 之间
++                # 可能被并发改状态；撤销要撤得干净，不能撤一半）。
++                from db.queries.doc_state import guard_sql as _gsql
++                _gs, _gp = _gsql('purchase_order', 'cancelled')
++                _cur = db.execute("UPDATE purchase_orders SET status='cancelled' WHERE id=?" + _gs,
++                                  [oid] + _gp)
++                if not _cur.rowcount:
++                    return {"success": False, "detail": "采购单刚被别人改过状态，本次撤销未生效，请刷新后重试"}
+             elif po:
+-                return {"success": False, "detail": f"采购单已处于 {po['status']} 状态, 无法撤销"}
++                from db.queries.doc_state import status_label as _slab
++                return {"success": False,
++                        "detail": "采购单当前是「%s」，无法撤销"
++                                  % _slab('purchase_order', po['status'])}
+         db.execute(
+             "UPDATE ai_advice_log SET status='undone', modified_by_user='__undo__' WHERE id=?",
+             (advice_id,)
+@@ -21781,9 +21774,6 @@
+     ⚠️ 与催单口径的关系（已用生产数据验过，**不要顺手改那边**）：`scheduler._forecast_reminder_state`
+        的「已报」判据是 `role!='导入'`，而占位单全是 `role='导入'` ⇒ 天然被排除
+        （实测期次 #23 的差集为空）。本条过滤只管「列表」，不碰「已报/未报」语义。
+-
+-    v771（2026-11-05）：逐条新增 `arrival_date`（到货日期），取自 `forecast_periods` 同列。
+-    ⚠️ 小程序旧版忽略该键亦无副作用；空值归一为 ''，**不参与**任何判据/排序/过滤。
+     """
+     with get_db() as db:
+         _ensure_forecast_tables(db)
+@@ -21877,29 +21867,8 @@
+                 _oe = (_p["order_end"] or "").strip()
+                 # 与 forecast_period_writable 同一口径：open 且未过报单截止日
+                 _pw[int(_p["id"])] = (_st == "open" and (not _oe or _oe >= _today))
+-        # v771（2026-11-05）：「我的预报提交」要在报单日期旁显示**到货日期**。
+-        #   🔴 必须由服务端补：records 来自 `forecast_submissions`（只有 period_id/order_date），
+-        #      小程序能调的另一个期次接口 `/open-periods` 只返回 status='open' 的期次 ⇒
+-        #      已关闭期次（生产 24 期里 23 期是 closed）全部取不到，前端自己按 period_id
+-        #      拼会大面积空白。故在此**批量**补齐，与填报页 `period.arrival_date` 同列同源。
+-        #   🔴 用 `SELECT *` 后按列名取值，绝不在 SQL 里硬写新列：不同租户的期次表列数
+-        #      不一致（v765c 的 `order_end_date` 缺列教训），硬引用会让整个列表接口 500。
+-        #   🔴 只**新增**键、不动既有键；查不到/空值一律 ''，失败方向＝不展示（不影响原功能）。
+-        _parr = {}
+-        if _pids:
+-            try:
+-                _ph2 = ",".join(["?"] * len(_pids))
+-                for _pr in db.execute(
+-                    "SELECT * FROM forecast_periods WHERE id IN (%s)" % _ph2, _pids
+-                ).fetchall():
+-                    _prd = dict(_pr)
+-                    _parr[int(_prd.get("id") or 0)] = str(_prd.get("arrival_date") or "").strip()
+-            except Exception:
+-                _parr = {}
+         for d in result:
+             _pid = int(d.get("period_id") or 0)
+-            # v771：period_id<=0 的历史行 / 期次已被删 ⇒ ''，前端整段不渲染
+-            d["arrival_date"] = _parr.get(_pid, "")
+             if _pid <= 0:
+                 _writable = True                      # 未归属期次：与 forecast_period_writable(pid<=0) 同口径
+             else:
+@@ -21909,29 +21878,6 @@
+             except (TypeError, ValueError):
+                 _owner = False
+             d["can_delete"] = bool(_owner and _writable)
+-            # v758（2026-11-04 已撤回单「继续修改」入口）：把「本单所在期次是否仍可写」
+-            #   **逐条**暴露给前端 —— 它是那个入口的显示条件。
+-            #   为什么不另算一遍：`_writable` 已在上面按 `forecast_period_writable`
+-            #   同口径批量算出（open 且未过截止日）。前端自己判必然与它分叉，
+-            #   分叉的后果就是「按钮亮着、点了报错」（v259 can_delete / v755 can_recall 同族）。
+-            d["period_writable"] = bool(_writable)
+-            # v755：逐条补 `can_recall` —— 撤回按钮的归属闸门，与 `forecast_submission_recall`
+-            #   判据**逐条同源**：pending 且（本人 或 管理员/老板/督导）且 期次仍可写。
+-            #   为什么必须由服务端给（2026-11-04 员工报障）：
+-            #     本列表范围含「我负责门店报过的」单（v224）⇒ 员工会看到**老板/督导导入或代改**
+-            #     的 pending 单。小程序此前只按 `status==='pending'` 亮撤回按钮 ⇒ 员工点了列表里
+-            #     别人的单，被后端「仅本人或管理员可撤回」挡回，而他坚信点的是自己的单。
+-            #   ⇒ 与 `can_delete` 同族：入口是否出现由服务端算，前端不许自己判。
+-            #   ⚠️ 期次可写这道闸不能省：撤回路由层另有 forecast_period_writable 硬锁，
+-            #      不带就会在「期次已截止」时再造一个「点了就报错」的假入口。
+-            # v757：判据收敛到 `forecast_recall_allowed`（与写入口同一函数）。
+-            #   较 v755 多一条通路：「该单的 (store_id, store_kind) ∈ 我的报单范围」。
+-            #   为什么（2026-11-04 导购马耀秀报障）：她报进的是主管的导入行，
+-            #   `user_id` 恒为老板 ⇒ 「本人」永不成立 ⇒ 按钮永远不出现。详见该函数 docstring。
+-            d["can_recall"] = bool(
+-                _writable and d.get("status") == "pending"
+-                and forecast_recall_allowed(d, user_id=user_id, role=role, store_scopes=pairs)
+-            )
+         return result
+ 
+ 
+@@ -21974,11 +21920,7 @@
+ # ⚠️ 本条件在 period_id=0 时会**退化**成 `role='导入' AND period_id=0`（不带日期限定）——
+ #    见 forecast_matrix_rev 的 Z3 说明。指纹忠实镜像该退化（两边同时生效）；
+ #    是否收窄属**口径决定**，留用户拍板，改动时**只动这一处**。
+-# 🔴 v741（2026-11-03）：作用域从「只看导入」扩到「导入 + 主管调整」。
+-#   主管减单（合计被压到低于门店自报量）落成一条 `role='主管调整'` 的负数明细，
+-#   它**必须和导入行同生同灭** —— 否则下次保存只删导入行 ⇒ 调整行累积叠加，
+-#   越改越离谱（同一个「先删后建」幂等口径，见 save_matrix）。
+-FORECAST_IMPORT_SCOPE_SQL = "role IN ('导入','主管调整') AND " + forecast_period_scope_sql()
++FORECAST_IMPORT_SCOPE_SQL = "role='导入' AND " + forecast_period_scope_sql()
+ 
+ 
+ def forecast_import_scope_params(period_id, start_date, end_date):
+@@ -22309,12 +22251,6 @@
+             "AND NOT EXISTS (SELECT 1 FROM forecast_hidden_units h WHERE h.store_name = s.store_name) "
+             "GROUP BY s.store_name ORDER BY mn",
+         ).fetchall()]
+-        # 🔴 v7xx（2026-10-30）列顺序 = 老板指定的事业顺序，不再是「谁先报过谁在前」。
+-        # 老板原话：「我需要按这个顺序，你调整一下」「从现在开始每期顺序不要变」。
+-        # 排序只换位置：成员仍由上面这条 SQL（含 hidden 过滤）决定 —— 本步不增不减任何列，
+-        # 未列入顺序的新客户排在其后（保持原相对顺序），见 db/queries/forecast_unit_order.py。
+-        # fail-safe：取不到配置 / 读库失败 ⇒ 原样返回（排序坏掉不该让汇总表打不开）。
+-        all_units = apply_unit_order(all_units)
+         # 租户库无 users 表（在主库）——人名在 controller 层补，这里先用 user_id
+         # 分组键含 product_name/spec：未匹配主档的商品 product_id=0，仅用 (product_id, unit) 会让不同商品坍缩进同一桶
+         by_product = {}
+@@ -22441,12 +22377,6 @@
+                 imported_products = [dict(r) for r in db.execute(
+                     "SELECT r.product_id AS id,"
+                     " COALESCE(NULLIF(p.name,''), r.product_name) AS name,"
+-                    # v673：**报单快照名**单独下发（与上面的展示名并存，不是替代）。
+-                    #   由来：本期 187 行里有 20 行的品名写着下单节奏（「单号下单」「（3.7.11…）」），
+-                    #   而那行字只在**导入模板的快照名**里，商品档案名早被改成了规范品名
+-                    #   （实测 187 行里 91 行这两个名字不一致）⇒ 「批量设置下单日 → 从品名识别」
+-                    #   若只看展示名会漏掉这 20 个。前端只把它当识别的第二依据，不展示。
+-                    " COALESCE(r.product_name,'') AS import_name,"
+                     " COALESCE(p.spec,'') AS spec,"
+                     " COALESCE(NULLIF(p.unit,''),'件') AS unit,"
+                     " COALESCE(NULLIF(p.barcode,''), r.barcode) AS barcode,"
+@@ -22471,12 +22401,6 @@
+                     #   而库里/导入结果明明是 +3天 —— 正是「页面显示与导入解析不一致」。
+                     #   实测沙箱 tenant_9999：期 13 有 5 行属此类（1160/1196/1293/1294/1395）。
+                     " COALESCE(p.arrival_lead_days,0) AS arrival_lead_days,"
+-                    # v670：永辉代码。汇总表新增的「永辉编码」列靠它 —— 这条 SQL 是
+-                    #   summary 主档行的**唯一来源**，漏了它前端该列恒空（与 v184 到货周期同一个坑）。
+-                    " COALESCE(p.yonghui_code,'') AS yonghui_code,"
+-                    # v673：下单日节奏。同样必须随行下发 —— 「今日下单」筛选与「下单日」列
+-                    #   都要按行判定，off-archive 行不经过 products/grid（v184 到货周期同一个坑）。
+-                    " COALESCE(p.order_days,'') AS order_days,"
+                     " COALESCE(p.is_active,1) AS is_active,"
+                     # v202：**模板行序**必须随行下发 —— 前端 buildRowBase 靠它重排行底。
+                     #   ⚠️ 不能指望这条 SQL 的返回顺序（视图层要按导入序排，但前端还要与原
+@@ -22507,14 +22431,8 @@
+ # 本期汇总审核/定稿走 Web 端 /api/forecast-audit/audit-period（期次维度）。
+ # 撤回（recall）保留：报单人撤回自己的预报单，业务上成立。
+ 
+-def forecast_submission_recall(submission_id, user_id=0, role="", store_scopes=None):
+-    """员工撤回待审批预报单（仅 pending 可撤回）。
+-
+-    许可判据 = `forecast_recall_allowed()`（唯一实现，与列表 `can_recall` 同源）：
+-      本人 ／ 管理员元组 ／ **该单在我的报单范围**（v757 新增）。
+-    `store_scopes` 由路由层用 `report_subject_stores` 解析后传入 —— 与提交越权
+-    校验**同一个函数**，两处同源。
+-    """
++def forecast_submission_recall(submission_id, user_id=0, role=""):
++    """员工撤回本人待审批预报单（仅 pending 可撤回）。管理员/老板/督导可撤回任意 pending。"""
+     with get_db_tx() as db:
+         _ensure_forecast_tables(db)
+         row = db.execute("SELECT * FROM forecast_submissions WHERE id=?", (submission_id,)).fetchone()
+@@ -22522,7 +22440,7 @@
+             return {"success": False, "detail": "预报单不存在"}
+         if row["status"] != "pending":
+             return {"success": False, "detail": f"仅待审批(pending)可撤回，当前 {row['status']}"}
+-        if not forecast_recall_allowed(row, user_id=user_id, role=role, store_scopes=store_scopes):
++        if int(row["user_id"]) != int(user_id) and role not in ("admin", "boss", "supervisor"):
+             return {"success": False, "detail": "仅本人或管理员可撤回"}
+         db.execute(
+             "UPDATE forecast_submissions SET status='recalled', note=COALESCE(note,'') || ' | 已撤回' WHERE id=?",
+@@ -23084,7 +23002,7 @@
+                     _tdb.execute(f"ALTER TABLE sale_orders ADD COLUMN {_cn} {_ct}")
+             # P1-4 结构化字段（下单主体/到货提前天数）——租户库 products 补丁
+             _p_have = {r[1] for r in _tdb.execute("PRAGMA table_info(products)").fetchall()}
+-            for _cn, _ct in (("ordering_entity", "TEXT DEFAULT ''"), ("arrival_lead_days", "INTEGER DEFAULT 0"), ("dist_price", "REAL DEFAULT 0"), ("yonghui_code", "TEXT DEFAULT ''"), ("order_days", "TEXT DEFAULT ''")):
++            for _cn, _ct in (("ordering_entity", "TEXT DEFAULT ''"), ("arrival_lead_days", "INTEGER DEFAULT 0"), ("dist_price", "REAL DEFAULT 0")):
+                 if _cn not in _p_have:
+                     _tdb.execute(f"ALTER TABLE products ADD COLUMN {_cn} {_ct}")
+             # P2-4 经验闭环：ai_advice_log 补 override_json（用户改后值 Delta）+ param_key
+--- .workbuddy/stage0/prod-src-latest/server.py	2026-11-03 11:33:00
++++ .workbuddy/stage1/prod-merge/server.py	2026-11-07 10:12:10
+@@ -4737,11 +4737,12 @@
+         raise HTTPException(404, "订单不存在")
+     order = o.get("order", {})
+     st = order.get("status", "")
+-    # v416 (P0-1): 与 sale_order_deliver 闸门对齐 —— draft 或 confirmed 均可发货
+-    if action == "deliver" and st not in ("draft", "confirmed"):
+-        raise HTTPException(400, f"仅草稿或已确认订单可发货, 当前状态 {st}")
+-    if action == "cancel" and st not in ("draft", "confirmed", "pending_approval"):
+-        raise HTTPException(400, f"当前状态 {st} 不可取消")
++    # 阶段 1（第 3 项）：deliver / cancel 的闸门**只留在 db 层**。
++    # 🔴 原先这里各写一份 `status IN (...)`，与 db 层并不是同一套：
++    #    · deliver 只认 draft/confirmed，而 `sale_order_deliver` 已认 picking/approved
++    #      ⇒ 拣货中的单在路由层就被拦死，db 层根本没机会执行；
++    #    · cancel 的集合散落两处，改一处忘一处就会分叉。
++    # 现在统一由 `doc_state` 判定，路由层不再复述状态机。
+     # 执行
+     if action == "deliver":
+         from db.queries.sales import sale_order_deliver
+@@ -4750,14 +4751,35 @@
+         from db.queries.sales import sale_order_cancel
+         r = sale_order_cancel(oid, str(u.get("id", "")))
+     elif action == "approve":
+-        with get_db() as db:
+-            db.execute("UPDATE sale_orders SET status='confirmed' WHERE id=?", (oid,))
++        # 阶段 1（第 3 项）：**原先裸写 `SET status='confirmed' WHERE id=?`** ——
++        # AI 可以把一张已签收（signed）甚至已作废（cancelled）的单改成「已确认」，
++        # 库存不动、AR 不动，只把状态改了，且零报错。现在走白名单 + 中文原因。
++        from db.queries.doc_state import check_transition, guard_sql, IllegalTransition
++        try:
++            check_transition('sale_order', st, 'confirmed')
++        except IllegalTransition as e:
++            raise HTTPException(400, str(e))
++        _gs, _gp = guard_sql('sale_order', 'confirmed')
++        with get_db() as db:
++            cur = db.execute("UPDATE sale_orders SET status='confirmed' WHERE id=?" + _gs,
++                             [oid] + _gp)
+             db.commit()
++        if not cur.rowcount:
++            raise HTTPException(409, "这张单刚被别人改过状态，本次确认未生效，请刷新后重试")
+         r = {"success": True, "status": "confirmed"}
+     elif action == "reject":
++        from db.queries.doc_state import check_transition, guard_sql, IllegalTransition
++        try:
++            check_transition('sale_order', st, 'rejected')
++        except IllegalTransition as e:
++            raise HTTPException(400, str(e))
++        _gs, _gp = guard_sql('sale_order', 'rejected')
+         with get_db() as db:
+-            db.execute("UPDATE sale_orders SET status='rejected' WHERE id=?", (oid,))
++            cur = db.execute("UPDATE sale_orders SET status='rejected' WHERE id=?" + _gs,
++                             [oid] + _gp)
+             db.commit()
++        if not cur.rowcount:
++            raise HTTPException(409, "这张单刚被别人改过状态，本次驳回未生效，请刷新后重试")
+         r = {"success": True, "status": "rejected"}
+     if "error" in r:
+         raise HTTPException(400, r["error"])
+@@ -6248,7 +6270,7 @@
+     name = (d.get("name") or "").strip()
+     if not name:
+         raise HTTPException(400, "员工姓名必填")
+-    allowed = ['employee_no','department_id','position','hire_date','id_card','bank_name','bank_account','social_insurance_city','social_insurance_base','housing_fund_base','salary_structure','warehouse_id','contract_no','contract_type','contract_sign_date','contract_start','contract_end','perf_period','perf_level','perf_score']
++    allowed = ['employee_no','department_id','position','hire_date','id_card','bank_name','bank_account','social_insurance_city','social_insurance_base','housing_fund_base','salary_structure','warehouse_id']
+     kw = {k: d[k] for k in allowed if k in d and d[k] is not None and d[k] != ''}
+     # v294：`warehouse_id` 做一次 int 归一 —— 前端下拉值可能以字符串到达（"3"）。
+     #  SQLite 的 INTEGER 亲和性本会替我们转，但显式转换让「传了脏值」当场变成 0（未设）
+@@ -6270,7 +6292,7 @@
+     emp = db._get_employee(eid)
+     if not emp:
+         raise HTTPException(404, "员工不存在")
+-    allowed = ['employee_no','department_id','position','hire_date','id_card','bank_name','bank_account','social_insurance_city','social_insurance_base','housing_fund_base','salary_structure','warehouse_id','contract_no','contract_type','contract_sign_date','contract_start','contract_end','perf_period','perf_level','perf_score']
++    allowed = ['employee_no','department_id','position','hire_date','id_card','bank_name','bank_account','social_insurance_city','social_insurance_base','housing_fund_base','salary_structure','warehouse_id']
+     sets, params = [], []
+     name = (d.get("name") or "").strip()
+     # v326（2026-09-29）：先留一份**改名前**的姓名 —— 下面要靠「新旧是否相同」来决定
+@@ -6278,28 +6300,8 @@
+     old_name = str(emp.get("name") or "").strip()
+     if name:
+         sets.append("name=?"); params.append(name)
+-    # v706（2026-11-01）：合同 / 绩效里这 7 个**文本**列允许被清空（传 '' 即清空）。
+-    #   为什么必须单列白名单：下面那句 `d[k] != ''` 把空串一律当作"没传" —— 对既有字段
+-    #   这是**对的**（多数调用方只传要改的键，传 '' 的本意就是"别动"）。但合同一到期，
+-    #   老板要在弹窗里把「合同编号 / 到期日」清空，他发出的正是空串 ⇒ 被当成"没传" ⇒
+-    #   界面提示保存成功、库里旧值还在（典型静默失效）。
+-    #   🔴 只放开本次新增的这 7 列，既有字段语义一个不动（`warehouse_id` 仍走它自己的
+-    #      传 0 清空口径，见下）。
+-    #   🔴 v737（2026-11-03）：把**基本信息区**的 7 个自由文本列也放进来。老板实测：
+-    #      「柏万红是导购，档案里岗位写的是老板，删掉保存后又变回老板」。
+-    #      这是 v706 那条注释的**同族第二次踩**：当时只放开了合同/绩效 7 列，
+-    #      而「岗位 / 工号 / 入职日期 / 身份证 / 开户行 / 银行账号 / 社保城市」在界面上
+-    #      同样是**用户能删空的输入框**，删空后走的是完全一样的静默失效路径。
+-    #      ⇒ 判据不是"新加的列"才要放开，而是**界面上能清空的列**一律要放开：
+-    #        用户能删掉它，就必须能落库，否则"保存成功"是假的。
+-    #      ⚠️ 放开空串的代价已核过：全仓 `PUT /api/employees/*` 的调用方只有本页与
+-    #        tools/ 下两个探针脚本（只传 `warehouse_id`），没有"传空串表示别动"的调用方。
+-    _clearable = {'contract_no','contract_type','contract_sign_date','contract_start',
+-                  'contract_end','perf_period','perf_level',
+-                  'employee_no','position','hire_date','id_card','bank_name',
+-                  'bank_account','social_insurance_city'}
+     for k in allowed:
+-        if k in d and d[k] is not None and (d[k] != '' or k in _clearable):
++        if k in d and d[k] is not None and d[k] != '':
+             v = d[k]
+             # v294：`warehouse_id` 允许被**清空**（传 0 = 取消个人仓绑定）。
+             # ⚠️ 上面那道 `d[k] != ''` 会把空串当"没传"，所以清空必须由前端发数字 0；
+diff --git a/db/queries/doc_state.py b/db/queries/doc_state.py
+new file mode 100644
+--- /dev/null
++++ b/db/queries/doc_state.py
+@@ -0,0 +1,587 @@
++# -*- coding: utf-8 -*-
++"""单据状态机 —— 状态词表、跃迁白名单、统一写入口（阶段 1 · 第 3 项）
++
++🔴 为什么需要这个模块（现状是「三套状态机 + 谁都能写」）
++--------------------------------------------------------
++收口前，同一批单据上的状态判断散在三处、互不相认：
++
++  ① **业务表 `status`**：真正被前端读的字段。写入点遍布 `db/queries/*.py` 与
++     `erp_db.py`（5 类单据共 30+ 处），其中大部分是 `UPDATE … SET status='x' WHERE id=?`
++     —— **没有任何来源状态守卫**，任何状态都能跳到任何状态。
++  ② **`db/queries/approvals.py`**：多级审批流，写业务表 `status`
++     （`draft → pending_approval → approved`），有自己的 `DOC_TABLES`。
++  ③ **`erp_db.doc_state_set()`**：另一套词表（`draft/submitted/in_approval/approved/
++     rejected/returned/executed/voided`），写的是 `document_states` **影子表**，
++     业务表一行不动，报错还是英文 `Invalid state transition: draft -> approved`。
++     实测生产 `document_states` **0 行** —— 这套从未真正接线。
++
++后果不是「会报错」，而是**静默脏状态**：已签收的销售单能被 AI 改成 `confirmed`、
++已入库的采购单能被回滚成 `cancelled`、`picking` 这种中间态能被任意端点覆盖，
++全程零报错、零留痕。生产 `sale_orders` 22,505 条 `signed` 就是在这种「无守卫」
++前提下由脚本一路写过来的。
++
++本模块把**词表**与**跃迁规则**收成唯一一份，别处只许引用，不许再写字面量。
++
++🔴 两条必须同时成立的设计约束
++------------------------------
++1. **白名单必须装得下现有全部真实业务**。白名单的 `from` 集合是从生产代码里
++   逐处抽取的（`WHERE … status IN (…)` + Python 层守卫），不是从 ERPNext 抄的
++   理想状态图。少一条 = 上线当天拦死正常业务。
++2. **非法跃迁必须给出中文原因**，而且要能回答「这张单现在是什么、能变成什么」。
++   只说「状态错误」等于把排查成本转给用户。
++
++🔴 `status` 与 `delivery_status` / `invoice_status` 是**不同字段**
++-----------------------------------------------------------------
++盘点时踩过：全仓按 `status=` 扫，会把 `delivery_status='assigned'`、
++`invoice_status='invoiced'` 一起抓进来，凭空给销售单造出 `assigned`/`invoiced`
++两个根本不存在的 `status` 值。正则必须写成 `(?<![_A-Za-z])status`。
++
++🔴 本轮**不新增 `docstatus` 物理列**
++------------------------------------
++计划里的目标是「统一 docstatus（0 草稿／1 已提交／2 已取消）+ 业务状态独立字段」。
++本轮只做 `docstatus_of()` **派生**，原因是：加列要让 30+ 个写入点同时写两列、
++回填 22,505 条历史行、还要改前端全部读取处；而它带来的拦截能力，用派生 + 白名单
++已经完全拿到。物理列留给阶段 2 与「提交后字段锁定 / 乐观锁 / doc_versions」一起做
++—— 那时本来就要改保存钩子，改一次比改两次安全。
++"""
++from __future__ import annotations
++
++import json
++from datetime import datetime
++
++__all__ = [
++    'IllegalTransition', 'DOC_SPECS', 'STATUS_LABEL',
++    'spec', 'status_label', 'docstatus_of', 'allowed_targets', 'allowed_sources',
++    'check_transition', 'explain', 'guard_sql', 'set_doc_status',
++    'editable_fields', 'assert_no_locked_fields', 'status_token_clause',
++    'record_doc_version', 'doc_version_timeline',
++]
++
++
++class IllegalTransition(Exception):
++    """非法状态跃迁。`str(e)` 就是可以直接抛给用户看的中文原因。"""
++
++
++# ──────────────────────────────────────────────────────────────
++# 一、单据规格（唯一词表）
++# ──────────────────────────────────────────────────────────────
++# statuses 里每个值都要有中文名 —— 报错与时间线都直接用它，
++# 不允许出现「用户看到英文状态码」的情况。
++DOC_SPECS = {
++    'purchase_order': {
++        'table': 'purchase_orders',
++        'label': '采购单',
++        'initial': 'draft',
++        'statuses': {
++            'draft': '草稿',
++            'pending_approval': '待审批',
++            'approved': '审批通过',
++            'confirmed': '已确认',
++            'partial': '部分入库',
++            'received': '已入库',
++            'returned': '已退货',
++            'cancelled': '已作废',
++        },
++        # from → 允许去的目标集合。空集合 = 终态。
++        'transitions': {
++            'draft': {'pending_approval', 'approved', 'confirmed',
++                      'partial', 'received', 'cancelled'},
++            'pending_approval': {'draft', 'approved', 'confirmed',
++                                 'partial', 'received', 'cancelled'},
++            'approved': {'partial', 'received', 'confirmed', 'returned', 'cancelled'},
++            'confirmed': {'pending_approval', 'partial', 'received', 'returned', 'cancelled'},
++            # 再次全收是幂等动作（分批到货会反复进 received），必须放行
++            'partial': {'partial', 'received', 'returned', 'cancelled'},
++            'received': {'received', 'returned', 'cancelled'},
++            'returned': set(),
++            'cancelled': set(),
++        },
++    },
++    'sale_order': {
++        'table': 'sale_orders',
++        'label': '销售单',
++        'initial': 'draft',
++        'statuses': {
++            'draft': '草稿',
++            'pending_approval': '待审批',
++            'approved': '审批通过',
++            'confirmed': '已确认',
++            'picking': '拣货中',
++            'delivered': '已发货',
++            'signed': '已签收',
++            'rejected': '已驳回',
++            'cancelled': '已作废',
++        },
++        'transitions': {
++            'draft': {'pending_approval', 'approved', 'confirmed', 'picking',
++                      'delivered', 'rejected', 'cancelled'},
++            'pending_approval': {'draft', 'approved', 'confirmed', 'picking',
++                                 'delivered', 'rejected', 'cancelled'},
++            'approved': {'picking', 'delivered', 'confirmed', 'cancelled'},
++            'confirmed': {'picking', 'delivered', 'cancelled'},
++            'picking': {'delivered', 'cancelled'},
++            # 装箱发货（ship_packed）会对同一张单再写一次 delivered，放行自身
++            'delivered': {'delivered', 'signed', 'cancelled'},
++            # 已签收仍可作废：AI 回滚 / 红冲要撤销一张已签收单，这是**真实业务**
++            'signed': {'cancelled'},
++            'rejected': {'draft', 'cancelled'},
++            'cancelled': set(),
++        },
++    },
++    'transfer_order': {
++        'table': 'transfer_orders',
++        'label': '调拨单',
++        'initial': 'draft',
++        # ⚠️ 生产这张表**带 CHECK**，取值必须与之逐字一致，否则会出现
++        #    「白名单放行、DDL 拒绝」的割裂（SQLite 会直接抛约束错误）。
++        'statuses': {
++            'draft': '草稿',
++            'pending_approval': '待审批',
++            'approved': '审批通过',
++            'completed': '已完成',
++            'cancelled': '已作废',
++        },
++        'transitions': {
++            'draft': {'pending_approval', 'approved', 'completed', 'cancelled'},
++            'pending_approval': {'draft', 'approved', 'completed', 'cancelled'},
++            'approved': {'completed', 'cancelled'},
++            'completed': set(),
++            'cancelled': set(),
++        },
++        'ddl_check': {'draft', 'pending_approval', 'approved', 'completed', 'cancelled'},
++    },
++    'purchase_return': {
++        'table': 'purchase_returns',
++        'label': '采购退货单',
++        'initial': 'draft',
++        'statuses': {
++            'draft': '草稿',
++            'pending_approval': '待审批',
++            'approved': '审批通过',
++            'confirmed': '已过账',
++            'cancelled': '已作废',
++        },
++        'transitions': {
++            # 建单即过账走 (new) → confirmed；建草稿走 (new) → draft
++            'draft': {'pending_approval', 'approved', 'confirmed', 'cancelled'},
++            'pending_approval': {'draft', 'approved', 'confirmed', 'cancelled'},
++            'approved': {'confirmed', 'cancelled'},
++            'confirmed': set(),
++            'cancelled': set(),
++        },
++    },
++    'return_order': {
++        'table': 'return_orders',
++        'label': '销售退货单',
++        'initial': 'draft',
++        'statuses': {
++            'draft': '草稿',
++            'pending_approval': '待审批',
++            'approved': '审批通过',
++            'confirmed': '已确认',
++            'dispositioned': '已处置',
++            'refunded': '已退款',
++            'rejected': '已驳回',
++            'cancelled': '已作废',
++        },
++        'transitions': {
++            'draft': {'pending_approval', 'approved', 'confirmed', 'rejected', 'cancelled'},
++            'pending_approval': {'draft', 'approved', 'confirmed', 'rejected', 'cancelled'},
++            'approved': {'confirmed', 'cancelled'},
++            'confirmed': {'dispositioned', 'refunded', 'cancelled'},
++            'dispositioned': {'refunded'},
++            'rejected': {'draft'},
++            'refunded': set(),
++            'cancelled': set(),
++        },
++    },
++}
++
++# 取消类状态：docstatus = 2。驳回**不算**取消 —— 它把单子退回可编辑，
++# 语义上是「还没提交成功」，所以归 0（与 ERPNext 对 rejected 的处理一致）。
++_CANCELLED_STATES = {'cancelled', 'voided'}
++# 未提交（可编辑）状态：docstatus = 0
++_DRAFT_STATES = {'draft', 'pending_approval', 'rejected'}
++
++# ═══════════════════════════════════════════════════════════════════════════
++# 字段锁（FIELD LOCK）—— 阶段 1 · 第 4 项「提交后字段锁定 + 乐观锁」
++# ─────────────────────────────────────────────────────────────────────────────
++# 🔴 与状态白名单同源：规则只在这里定义一次，所有编辑入口统一来查，不抄第二份。
++#
++# 背景：收口前「状态」无守卫，导致「提交/审批/入库后还能整单改」—— 改的是已发生的
++#   历史（库存/应付/批次已落账），却零报错。第 3 项只管「状态怎么跳」，本段管
++#   「在某个状态下，哪些字段还能改」。
++#
++# 设计（不新增物理列，复用 `status` 作并发令牌）：
++#   · `_phase(doc_type, status)` 把状态归到三档：
++#       'full'      —— 草稿类，可整单编辑（核心字段 + 安全字段都能改）；
++#       'submitted' —— 已提交/审批/确认/拣货/调拨完成，核心交易字段锁死，
++#                       只留「安全字段」（备注/经手人/部门/期望日期/单据日期）；
++#       'terminal'  —— 已入/已发/已签/已退/已处置/已退款/作废，仓库也锁，只留安全字段。
++#   · `editable_fields(doc_type, status)` 返回当前状态下**允许客户端修改**的字段集合。
++#   · `assert_no_locked_fields(doc_type, status, attempted)` 校验一批想改的字段，
++#       有锁死的就返回中文错误（含当前状态中文名），否则返回 None。
++#   · 乐观锁：编辑写入统一 `WHERE id=? AND status=?`（status = 客户端加载时的值），
++#       并发下别人先把单子提交了（status 变了），本次 rowcount=0 ⇒ 抛「已被他人改」。
++#
++# ⚠️ `_phase` 对采购单保留一个既有怪癖：`cancelled` 仍归 'full'（purchase_order_update
++#   会把作废单重新整单保存并维持作废）。其余单据的 `cancelled` 一律 'terminal'。
++# ═══════════════════════════════════════════════════════════════════════════
++
++# 每个单据类型的「核心交易字段」—— 提交后必须锁死、绝不允许直接改的字段。
++_CORE_FIELDS = {
++    'purchase_order': {'supplier_id', 'warehouse_id', 'items', 'product_id',
++                       'quantity', 'unit', 'unit_price', 'amount', 'total_amount'},
++    'sale_order': {'customer_id', 'warehouse_id', 'items', 'product_id',
++                   'quantity', 'unit', 'unit_price', 'amount', 'total_amount',
++                   'discount', 'tax_rate', 'tax_amount', 'driver_id', 'vehicle_id',
++                   'delivery_date', 'delivery_address'},
++    'transfer_order': {'warehouse_id', 'from_warehouse_id', 'to_warehouse_id',
++                       'items', 'product_id', 'quantity', 'unit'},
++    'purchase_return': {'supplier_id', 'warehouse_id', 'items', 'product_id',
++                        'quantity', 'unit', 'unit_price', 'amount'},
++    'return_order': {'customer_id', 'warehouse_id', 'items', 'product_id',
++                     'quantity', 'unit', 'unit_price', 'amount'},
++}
++
++# 安全字段：任何状态下都可改（不触账本/库存/应付，只改描述/归属/日期）。
++_SAFE_FIELDS = {'note', 'handler', 'department_id', 'expected_date', 'order_date'}
++
++# 已提交但未入/未发的状态：核心锁，安全字段 + 仓库（同仓）可改。
++_SUBMITTED_STATES = {'pending_approval', 'approved', 'confirmed', 'picking', 'completed'}
++
++
++def _phase(doc_type, status):
++    """字段锁相位：'full'（可整单改）| 'submitted'（核心锁，安全字段+同仓）| 'terminal'（仅安全字段）。"""
++    if status == 'draft':
++        return 'full'
++    if doc_type == 'purchase_order' and status == 'cancelled':
++        return 'full'  # 既有怪癖：作废采购单可重新整单保存并维持作废
++    if status in _SUBMITTED_STATES:
++        return 'submitted'
++    return 'terminal'
++
++
++def editable_fields(doc_type, status, include_warehouse=True):
++    """当前状态下**允许客户端修改**的字段集合。
++
++    - full：核心字段 + 安全字段（整单可改）
++    - submitted：安全字段（+ 仓库，当 `include_warehouse` 为真且未入库时）
++    - terminal：仅安全字段（仓库锁）
++    """
++    if _phase(doc_type, status) == 'full':
++        return set(_CORE_FIELDS.get(doc_type, set())) | set(_SAFE_FIELDS)
++    fields = set(_SAFE_FIELDS)
++    if include_warehouse and _phase(doc_type, status) == 'submitted':
++        fields.add('warehouse_id')
++    return fields
++
++
++def assert_no_locked_fields(doc_type, status, attempted_fields):
++    """`attempted_fields` 是客户端想改的字段集合。若有当前状态锁死的字段，
++    返回中文错误（含当前状态中文名 + 首个被锁字段）；否则返回 None。
++
++    用途：编辑入口在落库前调用，把「提交后还去改核心字段」的请求挡在写入之前。
++    """
++    attempted = set(attempted_fields or ())
++    allowed = editable_fields(doc_type, status)
++    locked = attempted - allowed
++    if not locked:
++        return None
++    f = sorted(locked)[0]
++    return ('该单据已处于「%s」，字段「%s」已锁定不可修改；如需调整交易内容，'
++            '请走对应的退/换流程，不要直接改单'
++            % (status_label(doc_type, status), f))
++
++
++def status_token_clause(expected_status):
++    """乐观锁片段：返回 `(' AND status=?', [expected_status])`。
++    编辑入口把它拼到 UPDATE 末尾，rowcount=0 即代表「状态已被别人改」。"""
++    return (' AND status=?', [str(expected_status)])
++
++# 反查表：status 值 → 中文名。同名状态在不同单据下含义相同，取首个即可。
++STATUS_LABEL = {}
++for _sp in DOC_SPECS.values():
++    for _code, _lab in _sp['statuses'].items():
++        STATUS_LABEL.setdefault(_code, _lab)
++
++
++# ──────────────────────────────────────────────────────────────
++# 二、只读查询
++# ──────────────────────────────────────────────────────────────
++def spec(doc_type):
++    """取单据规格。未登记的单据直接抛错 —— 静默放行等于没做守卫。"""
++    try:
++        return DOC_SPECS[doc_type]
++    except KeyError:
++        raise ValueError(
++            '未登记的单据类型「%s」；已登记：%s'
++            % (doc_type, '、'.join(sorted(DOC_SPECS)))
++        )
++
++
++def status_label(doc_type, status):
++    """状态码 → 中文名。未知值如实显示为「未知状态(x)」，不猜。"""
++    sp = spec(doc_type)
++    code = str(status or '')
++    if code in sp['statuses']:
++        return sp['statuses'][code]
++    if not code:
++        return '空状态'
++    return '未知状态(%s)' % code
++
++
++def docstatus_of(doc_type, status):
++    """派生 docstatus：0 草稿 / 1 已提交 / 2 已取消。
++
++    ⚠️ 这是**派生**，不是库里存的列。阶段 2 加物理列时，回填口径必须与本函数
++       逐条一致，否则历史数据与新增数据会分成两套判定。
++    """
++    sp = spec(doc_type)
++    code = str(status or '')
++    if code not in sp['statuses']:
++        # 未知状态不猜成 0：猜成 0 会让它被当成「可编辑草稿」，正是脏状态的入口。
++        raise ValueError('%s 的状态「%s」不在词表内' % (sp['label'], code or '(空)'))
++    if code in _CANCELLED_STATES:
++        return 2
++    if code in _DRAFT_STATES:
++        return 0
++    return 1
++
++
++def allowed_targets(doc_type, from_status):
++    """当前状态能去哪些状态（按词表顺序返回，便于拼提示语）。"""
++    sp = spec(doc_type)
++    code = str(from_status or '')
++    targets = sp['transitions'].get(code, set())
++    order = list(sp['statuses'])
++    return tuple(s for s in order if s in targets)
++
++
++def allowed_sources(doc_type, to_status):
++    """哪些状态可以走到目标状态 —— 用来给现有 UPDATE 拼 `AND status IN (...)`。
++
++    ⚠️ 返回**按词表顺序**的元组。拼进 SQL 时参数个数必须与元组长度一致，
++       别用 `?` * len(set) 那种写法（集合无序，参数顺序会对不上）。
++    """
++    sp = spec(doc_type)
++    code = str(to_status or '')
++    if code not in sp['statuses']:
++        raise ValueError('%s 没有状态「%s」' % (sp['label'], code))
++    order = list(sp['statuses'])
++    srcs = {f for f, ts in sp['transitions'].items() if code in ts}
++    return tuple(s for s in order if s in srcs)
++
++
++def check_transition(doc_type, from_status, to_status):
++    """校验一次跃迁。合法返回 True；非法抛 `IllegalTransition`（中文原因）。"""
++    sp = spec(doc_type)
++    src, dst = str(from_status or ''), str(to_status or '')
++    if dst not in sp['statuses']:
++        raise IllegalTransition(
++            '%s没有「%s」这个状态（可用状态：%s）'
++            % (sp['label'], dst or '(空)',
++               '、'.join(sp['statuses'][s] for s in sp['statuses']))
++        )
++    if src == dst:
++        return True                       # 幂等重写，不算跃迁
++    if src not in sp['statuses']:
++        raise IllegalTransition(
++            '%s当前状态是「%s」，系统不认识这个状态，拒绝改成「%s」'
++            % (sp['label'], src or '(空)', sp['statuses'][dst])
++        )
++    if dst not in sp['transitions'].get(src, set()):
++        raise IllegalTransition(explain(doc_type, src, dst))
++    return True
++
++
++def explain(doc_type, from_status, to_status):
++    """生成中文原因。**这是用户唯一会看到的那句话**，必须能照着它做决定。"""
++    sp = spec(doc_type)
++    src, dst = str(from_status or ''), str(to_status or '')
++    src_lab = status_label(doc_type, src)
++    dst_lab = status_label(doc_type, dst) if dst in sp['statuses'] else (dst or '(空)')
++    targets = allowed_targets(doc_type, src)
++    if not targets:
++        return ('%s已经是「%s」，这是终态，不能再改成「%s」。'
++                '要更正请另开一张单（终态单据不允许被改写）。'
++                % (sp['label'], src_lab, dst_lab))
++    return ('%s当前是「%s」，不能直接改成「%s」；当前只能改成：%s。'
++            % (sp['label'], src_lab, dst_lab,
++               '、'.join(sp['statuses'][s] for s in targets)))
++
++
++def guard_sql(doc_type, to_status, prefix='status'):
++    """给现有 `UPDATE … WHERE …` 拼一段来源守卫：(sql 片段, 参数列表)。
++
++    用法（**参数顺序要紧**：SET 的占位符在 WHERE 之前）：
++
++        frag, gp = guard_sql('sale_order', 'delivered')
++        db.execute("UPDATE sale_orders SET status='delivered' WHERE id=?" + frag,
++                   [oid] + gp)
++
++    🔴 为什么保留这种「拼片段」而不是全部换成 `set_doc_status()`：
++       很多 UPDATE 同时写 `received_amount` / `audit_time` / 盖章列，整条替换会
++       把这些副作用搬到别处，风险远大于收益。片段方案让守卫只有一个来源，
++       同时不动既有 SET 子句。
++    """
++    srcs = allowed_sources(doc_type, to_status)
++    if not srcs:
++        # 没有任何状态能走到它 —— 说明是 (new) 才有的初始态，只允许 INSERT。
++        raise ValueError('%s 的「%s」只能由建单产生，不能 UPDATE 进去'
++                         % (spec(doc_type)['label'], status_label(doc_type, to_status)))
++    return (' AND %s IN (%s)' % (prefix, ','.join('?' * len(srcs))), list(srcs))
++
++
++# ──────────────────────────────────────────────────────────────
++# 三、唯一写入口
++# ──────────────────────────────────────────────────────────────
++def set_doc_status(db, doc_type, doc_id, to_status, operator_id='',
++                   extra_set=None, extra_params=None, touch=None):
++    """把一张单据改到 `to_status`。**这是状态跃迁的唯一写入口**。
++
++    行为：
++      1. 读当前状态（同一连接、同一事务）→ 不存在就抛中文错；
++      2. 校验跃迁（非法 → `IllegalTransition`，中文原因）；
++      3. 乐观锁写入：`WHERE id=? AND status=<读到的旧值>`
++         —— 并发下别人先改了，rowcount=0 ⇒ 抛「已被别人改成 X」，不静默覆盖；
++      4. 返回 `{'id','from','to','from_label','to_label','docstatus'}`。
++
++    `extra_set` / `extra_params` 供需要「同时写别的列」的调用方使用
++    （如 `received_amount`）。它们被拼在 status 之后，参数排在前面。
++
++    `touch` 传列名（如 `'applied_at'`）时补一个本地时间。时间戳由 Python 生成、
++    走参数传入，不用 `datetime('now')` —— 那个函数是 SQLite 专有，
++    而本仓已支持 PostgreSQL（`db/connection.py` 的 DATABASE_URL 分支）。
++    """
++    sp = spec(doc_type)
++    table = sp['table']
++    row = db.execute('SELECT status FROM %s WHERE id=?' % table, (doc_id,)).fetchone()
++    if row is None:
++        raise IllegalTransition('%s #%s 不存在' % (sp['label'], doc_id))
++    src = row['status'] if hasattr(row, 'keys') else row[0]
++    src = str(src or sp['initial'])
++    if src == to_status:
++        return {'id': doc_id, 'from': src, 'to': src,
++                'from_label': status_label(doc_type, src),
++                'to_label': status_label(doc_type, src),
++                'docstatus': docstatus_of(doc_type, src), 'unchanged': True}
++    check_transition(doc_type, src, to_status)
++
++    sets = ['status=?']
++    params = [to_status]
++    for frag, vals in (extra_set or []):
++        sets.append(frag)
++        params.extend(vals)
++    if touch:
++        sets.append('%s=?' % touch)
++        params.append(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
++    params.extend([doc_id, src])
++    cur = db.execute(
++        'UPDATE %s SET %s WHERE id=? AND status=?' % (table, ', '.join(sets)), params)
++    if not cur.rowcount:
++        raise IllegalTransition(
++            '%s #%s 刚被其他人改成别的状态，本次「%s」未生效，请刷新后重试'
++            % (sp['label'], doc_id, status_label(doc_type, to_status))
++        )
++    # 阶段 1（第 5 项 · C）：状态跃迁留痕 —— 任何单据的状态变化都从这里走，
++    #   所以时间线对全部单据类型统一生效（一张单「谁、何时、从什么变成什么」）。
++    record_doc_version(db, doc_type, doc_id, 'status_change',
++                       status_from=src, status_to=to_status, actor=operator_id)
++    return {'id': doc_id, 'from': src, 'to': to_status,
++            'from_label': status_label(doc_type, src),
++            'to_label': status_label(doc_type, to_status),
++            'docstatus': docstatus_of(doc_type, to_status),
++            'operator_id': str(operator_id or '')}
++
++
++# ═══════════════════════════════════════════════════════════════════════════
++# 单据版本时间线（doc_versions）—— 阶段 1 · 第 5 项「C」
++# ─────────────────────────────────────────────────────────────────────────────
++# 目的：给每张核心单据留一条「谁、在什么时候、把单子从什么变成什么」的时间线。
++#   与状态白名单 / 字段锁同源：状态跃迁一律走本模块的 `set_doc_status`（已在此留痕），
++#   字段编辑走各单据的编辑入口（`purchase_order_update` / `purchase_order_update_header`
++#   等），两者都向本时间线写记录。
++#
++# 表结构（**随调用惰性创建**，不单独发迁移 —— 与本轮「不新增物理列、不单独迁移」的
++#   口径一致；多租户按「每租户一个 DB 文件」隔离，故不打 tenant 列）：
++#   doc_versions(id, doc_type, doc_id, version, action, status_from, status_to,
++#               actor, fields_changed, data, created_at)
++#   action ∈ {create, status_change, field_edit}
++#
++# ⚠️ `version` 按 (doc_type, doc_id) 自增（MAX+1，从 1 起），**不依赖任何新增物理列**；
++#   写入路径本就单连接串行，无需额外并发锁。
++# ═══════════════════════════════════════════════════════════════════════════
++
++def _ensure_doc_versions(db):
++    """惰性建表 + 唯一索引（幂等）。随首次写调用，无需单独迁移。"""
++    db.execute(
++        "CREATE TABLE IF NOT EXISTS doc_versions ("
++        "  id INTEGER PRIMARY KEY AUTOINCREMENT,"
++        "  doc_type TEXT NOT NULL,"
++        "  doc_id TEXT NOT NULL,"
++        "  version INTEGER NOT NULL,"
++        "  action TEXT NOT NULL,"
++        "  status_from TEXT,"
++        "  status_to TEXT,"
++        "  actor TEXT,"
++        "  fields_changed TEXT,"
++        "  data TEXT,"
++        "  created_at TEXT NOT NULL)"
++    )
++    db.execute(
++        "CREATE UNIQUE INDEX IF NOT EXISTS uq_doc_versions_per_doc "
++        "ON doc_versions(doc_type, doc_id, version)"
++    )
++
++
++def record_doc_version(db, doc_type, doc_id, action,
++                       status_from=None, status_to=None, actor='',
++                       fields_changed=None, data=None):
++    """写一条版本记录（**不自行 commit**，事务归调用方）。
++
++    返回本次写入的 `version`。`fields_changed` 是本次实际改动字段名的列表；
++    `data` 是可选的结构化细节（如字段 old/new）。两者都以 JSON 存，空则存 NULL。
++    """
++    _ensure_doc_versions(db)
++    doc_id = str(doc_id)
++    ver = db.execute(
++        "SELECT COALESCE(MAX(version),0)+1 FROM doc_versions "
++        "WHERE doc_type=? AND doc_id=?", (doc_type, doc_id)).fetchone()[0]
++    db.execute(
++        "INSERT INTO doc_versions "
++        "(doc_type, doc_id, version, action, status_from, status_to, actor, "
++        " fields_changed, data, created_at) "
++        "VALUES (?,?,?,?,?,?,?,?,?,?)",
++        (doc_type, doc_id, ver, action,
++         None if status_from is None else str(status_from),
++         None if status_to is None else str(status_to),
++         str(actor or ''),
++         json.dumps(list(fields_changed or []), ensure_ascii=False)
++         if fields_changed is not None else None,
++         json.dumps(data, ensure_ascii=False) if data is not None else None,
++         datetime.now().strftime('%Y-%m-%d %H:%M:%S')))
++    return ver
++
++
++def doc_version_timeline(db, doc_type, doc_id):
++    """取一张单的版本时间线（按 version 升序，JSON 字段已解析）。"""
++    _ensure_doc_versions(db)
++    rows = db.execute(
++        "SELECT version, action, status_from, status_to, actor, fields_changed, data, created_at "
++        "FROM doc_versions WHERE doc_type=? AND doc_id=? ORDER BY version ASC",
++        (doc_type, str(doc_id))).fetchall()
++    out = []
++    for r in rows:
++        d = dict(r) if hasattr(r, 'keys') else {
++            'version': r[0], 'action': r[1], 'status_from': r[2], 'status_to': r[3],
++            'actor': r[4], 'fields_changed': r[5], 'data': r[6], 'created_at': r[7]}
++        for _k in ('fields_changed', 'data'):
++            if d.get(_k):
++                try:
++                    d[_k] = json.loads(d[_k])
++                except (ValueError, TypeError):
++                    pass
++        out.append(d)
++    return out
++

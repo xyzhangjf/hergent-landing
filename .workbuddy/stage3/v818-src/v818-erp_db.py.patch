@@ -1,0 +1,66 @@
+--- erp_db.py.prod-baseline	2026-11-08 14:46:54
++++ erp_db.py	2026-11-08 14:52:11
+@@ -21833,7 +21833,8 @@
+         前 50 条若恰好全是空单，后过滤就得到「空列表」—— 而真单在第 51 条之后。
+         这是本项目反复栽的「先取后滤」坑。
+     ⚠️ 与催单口径的关系（已用生产数据验过，**不要顺手改那边**）：`scheduler._forecast_reminder_state`
+-       的「已报」判据是 `role!='导入'`，而占位单全是 `role='导入'` ⇒ 天然被排除
++       的「已报」判据是 `source='mini'`（v818 起；原为 `role!='导入'`），
++       而占位单全是 `source='web'` ⇒ 天然被排除
+        （实测期次 #23 的差集为空）。本条过滤只管「列表」，不碰「已报/未报」语义。
+     """
+     with get_db() as db:
+@@ -22000,7 +22001,7 @@
+ #    两处各写一份 = 「同一规则两处实现」⇒ 迟早分叉（指纹说「没变」而保存删了别的行，
+ #    或反过来）。所以**只允许从这里取**，不要在调用方手抄。
+ #    它由 `forecast_period_scope_sql()`（上方唯一实现）拼出 —— 连归属口径也只有一个来源。
+-# ⚠️ 本条件在 period_id=0 时会**退化**成 `role='导入' AND period_id=0`（不带日期限定）——
++# ⚠️ 本条件在 period_id=0 时会**退化**成 `source='web' AND period_id=0`（不带日期限定）——
+ #    见 forecast_matrix_rev 的 Z3 说明。指纹忠实镜像该退化（两边同时生效）；
+ #    是否收窄属**口径决定**，留用户拍板，改动时**只动这一处**。
+ #
+@@ -22013,7 +22014,12 @@
+ #    （生产库至今 `主管调整` = 0 条，故尚未爆发；属「等着被触发」的 P1。）
+ #    清理域与写入点必须同进同出 —— 静态守卫 G1（tools/v816-forecast-source-verify.py）
+ #    会扫源码里的写入字面量，只要有一个不在本常量里就报红。
+-FORECAST_IMPORT_SCOPE_SQL = "role IN ('导入','主管调整') AND " + forecast_period_scope_sql()
++#
++# 🔴 v818（2026-11-08）期 2：本常量已从 `role` 字面量切到 `source` —— **等价重构**，
++#    生产库实测「旧判据 vs 新判据」行集合**差异 0 行**（tools/v818-source-equivalence.py）。
++#    `role` 仍在写、仍有值（期 3 才停写），但**读点已全部切到 source** ⇒ 期 3 停写时
++#    本常量无需再改。不要再把判据写回 `role`，否则期 3 会静默漏掉新数据。
++FORECAST_IMPORT_SCOPE_SQL = "source IN ('web','web_adjust') AND " + forecast_period_scope_sql()
+ 
+ 
+ def forecast_import_scope_params(period_id, start_date, end_date):
+@@ -22068,7 +22074,7 @@
+        ⇒ 宁可放行，也不能因为一次查询失败把用户挡在门外。失败会打 warning。
+ 
+     ⚠️ **period_id=0 的退化（Z3 特征化）**：`FORECAST_IMPORT_SCOPE_SQL` 在 pid=0 时等价于
+-       `role IN ('导入','主管调整') AND period_id=0`（**不带日期限定**）⇒ 指纹会把**全库所有
++       `source IN ('web','web_adjust') AND period_id=0`（**不带日期限定**）⇒ 指纹会把**全库所有
+        period_id=0 的导入/减单行**都算进来（包括窗口外日期的）。这不是指纹的取舍，而是它
+        **忠实镜像**了清理口径 —— 保存侧同样会把这些行一并清掉重建。是否收窄属口径决定，
+        见常量处注释。
+@@ -22317,7 +22323,7 @@
+         ).fetchall()
+         # 明细同样按主档口径输出，保证与 rows 的分组键一致（否则 sources 匹配不上会丢来源明细）
+         detail = db.execute(
+-            "SELECT s.id AS submission_id, s.role, s.store_name, s.store_id, "
++            "SELECT s.id AS submission_id, s.role, s.source, s.store_name, s.store_id, "
+             "COALESCE(s.store_kind,'store') AS store_kind, s.user_id, "
+             "i.product_id, " + _master_name + " AS product_name, "
+             + _master_spec + " AS spec, " + _master_unit + " AS unit, i.quantity "
+@@ -22357,6 +22363,12 @@
+                 # v294：来源明细带**类型轴** —— 前端要能分辨这一行来自「门店 5」还是
+                 # 「本人仓 5」（两者 id 会撞号；不带类型则两个来源在界面上长得一样）。
+                 "store_kind": d["store_kind"],
++                # v818（期 2）：来源明细**同时带渠道与身份** ——
++                #   `source`（mini/web/web_adjust）= 在哪儿录的，前端/小程序按它显示来源；
++                #   `role`   = 谁的身份（期 3 起电脑录入行会留空）。
++                # 两个都下发是**有意的**：旧版前端（尚未发版的小程序）仍读 `role`，
++                # 新版读 `source`；只下发一个会让其中一端在过渡期显示空白。
++                "source": d["source"],
+             })
+         # v163：户头分布明细 —— 同一商品被多个户头下单时，上面那个 `ordering_entity` 只能取一个，
+         # 这里给出**完整分布** [{entity, qty}]，供前端对多主体商品显示多个徽标（不丢信息）。

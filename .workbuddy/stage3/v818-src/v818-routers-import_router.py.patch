@@ -1,0 +1,27 @@
+--- routers/import_router.py.prod-baseline	2026-11-08 14:46:54
++++ routers/import_router.py	2026-11-08 14:47:45
+@@ -994,8 +994,9 @@
+ 
+ 
+ def _execute_forecast_cross(request, headers, data_rows, mapping, filename="", order_date=""):
+-    """预报交叉表导入：行=商品、列=客户、格=数量 → 逐客户生成预报提交（role='导入'）。
+-    幂等：同 order_date 的『导入』数据先清空再写入（重新导入即覆盖，不影响小程序报单）。
++    """预报交叉表导入：行=商品、列=客户、格=数量 → 逐客户生成预报提交
++    （`source='web'`；`role` 期 2 仍写 '导入'，期 3 起留空）。
++    幂等：同 order_date 的『电脑录入』数据先清空再写入（重新导入即覆盖，不影响小程序报单）。
+     返回与标准 execute 同构的 results。"""
+     u = _auth(request)
+     uid = int(u.get("id") or 0)
+@@ -1133,10 +1134,10 @@
+             db._ensure_forecast_tables(conn)
+             conn.execute(
+                 "DELETE FROM forecast_submission_items WHERE submission_id IN "
+-                "(SELECT id FROM forecast_submissions WHERE role='导入' AND order_date=?)",
++                "(SELECT id FROM forecast_submissions WHERE source='web' AND order_date=?)",
+                 (od,),
+             )
+-            conn.execute("DELETE FROM forecast_submissions WHERE role='导入' AND order_date=?", (od,))
++            conn.execute("DELETE FROM forecast_submissions WHERE source='web' AND order_date=?", (od,))
+     except Exception:
+         pass  # 表不存在/清理失败不阻塞（create 会自建表）
+ 

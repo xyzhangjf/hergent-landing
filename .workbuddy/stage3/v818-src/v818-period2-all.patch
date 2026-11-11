@@ -1,0 +1,237 @@
+--- erp_db.py.prod-baseline	2026-11-08 14:46:54
++++ erp_db.py	2026-11-08 14:52:11
+@@ -21833,7 +21833,8 @@
+         前 50 条若恰好全是空单，后过滤就得到「空列表」—— 而真单在第 51 条之后。
+         这是本项目反复栽的「先取后滤」坑。
+     ⚠️ 与催单口径的关系（已用生产数据验过，**不要顺手改那边**）：`scheduler._forecast_reminder_state`
+-       的「已报」判据是 `role!='导入'`，而占位单全是 `role='导入'` ⇒ 天然被排除
++       的「已报」判据是 `source='mini'`（v818 起；原为 `role!='导入'`），
++       而占位单全是 `source='web'` ⇒ 天然被排除
+        （实测期次 #23 的差集为空）。本条过滤只管「列表」，不碰「已报/未报」语义。
+     """
+     with get_db() as db:
+@@ -22000,7 +22001,7 @@
+ #    两处各写一份 = 「同一规则两处实现」⇒ 迟早分叉（指纹说「没变」而保存删了别的行，
+ #    或反过来）。所以**只允许从这里取**，不要在调用方手抄。
+ #    它由 `forecast_period_scope_sql()`（上方唯一实现）拼出 —— 连归属口径也只有一个来源。
+-# ⚠️ 本条件在 period_id=0 时会**退化**成 `role='导入' AND period_id=0`（不带日期限定）——
++# ⚠️ 本条件在 period_id=0 时会**退化**成 `source='web' AND period_id=0`（不带日期限定）——
+ #    见 forecast_matrix_rev 的 Z3 说明。指纹忠实镜像该退化（两边同时生效）；
+ #    是否收窄属**口径决定**，留用户拍板，改动时**只动这一处**。
+ #
+@@ -22013,7 +22014,12 @@
+ #    （生产库至今 `主管调整` = 0 条，故尚未爆发；属「等着被触发」的 P1。）
+ #    清理域与写入点必须同进同出 —— 静态守卫 G1（tools/v816-forecast-source-verify.py）
+ #    会扫源码里的写入字面量，只要有一个不在本常量里就报红。
+-FORECAST_IMPORT_SCOPE_SQL = "role IN ('导入','主管调整') AND " + forecast_period_scope_sql()
++#
++# 🔴 v818（2026-11-08）期 2：本常量已从 `role` 字面量切到 `source` —— **等价重构**，
++#    生产库实测「旧判据 vs 新判据」行集合**差异 0 行**（tools/v818-source-equivalence.py）。
++#    `role` 仍在写、仍有值（期 3 才停写），但**读点已全部切到 source** ⇒ 期 3 停写时
++#    本常量无需再改。不要再把判据写回 `role`，否则期 3 会静默漏掉新数据。
++FORECAST_IMPORT_SCOPE_SQL = "source IN ('web','web_adjust') AND " + forecast_period_scope_sql()
+ 
+ 
+ def forecast_import_scope_params(period_id, start_date, end_date):
+@@ -22068,7 +22074,7 @@
+        ⇒ 宁可放行，也不能因为一次查询失败把用户挡在门外。失败会打 warning。
+ 
+     ⚠️ **period_id=0 的退化（Z3 特征化）**：`FORECAST_IMPORT_SCOPE_SQL` 在 pid=0 时等价于
+-       `role IN ('导入','主管调整') AND period_id=0`（**不带日期限定**）⇒ 指纹会把**全库所有
++       `source IN ('web','web_adjust') AND period_id=0`（**不带日期限定**）⇒ 指纹会把**全库所有
+        period_id=0 的导入/减单行**都算进来（包括窗口外日期的）。这不是指纹的取舍，而是它
+        **忠实镜像**了清理口径 —— 保存侧同样会把这些行一并清掉重建。是否收窄属口径决定，
+        见常量处注释。
+@@ -22317,7 +22323,7 @@
+         ).fetchall()
+         # 明细同样按主档口径输出，保证与 rows 的分组键一致（否则 sources 匹配不上会丢来源明细）
+         detail = db.execute(
+-            "SELECT s.id AS submission_id, s.role, s.store_name, s.store_id, "
++            "SELECT s.id AS submission_id, s.role, s.source, s.store_name, s.store_id, "
+             "COALESCE(s.store_kind,'store') AS store_kind, s.user_id, "
+             "i.product_id, " + _master_name + " AS product_name, "
+             + _master_spec + " AS spec, " + _master_unit + " AS unit, i.quantity "
+@@ -22357,6 +22363,12 @@
+                 # v294：来源明细带**类型轴** —— 前端要能分辨这一行来自「门店 5」还是
+                 # 「本人仓 5」（两者 id 会撞号；不带类型则两个来源在界面上长得一样）。
+                 "store_kind": d["store_kind"],
++                # v818（期 2）：来源明细**同时带渠道与身份** ——
++                #   `source`（mini/web/web_adjust）= 在哪儿录的，前端/小程序按它显示来源；
++                #   `role`   = 谁的身份（期 3 起电脑录入行会留空）。
++                # 两个都下发是**有意的**：旧版前端（尚未发版的小程序）仍读 `role`，
++                # 新版读 `source`；只下发一个会让其中一端在过渡期显示空白。
++                "source": d["source"],
+             })
+         # v163：户头分布明细 —— 同一商品被多个户头下单时，上面那个 `ordering_entity` 只能取一个，
+         # 这里给出**完整分布** [{entity, qty}]，供前端对多主体商品显示多个徽标（不丢信息）。
+--- datasource_adapter.py.prod-baseline	2026-11-08 14:46:54
++++ datasource_adapter.py	2026-11-08 14:46:54
+@@ -87,7 +87,7 @@
+                 c.commit()
+                 rows = c.execute(
+                     "SELECT order_date, SUM(total_qty) AS q FROM forecast_submissions "
+-                    "WHERE role!='导入' AND order_date >= date('now','localtime','-6 days') "
++                    "WHERE source='mini' AND order_date >= date('now','localtime','-6 days') "
+                     "GROUP BY order_date ORDER BY order_date"
+                 ).fetchall()
+                 dmap = {r["order_date"]: (r["q"] or 0) for r in rows}
+@@ -103,7 +103,7 @@
+                 p = st["period"]
+                 rows2 = c.execute(
+                     "SELECT store_name, SUM(total_qty) AS q FROM forecast_submissions "
+-                    "WHERE role!='导入' AND (period_id=? OR (period_id=0 AND order_date BETWEEN ? AND ?)) "
++                    "WHERE source='mini' AND (period_id=? OR (period_id=0 AND order_date BETWEEN ? AND ?)) "
+                     "GROUP BY store_name ORDER BY q DESC LIMIT 3",
+                     (int(p.get("id") or 0), p.get("order_start"), p.get("order_end")),
+                 ).fetchall()
+--- scheduler.py.prod-baseline	2026-11-08 14:46:54
++++ scheduler.py	2026-11-08 14:47:45
+@@ -1793,8 +1793,9 @@
+ def _forecast_reminder_state():
+     """催单状态（当前租户上下文）：当前报单周期 + 应报/已报/未报单元。
+     返回 dict 或 None（无开放周期 / 无候选单元 → 不催）。
+-    应报名单默认口径：近30天非『导入』报单过的单元（store_name 去重）——自动跟随历史习惯，无需配置。
+-    注：role='导入'（Excel 导入）不参与应报/已报统计，避免把文员导入的数据当员工报单。
++    应报名单默认口径：近30天**小程序报单**过的单元（store_name 去重）——自动跟随历史习惯，无需配置。
++    注：`source='web'`（电脑端录入 / Excel 导入）不参与应报/已报统计，避免把文员录的数据
++        当员工报单。v818 期 2 起判据由 `role!='导入'` 切为 `source='mini'`（等价重构）。
+     """
+     today = datetime.now().strftime("%Y-%m-%d")
+     try:
+@@ -1810,7 +1811,7 @@
+             p = dict(per)
+             cand = [r[0] for r in c.execute(
+                 "SELECT DISTINCT store_name FROM forecast_submissions "
+-                "WHERE role!='导入' AND store_name!='' AND order_date >= date('now','localtime','-30 days')"
++                "WHERE source='mini' AND store_name!='' AND order_date >= date('now','localtime','-30 days')"
+             ).fetchall()]
+             if not cand:
+                 return None
+@@ -1823,12 +1824,12 @@
+             _attr = "(period_id=? OR (period_id=0 AND order_date BETWEEN ? AND ?))"
+             reported = [r[0] for r in c.execute(
+                 f"SELECT DISTINCT store_name FROM forecast_submissions "
+-                f"WHERE role!='导入' AND store_name!='' AND {_attr}",
++                f"WHERE source='mini' AND store_name!='' AND {_attr}",
+                 (_pid, os_, oe),
+             ).fetchall()]
+             tot = c.execute(
+                 f"SELECT COUNT(DISTINCT store_name) AS units, COALESCE(SUM(total_qty),0) AS qty, COALESCE(SUM(total_amount),0) AS amount "
+-                f"FROM forecast_submissions WHERE role!='导入' AND {_attr}",
++                f"FROM forecast_submissions WHERE source='mini' AND {_attr}",
+                 (_pid, os_, oe),
+             ).fetchone()
+     except Exception as e:
+@@ -2365,8 +2366,8 @@
+     （「点了没反应」）。他选的是"保留开关但默认关闭"⇒ 开关一勾就必须真发。
+ 
+     统计口径：取**最近关单的那个期次**（`order_end` = 今天或昨天，`status='closed'`），
+-    统计非「导入」报单的单元数与总量。口径与 `_forecast_reminder_state` 保持同向
+-    （都排除 `role='导入'`，因为那是文员导入的数据、不是销售报的单）。
++    统计**小程序报单**的单元数与总量。口径与 `_forecast_reminder_state` 保持同向
++    （都按 `source='mini'`，因为电脑端录入的不是销售自己报的单；v818 期 2 起）。
+     """
+     try:
+         from datetime import date as _date
+@@ -2389,7 +2390,7 @@
+                 "       COALESCE(SUM(i.quantity), 0) AS qty "
+                 "FROM forecast_submissions s "
+                 "LEFT JOIN forecast_submission_items i ON i.submission_id = s.id "
+-                "WHERE s.period_id = ? AND (s.role IS NULL OR s.role <> '导入')",
++                "WHERE s.period_id = ? AND COALESCE(s.source,'') NOT IN ('web','web_adjust')",
+                 (pid,)).fetchone()
+         st = dict(st) if st else {}
+         units = int(st.get("units") or 0)
+--- routers/forecast.py.prod-baseline	2026-11-08 14:46:54
++++ routers/forecast.py	2026-11-08 14:47:45
+@@ -1474,7 +1474,7 @@
+     with db.get_db() as conn:
+         subs = conn.execute(
+             "SELECT id, store_id, store_name, order_date FROM forecast_submissions "
+-            "WHERE role='导入' AND order_date>=? AND order_date<=? ORDER BY order_date, id",
++            "WHERE source='web' AND order_date>=? AND order_date<=? ORDER BY order_date, id",
+             (start, end),
+         ).fetchall()
+         result = []
+@@ -2068,7 +2068,7 @@
+ def _zhoupu_empty_reason(tid: str, start: str, end: str) -> str:
+     """空模板时给用户的**人话解释**（v305，2026-09-28）。
+ 
+-    🔴 为什么必须单独写这一段：`_fetch_submissions` 只取 `role='导入'` 的单
++    🔴 为什么必须单独写这一段：`_fetch_submissions` 只取 `source='web'` 的单（v818 起；原 `role='导入'`）
+     （舟谱模板的语义 = 「把**已导入的下单表**转成舟谱格式」—— 见其 docstring），
+     而销售/老板在网页或小程序**直接报**的单**天然不参与**。
+     原文案「请确认下单表已导入且报单配置已维护」把两类完全不同的原因混成一句，
+@@ -2106,7 +2106,7 @@
+                         ).fetchall()}
+             for r in conn.execute(
+                 "SELECT DISTINCT store_name FROM forecast_submissions "
+-                "WHERE role='导入' AND order_date>=? AND order_date<=?",
++                "WHERE source='web' AND order_date>=? AND order_date<=?",
+                 (start, end),
+             ).fetchall():
+                 _nm = str(r["store_name"] or "").strip()
+--- routers/import_router.py.prod-baseline	2026-11-08 14:46:54
++++ routers/import_router.py	2026-11-08 14:47:45
+@@ -994,8 +994,9 @@
+ 
+ 
+ def _execute_forecast_cross(request, headers, data_rows, mapping, filename="", order_date=""):
+-    """预报交叉表导入：行=商品、列=客户、格=数量 → 逐客户生成预报提交（role='导入'）。
+-    幂等：同 order_date 的『导入』数据先清空再写入（重新导入即覆盖，不影响小程序报单）。
++    """预报交叉表导入：行=商品、列=客户、格=数量 → 逐客户生成预报提交
++    （`source='web'`；`role` 期 2 仍写 '导入'，期 3 起留空）。
++    幂等：同 order_date 的『电脑录入』数据先清空再写入（重新导入即覆盖，不影响小程序报单）。
+     返回与标准 execute 同构的 results。"""
+     u = _auth(request)
+     uid = int(u.get("id") or 0)
+@@ -1133,10 +1134,10 @@
+             db._ensure_forecast_tables(conn)
+             conn.execute(
+                 "DELETE FROM forecast_submission_items WHERE submission_id IN "
+-                "(SELECT id FROM forecast_submissions WHERE role='导入' AND order_date=?)",
++                "(SELECT id FROM forecast_submissions WHERE source='web' AND order_date=?)",
+                 (od,),
+             )
+-            conn.execute("DELETE FROM forecast_submissions WHERE role='导入' AND order_date=?", (od,))
++            conn.execute("DELETE FROM forecast_submissions WHERE source='web' AND order_date=?", (od,))
+     except Exception:
+         pass  # 表不存在/清理失败不阻塞（create 会自建表）
+ 
+--- routers/forecast_submissions.py.prod-baseline	2026-11-08 14:50:12
++++ routers/forecast_submissions.py	2026-11-08 14:47:45
+@@ -1056,7 +1056,8 @@
+ 
+ @router.post("/save-matrix")
+ async def save_matrix(request: Request):
+-    """保存交叉表编辑结果：把编辑后的矩阵重写为该窗口的『导入』报单（幂等：先清 role='导入' 再建）。
++    """保存交叉表编辑结果：把编辑后的矩阵重写为该窗口的『电脑录入』报单
++    （幂等：先清 `source IN ('web','web_adjust')` 再建，v818 起；原按 `role='导入'`）。
+     body: {start, end, period_id?, customers: [name...], hidden_customers: [name...], rows: [{product_id, product_name, spec, unit, price, qty_by_unit: {客户名: qty}}], base_rev?, force?}
+     - period_id：可选。前端知道自己在编哪一期，传了就直接用（最准）；不传才按 start/end 窗口解析。
+     - base_rev（v213-B1，可选）：前端打开矩阵时 `GET /summary` 给的 `matrix_rev`。传了且与当前
+@@ -1068,12 +1069,13 @@
+     - 新增行 product_id=0 原样保留名称；删客户=不生成该客户提交；删行=不生成该商品 item
+     - hidden_customers（v199, 2026-09-19）：用户在界面上**删掉的客户列**。仅「不生成提交」是不够的 ——
+       客户列的来源是 all_units（**全历史聚合名册**，见 erp_db.py::forecast_submission_summary），
+-      非本函数的作用域（本期 role='导入'），所以删列后刷新列必然回来（用户 2026-09-19 报障）。
++      非本函数的作用域（本期电脑录入，v818 起按 `source IN ('web','web_adjust')`），
++      所以删列后刷新列必然回来（用户 2026-09-19 报障）。
+       这里把被删的列名落进 `forecast_hidden_units` ⇒ 名册里的 NOT EXISTS 过滤生效，列真正消失。
+       **双向**：customers 里出现的名字会从隐藏名册中 DELETE ⇒ 用「新增客户」填回同名即可加回该列。
+       ⚠️ 只隐藏**真实出现过的**客户名（INSERT ... WHERE EXISTS 那条）：避免用户删掉一个从未存在
+          的自建列（如「新客户1」）时留下无意义的名册残留。
+-    不触碰 role 非『导入』的小程序报单。"""
++    不触碰小程序报单（v818 起判据 = `source='mini'`）。"""
+     u = _auth(request)
+     try:
+         b = await request.json()
+@@ -1418,7 +1420,7 @@
+                     saved_adjusts += len(adj_items)
+             # v199：用户**删掉的**客户列 → 落隐藏名册（名册侧的 NOT EXISTS 过滤见
+             #   erp_db.py::forecast_submission_summary 的 all_units）。这是「删列」这个动作
+-            #   第一次有了持久化载体 —— 旧实现只删「本期 role='导入' 的记录」，而列来自
++            #   第一次有了持久化载体 —— 旧实现只删「本期电脑录入的记录」（现为 source IN web/web_adjust），而列来自
+             #   全历史名册 ⇒ 刷新后列必然回来（用户 2026-09-19 报障的根因）。
+             #   ⚠️ 顺序在「加回列」的 DELETE 之后：同一名字若同时出现在两个列表，以「还在」为准。
+             #   ⚠️ `WHERE EXISTS` 守卫：只隐藏**真实出现过的**客户名 —— 用户删掉一个从未存在
