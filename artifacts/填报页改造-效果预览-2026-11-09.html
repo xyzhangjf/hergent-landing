@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>填报页改造 · 效果预览（v835）</title>
+<style>
+  :root{
+    --brand:#0f766e; --brand-border:#b7d6d4; --brand-bg:#ecf4f3; --brand-ink:#0a4c46;
+    --ink:#1d1d1f; --gray:#86868b; --line:#e5e5ea;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:28px 20px 60px;background:#f0f3f2;
+       font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif;color:var(--ink)}
+  h1{font-size:19px;margin:0 0 4px}
+  .sub{font-size:13px;color:#586a68;margin:0 0 22px;line-height:1.7}
+  .row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+  .col{width:375px}
+  .col > .cap{font-size:12px;font-weight:600;color:var(--brand-ink);margin:0 0 8px;
+              display:flex;align-items:center;gap:6px}
+  .col > .cap i{width:6px;height:6px;border-radius:50%;background:var(--brand);display:inline-block}
+  .note{font-size:11px;color:#586a68;line-height:1.7;margin:8px 2px 0}
+  .phone{background:#f7f9f8;border:1px solid #dfe6e4;border-radius:14px;padding:4px 0 12px}
+
+  /* ======= 以下值全部由 fill.wxss 的 rpx ÷2 得来（750rpx = 375px） ======= */
+  .card{margin:8px 12px 0;background:#fff;border:1px solid var(--brand-border);border-radius:8px;overflow:hidden}
+  .store-bar{display:flex;align-items:center;padding:9px 12px}
+  .hd-cell{display:flex;align-items:center;min-width:0}
+  .hd-cell-main{flex:1 1 auto;min-width:0}
+  .hd-cell-period{flex:0 0 auto;min-width:0;max-width:56%;margin-left:8px;padding-left:8px;border-left:1px solid var(--line)}
+  .store-sel{display:flex;align-items:center;min-width:0}
+  .store-name{font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .store-name-cut{max-width:8.4em}
+  .store-name-period{font-weight:500}
+  .store-kind-tag{font-size:10px;font-weight:500;color:var(--brand);background:var(--brand-bg);
+    border:1px solid var(--brand-border);border-radius:3px;padding:1px 5px;margin-left:4px;flex:none}
+  .store-arrow{font-size:12px;color:var(--brand);margin-left:4px;flex:none}
+
+  .notice-hd{padding:8px 12px;border-bottom:1px solid #eef3f2}
+  .notice-hd-t{font-size:14px;font-weight:700;color:var(--brand-ink)}
+  .bw-bar{display:flex;align-items:stretch;background:#fff7ed;border-bottom:1px solid #f0f3f2}
+  .bw-accent{width:3px;background:#ea580c;flex:none}
+  .bw-body{flex:1;min-width:0;padding:7px 9px}
+  .bw-title{display:block;font-size:12px;font-weight:500;color:#9a3412;line-height:1.45}
+  .period-warn{background:#fffbeb;border-left:3px solid #dc2626;border-bottom:1px solid #f0f3f2;
+    padding:9px 12px;font-size:13px;color:#92400e;line-height:1.6}
+
+  .notice-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:9px 12px;background:#f7f9f8}
+  .notice-toggle-t{font-size:11px;color:#586a68;flex:1;line-height:1.5}
+  .notice-toggle-a{font-size:12px;color:var(--brand);font-weight:600;flex:none}
+
+  .last-bar{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;
+    padding:9px 12px;border-bottom:1px solid #f0f3f2;background:#fff}
+  .last-bar-done{border-left:3px solid #dc2626}
+  .last-txt{font-size:12px;color:#3c3c43;line-height:1.55;flex:1;min-width:0}
+  .last-go{font-size:12px;color:var(--brand);font-weight:600;flex:none;white-space:nowrap}
+  .pending-bar{display:flex;align-items:stretch;border-bottom:1px solid #f0f3f2;background:#fff7ed}
+  .pending-accent{width:3px;background:#f59e0b;flex:none}
+  .pending-text{display:flex;flex-direction:column;padding:9px 12px;min-width:0;flex:1}
+  .pending-title{font-size:13px;color:#9a3412;font-weight:600;line-height:1.5}
+  .pending-sub{font-size:11px;color:#c2410c;line-height:1.5;margin-top:2px}
+  .msg-bar{display:flex;align-items:center;border-bottom:1px solid #f0f3f2;background:var(--brand-bg)}
+  .msg-accent{width:3px;align-self:stretch;background:var(--brand);flex:none}
+  .msg-text{display:flex;flex-direction:column;padding:9px 12px;min-width:0;flex:1}
+  .msg-title{font-size:13px;color:var(--brand);font-weight:600;line-height:1.5}
+  .msg-sub{font-size:11px;color:var(--brand);line-height:1.5;margin-top:2px}
+  .msg-go{font-size:18px;color:var(--brand);flex:none;padding:0 12px 0 4px;line-height:1}
+
+  .search-bar{display:flex;align-items:center;padding:12px 16px 0;margin:0 12px}
+  .search-box{flex:1;display:flex;align-items:center;height:44px;background:#fff;
+    border-radius:8px;border:1px solid var(--line);padding-left:14px;overflow:hidden}
+  .search-ipt{flex:1;font-size:15px;color:var(--gray);border:0}
+  .prod{display:flex;align-items:center;justify-content:space-between;background:#fff;
+    border-radius:8px;padding:10px 12px;margin:8px 12px 0;border:2px solid transparent}
+  .prod n{font-size:14px;font-weight:500}
+  .prod s{display:block;font-size:11px;color:var(--gray);text-decoration:none;margin-top:2px}
+  .qty{font-size:13px;color:var(--gray);border:1px solid var(--line);border-radius:6px;padding:3px 10px}
+
+  .ruler{position:relative}
+  .mark{position:absolute;left:12px;right:12px;height:1px;background:#ff3b30;opacity:.55}
+  .mark::after{content:attr(data-t);position:absolute;right:0;top:-15px;font-size:10px;color:#d70015;
+    background:#fff;padding:0 3px;border-radius:2px}
+  .legend{margin:16px 0 0;font-size:12px;color:#3c3c43;line-height:2}
+  .legend b{color:var(--brand-ink)}
+  .strike{text-decoration:line-through;color:#b0b0b5}
+</style>
+</head>
+<body>
+
+<h1>填报页改造 · 改后真实布局（v835）</h1>
+<p class="sub">
+  尺寸全部由 <code>fill.wxss</code> 的 rpx 折半得来（750rpx = 375px），在小程序里是同一套比例。
+  三块屏放在一起：常态、门店名超长、点开「其余 N 条」。
+</p>
+
+<div class="row">
+
+  <!-- ============ A 常态 ============ -->
+  <div class="col">
+    <p class="cap"><i></i>A · 常态（默认只露可报品牌一条）</p>
+    <div class="phone">
+      <div class="card">
+        <div class="store-bar">
+          <div class="hd-cell hd-cell-main">
+            <div class="store-sel">
+              <span class="store-name">朝阳路旗舰店</span>
+              <span class="store-arrow">▾</span>
+            </div>
+          </div>
+          <div class="hd-cell hd-cell-period">
+            <div class="store-sel">
+              <span class="store-name store-name-period">11/11报单 · 11/13到货</span>
+              <span class="store-arrow">▾</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="notice-hd"><span class="notice-hd-t">本期要点</span></div>
+        <div class="bw-bar">
+          <div class="bw-accent"></div>
+          <div class="bw-body">
+            <span class="bw-title">本期可报：蒙牛特仑苏、蒙牛纯甄、蒙牛真果粒、简爱酸奶、优诺</span>
+          </div>
+        </div>
+        <div class="notice-toggle">
+          <span class="notice-toggle-t">其余 3 条 · 含本期已报 · 含 2 条未读通知</span>
+          <span class="notice-toggle-a">展开 ▾</span>
+        </div>
+      </div>
+
+      <div class="search-bar"><div class="search-box"><span class="search-ipt">搜商品名 / 条码（后 4 位也行）</span></div></div>
+      <div class="prod"><div><n>蒙牛特仑苏纯牛奶 250ml×12</n><s>条码 6923…4417</s></div><span class="qty">0</span></div>
+      <div class="prod"><div><n>蒙牛纯甄原味 200g×12</n><s>条码 6923…8820</s></div><span class="qty">0</span></div>
+    </div>
+    <p class="note">
+      头部只剩<strong>一行</strong>：门店 ▾ ｜ 期次 ▾。原来的「N 项」「到货 YYYY-MM-DD」都没有了，
+      「分享到群」「往期报过的单」两条横幅也已移除。<br>
+      商品列表比改前上移约 <strong>96px</strong>。
+    </p>
+  </div>
+
+  <!-- ============ B 超长店名 ============ -->
+  <div class="col">
+    <p class="cap"><i></i>B · 门店名超过 8 个字</p>
+    <div class="phone">
+      <div class="card">
+        <div class="store-bar">
+          <div class="hd-cell hd-cell-main">
+            <div class="store-sel">
+              <span class="store-name store-name-cut">幸福里社区便利超市直营店</span>
+              <span class="store-kind-tag">本人仓</span>
+              <span class="store-arrow">▾</span>
+            </div>
+          </div>
+          <div class="hd-cell hd-cell-period">
+            <div class="store-sel">
+              <span class="store-name store-name-period">11/11报单 · 11/13到货</span>
+              <span class="store-arrow">▾</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="notice-hd"><span class="notice-hd-t">本期要点</span></div>
+        <div class="bw-bar">
+          <div class="bw-accent"></div>
+          <div class="bw-body"><span class="bw-title">本期可报：蒙牛特仑苏、蒙牛纯甄、蒙牛真果粒、简爱酸奶、优诺</span></div>
+        </div>
+        <div class="notice-toggle">
+          <span class="notice-toggle-t">其余 2 条 · 含 2 条未读通知</span>
+          <span class="notice-toggle-a">展开 ▾</span>
+        </div>
+      </div>
+    </div>
+    <p class="note">
+      13 个字 ⇒ 最多显示 8 字 + <strong>…</strong>（带「本人仓」标签时可用宽度更小，会短一点），<strong>点名字弹全名</strong>（弹窗里写明「要更换门店请点右侧 ▾」）。<br>
+      点右侧 <strong>▾</strong> 仍是原来那个「点一下换门店」，≤8 字时点击行为完全不变。<br>
+      期次名<strong>不让位</strong>：先缩门店名，日期永远完整。
+    </p>
+  </div>
+
+  <!-- ============ C 展开 ============ -->
+  <div class="col">
+    <p class="cap"><i></i>C · 点「展开」之后</p>
+    <div class="phone">
+      <div class="card">
+        <div class="store-bar">
+          <div class="hd-cell hd-cell-main">
+            <div class="store-sel"><span class="store-name">朝阳路旗舰店</span><span class="store-arrow">▾</span></div>
+          </div>
+          <div class="hd-cell hd-cell-period">
+            <div class="store-sel"><span class="store-name store-name-period">11/11报单 · 11/13到货</span><span class="store-arrow">▾</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="notice-hd"><span class="notice-hd-t">本期要点</span></div>
+        <div class="bw-bar">
+          <div class="bw-accent"></div>
+          <div class="bw-body"><span class="bw-title">本期可报：蒙牛特仑苏、蒙牛纯甄、蒙牛真果粒、简爱酸奶、优诺</span></div>
+        </div>
+
+        <div class="last-bar last-bar-done">
+          <span class="last-txt">✓ 本期已报 12 项 / 96 件（今天 08:41）· 单号 SO2026110900123 · 内容已保留，可继续修改</span>
+          <span class="last-go">查看我的报单</span>
+        </div>
+        <div class="pending-bar">
+          <div class="pending-accent"></div>
+          <div class="pending-text">
+            <span class="pending-title">还有 3 家店没报单</span>
+            <span class="pending-sub">11/11 期次 · 还剩 1 天 6 小时</span>
+          </div>
+        </div>
+        <div class="msg-bar">
+          <div class="msg-accent"></div>
+          <div class="msg-text">
+            <span class="msg-title">你有 2 条未读通知</span>
+            <span class="msg-sub">加单 / 减单明细与系统通知</span>
+          </div>
+          <span class="msg-go">›</span>
+        </div>
+
+        <div class="notice-toggle">
+          <span class="notice-toggle-t">其余 3 条 · 含本期已报 · 含 2 条未读通知</span>
+          <span class="notice-toggle-a">收起 ▴</span>
+        </div>
+      </div>
+    </div>
+    <p class="note">
+      已报回执、进度、未读通知都在这里，<strong>左侧红条</strong>标出「这是结论不是提示」。<br>
+      折叠条上会点名，所以即使收起也知道里面有没有「本期已报」。
+    </p>
+  </div>
+
+</div>
+
+<div class="legend">
+  <b>阻塞类为什么不折</b>：「本期没有可报单的期次」「报单窗口已过 / 还没开始」「你没被配置门店」
+  这三条仍是常显 —— 它们不是"要点"，是"为什么报不了单"。藏起来用户会认真填完一整屏、
+  点提交才被拒。正常报单时它们本来就恒空，所以常态下这一格真的只有可报品牌一条。<br>
+  <b class="strike">已移除</b>：「分享到群」按钮条、「往期报过的单，改完直接提交」条、头部「N 项」、「到货 YYYY-MM-DD」附注。
+</div>
+
+</body>
+</html>

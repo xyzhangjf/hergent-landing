@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>填报页改造 · 代码包上传报告（2026-11-09）</title>
+<style>
+  :root{
+    --ink:#1d1d1f; --ink2:#4b5563; --ink3:#86868b;
+    --line:#e5e7eb; --bg:#f7f8f8; --card:#fff;
+    --ok:#0f766e; --okbg:#ecf4f3; --okline:#b7d6d4;
+    --warn:#b45309; --warnbg:#fef6e7; --warnline:#f2d9a6;
+    --bad:#b91c1c; --badbg:#fef2f2; --badline:#f5c2c2;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:900px;margin:0 auto;padding:40px 24px 72px}
+  h1{font-size:25px;line-height:1.35;margin:0 0 6px;letter-spacing:-.2px}
+  .sub{color:var(--ink3);font-size:13.5px;margin-bottom:26px}
+  h2{font-size:17px;margin:36px 0 12px;padding-left:10px;border-left:3px solid var(--ok)}
+  h3{font-size:14.5px;margin:22px 0 8px;color:var(--ink2)}
+  p{margin:9px 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:14px 0}
+  table{width:100%;border-collapse:collapse;font-size:13.8px;margin:10px 0}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#fafbfb;color:var(--ink2);font-weight:600;font-size:13px}
+  tr:last-child td{border-bottom:0}
+  code{background:#f2f4f4;border-radius:4px;padding:1px 5px;font-size:12.6px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+  .kpi div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .kpi b{display:block;font-size:19px;letter-spacing:-.3px}
+  .kpi span{font-size:11.5px;color:var(--ink3)}
+  .tag{display:inline-block;font-size:11.5px;font-weight:600;border-radius:5px;padding:1px 7px;margin-right:6px;vertical-align:1px}
+  .t-ok{background:var(--okbg);color:var(--ok);border:1px solid var(--okline)}
+  .t-warn{background:var(--warnbg);color:var(--warn);border:1px solid var(--warnline)}
+  .t-bad{background:var(--badbg);color:var(--bad);border:1px solid var(--badline)}
+  .note{border-radius:10px;padding:13px 16px;font-size:13.6px;margin:14px 0}
+  .n-ok{background:var(--okbg);border:1px solid var(--okline)}
+  .n-warn{background:var(--warnbg);border:1px solid var(--warnline)}
+  .n-bad{background:var(--badbg);border:1px solid var(--badline)}
+  ul,ol{margin:8px 0;padding-left:22px}
+  li{margin:5px 0}
+  .del{color:var(--bad)}
+  .add{color:var(--ok)}
+  .foot{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:var(--ink3);font-size:12.4px}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.4px;color:var(--ink2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>填报页改造 · 小程序代码包上传报告</h1>
+  <div class="sub">2026-11-09 · 版本 2026.11.9.2 · AppID wxf8ce9b8e4b5693be · 仅上传，<b>未发布</b></div>
+
+  <div class="kpi">
+    <div><b>2026.11.9.2</b><span>上传版本号</span></div>
+    <div><b>191.5 KB</b><span>包体积（196 098 B）</span></div>
+    <div><b>−171 B</b><span>较上版变化</span></div>
+    <div><b>0</b><span>源码被回写</span></div>
+  </div>
+
+  <div class="note n-ok">
+    <b>✅ 上传成功。</b>6 个源码文件的 md5 在上传前后逐字节一致 —— 开发者工具只读源码、不回写，工作区内容仍是干净的可提交状态。
+  </div>
+
+  <h2>一、这次包里到底装了什么</h2>
+  <p>小程序是<b>整包上传</b>，不是只传改动的文件。所以上传前把工作区里所有未提交的小程序源码都过了一遍，逐个确认「会不会把别人没做完的活第一次带上线」。</p>
+
+  <table>
+    <thead><tr><th>来源</th><th>文件</th><th>mtime</th><th>结论</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>本轮 v835</td>
+        <td class="mono">pages/fill/{fill.js, fill.wxml, fill.wxss}<br>utils/periodName.js</td>
+        <td>2026-11-09 16:xx</td>
+        <td><span class="tag t-ok">本次新增</span>四项改造本体</td>
+      </tr>
+      <tr>
+        <td>另一会话在途</td>
+        <td class="mono">pages/summary/{summary.js, .wxml, .wxss}<br>utils/fullName.js（未入库）</td>
+        <td>11-09 13:17:59<br>11-09 07:39:33<br>11-08 23:03:04</td>
+        <td><span class="tag t-warn">已随上版入包</span>早于 v830 上传时刻（11-09 14:53:50）</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p>判据是<b>时间戳对撞</b>：这些在途文件的 mtime 全部早于上一版代码包（2026.11.9）的上传时刻，说明它们<b>已经在上一个包里了</b>，本次上传不是它们第一次进包。所以这次不会让任何「还没做完的功能」首次出现在体验版上。</p>
+
+  <div class="note n-warn">
+    <b>这也是这类上传最容易踩的坑。</b>整包上传没有"只传这几个文件"的选项，光看 git 状态会以为只改了填报页，实际 summary 页的在途改动一样会被打进去。判断「有没有夹带」不能只看改了什么，要看<b>那些改动上次进包了没有</b>。
+  </div>
+
+  <h2>二、包内容的增删</h2>
+  <table>
+    <thead><tr><th style="width:90px">动作</th><th>具体内容</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="del">删</td>
+        <td>样式 <code>.share-bar</code> <code>.share-tip</code> <code>.share-btn</code>（分享到群横幅）<br>
+            样式 <code>.sample-bar</code> <code>.sample-txt</code> <code>.sample-go</code>（往期样单横幅）<br>
+            头部「{{cartCount}} 项」节点、期次行「到货 YYYY-MM-DD」附注<br>
+            <code>needArrivalHint</code> 字段赋值（唯一消费方已删，成死字段）</td>
+      </tr>
+      <tr>
+        <td class="add">增</td>
+        <td>样式 <code>.hd-cell</code> <code>.hd-cell-main</code> <code>.hd-cell-period</code> <code>.hd-pick</code> <code>.store-name-cut</code><br>
+            <code>shortPeriodName()</code> 期次名压缩纯函数<br>
+            <code>showStoreFull()</code> 门店全名弹窗</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>净减 171 字节。删的三个样式块加起来比新增的多，与「省一行纵向空间」的方向一致。</p>
+
+  <h2>三、上传前的静态自检</h2>
+  <table>
+    <thead><tr><th style="width:210px">检查项</th><th>结果</th></tr></thead>
+    <tbody>
+      <tr><td>JS 语法（node --check）</td><td><span class="tag t-ok">通过</span>fill.js / periodName.js / summary.js / fullName.js 全绿</td></tr>
+      <tr><td>wxml 标签平衡（全量）</td><td><span class="tag t-ok">通过</span>所有 .wxml 无错配、无未闭合</td></tr>
+      <tr><td>数据绑定配平</td><td><span class="tag t-ok">通过</span>fill.wxml 206/206、summary.wxml 47/47</td></tr>
+      <tr><td>app.json 页面注册</td><td><span class="tag t-ok">通过</span>11 个页面齐全，无缺文件</td></tr>
+      <tr><td>项目配置</td><td><span class="tag t-ok">正常</span>es6 编译 开 / 压缩 开 / 域名校验 开，基础库 3.4.3</td></tr>
+      <tr><td>登录态</td><td><span class="tag t-ok">有效</span>IDE 服务端口 39578</td></tr>
+      <tr><td>期次名契约测试</td><td><span class="tag t-ok">ALL PASS</span>含 3 条新增坏样本，均可被检出</td></tr>
+      <tr><td>C 组文案守卫 v829</td><td><span class="tag t-ok">G1~G7 全绿</span>G6 为过期时间闸，仅报告</td></tr>
+      <tr><td>品牌色守卫</td><td><span class="tag t-ok">通过</span>无陈旧色值残留</td></tr>
+    </tbody>
+  </table>
+
+  <h2>四、上传 ≠ 发布：还需要三步</h2>
+
+  <div class="note n-bad">
+    <b>现在线上正式版还是旧的。</b>这次只是把代码包推到了微信后台的「开发版」，用户在微信里打开看到的仍是上一版。
+  </div>
+
+  <ol>
+    <li><b>设体验版</b> —— 微信公众平台 → 版本管理 → 开发版本里找到 <code>2026.11.9.2</code> → 设为体验版</li>
+    <li><b>真机验</b> —— 用体验版二维码在手机上过一遍（清单见下）</li>
+    <li><b>提交审核</b> —— 验过之后提审，审核通过再由你点「发布」</li>
+  </ol>
+
+  <h3>真机验清单</h3>
+  <p>前四条是本次改动的验收点，后四条是每次都该扫的基础项：</p>
+  <table>
+    <thead><tr><th style="width:30px">#</th><th style="width:200px">验什么</th><th>期望</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>头部一行</td><td>门店名 ｜ 期次名 在同一行；期次名完整显示 <code>11/11报单 · 11/13到货</code>，<b>不许被省略号吃掉</b></td></tr>
+      <tr><td>2</td><td>超长门店名</td><td>超过 8 个字显示省略号；点名字弹全名，弹窗里有「要更换门店请点右侧 ▾」</td></tr>
+      <tr><td>3</td><td>两条横幅</td><td>「分享到群」「往期报过的单…」都不见了；<b>右上角 ··· → 转发仍然可用</b>，群里点开能自动选中该期</td></tr>
+      <tr><td>4</td><td>本期要点</td><td>默认只露「本期可报品牌」一条；点「展开 ▾」能看到其余条目，条数点名正确</td></tr>
+      <tr><td>5</td><td>商品行数</td><td>与后端预报清单一致，不多不少</td></tr>
+      <tr><td>6</td><td>小屏适配</td><td>320 宽屏下头部不换行、不重叠</td></tr>
+      <tr><td>7</td><td>滚动与展开</td><td>商品列表滚到底部能提交；点商品行展开来源正常</td></tr>
+      <tr><td>8</td><td>汇总页长名</td><td>长商品名可点开看全称（这条是另一会话的功能，本次顺带入包）</td></tr>
+    </tbody>
+  </table>
+
+  <h2>五、回滚</h2>
+  <p>源码底牌在 <code>.workbuddy/artifacts/v835-fill-backup/</code>（fill 三件 + periodName.js）。微信后台的开发版列表里上一版 <code>2026.11.9</code> 仍然在，需要退回时直接把它设为体验版即可，不必重新上传。</p>
+
+  <div class="foot">
+    上传日志 <span class="mono">artifacts/v835-小程序上传日志.txt</span> ·
+    上传信息 <span class="mono">artifacts/v835-小程序上传信息.json</span> ·
+    布局预览 <span class="mono">artifacts/填报页改造-效果预览-2026-11-09.html</span>
+  </div>
+
+</div>
+</body>
+</html>

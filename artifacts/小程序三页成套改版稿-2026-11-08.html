@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>小赫智体报单助手 · 三页信息架构成套改版稿</title>
+<script>
+  var p = new URLSearchParams(location.search).get('p') || 'all';
+  document.documentElement.setAttribute('data-p', p);
+</script>
+<style>
+  :root{
+    --brand:#0f766e; --brand-bg:#ecf4f3; --brand-border:#b7d6d4; --brand-ink:#0a4c46;
+    --ink:#16211f; --sub:#586a68; --mute:#86868b; --line:#e3e8e7;
+    --red:#b91c1c; --orange:#c2621c; --green:#047857;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:#e9edec; font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Heiti SC",sans-serif; }
+  html[data-p="1"] .board:not([data-id="1"]),
+  html[data-p="2"] .board:not([data-id="2"]),
+  html[data-p="3"] .board:not([data-id="3"]),
+  html[data-p="4"] .board:not([data-id="4"]) { display:none; }
+  .board { width:1600px; height:1400px; margin:0 auto; padding:40px 56px 34px; background:#f5f7f6; position:relative; }
+  .eyebrow { font-size:15px; color:var(--brand); font-weight:700; letter-spacing:1px; }
+  header { height:108px; display:flex; align-items:flex-start; justify-content:space-between; border-bottom:2px solid #dbeae9; }
+  h1 { font-size:38px; color:var(--ink); line-height:1.25; margin-top:6px; font-weight:800; }
+  header p { font-size:16px; color:#6c7b79; margin-top:9px; }
+  .stamp { margin-top:8px; border:1px solid var(--brand-border); background:var(--brand-bg); color:var(--brand-ink); border-radius:20px; padding:9px 20px; font-size:14px; font-weight:600; white-space:nowrap; }
+
+  /* ============ 通用对照版式 ============ */
+  .cols { display:flex; gap:40px; margin-top:28px; }
+  .col { width:724px; }
+  .col-hd { height:54px; background:#fff; border:1px solid var(--line); border-radius:12px 12px 0 0; display:flex; align-items:center; padding:0 20px; gap:14px; }
+  .tag { font-size:16px; font-weight:800; padding:6px 14px; border-radius:8px; white-space:nowrap; }
+  .tag.before { background:#fef2f2; color:var(--red); }
+  .tag.after { background:var(--brand-bg); color:var(--brand); }
+  .diag { font-size:15px; color:var(--sub); }
+  .stage { height:798px; background:#fff; border:1px solid var(--line); border-top:0; border-radius:0 0 12px 12px; display:flex; justify-content:center; padding-top:22px; }
+  .phone { width:392px; height:752px; border:8px solid #20282a; border-radius:34px; overflow:hidden; background:#f5f5f7; display:flex; flex-direction:column; }
+  .nav { height:52px; background:var(--brand); color:#fff; font-size:17px; font-weight:600; display:flex; align-items:center; justify-content:center; flex:none; }
+  .screen { flex:1; overflow:hidden; padding:8px 10px 0; position:relative; }
+  .col-foot { height:52px; display:flex; align-items:center; gap:12px; font-size:14px; font-weight:700; padding-left:4px; }
+  .dot { width:10px; height:10px; border-radius:50%; flex:none; }
+  .dot.bad { background:#dc2626; } .dot.good { background:var(--brand); }
+  .bad { color:var(--red); } .good { color:var(--brand-ink); }
+  .notes { display:flex; gap:18px; margin-top:24px; }
+  .note { flex:1; background:#fff; border:1px solid var(--line); border-left:4px solid var(--brand); border-radius:9px; padding:14px 16px; }
+  .note b { font-size:15px; color:var(--brand-ink); }
+  .note p { font-size:13px; color:var(--sub); line-height:1.6; margin-top:7px; }
+  .bottom { display:flex; gap:18px; margin-top:16px; }
+  .keep { width:760px; background:var(--brand-bg); border:1px solid var(--brand-border); border-radius:9px; padding:13px 16px; }
+  .verify { flex:1; background:#fff; border:1px solid var(--line); border-radius:9px; padding:13px 16px; }
+  .bottom b { font-size:14px; color:var(--brand-ink); }
+  .bottom p { font-size:12.5px; color:var(--sub); line-height:1.65; margin-top:6px; }
+
+  /* ============ 填报页（成套 1/3） ============ */
+  .b-bar { background:#fff; border-radius:8px; border:1px solid #ececee; margin-bottom:6px; padding:9px 11px; font-size:12px; color:#3a3a3c; line-height:1.35; display:flex; align-items:center; justify-content:space-between; }
+  .b-bar .k { color:var(--mute); font-size:11px; white-space:nowrap; }
+  .b-bar.tint { background:var(--brand-bg); border-color:#dbeae9; color:var(--brand-ink); }
+  .b-bar.orange { background:#fff7ed; border-color:#fed7aa; color:#9a3412; }
+  .b-bar.green { background:#ecfdf5; border-color:#a7f3d0; color:var(--green); }
+  .b-bar.gray { background:#f2f2f7; border-color:#e5e5ea; color:#6c6c70; }
+  .b-bar.amber { background:#fffbeb; border-color:#fde68a; color:#92400e; }
+  .b-strong { font-weight:700; font-size:13px; }
+  .b-search { background:#fff; border:1px solid #e5e5ea; border-radius:8px; padding:10px 11px; font-size:12px; color:#a0a0a5; margin-bottom:6px; display:flex; justify-content:space-between; }
+  .b-chips { display:flex; gap:6px; margin-bottom:6px; }
+  .b-chip { background:#fff; border:1px solid #e5e5ea; border-radius:14px; font-size:11px; padding:5px 10px; color:#6c6c70; }
+  .b-chip.on { background:var(--brand); color:#fff; border-color:var(--brand); }
+  .b-prodhead { font-size:12px; font-weight:700; color:#1d1d1f; display:flex; justify-content:space-between; padding:6px 2px; }
+  .b-prodrow { border:1px solid var(--brand-border); background:#f7fbfa; border-radius:9px; padding:10px 11px; display:flex; justify-content:space-between; align-items:center; }
+  .b-prodrow .nm { font-size:13px; font-weight:700; color:#1d1d1f; }
+  .b-prodrow .sp { font-size:11px; color:var(--mute); margin-top:3px; }
+  .b-qty { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--brand); font-weight:700; }
+  .b-sq { width:26px; height:26px; border-radius:6px; background:var(--brand-bg); display:flex; align-items:center; justify-content:center; }
+  .b-num { width:42px; height:30px; border:1px solid var(--brand); border-radius:6px; display:flex; align-items:center; justify-content:center; background:#fff; }
+  .cutline { position:absolute; left:0; right:0; bottom:0; height:132px; background:linear-gradient(to bottom,rgba(255,255,255,0),#fff 44%); border-top:2px dashed #dc2626; display:flex; align-items:flex-end; justify-content:center; padding-bottom:16px; }
+  .cutlabel { background:#dc2626; color:#fff; font-size:12px; font-weight:700; border-radius:6px; padding:8px 14px; }
+  .a-head { background:#fff; border-radius:9px; padding:10px 12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; border:1px solid #ececee; }
+  .a-head .l1 { font-size:14px; font-weight:700; color:#1d1d1f; }
+  .a-head .l2 { font-size:11px; color:var(--mute); margin-top:4px; }
+  .a-head .cnt { font-size:11px; color:var(--brand); background:var(--brand-bg); border:1px solid var(--brand-border); border-radius:12px; padding:5px 9px; font-weight:700; }
+  .a-card { border:1px solid var(--brand-border); border-radius:10px; background:#fff; margin-bottom:9px; overflow:hidden; }
+  .a-cardhd { padding:9px 12px; border-bottom:1px solid #eef3f2; display:flex; justify-content:space-between; align-items:center; }
+  .a-cardhd b { font-size:13px; color:var(--brand-ink); }
+  .a-cardhd span { font-size:11px; color:var(--mute); }
+  .a-item { padding:10px 12px; display:flex; gap:9px; align-items:center; border-bottom:1px solid #f2f5f4; }
+  .a-stripe { width:4px; height:30px; border-radius:2px; flex:none; }
+  .a-stripe.red { background:#dc2626; } .a-stripe.orange { background:#ea8b3c; }
+  .a-ibody { flex:1; }
+  .a-kind { font-size:10px; color:var(--mute); margin-bottom:3px; }
+  .a-text { font-size:12px; font-weight:600; color:#1d1d1f; }
+  .a-act { font-size:11px; color:var(--brand); font-weight:700; white-space:nowrap; }
+  .a-more { padding:9px 12px; background:#f7f9f8; font-size:11px; color:#6c7b79; display:flex; justify-content:space-between; }
+  .a-more b { color:var(--brand); }
+  .a-foot { background:var(--brand); color:#fff; height:54px; flex:none; display:flex; align-items:center; justify-content:space-between; padding:0 14px; }
+  .a-foot .t { font-size:12px; }
+  .a-foot .btn { background:#fff; color:var(--brand); font-size:13px; font-weight:800; border-radius:7px; padding:9px 17px; }
+  .a-mini { font-size:10px; color:var(--mute); padding:3px 2px 0; }
+
+  /* ============ 汇总总表（成套 2/3） ============ */
+  .s-hd { padding:10px 4px 4px; }
+  .s-hd .t { font-size:19px; font-weight:800; color:#1d1d1f; }
+  .s-hd .sb { font-size:11px; color:var(--mute); margin-top:4px; }
+  .s-acts { display:flex; align-items:center; gap:6px; margin:10px 0 8px; }
+  .s-pick { flex:1; min-width:0; background:var(--brand-bg); color:var(--brand); border-radius:8px; padding:9px 10px; font-size:11px; display:flex; justify-content:space-between; align-items:center; }
+  .s-pick span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .s-copy { flex:none; background:var(--brand); color:#fff; border-radius:8px; padding:9px 10px; font-size:11px; font-weight:700; }
+  .s-tbl { background:#fff; border-radius:9px; overflow:hidden; }
+  .s-tr { display:flex; padding:9px 10px; border-bottom:1px solid #f2f2f7; font-size:11px; color:#1d1d1f; align-items:center; }
+  .s-tr.th { background:#fafafa; color:#3a3a3c; font-weight:700; font-size:10.5px; }
+  .s-w1 { flex:2; min-width:0; } .s-w2 { flex:1; text-align:center; } .s-w3 { flex:1; text-align:right; } .s-w4 { flex:1.2; text-align:right; }
+  .s-nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+  .s-sp { font-size:9.5px; color:var(--mute); margin-top:2px; }
+  .s-num { font-weight:800; color:#ff9500; }
+  .s-ai { font-weight:700; color:var(--brand); }
+  .s-ai.less { color:#ff9500; }
+  .s-diff { font-size:9px; color:var(--mute); margin-top:2px; }
+  .s-hint { font-size:9.5px; color:var(--mute); padding:8px 4px 2px; }
+  .s-srctitle { font-size:13px; font-weight:800; color:#1d1d1f; padding:12px 4px 7px; }
+  .s-srccard { background:#fff; border-radius:9px; padding:10px 11px; margin-bottom:7px; }
+  .s-srcname { font-size:11.5px; font-weight:700; color:#1d1d1f; margin-bottom:6px; }
+  .s-srcrow { display:flex; justify-content:space-between; font-size:10.5px; color:#3a3a3c; padding:4px 0; border-top:1px solid #f7f7f9; }
+  .s-srcrow b { color:var(--brand); }
+  .s2-head { background:#fff; border:1px solid #ececee; border-radius:9px; padding:10px 12px; margin-bottom:8px; }
+  .s2-line1 { display:flex; justify-content:space-between; align-items:center; }
+  .s2-line1 b { font-size:15px; color:#1d1d1f; }
+  .s2-line1 span { background:var(--brand); color:#fff; border-radius:6px; font-size:10px; font-weight:700; padding:5px 9px; }
+  .s2-line2 { font-size:10.5px; color:var(--mute); margin-top:5px; }
+  .s2-pick { margin-top:8px; background:var(--brand-bg); border:1px solid var(--brand-border); color:var(--brand); border-radius:7px; padding:8px 10px; font-size:11px; display:flex; justify-content:space-between; }
+  .s2-tbl { background:#fff; border:1px solid var(--brand-border); border-radius:9px; overflow:hidden; }
+  .s2-tr { display:flex; padding:10px 11px; border-bottom:1px solid #f2f5f4; align-items:center; font-size:11px; }
+  .s2-tr.th { background:#f7f9f8; color:var(--mute); font-weight:700; font-size:10px; padding:8px 11px; }
+  .s2-tr.open { background:#f7fbfa; }
+  .s2-w1 { flex:2.1; min-width:0; } .s2-w2 { flex:0.9; text-align:right; } .s2-w3 { flex:1; text-align:right; }
+  .s2-total { font-size:15px; font-weight:800; color:var(--brand); }
+  .s2-aiv { font-size:12px; color:#6c7b79; }
+  .s2-caret { font-size:10px; color:var(--brand); font-weight:700; margin-top:3px; }
+  .s2-exp { background:#fff; border-top:1px dashed var(--brand-border); padding:9px 11px 10px; }
+  .s2-exphd { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+  .s2-exphd b { font-size:10px; color:var(--brand-ink); }
+  .s2-badge { font-size:9.5px; background:#fff7ed; color:#9a3412; border:1px solid #fed7aa; border-radius:10px; padding:3px 7px; }
+  .s2-src { display:flex; justify-content:space-between; font-size:10.5px; color:#3a3a3c; padding:4px 0; }
+  .s2-src b { color:var(--brand); }
+  .s2-tip { font-size:10px; color:var(--mute); padding:8px 4px; }
+
+  /* ============ 我的提交（成套 3/3） ============ */
+  .m-user { background:#fff; border-radius:9px; padding:12px; display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+  .m-av { width:40px; height:40px; border-radius:50%; background:var(--brand-bg); color:var(--brand); font-size:17px; font-weight:800; display:flex; align-items:center; justify-content:center; }
+  .m-ui { flex:1; } .m-ui .n { font-size:14px; font-weight:700; color:#1d1d1f; } .m-ui .r { font-size:10.5px; color:var(--mute); margin-top:3px; }
+  .m-out { font-size:11px; color:var(--mute); border:1px solid #e5e5ea; border-radius:6px; padding:6px 10px; }
+  .m-entry { background:#fff; border-radius:9px; padding:10px 12px; display:flex; align-items:center; gap:10px; margin-bottom:7px; }
+  .m-eic { width:30px; height:30px; border-radius:7px; background:var(--brand-bg); color:var(--brand); font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; flex:none; }
+  .m-em { flex:1; } .m-em .t { font-size:12.5px; font-weight:700; color:#1d1d1f; } .m-em .s { font-size:10px; color:var(--mute); margin-top:3px; }
+  .m-badge { background:#dc2626; color:#fff; font-size:9px; border-radius:9px; padding:2px 6px; margin-left:6px; }
+  .m-arrow { color:#c7c7cc; font-size:18px; }
+  .m-sect { font-size:13px; font-weight:800; color:#1d1d1f; padding:12px 3px 7px; }
+  .m-rec { background:#fff; border-radius:9px; padding:10px 11px; margin-bottom:8px; }
+  .m-rhd { display:flex; align-items:center; justify-content:space-between; font-size:11.5px; }
+  .m-rhd .st { font-weight:700; color:#1d1d1f; }
+  .m-rhd .dt { font-size:9.5px; color:var(--mute); }
+  .m-rhd .status { font-size:10px; background:#fff7ed; color:#9a3412; border-radius:9px; padding:3px 8px; }
+  .m-period { font-size:10px; color:var(--brand); margin-top:6px; }
+  .m-rft { border-top:1px solid #f2f2f7; margin-top:8px; padding-top:8px; display:flex; align-items:center; justify-content:space-between; font-size:10px; color:var(--mute); }
+  .m-rft .btns { display:flex; gap:4px; }
+  .m-rft .bt { border:1px solid var(--brand-border); color:var(--brand); border-radius:5px; padding:4px 6px; font-size:9.5px; background:#fff; }
+  .m-beian { font-size:9.5px; color:var(--mute); text-align:center; padding:12px 0 6px; line-height:1.6; }
+  .m2-user { background:#fff; border-radius:8px; padding:9px 11px; display:flex; align-items:center; gap:9px; margin-bottom:8px; }
+  .m2-av { width:30px; height:30px; border-radius:50%; background:var(--brand-bg); color:var(--brand); font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; }
+  .m2-ui { flex:1; font-size:12px; font-weight:700; color:#1d1d1f; }
+  .m2-ui span { font-size:10px; color:var(--mute); font-weight:400; margin-left:6px; }
+  .m2-quick { display:flex; gap:7px; margin-bottom:7px; }
+  .m2-q { flex:1; background:#fff; border:1px solid var(--brand-border); border-radius:8px; padding:9px 10px; display:flex; align-items:center; gap:7px; }
+  .m2-q .ic { width:24px; height:24px; border-radius:6px; background:var(--brand-bg); color:var(--brand); font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center; }
+  .m2-q .t { font-size:11.5px; font-weight:700; color:#1d1d1f; }
+  .m2-fold { background:#f7f9f8; border:1px solid var(--line); border-radius:8px; padding:8px 11px; font-size:10.5px; color:var(--sub); display:flex; justify-content:space-between; margin-bottom:8px; }
+  .m2-fold b { color:var(--brand); }
+  .m2-sect { display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:800; color:#1d1d1f; padding:4px 3px 8px; }
+  .m2-sect span { font-size:10.5px; color:var(--mute); font-weight:400; }
+  .m2-rec { background:#fff; border:1px solid var(--brand-border); border-radius:9px; padding:10px 11px; margin-bottom:7px; }
+  .m2-rhd { display:flex; justify-content:space-between; align-items:center; }
+  .m2-rhd b { font-size:12px; color:#1d1d1f; }
+  .m2-rhd .status { font-size:10px; background:#fff7ed; color:#9a3412; border-radius:9px; padding:3px 8px; }
+  .m2-meta { font-size:10px; color:var(--mute); margin-top:5px; }
+  .m2-rft { border-top:1px solid #f2f5f4; margin-top:8px; padding-top:7px; display:flex; justify-content:space-between; align-items:center; font-size:10px; color:var(--mute); }
+  .m2-rft .ops { display:flex; gap:5px; }
+  .m2-op { border:1px solid var(--brand-border); color:var(--brand); border-radius:5px; padding:4px 8px; font-size:10px; background:#fff; font-weight:700; }
+  .m2-op.plain { border-color:#e5e5ea; color:#6c7b79; font-weight:400; }
+  .m2-exp { background:#f7fbfa; border-top:1px dashed var(--brand-border); margin-top:8px; padding:8px 10px; border-radius:0 0 7px 7px; }
+  .m2-it { display:flex; justify-content:space-between; font-size:10.5px; color:#3a3a3c; padding:3px 0; }
+  .m2-it b { color:var(--brand); }
+  .m2-ops2 { display:flex; gap:5px; margin-top:7px; }
+  .m2-beian { font-size:9.5px; color:var(--mute); text-align:center; padding:10px 0 4px; line-height:1.55; }
+
+  /* ============ 总览板 ============ */
+  .ov-hero { margin-top:26px; background:var(--brand); border-radius:14px; padding:26px 30px; color:#fff; display:flex; justify-content:space-between; align-items:center; }
+  .ov-hero b { font-size:27px; font-weight:800; }
+  .ov-hero p { font-size:14px; opacity:.9; margin-top:9px; line-height:1.6; }
+  .ov-hero .big { font-size:15px; background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.35); border-radius:10px; padding:14px 20px; line-height:1.8; }
+  .ov-sec { font-size:17px; font-weight:800; color:var(--brand-ink); margin:26px 0 12px; }
+  .ov-grid { display:flex; gap:18px; }
+  .ov-card { flex:1; background:#fff; border:1px solid var(--line); border-radius:11px; padding:16px 18px; border-top:4px solid var(--brand); }
+  .ov-card .no { font-size:11px; color:var(--brand); font-weight:800; letter-spacing:1px; }
+  .ov-card h3 { font-size:19px; color:var(--ink); margin-top:6px; }
+  .ov-card .now { font-size:12.5px; color:var(--red); line-height:1.6; margin-top:12px; }
+  .ov-card .aft { font-size:12.5px; color:var(--brand-ink); line-height:1.6; margin-top:9px; }
+  .ov-card .gain { font-size:12px; font-weight:700; background:var(--brand-bg); border-radius:7px; padding:9px 11px; margin-top:13px; color:var(--brand-ink); }
+  .ov-rules { display:flex; gap:18px; }
+  .ov-rule { flex:1; background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .ov-rule b { font-size:14px; color:var(--brand-ink); }
+  .ov-rule p { font-size:12.5px; color:var(--sub); line-height:1.6; margin-top:7px; }
+  .ov-tok { width:760px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 18px; }
+  .ov-tok table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  .ov-tok td { padding:7px 4px; border-bottom:1px solid #f0f3f2; color:var(--sub); }
+  .ov-tok td:first-child { width:150px; color:var(--brand-ink); font-weight:700; }
+  .ov-side { flex:1; display:flex; flex-direction:column; gap:14px; }
+  .ov-box { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 18px; }
+  .ov-box b { font-size:14px; color:var(--brand-ink); }
+  .ov-box p { font-size:12.5px; color:var(--sub); line-height:1.7; margin-top:8px; }
+  .ov-box .step { display:flex; gap:9px; align-items:flex-start; margin-top:9px; font-size:12.5px; color:var(--sub); }
+  .ov-box .step i { font-style:normal; background:var(--brand-bg); color:var(--brand); font-weight:800; border-radius:5px; padding:2px 7px; flex:none; }
+  .ov-foot { margin-top:20px; background:var(--brand-bg); border:1px solid var(--brand-border); border-radius:10px; padding:14px 18px; display:flex; gap:26px; }
+  .ov-foot b { font-size:13px; color:var(--brand-ink); }
+  .ov-foot p { font-size:12.5px; color:var(--sub); line-height:1.65; margin-top:6px; }
+</style>
+</head>
+<body>
+
+<!-- ==================== 总览：成套规则 ==================== -->
+<div class="board" data-id="1">
+  <header>
+    <div>
+      <div class="eyebrow">小赫智体报单助手 · 小程序</div>
+      <h1>三页，一套规则</h1>
+      <p>填报 · 预报汇总总表 · 我的提交｜只调信息层级，不动品牌、功能入口与后端接口</p>
+    </div>
+    <div class="stamp">第 2 稿 · 已拍板 · 待实施</div>
+  </header>
+
+  <div class="ov-hero">
+    <div>
+      <b>病根是同一个：次要信息把主任务挤到第二屏</b>
+      <p>三页都不是「不好看」，而是「打开先看到一堆不看也行的东西」。<br>改法统一：压缩头部 → 主任务前置 → 其余收进一张卡，按紧急度排序。</p>
+    </div>
+    <div class="big">不改品牌色 / 不改 tabBar / 不改接口<br>不改权限判定 / 不改任何功能入口<br><b>只重排顺序、层级与密度</b></div>
+  </div>
+
+  <div class="ov-sec">三页各自改什么</div>
+  <div class="ov-grid">
+    <div class="ov-card">
+      <div class="no">成套 1 / 3</div><h3>填报页</h3>
+      <div class="now">现状：首屏约 12 条提示条依次堆叠，商品清单只露 1 行，10 类信息抢同一层级。</div>
+      <div class="aft">改后：一张「本期要点」卡 + 搜索 + 清单；按阻塞 &gt; 进度 &gt; 参考排序，默认只露 2 条。</div>
+      <div class="gain">首屏可见商品：1 行 → 3 行</div>
+    </div>
+    <div class="ov-card">
+      <div class="no">成套 2 / 3</div><h3>预报汇总总表</h3>
+      <div class="now">现状：4 列表格 + 独立「来源明细」区，同一商品名出现两次；73 项要滚很久才看到来源，320 像素屏挤列。</div>
+      <div class="aft">改后：单位并入商品副行（4 列变 3 列），点合计行就地展开来源，差异标签只在展开时出现。</div>
+      <div class="gain">首屏可见商品：6 行 + 来源随行可查</div>
+    </div>
+    <div class="ov-card">
+      <div class="no">成套 3 / 3</div><h3>我的提交</h3>
+      <div class="now">现状：用户头 + 4 个等权入口占满首屏，主任务「找我的报单」只露 1 条；改密、隐私与通知同权重。</div>
+      <div class="aft">改后：用户条压成一行，常用两入口并排，低频设置折叠，提交记录上移到首屏。</div>
+      <div class="gain">首屏可见记录：1 条 → 3 条</div>
+    </div>
+  </div>
+
+  <div class="ov-sec">四条规定（三页共用，已拍板口径）</div>
+  <div class="ov-rules">
+    <div class="ov-rule"><b>① 一页一个主任务</b><p>填报＝填数量；汇总＝看合计并复制；我的提交＝找到某一单。首屏只允许主任务和必要的期次／门店信息。</p></div>
+    <div class="ov-rule"><b>② 提示收进一张卡</b><p>同类提示合成一张要点卡，卡内按「阻塞 &gt; 进度 &gt; 参考」排序，不再一条一条往页面上堆横幅。</p></div>
+    <div class="ov-rule"><b>③ 默认只露 2 条</b><p>其余显示真实条数并可展开，条数由数据算出来，不写死。展开态不改变任何数据口径。</p></div>
+    <div class="ov-rule"><b>④ 阻塞类永不折叠</b><p>仅三项：已报单、期次截止、无门店。已拍板不新增；其余任何状态都要常显在这张卡里。</p></div>
+  </div>
+
+  <div class="ov-sec">统一令牌与组件（不改色值，只收拢写法）</div>
+  <div style="display:flex;gap:18px">
+    <div class="ov-tok">
+      <table>
+        <tr><td>主色 / 四档浅色</td><td>#0f766e · #ecf4f3 · #b7d6d4 · #0a4c46 · #9fc8c5（沿用现有，不新增色值）</td></tr>
+        <tr><td>字号五档</td><td>页面标题 19 · 区块标题 15 · 正文 13 · 辅助 11 · 标签 10（现状散成 14 档）</td></tr>
+        <tr><td>间距</td><td>统一 8 的倍数：8 / 16 / 24，卡片圆角 9，列表行内距 10</td></tr>
+        <tr><td>语义色各一套</td><td>阻塞红 #b91c1c · 进度橙 #c2621c · 成功绿 #047857；现状同类各有多套字面量</td></tr>
+        <tr><td>抽 3 个基础组件</td><td>要点卡、数量步进器、状态标签；步进器只抽组件不动交互</td></tr>
+      </table>
+    </div>
+    <div class="ov-side">
+      <div class="ov-box"><b>实施顺序（每页独立发版，可单独回滚）</b>
+        <div class="step"><i>1</i><span>填报页：收益最大、风险最低，先做并实机看两屏宽度</span></div>
+        <div class="step"><i>2</i><span>汇总总表：来源随行展开，重点验复制文本逐字不变</span></div>
+        <div class="step"><i>3</i><span>我的提交：入口分组，重点验两种角色的可见性</span></div>
+      </div>
+      <div class="ov-box"><b>全局验证点</b><p>① 375 与 320 像素两屏都不换行、不裁字；② 折叠与展开两态数据一致；③ 复制出来的文本与现状逐字相同；④ 无权限态、空态、已关闭期次态都要过一遍；⑤ 每页改完单独跑品牌守卫再上传代码包。</p></div>
+    </div>
+  </div>
+
+  <div class="ov-foot">
+    <div style="flex:1"><b>不动清单（三页共同）</b><p>品牌色与图标资源、tabBar 两项、所有功能入口及其跳转目标、提交前明细核对弹窗、数量步进器交互、左滑删除、一键复制的完整文本、备案号与复制网址、后端接口与字段口径、can_delete / can_recall / period_writable 等服务端判定。</p></div>
+    <div style="flex:1"><b>本稿性质</b><p>信息架构评审稿，不是视觉换皮，也不含代码改动。三页对照图与可改文案母版一并交付，定稿后再按页实施。</p></div>
+  </div>
+</div>
+
+<!-- ==================== 成套 1/3：填报页 ==================== -->
+<div class="board" data-id="2">
+  <header>
+    <div>
+      <div class="eyebrow">成套稿 1 / 3 · 填报页</div>
+      <h1>信息架构改版对照 · 定稿</h1>
+      <p>与汇总总表、我的提交共用同一套规则：压缩头部 → 主任务前置 → 其余收卡</p>
+    </div>
+    <div class="stamp">已拍板：默认 2 条 · 阻塞类不新增</div>
+  </header>
+
+  <div class="cols">
+    <section class="col">
+      <div class="col-hd"><span class="tag before">改版前 · 现状</span><span class="diag">提示条各自为政，报单清单被挤出首屏</span></div>
+      <div class="stage">
+        <div class="phone">
+          <div class="nav">填报</div>
+          <div class="screen">
+            <div class="b-bar"><span class="b-strong">永诺旗舰店 ▾</span><span class="k">3 项</span></div>
+            <div class="b-bar"><span class="b-strong">11月7日报单 · 11月11日到货 ▾</span><span class="k">选择期次</span></div>
+            <div class="b-bar tint"><span>把本期预报单分享到群里，同事点开直接报</span><span class="k">分享到群</span></div>
+            <div class="b-bar orange"><span>本期还有 3 家门店未报单</span><span class="k">进度</span></div>
+            <div class="b-bar tint"><span>你有 2 条未读通知 · 加单 / 减单明细与系统通知</span><span class="k">›</span></div>
+            <div class="b-bar"><span>把往期报过的单复制成本期样单，改完直接提交</span><span class="k">复制生成样单</span></div>
+            <div class="b-bar gray"><span>有未提交草稿（3 项），联网后可补传</span><span class="k">提交 · 清空</span></div>
+            <div class="b-bar green"><span>本期已报 3 项 / 42 件 · 单号 2453</span><span class="k">继续修改</span></div>
+            <div class="b-bar gray"><span>网络已断开，数据已存本机，恢复后自动补传</span><span class="k">状态</span></div>
+            <div class="b-bar amber"><span>本期可报品牌：蒙牛、伊利、简爱、光明…</span><span class="k">规则</span></div>
+            <div class="b-bar gray"><span>销量数据已 9 天未更新，日均仅供参考</span><span class="k">新鲜度</span></div>
+            <div class="b-search"><span>搜商品名 / 条码（后 4 位也行）</span><span>扫一扫</span></div>
+            <div class="b-chips"><span class="b-chip">我的常报</span><span class="b-chip on">全部</span><span class="b-chip">蒙牛 38</span><span class="b-chip">伊利 21</span></div>
+            <div class="b-prodhead"><span>本期可报商品</span><span>共 73 项</span></div>
+            <div class="b-prodrow">
+              <div><div class="nm">蒙牛纯甄常温酸奶</div><div class="sp">200g*12 · 件</div></div>
+              <div class="b-qty"><span class="b-sq">−</span><span class="b-num">24</span><span class="b-sq">+</span></div>
+            </div>
+            <div class="cutline"><span class="cutlabel">首屏到此为止 · 核心清单几乎看不见</span></div>
+          </div>
+          <div class="a-foot"><span class="t">3 项 · 42 件 · 永诺旗舰店</span><span class="btn">提交预报</span></div>
+        </div>
+      </div>
+      <div class="col-foot"><span class="dot bad"></span><span class="bad">首屏约 12 条提示 · 商品仅露出 1 行 · 10 类信息抢同一层级</span></div>
+    </section>
+
+    <section class="col">
+      <div class="col-hd"><span class="tag after">改版后 · 定稿</span><span class="diag">一张「本期要点」卡收拢提示，清单回到首屏</span></div>
+      <div class="stage">
+        <div class="phone">
+          <div class="nav">填报</div>
+          <div class="screen">
+            <div class="a-head">
+              <div><div class="l1">永诺旗舰店 ▾</div><div class="l2">11月7日报单 · 11月11日到货 ▾</div></div>
+              <div class="cnt">本期要点 6</div>
+            </div>
+            <div class="a-card">
+              <div class="a-cardhd"><b>本期要点</b><span>默认只露 2 条 · 收起 ▴</span></div>
+              <div class="a-item">
+                <div class="a-stripe red"></div>
+                <div class="a-ibody"><div class="a-kind">阻塞类 · 影响能不能提交</div><div class="a-text">本期已报 3 项 / 42 件 · 单号 2453</div></div>
+                <div class="a-act">继续修改 ›</div>
+              </div>
+              <div class="a-item">
+                <div class="a-stripe orange"></div>
+                <div class="a-ibody"><div class="a-kind">进度类 · 需要你关注</div><div class="a-text">本期还有 3 家门店未报单</div></div>
+                <div class="a-act">查看 ›</div>
+              </div>
+              <div class="a-more"><span>其余 4 条：未读通知 2 · 草稿 · 销量新鲜度</span><b>展开 ▾</b></div>
+            </div>
+            <div class="b-search"><span>搜商品名 / 条码（后 4 位也行）</span><span>扫一扫</span></div>
+            <div class="b-chips"><span class="b-chip">我的常报</span><span class="b-chip on">全部</span><span class="b-chip">蒙牛 38</span><span class="b-chip">伊利 21</span></div>
+            <div class="b-prodhead"><span>本期可报商品</span><span>共 73 项 · 清空</span></div>
+            <div class="b-prodrow" style="margin-bottom:6px">
+              <div><div class="nm">蒙牛纯甄常温酸奶</div><div class="sp">200g*12 · 件</div></div>
+              <div class="b-qty"><span class="b-sq">−</span><span class="b-num">24</span><span class="b-sq">+</span></div>
+            </div>
+            <div class="b-prodrow" style="margin-bottom:6px;border-color:#e5e5ea;background:#fff">
+              <div><div class="nm">蒙牛真果粒草莓味</div><div class="sp">250g*12 · 件</div></div>
+              <div class="b-qty"><span class="b-sq">−</span><span class="b-num" style="border-color:#e5e5ea;color:#a0a0a5">0</span><span class="b-sq">+</span></div>
+            </div>
+            <div class="b-prodrow" style="margin-bottom:6px">
+              <div><div class="nm">蒙牛冠益乳原味</div><div class="sp">100g*8 · 件</div></div>
+              <div class="b-qty"><span class="b-sq">−</span><span class="b-num">6</span><span class="b-sq">+</span></div>
+            </div>
+            <div class="a-mini">下方继续滚动：本期共 73 项</div>
+          </div>
+          <div class="a-foot"><span class="t">3 项 · 42 件 · 永诺旗舰店</span><span class="btn">提交预报</span></div>
+        </div>
+      </div>
+      <div class="col-foot"><span class="dot good"></span><span class="good">首屏 1 张要点卡 · 商品可见 3 行 · 阻塞信息不被折叠</span></div>
+    </section>
+  </div>
+
+  <div class="notes">
+    <div class="note"><b>改动 1｜提示收拢（已拍板）</b><p>10 类横幅合成一张「本期要点」卡，按「阻塞 &gt; 进度 &gt; 参考」排序；<b>默认只露 2 条</b>，其余显示真实条数并可展开。阻塞类仅「已报单 / 期次截止 / 无门店」三项、不新增，且永不被折叠。</p></div>
+    <div class="note"><b>改动 2｜头部压缩</b><p>门店与期次合并成一个紧凑头部，分享、样单入口收进「更多」；腾出约两行高度给真正的任务区。</p></div>
+    <div class="note"><b>改动 3｜任务前置</b><p>搜索、筛选、清单顺序不变，但首屏就能看到至少 3 个可填商品行；底部提交栏保持原位，不动用户肌肉记忆。</p></div>
+  </div>
+
+  <div class="bottom">
+    <div class="keep"><b>不动清单</b><p>品牌色 #0f766e 及四档浅色、tabBar 图标、所有功能与入口（分享 / 样单 / 草稿补传 / 扫码 / 撤回）、提交前明细核对弹窗、数量步进器、后端接口与字段口径。本页只涉及信息层级与展示顺序。</p></div>
+    <div class="verify"><b>评审验证点</b><p>① 375 与 320 像素两屏都要能看到 ≥2 行商品；② 「其余 N 条」必须是真实条数，不能写死；③ 阻塞类三项在任何状态下都可见；④ 折叠态与展开态都能一键复制汇总；⑤ 默认 2 条、阻塞类不新增为定稿口径。</p></div>
+  </div>
+</div>
+
+<!-- ==================== 成套 2/3：汇总总表 ==================== -->
+<div class="board" data-id="3">
+  <header>
+    <div>
+      <div class="eyebrow">成套稿 2 / 3 · 预报汇总总表</div>
+      <h1>信息架构改版对照</h1>
+      <p>同一份数据不再画两遍：单位并入商品行、来源随合计行展开，复制内容一字不变</p>
+    </div>
+    <div class="stamp">第 2 稿 · 评审用 · 不实施</div>
+  </header>
+
+  <div class="cols">
+    <section class="col">
+      <div class="col-hd"><span class="tag before">改版前 · 现状</span><span class="diag">表格 + 独立来源区，商品名出现两次</span></div>
+      <div class="stage">
+        <div class="phone">
+          <div class="nav">预报汇总总表</div>
+          <div class="screen">
+            <div class="s-hd"><div class="t">预报汇总总表</div><div class="sb">11月7日报单 · 11月11日到货 · 73 个 SKU</div></div>
+            <div class="s-acts"><div class="s-pick"><span>11月8日报单 · 11月10日到货（已…</span><b>▾</b></div><div class="s-copy">一键复制表格</div></div>
+            <div class="s-tbl">
+              <div class="s-tr th"><div class="s-w1">商品</div><div class="s-w2">单位</div><div class="s-w3">合计</div><div class="s-w4">AI 建议</div></div>
+              <div class="s-tr"><div class="s-w1"><div class="s-nm">蒙牛纯甄常温酸奶</div><div class="s-sp">200g*12</div></div><div class="s-w2">件</div><div class="s-w3 s-num">42</div><div class="s-w4"><div class="s-ai less">36</div><div class="s-diff">人工偏多 6</div></div></div>
+              <div class="s-tr"><div class="s-w1"><div class="s-nm">蒙牛真果粒草莓味</div><div class="s-sp">250g*12</div></div><div class="s-w2">件</div><div class="s-w3 s-num">18</div><div class="s-w4"><div class="s-ai">24</div><div class="s-diff">建议多进 6</div></div></div>
+              <div class="s-tr"><div class="s-w1"><div class="s-nm">蒙牛冠益乳原味</div><div class="s-sp">100g*8</div></div><div class="s-w2">件</div><div class="s-w3 s-num">12</div><div class="s-w4"><div class="s-ai" style="color:#c7c7cc">—</div></div></div>
+              <div class="s-tr"><div class="s-w1"><div class="s-nm">伊利安慕希原味</div><div class="s-sp">205g*12</div></div><div class="s-w2">件</div><div class="s-w3 s-num">30</div><div class="s-w4"><div class="s-ai">30</div></div></div>
+            </div>
+            <div class="s-hint">AI 建议 = 近 7 天销量预测（未来 7 天），仅供参考</div>
+            <div class="s-srctitle">来源明细</div>
+            <div class="s-srccard">
+              <div class="s-srcname">蒙牛纯甄常温酸奶（件）</div>
+              <div class="s-srcrow"><span>业务员 · 永诺旗舰店</span><b>24 件</b></div>
+              <div class="s-srcrow"><span>导购 · 万象城店</span><b>12 件</b></div>
+              <div class="s-srcrow"><span>电脑录入 · 总部</span><b>6 件</b></div>
+            </div>
+            <div class="s-srccard"><div class="s-srcname">蒙牛真果粒草莓味（件）</div><div class="s-srcrow"><span>业务员 · 永诺旗舰店</span><b>18 件</b></div></div>
+            <div class="s-srccard"><div class="s-srcname">蒙牛冠益乳原味（件）</div><div class="s-srcrow"><span>导购 · 汉口路店</span><b>12 件</b></div></div>
+            <div class="cutline"><span class="cutlabel">同一个商品名重复两遍 · 来源要滚到第二屏</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-foot"><span class="dot bad"></span><span class="bad">4 列在 320 像素屏挤压 · 73 项商品与来源分成两段 · 合计与 AI 权重倒挂</span></div>
+    </section>
+
+    <section class="col">
+      <div class="col-hd"><span class="tag after">改版后 · 建议</span><span class="diag">3 列主表 + 点行展开来源，复制仍是完整表格</span></div>
+      <div class="stage">
+        <div class="phone">
+          <div class="nav">预报汇总总表</div>
+          <div class="screen">
+            <div class="s2-head">
+              <div class="s2-line1"><b>预报汇总总表</b><span>复制表格</span></div>
+              <div class="s2-line2">共 73 项商品 · 3 家有报单 · 点商品行看来源</div>
+              <div class="s2-pick"><span>11月8日报单 · 11月10日到货（已关闭）</span><b>▾</b></div>
+            </div>
+            <div class="s2-tbl">
+              <div class="s2-tr th"><div class="s2-w1">商品 · 单位</div><div class="s2-w2">合计</div><div class="s2-w3">AI 参考</div></div>
+              <div class="s2-tr open"><div class="s2-w1"><div class="s-nm">蒙牛纯甄常温酸奶</div><div class="s-sp">200g*12 · 件</div><div class="s2-caret">收起来源 ▴</div></div><div class="s2-w2 s2-total">42</div><div class="s2-w3 s2-aiv">36</div></div>
+              <div class="s2-exp">
+                <div class="s2-exphd"><b>来源 3 条</b><span class="s2-badge">人工偏多 6</span></div>
+                <div class="s2-src"><span>业务员 · 永诺旗舰店</span><b>24 件</b></div>
+                <div class="s2-src"><span>导购 · 万象城店</span><b>12 件</b></div>
+                <div class="s2-src"><span>电脑录入 · 总部</span><b>6 件</b></div>
+              </div>
+              <div class="s2-tr"><div class="s2-w1"><div class="s-nm">蒙牛真果粒草莓味</div><div class="s-sp">250g*12 · 件</div><div class="s2-caret">展开来源 3 条 ▾</div></div><div class="s2-w2 s2-total">18</div><div class="s2-w3 s2-aiv">24</div></div>
+              <div class="s2-tr"><div class="s2-w1"><div class="s-nm">蒙牛冠益乳原味</div><div class="s-sp">100g*8 · 件</div><div class="s2-caret">展开来源 2 条 ▾</div></div><div class="s2-w2 s2-total">12</div><div class="s2-w3 s2-aiv">—</div></div>
+              <div class="s2-tr"><div class="s2-w1"><div class="s-nm">伊利安慕希原味</div><div class="s-sp">205g*12 · 件</div><div class="s2-caret">展开来源 4 条 ▾</div></div><div class="s2-w2 s2-total">30</div><div class="s2-w3 s2-aiv">30</div></div>
+              <div class="s2-tr"><div class="s2-w1"><div class="s-nm">简爱 0% 蔗糖酸奶</div><div class="s-sp">135g*12 · 件</div><div class="s2-caret">展开来源 2 条 ▾</div></div><div class="s2-w2 s2-total">9</div><div class="s2-w3 s2-aiv">12</div></div>
+              <div class="s2-tr"><div class="s2-w1"><div class="s-nm">光明如实原味</div><div class="s-sp">135g*12 · 件</div><div class="s2-caret">展开来源 3 条 ▾</div></div><div class="s2-w2 s2-total">21</div><div class="s2-w3 s2-aiv">21</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-foot"><span class="dot good"></span><span class="good">主表 3 列 · 来源随行展开 · 首屏可见 6 项商品与 3 条来源</span></div>
+    </section>
+  </div>
+
+  <div class="notes">
+    <div class="note"><b>改动 1｜列减一，权重归位</b><p>「单位」并入商品副行，4 列变 3 列，320 像素不换行。合计改主色加粗作为决策值，AI 建议降为灰色参考值；「建议多进 / 人工偏多」改为状态标签，只在展开时出现。</p></div>
+    <div class="note"><b>改动 2｜来源随行展开</b><p>取消独立「来源明细」区，不再把 73 个商品名重复一遍；点合计行就地展开来源与门店数量。差异标签与来源同处一层，读的时候不用来回找。</p></div>
+    <div class="note"><b>改动 3｜头部与文案</b><p>期次选择独占一行、复制固定右上角，长期次名不再挤按钮；副标题「73 个 SKU」改为「共 73 项商品」，经销商不看英文缩写。</p></div>
+  </div>
+
+  <div class="bottom">
+    <div class="keep"><b>不动清单</b><p>一键复制的完整文本（含来源明细四列，逐字不变）、AI 建议数据与「仅供参考」口径、期次双口径归属与已关闭期次可看、无权限态 / 空态 / 期次加载失败兜底、canManage 判定、后端接口与字段（含 sources）。</p></div>
+    <div class="verify"><b>评审验证点</b><p>① 320 像素四列不换行、商品名不截断关键信息；② 展开与折叠两态复制出来的文本逐字一致；③ 切换期次后旧数据仍清空；④ 「电脑录入 / 主管调整」中文译名不回退成英文；⑤ 已关闭期次仍能选。</p></div>
+  </div>
+</div>
+
+<!-- ==================== 成套 3/3：我的提交 ==================== -->
+<div class="board" data-id="4">
+  <header>
+    <div>
+      <div class="eyebrow">成套稿 3 / 3 · 我的提交</div>
+      <h1>信息架构改版对照</h1>
+      <p>入口按使用频率分层，提交记录上移；不加第三个 tab，不动图标资源</p>
+    </div>
+    <div class="stamp">第 2 稿 · 评审用 · 不实施</div>
+  </header>
+
+  <div class="cols">
+    <section class="col">
+      <div class="col-hd"><span class="tag before">改版前 · 现状</span><span class="diag">用户头 + 4 个等权入口占满首屏</span></div>
+      <div class="stage">
+        <div class="phone">
+          <div class="nav">我的提交</div>
+          <div class="screen">
+            <div class="m-user"><div class="m-av">张</div><div class="m-ui"><div class="n">张俊峰</div><div class="r">老板</div></div><div class="m-out">退出</div></div>
+            <div class="m-entry"><div class="m-eic">总</div><div class="m-em"><div class="t">汇总总表</div><div class="s">跨门店汇总、明细来源与复制</div></div><div class="m-arrow">›</div></div>
+            <div class="m-entry"><div class="m-eic">知</div><div class="m-em"><div class="t">我的通知<span class="m-badge">2</span></div><div class="s">加单 / 减单明细 · 系统通知</div></div><div class="m-arrow">›</div></div>
+            <div class="m-entry"><div class="m-eic">密</div><div class="m-em"><div class="t">修改密码</div><div class="s">修改后其它设备需重新登录</div></div><div class="m-arrow">›</div></div>
+            <div class="m-entry"><div class="m-eic">隐</div><div class="m-em"><div class="t">隐私设置</div><div class="s">协议查阅 · 撤回同意 · 统计开关</div></div><div class="m-arrow">›</div></div>
+            <div class="m-sect">我的预报提交</div>
+            <div class="m-rec">
+              <div class="m-rhd"><span class="st">永诺旗舰店</span><span class="dt">报单 11-05 · 到货 11-07</span><span class="status">待审</span></div>
+              <div class="m-period">11月5日报单 · 11月7日到货</div>
+              <div class="m-rft"><span>单号 2453 · 共 42 件</span><span class="btns"><span class="bt">复制</span><span class="bt">撤回</span><span class="bt">展开</span></span></div>
+            </div>
+            <div class="m-rec"><div class="m-rhd"><span class="st">万象城店</span><span class="dt">报单 11-05 · 到货 11-07</span><span class="status">待审</span></div><div class="m-period">11月5日报单 · 11月7日到货</div></div>
+            <div class="m-beian">备案号：鄂ICP备2026027973号-2X<br>备案查询：beian.miit.gov.cn（点击复制网址）</div>
+            <div class="cutline"><span class="cutlabel">首屏几乎全是入口 · 提交记录只露 1 条</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-foot"><span class="dot bad"></span><span class="bad">高频通知与低频改密同权重 · 记录卡底部 4 个操作挤一行 · 备案信息在长列表末尾</span></div>
+    </section>
+
+    <section class="col">
+      <div class="col-hd"><span class="tag after">改版后 · 建议</span><span class="diag">用户条压一行，常用两入口并排，记录上移</span></div>
+      <div class="stage">
+        <div class="phone">
+          <div class="nav">我的提交</div>
+          <div class="screen">
+            <div class="m2-user"><div class="m2-av">张</div><div class="m2-ui">张俊峰<span>老板</span></div><div class="m-out">退出</div></div>
+            <div class="m2-quick">
+              <div class="m2-q"><div class="ic">总</div><div class="t">汇总总表</div></div>
+              <div class="m2-q"><div class="ic">知</div><div class="t">我的通知 <span class="m-badge">2</span></div></div>
+            </div>
+            <div class="m2-fold"><span>更多设置：修改密码 · 隐私设置</span><b>展开 ▾</b></div>
+            <div class="m2-sect">我的预报提交<span>共 12 单 · 最近一期 3 单</span></div>
+            <div class="m2-rec">
+              <div class="m2-rhd"><b>永诺旗舰店</b><span class="status">待审</span></div>
+              <div class="m2-meta">11月5日报单 · 11月7日到货 · 单号 2453 · 共 42 件</div>
+              <div class="m2-rft"><span>报单 11-05 · 到货 11-07</span><span class="ops"><span class="m2-op">展开 ▾</span><span class="m2-op plain">更多操作</span></span></div>
+              <div class="m2-exp">
+                <div class="m2-it"><span>蒙牛纯甄常温酸奶</span><b>24 件</b></div>
+                <div class="m2-it"><span>蒙牛真果粒草莓味</span><b>18 件</b></div>
+                <div class="m2-ops2"><span class="m2-op">复制</span><span class="m2-op">继续修改</span><span class="m2-op">撤回</span></div>
+              </div>
+            </div>
+            <div class="m2-rec"><div class="m2-rhd"><b>万象城店</b><span class="status">待审</span></div><div class="m2-meta">11月5日报单 · 11月7日到货 · 单号 2452 · 共 18 件</div><div class="m2-rft"><span>报单 11-05 · 到货 11-07</span><span class="ops"><span class="m2-op">展开 ▾</span></span></div></div>
+            <div class="m2-rec"><div class="m2-rhd"><b>汉口路店</b><span class="status">已撤回</span></div><div class="m2-meta">11月3日报单 · 11月5日到货 · 单号 2449 · 共 30 件</div><div class="m2-rft"><span>报单 11-03 · 到货 11-05</span><span class="ops"><span class="m2-op">展开 ▾</span></span></div></div>
+            <div class="m2-beian">备案号：鄂ICP备2026027973号-2X · 备案查询：beian.miit.gov.cn（点击复制网址）</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-foot"><span class="dot good"></span><span class="good">首屏可见 3 条提交记录 · 低频设置一行折叠 · 备案号仍常显可点</span></div>
+    </section>
+  </div>
+
+  <div class="notes">
+    <div class="note"><b>改动 1｜入口按频率分层</b><p>常用的「汇总总表 / 我的通知」并排两个，未读角标保留；改密、隐私收进「更多设置」一行折叠。<b>不加第三个 tab</b>，tabBar 两项与两张图标资源一律不动。</p></div>
+    <div class="note"><b>改动 2｜主任务前置</b><p>提交记录上移到头部之下，首屏可见 3 条；记录卡把「复制 / 继续修改 / 撤回」放进展开区或「更多操作」，主行只留展开，320 像素不再挤 4 个按钮。</p></div>
+    <div class="note"><b>改动 3｜身份与备案</b><p>用户头压成一行（头像 + 姓名 + 角色 + 退出）。备案号保持<b>常显可点、不折叠不删</b>（合规要求显著位置），只由两行压成紧凑一行。</p></div>
+  </div>
+
+  <div class="bottom">
+    <div class="keep"><b>不动清单</b><p>tabBar 两项与图标、4 个功能入口本身及其跳转目标、左滑删除、服务端算的 can_delete / can_recall / period_writable、复制与继续修改的幂等口径、展开明细字段、备案号与复制网址、无权限态与空态。</p></div>
+    <div class="verify"><b>评审验证点</b><p>① 管理角色与非管理角色两种态都要过（汇总入口只在有权限时出现）；② 未读角标仍可见；③ 已撤回单「继续修改」只在期次可写时出现；④ 320 像素记录卡底部不换行；⑤ 备案号仍在页面可见且点击可复制。</p></div>
+  </div>
+</div>
+
+</body>
+</html>

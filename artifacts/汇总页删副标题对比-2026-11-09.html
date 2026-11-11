@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>汇总页删副标题 · 前后对比</title>
+<style>
+  :root{
+    --brand:#0f766e; --brand-bg:rgba(15,118,110,.10); --brand-ink:#0a4c46;
+    --line:#f2f2f7;
+  }
+  *{box-sizing:border-box;-webkit-font-smoothing:antialiased}
+  body{margin:0;background:#eceff1;font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif;color:#1d1d1f}
+  .wrap{max-width:960px;margin:0 auto;padding:32px 24px 56px}
+  h1{font-size:20px;margin:0 0 6px}
+  .sub{font-size:13px;color:#6e6e73;margin-bottom:26px;line-height:1.6}
+  .cols{display:flex;gap:34px;justify-content:center;flex-wrap:wrap}
+  .col{width:375px;flex:none}
+  .col-tag{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:13px;font-weight:700}
+  .dot{width:8px;height:8px;border-radius:50%;flex:none}
+  .dot.before{background:#c7c7cc}
+  .dot.after{background:var(--brand)}
+  .col-h{font-size:12px;color:#6e6e73;font-weight:400;margin-left:auto}
+  .col-h b{color:#c0392b;font-weight:700}
+  .phone{width:375px;background:#f5f5f7;border-radius:14px;overflow:hidden;border:1px solid #dcdfe1;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+
+  /* ===== 与 summary.wxss 逐条对应，rpx ÷ 2 = px ===== */
+  .hd{padding:20px 16px 4px}
+  .hd-title{font-size:20px;font-weight:700;color:#1d1d1f}
+  .hd-sub{font-size:12px;color:#86868b;margin-top:4px;line-height:1.4}
+  .actions{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 4px}
+  .period-btn{display:flex;align-items:center;font-size:13px;color:var(--brand);background:var(--brand-bg);border-radius:6px;padding:6px 12px;max-width:100%}
+  .period-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .period-caret{flex:none;margin-left:4px}
+  .copy-btn{flex:none;font-size:13px;color:#fff;background:var(--brand);border-radius:6px;padding:6px 16px;line-height:1.6;margin-left:8px}
+  .table{background:#fff;margin:8px 16px;border-radius:8px;overflow:hidden}
+  .tr{display:flex;padding:10px 12px;border-bottom:1px solid var(--line)}
+  .tr.th{background:#fafafa;font-weight:600;color:#3a3a3c;font-size:13px}
+  .tr:last-child{border-bottom:none}
+  .td{font-size:13px;color:#1d1d1f}
+  .w1{flex:2.4;min-width:0}
+  .w3{flex:.9;text-align:right}
+  .w4{flex:1.25;text-align:right}
+  .pname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pname.tap{color:var(--brand-ink)}
+  .pspec{font-size:11px;color:#86868b;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .src-caret{font-size:10.5px;color:var(--brand);margin-top:3px}
+  .num{font-weight:700;color:var(--brand)}
+  .ai-num{font-weight:500;color:#86868b}
+  .hint-row{display:flex;align-items:center;padding:0 20px;margin-top:-4px}
+  .ai-hint{flex:1;min-width:0;font-size:11px;color:#86868b}
+  .all-src{flex:none;font-size:11px;color:var(--brand);padding:3px 0 3px 8px}
+
+  /* 被删的那一行：红底斜纹 + 虚线框。
+     🔴 刻意不在这行上放任何标签 —— 内边距一改，文字换行就变了，高度就不是真实值了。 */
+  .kill{position:relative;background:repeating-linear-gradient(45deg,rgba(255,59,48,.12),rgba(255,59,48,.12) 5px,transparent 5px,transparent 10px);border-radius:3px;box-shadow:inset 0 0 0 1px rgba(255,59,48,.35)}
+
+
+  table.cmp{width:100%;border-collapse:collapse;margin-top:34px;font-size:13px}
+  table.cmp th,table.cmp td{padding:9px 12px;border-bottom:1px solid #dcdfe1;text-align:left;vertical-align:top}
+  table.cmp th{background:#f7f8f9;font-weight:700;font-size:12px;color:#3a3a3c}
+  table.cmp td.n{font-variant-numeric:tabular-nums}
+  table.cmp .up{color:var(--brand);font-weight:700}
+  table.cmp .del{color:#b0b0b5;text-decoration:line-through}
+  .note{margin-top:22px;font-size:12px;color:#3a3a3c;line-height:1.85;background:#fff;border-left:3px solid var(--brand);padding:14px 16px;border-radius:0 8px 8px 0}
+  .note b{color:#1d1d1f}
+  .note .warn{color:#c0392b;font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>汇总页 · 删掉「期次 · 共 N 项 · 长名点开看全称」这一行</h1>
+  <div class="sub">按 375 宽（iPhone）1:1 还原，字号与间距取自 <code>summary.wxss</code>（rpx ÷ 2）。<b style="color:#c0392b">左图红色斜纹那一行就是被删掉的</b>。高度是浏览器实测值，不是估算。</div>
+
+  <div class="cols">
+    <!-- ================= 改前 ================= -->
+    <div class="col">
+      <div class="col-tag"><span class="dot before"></span>改前<span class="col-h" data-h="0"></span></div>      <div class="phone">
+        <div class="hd">
+          <div class="hd-title">预报汇总总表</div>
+          <div class="hd-sub kill" data-sub>11月10日报单 · 11月14日到货 · 共 36 项商品 · 长名点开看全称</div>
+        </div>
+        <div class="actions">
+          <div class="period-btn"><span class="period-txt">11月10日报单 · 11月14日到货</span><span class="period-caret">▾</span></div>
+          <div class="copy-btn">复制汇总</div>
+        </div>
+        <div class="table">
+          <div class="tr th"><div class="td w1">商品</div><div class="td w3">合计</div><div class="td w4">AI 建议</div></div>
+          <div class="tr">
+            <div class="td w1"><div class="pname tap">蒙牛特仑苏纯牛奶梦幻盖 250ml×12盒</div><div class="pspec">箱</div><div class="src-caret">12 条来源 ▾ 展开</div></div>
+            <div class="td w3 num">120</div><div class="td w4"><div class="ai-num">110</div></div>
+          </div>
+          <div class="tr">
+            <div class="td w1"><div class="pname">简爱酸奶原味</div><div class="pspec">135g · 箱</div><div class="src-caret">8 条来源 ▾ 展开</div></div>
+            <div class="td w3 num">86</div><div class="td w4"><div class="ai-num">86</div></div>
+          </div>
+          <div class="tr">
+            <div class="td w1"><div class="pname">每日鲜语鲜牛奶</div><div class="pspec">900ml · 瓶</div><div class="src-caret">4 条来源 ▾ 展开</div></div>
+            <div class="td w3 num">30</div><div class="td w4"><div class="ai-num">45</div></div>
+          </div>
+        </div>
+        <div class="hint-row"><div class="ai-hint">AI 建议 = 近 7 天销量预测（未来 7 天），仅供参考</div><div class="all-src">展开全部</div></div>
+      </div>
+    </div>
+
+    <!-- ================= 改后 ================= -->
+    <div class="col">
+      <div class="col-tag"><span class="dot after"></span>改后<span class="col-h" data-h="1"></span></div>
+      <div class="phone">
+        <div class="hd">
+          <div class="hd-title">预报汇总总表</div>
+        </div>
+        <div class="actions">
+          <div class="period-btn"><span class="period-txt">11月10日报单 · 11月14日到货</span><span class="period-caret">▾</span></div>
+          <div class="copy-btn">复制汇总</div>
+        </div>
+        <div class="table">
+          <div class="tr th"><div class="td w1">商品 36 项</div><div class="td w3">合计</div><div class="td w4">AI 建议</div></div>
+          <div class="tr">
+            <div class="td w1"><div class="pname tap">蒙牛特仑苏纯牛奶梦幻盖 250ml×12盒</div><div class="pspec">箱</div><div class="src-caret">12 条来源 ▾ 展开</div></div>
+            <div class="td w3 num">120</div><div class="td w4"><div class="ai-num">110</div></div>
+          </div>
+          <div class="tr">
+            <div class="td w1"><div class="pname">简爱酸奶原味</div><div class="pspec">135g · 箱</div><div class="src-caret">8 条来源 ▾ 展开</div></div>
+            <div class="td w3 num">86</div><div class="td w4"><div class="ai-num">86</div></div>
+          </div>
+          <div class="tr">
+            <div class="td w1"><div class="pname">每日鲜语鲜牛奶</div><div class="pspec">900ml · 瓶</div><div class="src-caret">4 条来源 ▾ 展开</div></div>
+            <div class="td w3 num">30</div><div class="td w4"><div class="ai-num">45</div></div>
+          </div>
+        </div>
+        <div class="hint-row"><div class="ai-hint">AI 建议 = 近 7 天销量预测（未来 7 天），仅供参考</div><div class="all-src">展开全部</div></div>
+      </div>
+    </div>
+  </div>
+
+  <table class="cmp">
+    <tr><th style="width:32%">这一行里的三段</th><th style="width:34%">原来</th><th>现在</th></tr>
+    <tr>
+      <td>11月10日报单 · 11月14日到货</td>
+      <td class="del">占一整行</td>
+      <td class="up">删掉 —— 正下方期次按钮就是这个名，一字不差</td>
+    </tr>
+    <tr>
+      <td>共 36 项商品</td>
+      <td class="del">排在行尾</td>
+      <td class="up">搬进表头「商品 36 项」，紧贴数据</td>
+    </tr>
+    <tr>
+      <td>长名点开看全称</td>
+      <td class="del">排在行尾</td>
+      <td class="up">删掉 —— 长名自己是深绿色，已经在提示可点</td>
+    </tr>
+    <tr>
+      <td>头部高度</td>
+      <td class="n" id="hb">—</td>
+      <td class="n up" id="ha">—</td>
+    </tr>
+  </table>
+
+  <div class="note">
+    <b>为什么删得掉：</b>期次那段和下面按钮上写的是同一个名字；项数搬到表头去了，没丢；「长名点开看全称」这六个字离它要说明的那一行隔了二十多行，滚到那儿早就看不见了 —— 真正在起作用的是长名本身的深绿色（<code>#0a4c46</code>），短名是黑的，一眼就能分出哪个能点。<br>
+    <b class="warn">唯一要盯住的：</b><code>.pname.tap</code> 这条变色不能被删。删了，长名就真的没人知道能点。守卫里已经把这条前提写死。<br>
+    一个商品行约 44–48 像素，所以省下的空间相当于半个商品行。如果某一期的名字后面还带「（已关闭）」，这行会折成两行，那时省得更多（约 38 像素，接近一整个商品行）。
+  </div>
+</div>
+
+<script>
+  // 实测高度：不写死数字，避免「图上是估的」
+  window.addEventListener('load', function () {
+    var hds = document.querySelectorAll('.hd');
+    var subs = document.querySelectorAll('[data-sub]');
+    var h0 = Math.round(hds[0].getBoundingClientRect().height);
+    var h1 = Math.round(hds[1].getBoundingClientRect().height);
+    var d = h0 - h1;
+    var lines = Math.round(subs[0].getBoundingClientRect().height / (12 * 1.4));
+    document.querySelector('[data-h="0"]').innerHTML = '头部 ' + h0 + ' 像素 · 副标题 ' + lines + ' 行';
+    document.querySelector('[data-h="1"]').innerHTML = '头部 <b>' + h1 + ' 像素</b>';
+    document.documentElement.style.setProperty('--x', d);
+    document.getElementById('hb').textContent = h0 + ' 像素（含副标题 ' + lines + ' 行）';
+    document.getElementById('ha').textContent = h1 + ' 像素（省 ' + d + ' 像素）';
+    document.title = 'H0=' + h0 + ' H1=' + h1 + ' D=' + d + ' LINES=' + lines;
+  });
+</script>
+</body>
+</html>

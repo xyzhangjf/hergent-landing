@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>v834 D/E/F 组文案清理上线报告</title>
+<style>
+  :root{
+    --bg:#f5faf9; --card:#fff; --ink:#0f2624; --muted:#5f7b77; --line:#dbeae9;
+    --p:#0f766e; --p-ink:#0a4c46; --p-bg:rgba(15,118,110,.10);
+    --ok:#0f766e; --warn:#b45309; --bad:#b91c1c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:32px 20px 64px;background:var(--bg);color:var(--ink);
+       font:15px/1.7 -apple-system,"PingFang SC","Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:960px;margin:0 auto}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:-.3px}
+  .sub{color:var(--muted);font-size:13.5px;margin-bottom:26px}
+  .hero{background:var(--card);border:1px solid var(--line);border-radius:14px;
+        padding:20px 22px;margin-bottom:22px;box-shadow:0 1px 2px rgba(15,38,36,.04)}
+  .hero .row{display:flex;flex-wrap:wrap;gap:10px 26px;margin-bottom:14px}
+  .hero .row:last-child{margin-bottom:0}
+  .k{font-size:12px;color:var(--muted);display:block;margin-bottom:2px}
+  .v{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+  .v.ok{color:var(--ok)}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+  h2{font-size:17px;margin:30px 0 12px;padding-left:11px;border-left:3px solid var(--p)}
+  h2 .n{color:var(--muted);font-weight:400;font-size:13px;margin-left:8px}
+  table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;
+        overflow:hidden;border:1px solid var(--line);font-size:13.5px}
+  th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--p-bg);color:var(--p-ink);font-weight:600;font-size:12.5px;white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  td.del{color:var(--bad)}
+  td.add{color:var(--ok)}
+  .tag{display:inline-block;padding:1px 7px;border-radius:99px;font-size:11.5px;
+       background:var(--p-bg);color:var(--p-ink);font-weight:600}
+  .note{background:#fffdf7;border:1px solid #f0e0bd;border-radius:12px;padding:14px 16px;
+        font-size:13.5px;margin:14px 0}
+  .note b{color:var(--warn)}
+  ul{margin:8px 0 0;padding-left:22px}
+  li{margin:5px 0}
+  .foot{margin-top:34px;padding-top:14px;border-top:1px solid var(--line);
+        color:var(--muted);font-size:12.5px}
+  .pass{color:var(--ok);font-weight:600}
+  .strike{text-decoration:line-through;opacity:.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>v834 · D/E/F 组冗余文案清理上线</h1>
+  <div class="sub">2026-11-09 15:57 发布到 hergent.cn ｜ 本轮是 194 项清单的最后一批，发完清单全闭环</div>
+
+  <div class="hero">
+    <div class="row">
+      <div><span class="k">线上入口</span><span class="v mono">index-DstGXy0A.js</span></div>
+      <div><span class="k">上一版入口</span><span class="v mono strike">index-CJfvqfYj.js</span></div>
+      <div><span class="k">入口依赖闭包</span><span class="v ok">278 / 278 可加载</span></div>
+    </div>
+    <div class="row">
+      <div><span class="k">发版前守卫</span><span class="v ok">2 / 2 通过</span></div>
+      <div><span class="k">本次补传</span><span class="v">162 个文件</span></div>
+      <div><span class="k">后端</span><span class="v">未动、未重启</span></div>
+    </div>
+  </div>
+
+  <h2>一、这次改了什么 <span class="n">D 组 6 条 / 10 处，F 组 3 处；E 组 0 改动</span></h2>
+
+  <table>
+    <thead><tr><th>#</th><th>页面</th><th>改前（实现层措辞）</th><th>改后</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>173</td><td>预报</td>
+        <td class="del">拖拽调整顺序 · 勾选控制显示</td>
+        <td class="add">拖拽调整顺序</td>
+      </tr>
+      <tr>
+        <td>175</td><td>预报</td>
+        <td class="del">…则是刚进入编辑时的<span style="color:#b91c1c">服务端</span>内容）</td>
+        <td class="add">…则是刚进入编辑时的内容）</td>
+      </tr>
+      <tr>
+        <td>176</td><td>预报</td>
+        <td class="del">内容已<span style="color:#b91c1c">提交到服务器</span>；继续改动需再次点「保存」</td>
+        <td class="add">内容已保存；继续改动需再次点「保存」</td>
+      </tr>
+      <tr>
+        <td>178</td><td>预报</td>
+        <td class="del">建议量算法说明：<span style="color:#b91c1c">全站唯一实现</span>，弹窗与表格「建议(件)」列同一份</td>
+        <td class="add">建议量算法说明</td>
+      </tr>
+      <tr>
+        <td>178</td><td>预报</td>
+        <td class="del">整行删除：建议量全站只有一套算法（「补货建议」弹窗顶部同一份说明）</td>
+        <td class="add">——</td>
+      </tr>
+      <tr>
+        <td>180</td><td>定时任务</td>
+        <td class="del">整行删除：KPI 卡副标题「到点自动执行」（同卡标题已写「到点自动」）</td>
+        <td class="add">——</td>
+      </tr>
+      <tr>
+        <td>182</td><td>品牌到货窗口</td>
+        <td class="del">关掉后本功能完全不生效<span style="color:#b91c1c">（等于回到上线前的行为）</span>，已配的星期不会被删除</td>
+        <td class="add">关掉后本功能完全不生效，已配的星期不会被删除</td>
+      </tr>
+      <tr>
+        <td>189</td><td>预报（口径浮层）</td>
+        <td class="del">档案进价为空时<span style="color:#b91c1c">回退到档案里的历史进价列</span>。</td>
+        <td class="add">档案进价为空时取该商品的历史进价。</td>
+      </tr>
+      <tr>
+        <td>189</td><td>预报（口径浮层）</td>
+        <td class="del">档案缺则<span style="color:#b91c1c">按规格串解析（如「250g*24瓶」=24、纯数字规格「12」=12）</span>。</td>
+        <td class="add">档案里没填每箱数时，按商品规格自动换算。</td>
+      </tr>
+      <tr>
+        <td>192</td><td>开票配置</td>
+        <td class="del">本页为只读展示，<span style="color:#b91c1c">暂不支持在线修改。配置开票平台属后续集成工作</span>。</td>
+        <td class="add">本页为只读展示，不能在此修改。</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="note">
+    <b>两条改写的取舍说明：</b>
+    <ul>
+      <li><b>「历史进价列」→「历史进价」</b>：商品档案页里「历史进价」是用户真实看到的<b>列名</b>（该页出现 6 次），口径浮层若写「列」会和档案页术语打架。改后两边一致。</li>
+      <li><b>规格串解析那一段</b>：原来的「250g*24瓶 = 24」举例属于<b>说明换算原理</b>，用户只需要知道「没填每箱数时会自动换算」，不需要看解析规则。业务后果（换算出来是什么）保留，实现细节（怎么拆串）删掉。</li>
+    </ul>
+  </div>
+
+  <h2>二、发版前闸门 <span class="n">两条，任一不过都不许传文件</span></h2>
+  <table>
+    <thead><tr><th>守卫</th><th>查什么</th><th>结果</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>ForecastAgg 组件注册</td>
+        <td>Vue 漏 import 时构建照样成功、页面也不报错，只有静态守卫能拦</td>
+        <td class="pass">G1/G2/G3 全绿</td>
+      </tr>
+      <tr>
+        <td>界面文案实现层措辞</td>
+        <td>扫 208 个 .vue：后端 / 接口 / 缓存 / 落库 / 改代码 这类词不许出现在界面上</td>
+        <td class="pass">违规 0 处</td>
+      </tr>
+    </tbody>
+  </table>
+  <p style="font-size:13.5px;color:var(--muted);margin-top:8px">
+    文案守卫是本周新建的硬闸门，已接进 <span class="mono">npm run build</span> 的 postbuild 和发版脚本，双向自证过（注入违规必红、真实树必绿）。
+  </p>
+
+  <h2>三、上线后逐项复核</h2>
+  <table>
+    <thead><tr><th>检查项</th><th>结果</th></tr></thead>
+    <tbody>
+      <tr><td>线上 index.html 与本地逐字节一致</td><td class="pass">md5 6491119… 双侧相同</td></tr>
+      <tr><td>线上入口 chunk 与本地一致</td><td class="pass">md5 1831518… 一致（212 079 字节）</td></tr>
+      <tr><td>线上预报 chunk 与本地一致</td><td class="pass">md5 b975992… 一致</td></tr>
+      <tr><td>线上开票配置 chunk 与本地一致</td><td class="pass">md5 18600b6… 一致</td></tr>
+      <tr><td>新文案在线上可读到</td><td class="pass">「不能在此修改」「取该商品的历史进价」「档案里没填每箱数时」「按商品规格自动换算」各 1 处</td></tr>
+      <tr><td>删掉的旧措辞在线上 0 命中</td><td class="pass">「后端 delivery_stop_update」「等于回到上线前的行为」「暂不支持在线修改」「按规格串解析」全 0</td></tr>
+      <tr><td>定时任务 KPI 复述行已消失</td><td class="pass">残留 0</td></tr>
+      <tr><td>闭包独立复检（换入口前后各一次）</td><td class="pass">278 / 278 全 200</td></tr>
+    </tbody>
+  </table>
+
+  <h2>四、有没有夹带别人没做完的活 <span class="n">发版前最该问的一句</span></h2>
+  <p style="margin:8px 0 12px;font-size:14px">
+    工作区里另有 25 个文件带着<b>未提交</b>的改动（别的会话在做的功能）。本次构建是今天 15:15 完成的，这些改动确实进了构建产物，所以必须证明它们<b>不是本次才第一次上线</b>。
+  </p>
+  <table>
+    <thead><tr><th>判据</th><th>结果</th></tr></thead>
+    <tbody>
+      <tr><td>旧线上包闭包 vs 新闭包</td><td>各 278 个文件，同名交集 116 个（同名即内容逐字节相同）</td></tr>
+      <tr><td>25 个在途文件新增的中文串，是否有「只在新闻里出现」的</td><td class="pass">0 条 —— 没有任何他人的未完成内容被首次带上线</td></tr>
+      <tr><td>佐证</td><td>在途的 variables.css / psi-list.css 改动只动注释（不进产物）；ProductArchive.vue 的 12 条新增串在旧包里已存在（早随 v827/v830 上线）</td></tr>
+    </tbody>
+  </table>
+
+  <h2>五、备份与回滚</h2>
+  <ul>
+    <li>本地留档：<span class="mono">.workbuddy/artifacts/v834-线上入口改前-2f9b5516.html</span>（2 607 字节）</li>
+    <li>远端备份：<span class="mono">/tmp/hergent-front-bak-20261109-v834/index.html</span>（md5 与改前一致）</li>
+    <li>回滚方式：把上面任一文件覆盖回 <span class="mono">/opt/hergent-cn-v2/index.html</span> 即恢复 v830 入口。<b>旧 chunk 全部保留在线上，一个都没删</b>（补传从不用 --delete）。</li>
+  </ul>
+
+  <h2>六、还没做的</h2>
+  <ul>
+    <li><b>小程序</b>：C 组文案包 2026.11.9 已上传但<b>未设体验版、未提审</b>，线上正式版仍是旧版。想让它生效需要去 mp.weixin.qq.com 设体验版 → 真机验（商品行数、320 宽屏、展开滚动、原生分享、长名全称）→ 提审。</li>
+    <li><b>194 项清单至此全部处置完</b>：A 50 改（已上线）｜B 24 改（已上线）｜C 17 改（代码包已上传）｜D 6 改（本次上线）｜E 0 改（判留，载体是评审留档板不是产品界面）｜F 3 改（本次上线）。</li>
+    <li>源码已按轮次写成 5 个具名 git 提交，均在本地，未 push。</li>
+  </ul>
+
+  <div class="foot">
+    复核明细：<span class="mono">artifacts/v834-DEF组文案清理上线复核日志.txt</span>　｜　
+    改动脚本：<span class="mono">.workbuddy/tools/apply-copy-cleanup-v831.py</span>、<span class="mono">v832.py</span>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,168 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>小程序两页实施预览 v822</title>
+<style>
+:root{--brand:#0f766e;--brand-bg:#ecf4f3;--brand-border:#b7d6d4;--brand-ink:#0a4c46;--brand-mute:#9fc8c5}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#e9edec;font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;padding:28px}
+.wrap{width:1580px;margin:0 auto}
+h1{font-size:28px;color:#16211f;font-weight:800}
+.sub{font-size:13px;color:#586a68;margin:8px 0 22px;line-height:1.6}
+.rows{display:flex;gap:26px;flex-wrap:wrap}
+.panel{width:770px;background:#fff;border-radius:16px;padding:18px 20px 20px;margin-bottom:24px}
+.ph{font-size:15px;font-weight:800;color:#0a4c46;margin-bottom:4px}
+.pd{font-size:12px;color:#6b7c7a;margin-bottom:14px}
+.screens{display:flex;gap:24px;align-items:flex-start}
+.col{display:flex;flex-direction:column;align-items:center}
+.screen{width:375px;height:620px;background:#f5f5f7;border:6px solid #20282a;border-radius:24px;overflow:hidden;display:flex;flex-direction:column;flex:none}
+.screen.w320{width:320px}
+.nav{height:34px;background:var(--brand);color:#fff;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.body{flex:1;overflow:hidden}
+.tag{font-size:11px;color:#6b7c7a;text-align:center;margin-top:7px;font-weight:700}
+.page{min-height:0;padding-bottom:0}
+button{font-family:inherit;border:0;background:none}
+.s-sum .page {min-height:100vh;background:#f5f5f7;padding-bottom:30.0px}
+.s-sum .hd {padding:20.0px 16.0px 4.0px}
+.s-sum .hd-title {font-size:20.0px;font-weight:700;color:#1d1d1f}
+.s-sum .hd-sub {font-size:12.0px;color:#86868b;margin-top:4.0px}
+.s-sum .actions {display:flex;align-items:center;justify-content:space-between;padding:12.0px 16.0px 4.0px}
+.s-sum .actions picker {flex:1;min-width:0;margin-right:8.0px}
+.s-sum .period-btn {display:flex;align-items:center;font-size:13.0px;color:var(--brand);background:var(--brand-bg);border-radius:6.0px;padding:6.0px 12.0px}
+.s-sum .period-txt {display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s-sum .period-caret {flex:none;margin-left:4.0px}
+.s-sum .period-btn.off {color:#86868b;background:#f2f2f7}
+.s-sum .copy-btn {flex:none;font-size:13.0px;color:#fff;background:var(--brand);border-radius:6.0px;padding:6.0px 16.0px;line-height:1.6}
+.s-sum .period-tip {font-size:11.0px;color:#86868b;background:#fff;border-radius:6.0px;padding:7.0px 10.0px;margin:4.0px 16.0px 0;line-height:1.5}
+.s-sum .table {background:#fff;margin:8.0px 16.0px;border-radius:8.0px;overflow:hidden}
+.s-sum .tr {display:flex;padding:10.0px 12.0px;border-bottom:0.5px solid #f2f2f7}
+.s-sum .tr.th {background:#fafafa;font-weight:600;color:#3a3a3c;font-size:13.0px}
+.s-sum .td {font-size:13.0px;color:#1d1d1f}
+.s-sum .w1 {flex:2;min-width:0}
+.s-sum .w2 {flex:1;text-align:center}
+.s-sum .w3 {flex:1;text-align:right}
+.s-sum .w4 {flex:1.2;text-align:right}
+.s-sum .pname {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s-sum .pspec {font-size:11.0px;color:#86868b;margin-top:2.0px}
+.s-sum .num {font-weight:600;color:#ff9500}
+.s-sum .ai-num {font-weight:600;color:var(--brand)}
+.s-sum .ai-num.less {color:#ff9500}
+.s-sum .ai-num.more {color:var(--brand)}
+.s-sum .ai-diff {font-size:10.0px;color:#86868b;margin-top:2.0px}
+.s-sum .ai-na {color:#c7c7cc}
+.s-sum .ai-hint {font-size:11.0px;color:#86868b;padding:0 20.0px;margin-top:-4.0px}
+.s-sum .empty {text-align:center;color:#86868b;font-size:13.0px;padding:40.0px 0}
+.s-sum .noauth {text-align:center;color:#8e8e93;padding:60.0px 0;font-size:14.0px}
+.s-sum .noauth-ic {font-size:32.0px;margin-bottom:8.0px}
+.s-sum .noauth-tip {color:#86868b}
+.s-sum .src-title {font-size:14.0px;font-weight:600;color:#1d1d1f;padding:12.0px 16.0px 6.0px}
+.s-sum .src-list {padding:0 16.0px}
+.s-sum .src-group {background:#fff;border-radius:8.0px;padding:10.0px 12.0px;margin-bottom:8.0px}
+.s-sum .src-gname {font-size:14.0px;font-weight:600;color:#1d1d1f;margin-bottom:5.0px}
+.s-sum .src-item {display:flex;justify-content:space-between;font-size:12.5px;color:#3a3a3c;padding:3.0px 0}
+.s-sum .src-qty {color:var(--brand);font-weight:500}
+.s-sum .w1 {flex:2.4;min-width:0}
+.s-sum .w3 {flex:0.9;text-align:right}
+.s-sum .w4 {flex:1.25;text-align:right}
+.s-sum .num {font-weight:700;color:var(--brand)}
+.s-sum .ai-num {font-weight:500;color:#86868b}
+.s-sum .ai-num.less, .s-sum .ai-num.more {color:#86868b}
+.s-sum .pspec {font-size:11.0px;color:#86868b;margin-top:2.0px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s-sum .row-tap {transition:background .15s}
+.s-sum .row-tap.on {background:var(--brand-bg)}
+.s-sum .src-caret {font-size:10.5px;color:var(--brand);margin-top:3.0px}
+.s-sum .src-inline {background:#fafafa;padding:8.0px 12.0px 10.0px;border-bottom:0.5px solid #f2f2f7}
+.s-sum .src-hd {font-size:11.0px;color:#86868b;margin-bottom:4.0px}
+.s-sum .src-inline .src-item {display:flex;justify-content:space-between;font-size:12.5px;color:#3a3a3c;padding:4.0px 0}
+.s-sum .src-none {font-size:11.5px;color:#86868b;padding:4.0px 0}
+.s-sum .hint-row {display:flex;align-items:center;padding:0 20.0px;margin-top:-4.0px}
+.s-sum .hint-row .ai-hint {flex:1;min-width:0;padding:0;margin:0}
+.s-sum .all-src {flex:none;font-size:11.0px;color:var(--brand);padding:3.0px 0 3.0px 8.0px}
+.s-mine .page {min-height:100vh;background:#f5f5f7;padding-bottom:30.0px}
+.s-mine .user-hd {display:flex;align-items:center;background:#fff;padding:20.0px 16.0px;border-bottom:0.5px solid #e5e5ea}
+.s-mine .avatar {width:48.0px;height:48.0px;border-radius:50%;background:var(--brand);color:#fff;font-size:20.0px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.s-mine .user-info {flex:1;margin-left:12.0px}
+.s-mine .user-name {font-size:17.0px;font-weight:600;color:#1d1d1f}
+.s-mine .user-role {font-size:12.0px;color:#86868b;margin-top:3.0px}
+.s-mine .logout {display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:1!important;flex:none;width:auto!important;max-width:100.0px;height:32.0px;padding:0 14.0px;font-size:13.0px;color:#ff3b30;background:#fff;border:none;box-shadow:inset 0 0 0 1.0px #ff3b30;border-radius:6.0px;box-sizing:border-box;margin:0 0 0 12.0px!important}
+.s-mine .logout::after {display:none}
+.s-mine .sec-title {font-size:14.0px;font-weight:600;color:#1d1d1f;padding:16.0px 16.0px 8.0px}
+.s-mine .list {padding:0 16.0px}
+.s-mine .rec {background:#fff;border-radius:8.0px;padding:12.0px}
+.s-mine .rec-hd {display:flex;justify-content:space-between;align-items:center;margin-bottom:8.0px}
+.s-mine .rec-store {font-size:15.0px;font-weight:600;color:#1d1d1f}
+.s-mine .rec-date {font-size:12.0px;color:#86868b}
+.s-mine .rec-dates {display:flex;align-items:center;min-width:0;flex-wrap:wrap}
+.s-mine .rec-arrival {margin-left:6.0px;white-space:nowrap}
+.s-mine .rec-order {white-space:nowrap}
+.s-mine .rec-period {display:block;font-size:12.0px;color:var(--brand-ink);font-weight:600;line-height:1.5;overflow-wrap:anywhere}
+.s-mine .rec-status {font-size:12.0px;padding:2.0px 8.0px;border-radius:10.0px;margin-left:6.0px}
+.s-mine .status-pending {color:#ff9500;background:#fff4e6}
+.s-mine .status-approved {color:#34c759;background:#e8f9ee}
+.s-mine .status-rejected {color:#ff3b30;background:#ffeceb}
+.s-mine .status-recalled {color:#86868b;background:#f2f2f7}
+.s-mine .entry {display:flex;align-items:center;background:#fff;margin:12.0px 16.0px 0;padding:12.0px;border-radius:8.0px}
+.s-mine .entry-ic {width:36.0px;height:36.0px;border-radius:8.0px;background:var(--brand);color:#fff;font-size:16.0px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.s-mine .entry-main {flex:1;margin-left:10.0px}
+.s-mine .entry-title {font-size:15.0px;font-weight:600;color:#1d1d1f}
+.s-mine .entry-sub {font-size:12.0px;color:#86868b;margin-top:2.0px}
+.s-mine .entry-arrow {font-size:20.0px;color:#c7c7cc}
+.s-mine .entry-badge {display:inline-block;min-width:17.0px;padding:0 4.0px;margin-left:6.0px;box-sizing:border-box;
+  height:17.0px;line-height:17.0px;border-radius:8.5px;background:#ff3b30;color:#fff;
+  font-size:11.0px;font-weight:600;text-align:center;vertical-align:middle}
+.s-mine .rec-items {border-top:0.5px solid #f2f2f7;padding-top:6.0px}
+.s-mine .rec-item {display:flex;justify-content:space-between;padding:4.0px 0;font-size:13.0px;color:#3a3a3c}
+.s-mine .it-name {flex:1;min-width:0}
+.s-mine .it-qty {color:var(--brand);font-weight:500;flex:none;white-space:nowrap}
+.s-mine .rec-ft {display:flex;align-items:center;font-size:13.0px;color:#ff9500;font-weight:600;margin-top:6.0px}
+.s-mine .rec-total {font-weight:600;color:#ff9500}
+.s-mine .rec-no {color:#86868b;font-weight:400;margin-right:10.0px}
+.s-mine .recall-btn {margin-left:8.0px;font-size:12.0px;color:#ff3b30;background:#fff;border:none;box-shadow:inset 0 0 0 1.0px #ff3b30;border-radius:5.0px;padding:3.0px 10.0px;line-height:1.4;box-sizing:border-box}
+.s-mine .recall-btn::after {display:none}
+.s-mine .rec-copy {margin-left:8.0px;font-size:12.0px;color:var(--brand);background:#fff;border:none;box-shadow:inset 0 0 0 1.0px var(--brand);border-radius:5.0px;padding:3.0px 10.0px;line-height:1.4;box-sizing:border-box}
+.s-mine .rec-copy::after {display:none}
+.s-mine .rec-expand {margin-left:auto;font-size:12.0px;color:var(--brand);font-weight:400}
+.s-mine .swipe {position:relative;overflow:hidden;margin-bottom:10.0px;border-radius:8.0px}
+.s-mine .swipe-act {position:absolute;top:0;right:0;bottom:0;width:80.0px;background:#ff3b30;display:flex;align-items:center;justify-content:center}
+.s-mine .del-btn {font-size:14.0px;color:#fff;font-weight:500}
+.s-mine .swipe-body {position:relative;z-index:1;background:#fff;border-radius:8.0px;transition:transform .22s ease}
+.s-mine .swipe-body.dragging {transition:none}
+.s-mine .empty {text-align:center;color:#86868b;font-size:13.0px;padding:40.0px 0}
+.s-mine .beian {padding:20.0px 0 10.0px;text-align:center}
+.s-mine .beian-no {font-size:12.0px;color:#86868b}
+.s-mine .beian-link {font-size:11.0px;color:var(--brand);margin-top:4.0px}
+.s-mine .user-hd {padding:12.0px 16.0px}
+.s-mine .avatar {width:36.0px;height:36.0px;font-size:17.0px}
+.s-mine .user-name {font-size:15.0px}
+.s-mine .user-role {font-size:11.0px;margin-top:1.0px}
+.s-mine .quick-row {display:flex;align-items:stretch;padding:0 10.0px}
+.s-mine .quick-row .entry {flex:1;min-width:0;margin:10.0px 6.0px 0;padding:10.0px 8.0px}
+.s-mine .quick-row .entry-ic {width:28.0px;height:28.0px;font-size:14.0px;border-radius:6.0px;flex:none}
+.s-mine .quick-row .entry-main {margin-left:6.0px;min-width:0}
+.s-mine .quick-row .entry-title {font-size:13.0px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s-mine .quick-row .entry-sub {font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s-mine .quick-row .entry-arrow {font-size:16.0px;flex:none}
+.s-mine .more-toggle {display:flex;align-items:center;justify-content:space-between;
+  margin:8.0px 16.0px 0;padding:8.0px 10.0px;background:#fff;border-radius:6.0px;
+  font-size:12.0px;color:#86868b}
+.s-mine .more-caret {color:var(--brand);font-size:12.0px}
+.s-mine .more-box .entry {margin-top:8.0px}
+.s-mine .sec-title {padding:12.0px 16.0px 6.0px}
+.s-mine .rec-ft {color:#86868b}
+.s-mine .rec-total {color:var(--brand)}
+.s-mine .rec-expand {color:#86868b;font-weight:400}
+.s-mine .beian {padding:12.0px 0 8.0px}
+.s-mine .beian-no {font-size:11.0px}
+.s-mine .beian-link {font-size:10.5px;margin-top:2.0px}
+/* 预览专用：模拟 view 的块级行为；真实小程序里 view 默认 display:block */
+.s-sum view,.s-mine view,.s-sum block,.s-mine block{display:block}
+.s-sum text,.s-mine text{display:inline}
+.cut{position:relative;border-bottom:1px dashed #e11d48;margin:6px 0 0}
+.cut::after{content:'首屏边界';position:absolute;right:0;top:-1px;transform:translateY(-100%);font-size:10px;color:#e11d48;background:#fff;padding:1px 5px}
+</style></head><body><div class="wrap">
+<h1>小程序两页实施预览 · v822（C + A 落地后）</h1>
+<p class="sub">用改动后的真实样式、按真实 375 / 320 像素宽度渲染的静态模拟（非真机截图）｜每页左 375 像素折叠态、右 320 像素展开态｜
+品牌色、4 个入口、一键复制表格文本、备案号常显均未改｜屏高 620 像素，超出部分即需下滑</p>
+<div class="rows">
+<div class="panel"><div class="ph">① 预报汇总总表</div><div class="pd">4 列收成 3 列（单位并入商品副行）｜点行就地展开来源｜合计转主色、AI 降灰｜「共 73 项商品」</div><div class="screens"><div class="col"><div class="s-sum screen"><div class="nav">预报汇总总表</div><div class="body"><div class="page"><div class="hd"><div class="hd-title">预报汇总总表</div><div class="hd-sub">11月8日报单 · 11月10日到货 · 共 73 项商品 · 点商品行看来源</div></div><div class="actions"><div class="period-btn"><span class="period-txt">11月8日报单</span><span class="period-caret">▾</span></div><button class="copy-btn">一键复制表格</button></div><div class="table"><div class="tr th"><div class="td w1">商品</div><div class="td w3">合计</div><div class="td w4">AI 建议</div></div><div class="tr row-tap "><div class="td w1"><div class="pname">蒙牛真果粒草莓味</div><div class="pspec">250g*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">30</div><div class="td w4"><div class="ai-num less">28</div><div class="ai-diff">人工偏多 2</div></div></div><div class="tr row-tap "><div class="td w1"><div class="pname">伊利安慕希原味</div><div class="pspec">205g*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">24</div><div class="td w4"><div class="ai-num more">30</div><div class="ai-diff">建议多进 6</div></div></div><div class="tr row-tap "><div class="td w1"><div class="pname">光明如实发酵乳</div><div class="pspec">135g*3 · 盒</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">18</div><div class="td w4"><div class="ai-num more">18</div><div class="ai-diff"> 0</div></div></div><div class="tr row-tap "><div class="td w1"><div class="pname">蒙牛特仑苏纯牛奶</div><div class="pspec">250ml*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">12</div><div class="td w4"><div class="ai-num more">15</div><div class="ai-diff">建议多进 3</div></div></div><div class="tr row-tap "><div class="td w1"><div class="pname">君乐宝纯享酸奶</div><div class="pspec">300g · 瓶</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">9</div><div class="td w4"><div class="ai-num more">9</div><div class="ai-diff"> 0</div></div></div><div class="tr row-tap "><div class="td w1"><div class="pname">完达山甄选纯奶</div><div class="pspec">250ml*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">6</div><div class="td w4"><div class="ai-num more">8</div><div class="ai-diff">建议多进 2</div></div></div></div><div class="hint-row"><div class="ai-hint">AI 建议 = 近 7 天销量预测（未来 7 天），仅供参考</div><div class="all-src">展开全部</div></div></div></div></div><div class="tag">375 像素 · 折叠态</div></div><div class="col"><div class="s-sum screen w320"><div class="nav">预报汇总总表</div><div class="body"><div class="page"><div class="hd"><div class="hd-title">预报汇总总表</div><div class="hd-sub">11月8日报单 · 11月10日到货 · 共 73 项商品 · 点商品行看来源</div></div><div class="actions"><div class="period-btn"><span class="period-txt">11月8日报单</span><span class="period-caret">▾</span></div><button class="copy-btn">一键复制表格</button></div><div class="table"><div class="tr th"><div class="td w1">商品</div><div class="td w3">合计</div><div class="td w4">AI 建议</div></div><div class="tr row-tap on"><div class="td w1"><div class="pname">蒙牛真果粒草莓味</div><div class="pspec">250g*12 · 件</div><div class="src-caret">4 条来源 ▴ 收起</div></div><div class="td w3 num">30</div><div class="td w4"><div class="ai-num less">28</div><div class="ai-diff">人工偏多 2</div></div></div><div class="src-inline"><div class="src-hd">来源明细 · 蒙牛真果粒草莓味（件）</div><div class="src-item"><span>业务员 · 永诺旗舰店</span><span class="src-qty">12 件</span></div><div class="src-item"><span>导购 · 沃尔玛光谷店</span><span class="src-qty">8 件</span></div><div class="src-item"><span>电脑录入 · 总部汇总表</span><span class="src-qty">6 件</span></div><div class="src-item"><span>分销商 · 中百仓储</span><span class="src-qty">4 件</span></div></div><div class="tr row-tap "><div class="td w1"><div class="pname">伊利安慕希原味</div><div class="pspec">205g*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">24</div><div class="td w4"><div class="ai-num more">30</div><div class="ai-diff">建议多进 6</div></div></div><div class="tr row-tap "><div class="td w1"><div class="pname">光明如实发酵乳</div><div class="pspec">135g*3 · 盒</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">18</div><div class="td w4"><div class="ai-num more">18</div><div class="ai-diff"> 0</div></div></div><div class="tr row-tap "><div class="td w1"><div class="pname">蒙牛特仑苏纯牛奶</div><div class="pspec">250ml*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">12</div><div class="td w4"><div class="ai-num more">15</div><div class="ai-diff">建议多进 3</div></div></div><div class="tr row-tap "><div class="td w1"><div class="pname">君乐宝纯享酸奶</div><div class="pspec">300g · 瓶</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">9</div><div class="td w4"><div class="ai-num more">9</div><div class="ai-diff"> 0</div></div></div><div class="tr row-tap "><div class="td w1"><div class="pname">完达山甄选纯奶</div><div class="pspec">250ml*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">6</div><div class="td w4"><div class="ai-num more">8</div><div class="ai-diff">建议多进 2</div></div></div></div><div class="hint-row"><div class="ai-hint">AI 建议 = 近 7 天销量预测（未来 7 天），仅供参考</div><div class="all-src">收起全部</div></div></div></div></div><div class="tag">320 像素 · 展开态</div></div></div></div><div class="panel"><div class="ph">② 我的提交</div><div class="pd">用户条压紧｜常用两入口并排｜改密/隐私收进可展开区｜提交记录上移｜备案号常显可点</div><div class="screens"><div class="col"><div class="s-mine screen"><div class="nav">我的提交</div><div class="body"><div class="page"><div class="user-hd"><div class="avatar">张</div><div class="user-info"><div class="user-name">张俊峰</div><div class="user-role">老板</div></div><button class="logout">退出</button></div><div class="quick-row"><div class="entry"><div class="entry-ic">总</div><div class="entry-main"><div class="entry-title">汇总总表</div><div class="entry-sub">跨门店汇总、明细来源与复制</div></div><div class="entry-arrow">›</div></div><div class="entry"><div class="entry-ic">知</div><div class="entry-main"><div class="entry-title">我的通知<span class="entry-badge">2</span></div><div class="entry-sub">加单 / 减单明细 · 系统通知</div></div><div class="entry-arrow">›</div></div></div><div class="more-toggle"><span>账号设置 · 修改密码 / 隐私</span><span class="more-caret">▾</span></div><div class="sec-title">我的预报提交</div><div class="list"><div class="swipe"><div class="swipe-body"><div class="rec"><div class="rec-hd"><span class="rec-store">永诺旗舰店</span><span class="rec-status status-pending">已提交</span></div><span class="rec-period">11月8日报单 · 11月10日到货</span><div class="rec-ft"><span class="rec-no">单号 2450</span><span class="rec-total">共 42 件</span><button class="rec-copy">复制</button><span class="rec-expand">展开</span></div></div></div></div><div class="swipe"><div class="swipe-body"><div class="rec"><div class="rec-hd"><span class="rec-store">沃尔玛光谷店</span><span class="rec-status status-approved">已定稿</span></div><span class="rec-period">11月8日报单 · 11月10日到货</span><div class="rec-ft"><span class="rec-no">单号 2451</span><span class="rec-total">共 30 件</span><button class="rec-copy">复制</button><span class="rec-expand">展开</span></div></div></div></div><div class="swipe"><div class="swipe-body"><div class="rec"><div class="rec-hd"><span class="rec-store">中百仓储</span><span class="rec-status status-recalled">已撤回</span></div><span class="rec-period">11月8日报单 · 11月10日到货</span><div class="rec-ft"><span class="rec-no">单号 2452</span><span class="rec-total">共 18 件</span><button class="rec-copy">复制</button><span class="rec-expand">展开</span></div></div></div></div></div><div class="beian"><div class="beian-no">备案号：鄂ICP备2026027973号-2X</div><div class="beian-link">备案查询：beian.miit.gov.cn（点击复制网址）</div></div></div></div></div><div class="tag">375 像素 · 折叠态</div></div><div class="col"><div class="s-mine screen w320"><div class="nav">我的提交</div><div class="body"><div class="page"><div class="user-hd"><div class="avatar">张</div><div class="user-info"><div class="user-name">张俊峰</div><div class="user-role">老板</div></div><button class="logout">退出</button></div><div class="quick-row"><div class="entry"><div class="entry-ic">总</div><div class="entry-main"><div class="entry-title">汇总总表</div><div class="entry-sub">跨门店汇总、明细来源与复制</div></div><div class="entry-arrow">›</div></div><div class="entry"><div class="entry-ic">知</div><div class="entry-main"><div class="entry-title">我的通知<span class="entry-badge">2</span></div><div class="entry-sub">加单 / 减单明细 · 系统通知</div></div><div class="entry-arrow">›</div></div></div><div class="more-toggle"><span>收起账号设置</span><span class="more-caret">▴</span></div><div class="more-box"><div class="entry"><div class="entry-ic">密</div><div class="entry-main"><div class="entry-title">修改密码</div><div class="entry-sub">修改后其它设备需重新登录</div></div><div class="entry-arrow">›</div></div><div class="entry"><div class="entry-ic">隐</div><div class="entry-main"><div class="entry-title">隐私设置</div><div class="entry-sub">协议查阅 · 撤回同意 · 统计开关</div></div><div class="entry-arrow">›</div></div></div><div class="sec-title">我的预报提交</div><div class="list"><div class="swipe"><div class="swipe-body"><div class="rec"><div class="rec-hd"><span class="rec-store">永诺旗舰店</span><span class="rec-status status-pending">已提交</span></div><span class="rec-period">11月8日报单 · 11月10日到货</span><div class="rec-ft"><span class="rec-no">单号 2450</span><span class="rec-total">共 42 件</span><button class="rec-copy">复制</button><span class="rec-expand">收起</span></div></div></div></div><div class="rec" style="margin-top:-10px;border-top:1px solid #f2f2f7"><div class="rec-items"><div class="rec-item"><span class="it-name">蒙牛真果粒草莓味</span><span class="it-qty">18件</span></div><div class="rec-item"><span class="it-name">伊利安慕希原味</span><span class="it-qty">24件</span></div></div></div><div class="swipe"><div class="swipe-body"><div class="rec"><div class="rec-hd"><span class="rec-store">沃尔玛光谷店</span><span class="rec-status status-approved">已定稿</span></div><span class="rec-period">11月8日报单 · 11月10日到货</span><div class="rec-ft"><span class="rec-no">单号 2451</span><span class="rec-total">共 30 件</span><button class="rec-copy">复制</button><span class="rec-expand">展开</span></div></div></div></div><div class="swipe"><div class="swipe-body"><div class="rec"><div class="rec-hd"><span class="rec-store">中百仓储</span><span class="rec-status status-recalled">已撤回</span></div><span class="rec-period">11月8日报单 · 11月10日到货</span><div class="rec-ft"><span class="rec-no">单号 2452</span><span class="rec-total">共 18 件</span><button class="rec-copy">复制</button><span class="rec-expand">展开</span></div></div></div></div></div><div class="beian"><div class="beian-no">备案号：鄂ICP备2026027973号-2X</div><div class="beian-link">备案查询：beian.miit.gov.cn（点击复制网址）</div></div></div></div></div><div class="tag">320 像素 · 展开态</div></div></div></div></div>
+<p style="font-size:12px;color:#6b7c7a;margin-top:6px;line-height:1.7">
+不动清单：品牌色与四档浅色、tabBar 两项、所有功能入口与事件、一键复制表格的完整文本（含来源明细四列）、
+备案号与查询网址（合规要求「编号下方链接」，故保持上下两行不并排）、左滑删除与撤回按钮的服务端判据。
+</p></div></body></html>

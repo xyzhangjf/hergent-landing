@@ -1,0 +1,160 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>汇总总表长名全称预览 v824</title>
+<style>
+:root{--brand:#0f766e;--brand-bg:#ecf4f3;--brand-border:#b7d6d4;--brand-ink:#0a4c46;--brand-mute:#9fc8c5}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#e9edec;font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;padding:26px}
+.wrap{width:1540px;margin:0 auto}
+h1{font-size:27px;color:#16211f;font-weight:800}
+.sub{font-size:13px;color:#586a68;margin:8px 0 20px;line-height:1.65}
+.screens{display:flex;gap:22px;align-items:flex-start}
+.col{display:flex;flex-direction:column;align-items:center}
+.screen{position:relative;width:375px;height:620px;background:#f5f5f7;border:6px solid #20282a;border-radius:24px;overflow:hidden;display:flex;flex-direction:column;flex:none}
+.screen.w320{width:320px}
+.nav{height:34px;background:var(--brand);color:#fff;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.body{flex:1;overflow:hidden}
+.tag{font-size:11px;color:#6b7c7a;text-align:center;margin-top:8px;font-weight:700}
+.tag b{color:#0a4c46}
+.page{min-height:0;padding-bottom:0}
+button{font-family:inherit;border:0;background:none}
+.s375 .page {min-height:100vh;background:#f5f5f7;padding-bottom:30.00px}
+.s375 .hd {padding:20.00px 16.00px 4.00px}
+.s375 .hd-title {font-size:20.00px;font-weight:700;color:#1d1d1f}
+.s375 .hd-sub {font-size:12.00px;color:#86868b;margin-top:4.00px}
+.s375 .actions {display:flex;align-items:center;justify-content:space-between;padding:12.00px 16.00px 4.00px}
+.s375 .actions picker {flex:1;min-width:0;margin-right:8.00px}
+.s375 .period-btn {display:flex;align-items:center;font-size:13.00px;color:var(--brand);background:var(--brand-bg);border-radius:6.00px;padding:6.00px 12.00px}
+.s375 .period-txt {display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s375 .period-caret {flex:none;margin-left:4.00px}
+.s375 .period-btn.off {color:#86868b;background:#f2f2f7}
+.s375 .copy-btn {flex:none;font-size:13.00px;color:#fff;background:var(--brand);border-radius:6.00px;padding:6.00px 16.00px;line-height:1.6}
+.s375 .period-tip {font-size:11.00px;color:#86868b;background:#fff;border-radius:6.00px;padding:7.00px 10.00px;margin:4.00px 16.00px 0;line-height:1.5}
+.s375 .table {background:#fff;margin:8.00px 16.00px;border-radius:8.00px;overflow:hidden}
+.s375 .tr {display:flex;padding:10.00px 12.00px;border-bottom:0.50px solid #f2f2f7}
+.s375 .tr.th {background:#fafafa;font-weight:600;color:#3a3a3c;font-size:13.00px}
+.s375 .td {font-size:13.00px;color:#1d1d1f}
+.s375 .w1 {flex:2;min-width:0}
+.s375 .w2 {flex:1;text-align:center}
+.s375 .w3 {flex:1;text-align:right}
+.s375 .w4 {flex:1.2;text-align:right}
+.s375 .pname {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s375 .pspec {font-size:11.00px;color:#86868b;margin-top:2.00px}
+.s375 .num {font-weight:600;color:#ff9500}
+.s375 .ai-num {font-weight:600;color:var(--brand)}
+.s375 .ai-num.less {color:#ff9500}
+.s375 .ai-num.more {color:var(--brand)}
+.s375 .ai-diff {font-size:10.00px;color:#86868b;margin-top:2.00px}
+.s375 .ai-na {color:#c7c7cc}
+.s375 .ai-hint {font-size:11.00px;color:#86868b;padding:0 20.00px;margin-top:-4.00px}
+.s375 .empty {text-align:center;color:#86868b;font-size:13.00px;padding:40.00px 0}
+.s375 .noauth {text-align:center;color:#8e8e93;padding:60.00px 0;font-size:14.00px}
+.s375 .noauth-ic {font-size:32.00px;margin-bottom:8.00px}
+.s375 .noauth-tip {color:#86868b}
+.s375 .src-title {font-size:14.00px;font-weight:600;color:#1d1d1f;padding:12.00px 16.00px 6.00px}
+.s375 .src-list {padding:0 16.00px}
+.s375 .src-group {background:#fff;border-radius:8.00px;padding:10.00px 12.00px;margin-bottom:8.00px}
+.s375 .src-gname {font-size:14.00px;font-weight:600;color:#1d1d1f;margin-bottom:5.00px}
+.s375 .src-item {display:flex;justify-content:space-between;font-size:12.50px;color:#3a3a3c;padding:3.00px 0}
+.s375 .src-qty {color:var(--brand);font-weight:500}
+.s375 .w1 {flex:2.4;min-width:0}
+.s375 .w3 {flex:0.9;text-align:right}
+.s375 .w4 {flex:1.25;text-align:right}
+.s375 .num {font-weight:700;color:var(--brand)}
+.s375 .ai-num {font-weight:500;color:#86868b}
+.s375 .ai-num.less, .s375 .ai-num.more {color:#86868b}
+.s375 .pspec {font-size:11.00px;color:#86868b;margin-top:2.00px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s375 .row-tap {transition:background .15s}
+.s375 .row-tap.on {background:var(--brand-bg)}
+.s375 .src-caret {font-size:10.50px;color:var(--brand);margin-top:3.00px}
+.s375 .src-inline {background:#fafafa;padding:8.00px 12.00px 10.00px;border-bottom:0.50px solid #f2f2f7}
+.s375 .src-hd {font-size:11.00px;color:#86868b;margin-bottom:4.00px}
+.s375 .src-inline .src-item {display:flex;justify-content:space-between;font-size:12.50px;color:#3a3a3c;padding:4.00px 0}
+.s375 .src-none {font-size:11.50px;color:#86868b;padding:4.00px 0}
+.s375 .hint-row {display:flex;align-items:center;padding:0 20.00px;margin-top:-4.00px}
+.s375 .hint-row .ai-hint {flex:1;min-width:0;padding:0;margin:0}
+.s375 .all-src {flex:none;font-size:11.00px;color:var(--brand);padding:3.00px 0 3.00px 8.00px}
+.s375 .pname.tap {color:var(--brand-ink)}
+.s375 .fullname-mask {position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:1000;padding:0 24.00px}
+.s375 .fullname-box {width:100%;max-width:320.00px;background:#fff;border-radius:12.00px;padding:20.00px 18.00px 14.00px;display:flex;flex-direction:column;max-height:80vh}
+.s375 .fullname-text {font-size:17.00px;line-height:1.6;color:#1d1d1f;font-weight:600;word-break:break-all;max-height:52vh;overflow-y:auto}
+.s375 .fullname-close {margin-top:14.00px;height:42.00px;line-height:normal;font-size:14.00px;color:#fff;background:var(--brand);border-radius:7.00px;display:flex;align-items:center;justify-content:center;padding:0}
+.s375 .fullname-close::after {border:none}
+.s320 .page {min-height:100vh;background:#f5f5f7;padding-bottom:25.60px}
+.s320 .hd {padding:17.07px 13.65px 3.41px}
+.s320 .hd-title {font-size:17.07px;font-weight:700;color:#1d1d1f}
+.s320 .hd-sub {font-size:10.24px;color:#86868b;margin-top:3.41px}
+.s320 .actions {display:flex;align-items:center;justify-content:space-between;padding:10.24px 13.65px 3.41px}
+.s320 .actions picker {flex:1;min-width:0;margin-right:6.83px}
+.s320 .period-btn {display:flex;align-items:center;font-size:11.09px;color:var(--brand);background:var(--brand-bg);border-radius:5.12px;padding:5.12px 10.24px}
+.s320 .period-txt {display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s320 .period-caret {flex:none;margin-left:3.41px}
+.s320 .period-btn.off {color:#86868b;background:#f2f2f7}
+.s320 .copy-btn {flex:none;font-size:11.09px;color:#fff;background:var(--brand);border-radius:5.12px;padding:5.12px 13.65px;line-height:1.6}
+.s320 .period-tip {font-size:9.39px;color:#86868b;background:#fff;border-radius:5.12px;padding:5.97px 8.53px;margin:3.41px 13.65px 0;line-height:1.5}
+.s320 .table {background:#fff;margin:6.83px 13.65px;border-radius:6.83px;overflow:hidden}
+.s320 .tr {display:flex;padding:8.53px 10.24px;border-bottom:0.43px solid #f2f2f7}
+.s320 .tr.th {background:#fafafa;font-weight:600;color:#3a3a3c;font-size:11.09px}
+.s320 .td {font-size:11.09px;color:#1d1d1f}
+.s320 .w1 {flex:2;min-width:0}
+.s320 .w2 {flex:1;text-align:center}
+.s320 .w3 {flex:1;text-align:right}
+.s320 .w4 {flex:1.2;text-align:right}
+.s320 .pname {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s320 .pspec {font-size:9.39px;color:#86868b;margin-top:1.71px}
+.s320 .num {font-weight:600;color:#ff9500}
+.s320 .ai-num {font-weight:600;color:var(--brand)}
+.s320 .ai-num.less {color:#ff9500}
+.s320 .ai-num.more {color:var(--brand)}
+.s320 .ai-diff {font-size:8.53px;color:#86868b;margin-top:1.71px}
+.s320 .ai-na {color:#c7c7cc}
+.s320 .ai-hint {font-size:9.39px;color:#86868b;padding:0 17.07px;margin-top:-3.41px}
+.s320 .empty {text-align:center;color:#86868b;font-size:11.09px;padding:34.13px 0}
+.s320 .noauth {text-align:center;color:#8e8e93;padding:51.20px 0;font-size:11.95px}
+.s320 .noauth-ic {font-size:27.31px;margin-bottom:6.83px}
+.s320 .noauth-tip {color:#86868b}
+.s320 .src-title {font-size:11.95px;font-weight:600;color:#1d1d1f;padding:10.24px 13.65px 5.12px}
+.s320 .src-list {padding:0 13.65px}
+.s320 .src-group {background:#fff;border-radius:6.83px;padding:8.53px 10.24px;margin-bottom:6.83px}
+.s320 .src-gname {font-size:11.95px;font-weight:600;color:#1d1d1f;margin-bottom:4.27px}
+.s320 .src-item {display:flex;justify-content:space-between;font-size:10.67px;color:#3a3a3c;padding:2.56px 0}
+.s320 .src-qty {color:var(--brand);font-weight:500}
+.s320 .w1 {flex:2.4;min-width:0}
+.s320 .w3 {flex:0.9;text-align:right}
+.s320 .w4 {flex:1.25;text-align:right}
+.s320 .num {font-weight:700;color:var(--brand)}
+.s320 .ai-num {font-weight:500;color:#86868b}
+.s320 .ai-num.less, .s320 .ai-num.more {color:#86868b}
+.s320 .pspec {font-size:9.39px;color:#86868b;margin-top:1.71px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s320 .row-tap {transition:background .15s}
+.s320 .row-tap.on {background:var(--brand-bg)}
+.s320 .src-caret {font-size:8.96px;color:var(--brand);margin-top:2.56px}
+.s320 .src-inline {background:#fafafa;padding:6.83px 10.24px 8.53px;border-bottom:0.43px solid #f2f2f7}
+.s320 .src-hd {font-size:9.39px;color:#86868b;margin-bottom:3.41px}
+.s320 .src-inline .src-item {display:flex;justify-content:space-between;font-size:10.67px;color:#3a3a3c;padding:3.41px 0}
+.s320 .src-none {font-size:9.81px;color:#86868b;padding:3.41px 0}
+.s320 .hint-row {display:flex;align-items:center;padding:0 17.07px;margin-top:-3.41px}
+.s320 .hint-row .ai-hint {flex:1;min-width:0;padding:0;margin:0}
+.s320 .all-src {flex:none;font-size:9.39px;color:var(--brand);padding:2.56px 0 2.56px 6.83px}
+.s320 .pname.tap {color:var(--brand-ink)}
+.s320 .fullname-mask {position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:1000;padding:0 20.48px}
+.s320 .fullname-box {width:100%;max-width:273.07px;background:#fff;border-radius:10.24px;padding:17.07px 15.36px 11.95px;display:flex;flex-direction:column;max-height:80vh}
+.s320 .fullname-text {font-size:14.51px;line-height:1.6;color:#1d1d1f;font-weight:600;word-break:break-all;max-height:52vh;overflow-y:auto}
+.s320 .fullname-close {margin-top:11.95px;height:35.84px;line-height:normal;font-size:11.95px;color:#fff;background:var(--brand);border-radius:5.97px;display:flex;align-items:center;justify-content:center;padding:0}
+.s320 .fullname-close::after {border:none}
+/* 预览专用：真机是 fixed 覆盖整屏，这里改成 absolute 只覆盖手机屏 */
+.s375 .fullname-mask,.s320 .fullname-mask{position:absolute;left:0;top:0;right:0;bottom:0}
+</style></head><body><div class="wrap">
+<h1>汇总总表 · 长名省略号 + 点开看全称（v824）</h1>
+<p class="sub">用改动后的真实样式、按 375 / 320 屏宽分别换算 rpx 渲染的静态模拟（非真机截图）｜
+左起：375 列表态 / 375 弹层态 / 320 列表态 / 320 弹层态｜长名在表格里仍是单行省略号，短名与原样式逐字一致｜
+合计、AI 建议、来源展开三项的列宽与数字位置不变</p>
+<div class="screens">
+<div class="col"><div class="s375 screen"><div class="nav">预报汇总总表</div><div class="body"><div class="page"><div class="hd"><div class="hd-title">预报汇总总表</div><div class="hd-sub">11月8日报单 · 11月10日到货 · 共 73 项商品 · 点商品行看来源 · 长名点开看全称</div></div><div class="actions"><div class="period-btn"><span class="period-txt">11月8日报单</span><span class="period-caret">▾</span></div><button class="copy-btn">一键复制表格</button></div><div class="table"><div class="tr th"><div class="td w1">商品</div><div class="td w3">合计</div><div class="td w4">AI 建议</div></div><div class="tr row-tap"><div class="td w1"><div class="pname">蒙牛真果粒草莓味</div><div class="pspec">250g*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">30</div><div class="td w4"><div class="ai-num less">28</div><div class="ai-diff">人工偏多 2</div></div></div><div class="tr row-tap"><div class="td w1"><div class="pname tap">蒙牛真果粒草莓味250g*12盒整箱装促销限量版</div><div class="pspec">250g*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">24</div><div class="td w4"><div class="ai-num more">30</div><div class="ai-diff">建议多进 6</div></div></div><div class="tr row-tap"><div class="td w1"><div class="pname">伊利安慕希原味</div><div class="pspec">205g*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">18</div><div class="td w4"><div class="ai-num more">18</div><div class="ai-diff"> 0</div></div></div><div class="tr row-tap"><div class="td w1"><div class="pname">光明如实发酵乳</div><div class="pspec">135g*3 · 盒</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">12</div><div class="td w4"><div class="ai-num more">15</div><div class="ai-diff">建议多进 3</div></div></div><div class="tr row-tap"><div class="td w1"><div class="pname">蒙牛特仑苏纯牛奶</div><div class="pspec">250ml*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">9</div><div class="td w4"><div class="ai-num more">9</div><div class="ai-diff"> 0</div></div></div><div class="tr row-tap"><div class="td w1"><div class="pname">君乐宝纯享酸奶</div><div class="pspec">300g · 瓶</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">6</div><div class="td w4"><div class="ai-num more">8</div><div class="ai-diff">建议多进 2</div></div></div></div><div class="hint-row"><div class="ai-hint">AI 建议 = 近 7 天销量预测（未来 7 天），仅供参考</div><div class="all-src">展开全部</div></div></div></div></div><div class="tag">375 像素 · <b>表格态 · 长名省略号</b></div></div><div class="col"><div class="s375 screen"><div class="nav">预报汇总总表</div><div class="body"><div class="page"><div class="hd"><div class="hd-title">预报汇总总表</div><div class="hd-sub">11月8日报单 · 11月10日到货 · 共 73 项商品 · 点商品行看来源 · 长名点开看全称</div></div><div class="actions"><div class="period-btn"><span class="period-txt">11月8日报单</span><span class="period-caret">▾</span></div><button class="copy-btn">一键复制表格</button></div><div class="table"><div class="tr th"><div class="td w1">商品</div><div class="td w3">合计</div><div class="td w4">AI 建议</div></div><div class="tr row-tap"><div class="td w1"><div class="pname">蒙牛真果粒草莓味</div><div class="pspec">250g*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">30</div><div class="td w4"><div class="ai-num less">28</div><div class="ai-diff">人工偏多 2</div></div></div><div class="tr row-tap"><div class="td w1"><div class="pname tap">蒙牛真果粒草莓味250g*12盒整箱装促销限量版</div><div class="pspec">250g*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">24</div><div class="td w4"><div class="ai-num more">30</div><div class="ai-diff">建议多进 6</div></div></div><div class="tr row-tap"><div class="td w1"><div class="pname">伊利安慕希原味</div><div class="pspec">205g*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">18</div><div class="td w4"><div class="ai-num more">18</div><div class="ai-diff"> 0</div></div></div><div class="tr row-tap"><div class="td w1"><div class="pname">光明如实发酵乳</div><div class="pspec">135g*3 · 盒</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">12</div><div class="td w4"><div class="ai-num more">15</div><div class="ai-diff">建议多进 3</div></div></div><div class="tr row-tap"><div class="td w1"><div class="pname">蒙牛特仑苏纯牛奶</div><div class="pspec">250ml*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">9</div><div class="td w4"><div class="ai-num more">9</div><div class="ai-diff"> 0</div></div></div><div class="tr row-tap"><div class="td w1"><div class="pname">君乐宝纯享酸奶</div><div class="pspec">300g · 瓶</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">6</div><div class="td w4"><div class="ai-num more">8</div><div class="ai-diff">建议多进 2</div></div></div></div><div class="hint-row"><div class="ai-hint">AI 建议 = 近 7 天销量预测（未来 7 天），仅供参考</div><div class="all-src">展开全部</div></div><div class="fullname-mask"><div class="fullname-box"><div class="fullname-text">蒙牛真果粒草莓味250g*12盒整箱装促销限量版</div><button class="fullname-close">关闭</button></div></div></div></div></div><div class="tag">375 像素 · <b>点开全称 · 弹层态</b></div></div><div class="col"><div class="s320 screen w320"><div class="nav">预报汇总总表</div><div class="body"><div class="page"><div class="hd"><div class="hd-title">预报汇总总表</div><div class="hd-sub">11月8日报单 · 11月10日到货 · 共 73 项商品 · 点商品行看来源 · 长名点开看全称</div></div><div class="actions"><div class="period-btn"><span class="period-txt">11月8日报单</span><span class="period-caret">▾</span></div><button class="copy-btn">一键复制表格</button></div><div class="table"><div class="tr th"><div class="td w1">商品</div><div class="td w3">合计</div><div class="td w4">AI 建议</div></div><div class="tr row-tap"><div class="td w1"><div class="pname">蒙牛真果粒草莓味</div><div class="pspec">250g*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">30</div><div class="td w4"><div class="ai-num less">28</div><div class="ai-diff">人工偏多 2</div></div></div><div class="tr row-tap"><div class="td w1"><div class="pname tap">蒙牛真果粒草莓味250g*12盒整箱装促销限量版</div><div class="pspec">250g*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">24</div><div class="td w4"><div class="ai-num more">30</div><div class="ai-diff">建议多进 6</div></div></div><div class="tr row-tap"><div class="td w1"><div class="pname">伊利安慕希原味</div><div class="pspec">205g*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">18</div><div class="td w4"><div class="ai-num more">18</div><div class="ai-diff"> 0</div></div></div><div class="tr row-tap"><div class="td w1"><div class="pname">光明如实发酵乳</div><div class="pspec">135g*3 · 盒</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">12</div><div class="td w4"><div class="ai-num more">15</div><div class="ai-diff">建议多进 3</div></div></div><div class="tr row-tap"><div class="td w1"><div class="pname">蒙牛特仑苏纯牛奶</div><div class="pspec">250ml*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">9</div><div class="td w4"><div class="ai-num more">9</div><div class="ai-diff"> 0</div></div></div><div class="tr row-tap"><div class="td w1"><div class="pname">君乐宝纯享酸奶</div><div class="pspec">300g · 瓶</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">6</div><div class="td w4"><div class="ai-num more">8</div><div class="ai-diff">建议多进 2</div></div></div></div><div class="hint-row"><div class="ai-hint">AI 建议 = 近 7 天销量预测（未来 7 天），仅供参考</div><div class="all-src">展开全部</div></div></div></div></div><div class="tag">320 像素 · <b>表格态 · 长名省略号</b></div></div><div class="col"><div class="s320 screen w320"><div class="nav">预报汇总总表</div><div class="body"><div class="page"><div class="hd"><div class="hd-title">预报汇总总表</div><div class="hd-sub">11月8日报单 · 11月10日到货 · 共 73 项商品 · 点商品行看来源 · 长名点开看全称</div></div><div class="actions"><div class="period-btn"><span class="period-txt">11月8日报单</span><span class="period-caret">▾</span></div><button class="copy-btn">一键复制表格</button></div><div class="table"><div class="tr th"><div class="td w1">商品</div><div class="td w3">合计</div><div class="td w4">AI 建议</div></div><div class="tr row-tap"><div class="td w1"><div class="pname">蒙牛真果粒草莓味</div><div class="pspec">250g*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">30</div><div class="td w4"><div class="ai-num less">28</div><div class="ai-diff">人工偏多 2</div></div></div><div class="tr row-tap"><div class="td w1"><div class="pname tap">蒙牛真果粒草莓味250g*12盒整箱装促销限量版</div><div class="pspec">250g*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">24</div><div class="td w4"><div class="ai-num more">30</div><div class="ai-diff">建议多进 6</div></div></div><div class="tr row-tap"><div class="td w1"><div class="pname">伊利安慕希原味</div><div class="pspec">205g*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">18</div><div class="td w4"><div class="ai-num more">18</div><div class="ai-diff"> 0</div></div></div><div class="tr row-tap"><div class="td w1"><div class="pname">光明如实发酵乳</div><div class="pspec">135g*3 · 盒</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">12</div><div class="td w4"><div class="ai-num more">15</div><div class="ai-diff">建议多进 3</div></div></div><div class="tr row-tap"><div class="td w1"><div class="pname">蒙牛特仑苏纯牛奶</div><div class="pspec">250ml*12 · 件</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">9</div><div class="td w4"><div class="ai-num more">9</div><div class="ai-diff"> 0</div></div></div><div class="tr row-tap"><div class="td w1"><div class="pname">君乐宝纯享酸奶</div><div class="pspec">300g · 瓶</div><div class="src-caret">4 条来源 ▾ 展开</div></div><div class="td w3 num">6</div><div class="td w4"><div class="ai-num more">8</div><div class="ai-diff">建议多进 2</div></div></div></div><div class="hint-row"><div class="ai-hint">AI 建议 = 近 7 天销量预测（未来 7 天），仅供参考</div><div class="all-src">展开全部</div></div><div class="fullname-mask"><div class="fullname-box"><div class="fullname-text">蒙牛真果粒草莓味250g*12盒整箱装促销限量版</div><button class="fullname-close">关闭</button></div></div></div></div></div><div class="tag">320 像素 · <b>点开全称 · 弹层态</b></div></div></div>
+<p style="font-size:12px;color:#6b7c7a;margin-top:16px;line-height:1.8">
+交互口径：长名（≥12 个中文字当量）点名称看全称，用 catchtap 拦住冒泡 ⇒ 不会顺带展开/收起来源；
+短名节点与改前逐字一致，点击仍按原样展开来源。弹层两种关闭方式：点「关闭」按钮、点遮罩；
+点弹层卡片内部不会误关。表格内 .pname 的 overflow / text-overflow / white-space 一字未改，列宽与行高稳定。
+</p>
+<p style="font-size:12px;color:#6b7c7a;margin-top:6px;line-height:1.8">
+不动清单：合计列、AI 建议列、规格单位副行、来源展开提示、期次筛选、一键复制表格的完整文本、
+所有汇总数值与后端字段口径。弹层只读取当前行的 product_name，不写回任何数据。
+</p></div></body></html>

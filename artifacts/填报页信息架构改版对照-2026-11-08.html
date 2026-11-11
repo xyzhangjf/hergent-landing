@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>小赫智体报单助手 · 填报页信息架构改版对照</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #e9edec; font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Heiti SC", sans-serif; }
+  .board { width: 1600px; height: 1400px; margin: 0 auto; padding: 40px 56px 34px; background: #f5f7f6; position: relative; }
+  .eyebrow { font-size: 15px; color: #0f766e; font-weight: 700; letter-spacing: 1px; }
+  header { height: 108px; display: flex; align-items: flex-start; justify-content: space-between; border-bottom: 2px solid #dbeae9; }
+  h1 { font-size: 38px; color: #16211f; line-height: 1.25; margin-top: 6px; font-weight: 800; }
+  header p { font-size: 16px; color: #6c7b79; margin-top: 9px; }
+  .stamp { margin-top: 8px; border: 1px solid #b7d6d4; background: #ecf4f3; color: #0a4c46; border-radius: 20px; padding: 9px 20px; font-size: 14px; font-weight: 600; }
+  .cols { display: flex; gap: 40px; margin-top: 28px; }
+  .col { width: 724px; }
+  .col-hd { height: 54px; background: #fff; border: 1px solid #e3e8e7; border-radius: 12px 12px 0 0; display: flex; align-items: center; padding: 0 20px; gap: 14px; }
+  .tag { font-size: 16px; font-weight: 800; padding: 6px 14px; border-radius: 8px; }
+  .tag.before { background: #fef2f2; color: #b91c1c; }
+  .tag.after { background: #ecf4f3; color: #0f766e; }
+  .diag { font-size: 15px; color: #586a68; }
+  .stage { height: 798px; background: #fff; border: 1px solid #e3e8e7; border-top: 0; border-radius: 0 0 12px 12px; display: flex; justify-content: center; padding-top: 22px; }
+  .phone { width: 392px; height: 752px; border: 8px solid #20282a; border-radius: 34px; overflow: hidden; background: #f5f5f7; display: flex; flex-direction: column; }
+  .nav { height: 52px; background: #0f766e; color: #fff; font-size: 17px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex: none; }
+  .screen { flex: 1; overflow: hidden; padding: 8px 10px 0; position: relative; }
+  .col-foot { height: 52px; display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 700; padding-left: 4px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .dot.bad { background: #dc2626; } .dot.good { background: #0f766e; }
+  .bad { color: #b91c1c; } .good { color: #0a4c46; }
+
+  /* 改版前：真实顺序的提示条堆叠 */
+  .b-bar { background: #fff; border-radius: 8px; border: 1px solid #ececee; margin-bottom: 6px; padding: 9px 11px; font-size: 12px; color: #3a3a3c; line-height: 1.35; display: flex; align-items: center; justify-content: space-between; }
+  .b-bar .k { color: #86868b; font-size: 11px; }
+  .b-bar.tint { background: #ecf4f3; border-color: #dbeae9; color: #0a4c46; }
+  .b-bar.orange { background: #fff7ed; border-color: #fed7aa; color: #9a3412; }
+  .b-bar.green { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+  .b-bar.gray { background: #f2f2f7; border-color: #e5e5ea; color: #6c6c70; }
+  .b-bar.red { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+  .b-bar.amber { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+  .b-strong { font-weight: 700; font-size: 13px; }
+  .b-search { background: #fff; border: 1px solid #e5e5ea; border-radius: 8px; padding: 10px 11px; font-size: 12px; color: #a0a0a5; margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .b-chips { display: flex; gap: 6px; margin-bottom: 6px; }
+  .b-chip { background: #fff; border: 1px solid #e5e5ea; border-radius: 14px; font-size: 11px; padding: 5px 10px; color: #6c6c70; }
+  .b-chip.on { background: #0f766e; color: #fff; border-color: #0f766e; }
+  .b-prodhead { font-size: 12px; font-weight: 700; color: #1d1d1f; display: flex; justify-content: space-between; padding: 6px 2px; }
+  .b-prodrow { border: 1px solid #b7d6d4; background: #f7fbfa; border-radius: 9px; padding: 10px 11px; display: flex; justify-content: space-between; align-items: center; }
+  .b-prodrow .nm { font-size: 13px; font-weight: 700; color: #1d1d1f; }
+  .b-prodrow .sp { font-size: 11px; color: #86868b; margin-top: 3px; }
+  .b-qty { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #0f766e; font-weight: 700; }
+  .b-sq { width: 26px; height: 26px; border-radius: 6px; background: #ecf4f3; display: flex; align-items: center; justify-content: center; }
+  .b-num { width: 42px; height: 30px; border: 1px solid #0f766e; border-radius: 6px; display: flex; align-items: center; justify-content: center; background: #fff; }
+  .cutline { position: absolute; left: 0; right: 0; bottom: 0; height: 132px; background: linear-gradient(to bottom, rgba(255,255,255,0), #fff 44%); border-top: 2px dashed #dc2626; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 16px; }
+  .cutlabel { background: #dc2626; color: #fff; font-size: 13px; font-weight: 700; border-radius: 6px; padding: 8px 14px; }
+
+  /* 改版后 */
+  .a-head { background: #fff; border-radius: 9px; padding: 10px 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #ececee; }
+  .a-head .l1 { font-size: 14px; font-weight: 700; color: #1d1d1f; }
+  .a-head .l2 { font-size: 11px; color: #86868b; margin-top: 4px; }
+  .a-head .cnt { font-size: 11px; color: #0f766e; background: #ecf4f3; border: 1px solid #b7d6d4; border-radius: 12px; padding: 5px 9px; font-weight: 700; }
+  .a-card { border: 1px solid #b7d6d4; border-radius: 10px; background: #fff; margin-bottom: 9px; overflow: hidden; }
+  .a-cardhd { padding: 9px 12px; border-bottom: 1px solid #eef3f2; display: flex; justify-content: space-between; align-items: center; }
+  .a-cardhd b { font-size: 13px; color: #0a4c46; }
+  .a-cardhd span { font-size: 11px; color: #86868b; }
+  .a-item { padding: 10px 12px; display: flex; gap: 9px; align-items: center; border-bottom: 1px solid #f2f5f4; }
+  .a-stripe { width: 4px; height: 30px; border-radius: 2px; flex: none; }
+  .a-stripe.red { background: #dc2626; } .a-stripe.orange { background: #ea8b3c; }
+  .a-ibody { flex: 1; }
+  .a-kind { font-size: 10px; color: #86868b; margin-bottom: 3px; }
+  .a-text { font-size: 12px; font-weight: 600; color: #1d1d1f; }
+  .a-act { font-size: 11px; color: #0f766e; font-weight: 700; white-space: nowrap; }
+  .a-more { padding: 9px 12px; background: #f7f9f8; font-size: 11px; color: #6c7b79; display: flex; justify-content: space-between; }
+  .a-more b { color: #0f766e; }
+  .a-foot { background: #0f766e; color: #fff; height: 54px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; }
+  .a-foot .t { font-size: 12px; }
+  .a-foot .btn { background: #fff; color: #0f766e; font-size: 13px; font-weight: 800; border-radius: 7px; padding: 9px 17px; }
+  .a-mini { font-size: 10px; color: #86868b; padding: 3px 2px 0; }
+
+  /* 底部说明 */
+  .notes { display: flex; gap: 18px; margin-top: 24px; }
+  .note { flex: 1; background: #fff; border: 1px solid #e3e8e7; border-left: 4px solid #0f766e; border-radius: 9px; padding: 14px 16px; }
+  .note b { font-size: 15px; color: #0a4c46; }
+  .note p { font-size: 13px; color: #586a68; line-height: 1.6; margin-top: 7px; }
+  .bottom { display: flex; gap: 18px; margin-top: 16px; }
+  .keep { width: 760px; background: #ecf4f3; border: 1px solid #b7d6d4; border-radius: 9px; padding: 13px 16px; }
+  .verify { flex: 1; background: #fff; border: 1px solid #e3e8e7; border-radius: 9px; padding: 13px 16px; }
+  .bottom b { font-size: 14px; color: #0a4c46; }
+  .bottom p { font-size: 12.5px; color: #586a68; line-height: 1.65; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="board">
+  <header>
+    <div>
+      <div class="eyebrow">小赫智体报单助手 · 填报页</div>
+      <h1>信息架构改版对照</h1>
+      <p>只调整信息层级与提示密度：品牌色、功能入口、提交核对、数量步进器、后端接口一律不动</p>
+    </div>
+    <div class="stamp">第 1 稿 · 评审用 · 不实施</div>
+  </header>
+
+  <div class="cols">
+    <!-- 改版前 -->
+    <section class="col">
+      <div class="col-hd"><span class="tag before">改版前 · 现状</span><span class="diag">提示条各自为政，报单清单被挤出首屏</span></div>
+      <div class="stage">
+        <div class="phone">
+          <div class="nav">填报</div>
+          <div class="screen">
+            <div class="b-bar"><span class="b-strong">永诺旗舰店 ▾</span><span class="k">3 项</span></div>
+            <div class="b-bar"><span class="b-strong">11月7日报单 · 11月11日到货 ▾</span><span class="k">选择期次</span></div>
+            <div class="b-bar tint"><span>把本期预报单分享到群里，同事点开直接报</span><span class="k">分享到群</span></div>
+            <div class="b-bar orange"><span>本期还有 3 家门店未报单</span><span class="k">进度</span></div>
+            <div class="b-bar tint"><span>你有 2 条未读通知 · 加单 / 减单明细与系统通知</span><span class="k">›</span></div>
+            <div class="b-bar"><span>把往期报过的单复制成本期样单，改完直接提交</span><span class="k">复制生成样单</span></div>
+            <div class="b-bar gray"><span>有未提交草稿（3 项），联网后可补传</span><span class="k">提交 · 清空</span></div>
+            <div class="b-bar green"><span>本期已报 3 项 / 42 件 · 单号 2453</span><span class="k">继续修改</span></div>
+            <div class="b-bar gray"><span>网络已断开，数据已存本机，恢复后自动补传</span><span class="k">状态</span></div>
+            <div class="b-bar amber"><span>本期可报品牌：蒙牛、伊利、简爱、光明…</span><span class="k">规则</span></div>
+            <div class="b-bar gray"><span>销量数据已 9 天未更新，日均仅供参考</span><span class="k">新鲜度</span></div>
+            <div class="b-search"><span>搜商品名 / 条码（后 4 位也行）</span><span>扫一扫</span></div>
+            <div class="b-chips"><span class="b-chip">我的常报</span><span class="b-chip on">全部</span><span class="b-chip">蒙牛 38</span><span class="b-chip">伊利 21</span></div>
+            <div class="b-prodhead"><span>本期可报商品</span><span>共 73 项</span></div>
+            <div class="b-prodrow">
+              <div><div class="nm">蒙牛纯甄常温酸奶</div><div class="sp">200g*12 · 件</div></div>
+              <div class="b-qty"><span class="b-sq">−</span><span class="b-num">24</span><span class="b-sq">+</span></div>
+            </div>
+            <div class="cutline"><span class="cutlabel">首屏到此为止 · 核心清单几乎看不见</span></div>
+          </div>
+          <div class="a-foot"><span class="t">3 项 · 42 件 · 永诺旗舰店</span><span class="btn">提交预报</span></div>
+        </div>
+      </div>
+      <div class="col-foot"><span class="dot bad"></span><span class="bad">首屏约 12 条提示 · 商品仅露出 1 行 · 10 类信息抢同一层级</span></div>
+    </section>
+
+    <!-- 改版后 -->
+    <section class="col">
+      <div class="col-hd"><span class="tag after">改版后 · 建议</span><span class="diag">一张「本期要点」卡收拢提示，清单回到首屏</span></div>
+      <div class="stage">
+        <div class="phone">
+          <div class="nav">填报</div>
+          <div class="screen">
+            <div class="a-head">
+              <div><div class="l1">永诺旗舰店 ▾</div><div class="l2">11月7日报单 · 11月11日到货 ▾</div></div>
+              <div class="cnt">本期要点 6</div>
+            </div>
+
+            <div class="a-card">
+              <div class="a-cardhd"><b>本期要点</b><span>按紧急程度排 · 收起 ▴</span></div>
+              <div class="a-item">
+                <div class="a-stripe red"></div>
+                <div class="a-ibody"><div class="a-kind">阻塞类 · 影响能不能提交</div><div class="a-text">本期已报 3 项 / 42 件 · 单号 2453</div></div>
+                <div class="a-act">继续修改 ›</div>
+              </div>
+              <div class="a-item">
+                <div class="a-stripe orange"></div>
+                <div class="a-ibody"><div class="a-kind">进度类 · 需要你关注</div><div class="a-text">本期还有 3 家门店未报单</div></div>
+                <div class="a-act">查看 ›</div>
+              </div>
+              <div class="a-more"><span>其余 4 条：未读通知 2 · 草稿 · 销量新鲜度</span><b>展开 ▾</b></div>
+            </div>
+
+            <div class="b-search"><span>搜商品名 / 条码（后 4 位也行）</span><span>扫一扫</span></div>
+            <div class="b-chips"><span class="b-chip">我的常报</span><span class="b-chip on">全部</span><span class="b-chip">蒙牛 38</span><span class="b-chip">伊利 21</span></div>
+            <div class="b-prodhead"><span>本期可报商品</span><span>共 73 项 · 清空</span></div>
+
+            <div class="b-prodrow" style="margin-bottom:6px">
+              <div><div class="nm">蒙牛纯甄常温酸奶</div><div class="sp">200g*12 · 件</div></div>
+              <div class="b-qty"><span class="b-sq">−</span><span class="b-num">24</span><span class="b-sq">+</span></div>
+            </div>
+            <div class="b-prodrow" style="margin-bottom:6px;border-color:#e5e5ea;background:#fff">
+              <div><div class="nm">蒙牛真果粒草莓味</div><div class="sp">250g*12 · 件</div></div>
+              <div class="b-qty"><span class="b-sq">−</span><span class="b-num" style="border-color:#e5e5ea;color:#a0a0a5">0</span><span class="b-sq">+</span></div>
+            </div>
+            <div class="b-prodrow" style="margin-bottom:6px">
+              <div><div class="nm">蒙牛冠益乳原味</div><div class="sp">100g*8 · 件</div></div>
+              <div class="b-qty"><span class="b-sq">−</span><span class="b-num">6</span><span class="b-sq">+</span></div>
+            </div>
+            <div class="a-mini">下方继续滚动：本期共 73 项</div>
+          </div>
+          <div class="a-foot"><span class="t">3 项 · 42 件 · 永诺旗舰店</span><span class="btn">提交预报</span></div>
+        </div>
+      </div>
+      <div class="col-foot"><span class="dot good"></span><span class="good">首屏 1 张要点卡 · 商品可见 3 行 · 阻塞信息不被折叠</span></div>
+    </section>
+  </div>
+
+  <div class="notes">
+    <div class="note"><b>改动 1｜提示收拢</b><p>10 类横幅合成一张「本期要点」卡，按「阻塞 &gt; 进度 &gt; 参考」排序；默认只露 2 条，其余显示真实条数并可展开。阻塞类（已报单、期次截止、无门店）永不被折叠。</p></div>
+    <div class="note"><b>改动 2｜头部压缩</b><p>门店与期次合并成一个紧凑头部，分享、样单入口收进「更多」；腾出约两行高度给真正的任务区。</p></div>
+    <div class="note"><b>改动 3｜任务前置</b><p>搜索、筛选、清单顺序不变，但首屏就能看到至少 3 个可填商品行；底部提交栏保持原位，不动用户肌肉记忆。</p></div>
+  </div>
+
+  <div class="bottom">
+    <div class="keep"><b>不动清单</b><p>品牌色 #0f766e 及四档浅色、tabBar 图标、所有功能与入口（分享 / 样单 / 草稿补传 / 扫码 / 撤回）、提交前明细核对弹窗、数量步进器、后端接口与字段口径。本稿只涉及信息层级与展示顺序。</p></div>
+    <div class="verify"><b>评审验证点</b><p>① 375 像素与 320 像素两屏都要能看到 ≥2 行商品；② 「其余 N 条」必须是真实条数，不能写死；③ 阻塞类信息在任何状态下都可见；④ 折叠态与展开态都能一键复制汇总。</p></div>
+  </div>
+</div>
+</body>
+</html>

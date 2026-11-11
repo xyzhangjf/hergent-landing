@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>填报页改造 · 布局示意图</title>
+<style>
+  :root{
+    --bg:#eef2f1; --card:#fff; --ink:#1d1d1f; --muted:#86868b;
+    --brand:#0f766e; --brand-bg:#ecf4f3; --brand-border:#b7d6d4; --brand-ink:#0a4c46;
+    --p-bg:#fff7ed; --p-border:#fed7aa; --p-accent:#f59e0b; --p-title:#9a3412; --p-sub:#c2410c;
+    --line:#f0f3f2; --red:#dc2626;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:30px 22px 70px;background:var(--bg);color:var(--ink);
+       font:14px/1.65 -apple-system,"PingFang SC","Helvetica Neue",Arial,sans-serif}
+  .wrap{max-width:1060px;margin:0 auto}
+  h1{font-size:24px;margin:0 0 6px;letter-spacing:-.3px}
+  .sub{color:#5f7b77;font-size:13px;margin-bottom:8px}
+  .hint{color:#7a8f8c;font-size:12.5px;margin-bottom:28px}
+
+  .stage{display:flex;gap:34px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
+  .col{display:flex;flex-direction:column;align-items:center;gap:10px}
+  .col-hd{font-size:13px;font-weight:700;letter-spacing:.4px;color:#3d514e}
+  .col-hd .badge{display:inline-block;margin-left:7px;font-size:11px;font-weight:600;
+    padding:1px 8px;border-radius:99px;background:#e3ebe9;color:#4a5f5c;vertical-align:1px}
+  .col-hd .badge.keep{background:var(--brand-bg);color:var(--brand-ink)}
+
+  /* 手机外框：375 宽 = 750rpx（1rpx = 0.5px） */
+  .phone{width:375px;background:#f2f2f7;border-radius:26px;padding:10px 0 0;
+         border:1px solid #d5dedb;box-shadow:0 10px 30px rgba(15,38,36,.10);overflow:hidden}
+  .phone .screen{background:#f2f2f7;min-height:560px;padding-bottom:8px}
+  .statusbar{height:24px;background:#f2f2f7}
+
+  .brief-head{margin:8px 12px 0;background:#fff;border:1px solid var(--brand-border);
+               border-radius:8px;overflow:hidden}
+  .store-bar{display:flex;align-items:center;justify-content:space-between;
+             padding:9px 12px;border-bottom:1px solid var(--line)}
+  .store-bar.sub{padding:7px 12px;border-bottom:0}
+  .store-sel{display:flex;align-items:center;min-width:0}
+  .store-name{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;
+              text-overflow:ellipsis}
+  .store-arrow{font-size:12px;color:var(--brand);margin-left:6px;flex:0 0 auto}
+  .store-count{font-size:12px;color:var(--muted);flex:0 0 auto;margin-left:8px}
+
+  .notice-card{margin:8px 12px 0;background:#fff;border:1px solid var(--brand-border);
+               border-radius:8px;overflow:hidden}
+  .notice-hd{padding:8px 12px;border-bottom:1px solid #eef3f2}
+  .notice-hd-t{font-size:14px;font-weight:700;color:var(--brand-ink)}
+
+  .row{display:flex;align-items:stretch;border-bottom:1px solid var(--line);position:relative}
+  .row:last-child{border-bottom:0}
+
+  .pending{background:var(--p-bg);border:1px solid var(--p-border);border-left:3px solid var(--p-accent);
+           display:flex;margin:8px 12px 0;border-radius:7px;overflow:hidden}
+  .pending-txt{padding:9px 12px;display:flex;flex-direction:column}
+  .pending-title{font-size:13px;font-weight:600;color:var(--p-title)}
+  .pending-sub{font-size:11px;color:var(--p-sub);margin-top:2px}
+
+  .msg{background:var(--brand-bg);border:1px solid var(--brand-border);border-left:3px solid var(--brand);
+       display:flex;align-items:center;margin:8px 12px 0;border-radius:7px;overflow:hidden}
+  .msg-txt{padding:9px 12px;flex:1;display:flex;flex-direction:column}
+  .msg-title{font-size:13px;font-weight:600;color:var(--brand)}
+  .msg-sub{font-size:11px;color:var(--brand);margin-top:2px}
+  .msg-go{font-size:18px;color:var(--brand);padding:0 12px 0 4px}
+
+  .bw{background:var(--p-bg);border:1px solid var(--p-border);border-left:3px solid #ea580c;
+      display:flex;margin:8px 12px 0;border-radius:7px;overflow:hidden}
+  .bw-txt{padding:7px 10px;font-size:12px;color:var(--p-title);line-height:1.5}
+
+  .toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;
+          padding:9px 12px;background:#f7f9f8;border-top:1px solid var(--line)}
+  .toggle-t{font-size:11px;color:#586a68;flex:1}
+  .toggle-a{font-size:12px;color:var(--brand);font-weight:600}
+
+  /* 被删除的横幅：红虚线 + 删除线 */
+  .killed{border:1px dashed var(--red);background:#fef2f7;border-radius:7px;
+          margin:8px 12px 0;padding:9px 12px;position:relative;opacity:.85}
+  .killed .kt{font-size:12px;color:#b91c1c;text-decoration:line-through;line-height:1.5}
+  .killed .kt2{font-size:11px;color:#e0808a;text-decoration:line-through;margin-top:2px}
+  .killed .tag{position:absolute;right:6px;top:-9px;background:var(--red);color:#fff;
+               font-size:10px;font-weight:700;padding:1px 7px;border-radius:99px;letter-spacing:.3px}
+
+  .sec{display:flex;align-items:center;justify-content:space-between;margin:14px 12px 0;padding-top:10px}
+  .sec-t{font-size:14px;font-weight:600;color:#1d1d1f}
+  .sec-n{font-size:12px;color:var(--muted)}
+
+  .note-inline{margin:8px 12px 0;font-size:11.5px;color:#8a9a97;display:flex;gap:6px;align-items:flex-start}
+  .note-inline .ic{flex:0 0 auto;font-weight:700;color:var(--brand)}
+  .arrowdown{margin:10px 12px 0;font-size:11px;color:#7a8f8c;text-align:center}
+
+  h2{font-size:16px;margin:38px 0 12px;padding-left:10px;border-left:3px solid var(--brand)}
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #d5dedb;
+        border-radius:10px;overflow:hidden;font-size:13px}
+  th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #e7eeec;vertical-align:top}
+  th{background:var(--brand-bg);color:var(--brand-ink);font-size:12px;font-weight:600;white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#f2f5f4;padding:1px 5px;border-radius:4px}
+
+  .ask{background:#fffdf7;border:1px solid #f0e0bd;border-radius:12px;padding:16px 18px;margin:14px 0}
+  .ask b{color:#b45309}
+  .opt{margin:10px 0 0;padding:10px 12px;background:#fff;border:1px solid #eee;border-radius:8px}
+  .opt .lb{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:var(--brand);
+           border-radius:99px;padding:1px 8px;margin-right:8px}
+  .opt .lb.b{background:#94a3b8}
+  .opt .demo{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;color:#0f2624}
+  .foot{margin-top:30px;font-size:12px;color:#7a8f8c}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>填报页改造 · 布局示意图</h1>
+  <div class="sub">按 375 宽（= 750rpx）1:1 还原，字号/内距取自 fill.wxss 现值 ｜ 320 小屏已单独验算，见文末</div>
+  <div class="hint">左＝现在线上这版（v820 的信息架构）；右＝按你 5 条要求改完的样子。</div>
+
+  <div class="stage">
+
+    <!-- ============ 改造前 ============ -->
+    <div class="col">
+      <div class="col-hd">改造前 <span class="badge">线上现状</span></div>
+      <div class="phone"><div class="screen">
+        <div class="statusbar"></div>
+
+        <div class="brief-head">
+          <div class="store-bar">
+            <div class="store-sel"><span class="store-name">兰山蒙牛专营店</span><span class="store-arrow">▾</span></div>
+            <span class="store-count">12 项</span>
+          </div>
+          <div class="store-bar sub">
+            <div class="store-sel"><span class="store-name" style="font-size:13px">11月11日报单 · 11月13日到货</span><span class="store-arrow">▾</span></div>
+          </div>
+        </div>
+
+        <div class="notice-card">
+          <div class="notice-hd"><span class="notice-hd-t">本期要点</span></div>
+          <div class="pending">
+            <div class="pending-txt">
+              <span class="pending-title">你负责的 3 家店还没报单</span>
+              <span class="pending-sub">兰山店、河东店 等</span>
+            </div>
+          </div>
+          <div class="msg">
+            <div class="msg-txt">
+              <span class="msg-title">你有 2 条未读通知</span>
+              <span class="msg-sub">加单 / 减单明细与系统通知</span>
+            </div>
+            <span class="msg-go">›</span>
+          </div>
+          <div class="toggle">
+            <span class="toggle-t">其余 4 条</span>
+            <span class="toggle-a">展开 ▾</span>
+          </div>
+        </div>
+
+        <div class="arrowdown">↓ 折叠区里还压着 4 条（含下面两条）</div>
+        <div class="killed"><span class="tag">删</span><div class="kt">同事点开直接报</div><div class="kt2">［分享到群］按钮</div></div>
+        <div class="killed"><span class="tag">删</span><div class="kt">往期报过的单，改完直接提交 ｜ 复制生成样单</div></div>
+
+        <div class="sec"><span class="sec-t">本期可报商品</span><span class="sec-n">共 73 项</span></div>
+        <div class="note-inline"><span class="ic">!</span><span>首屏被两行头部 + 两条要点挤占，商品要到更下面才看得到</span></div>
+      </div></div>
+    </div>
+
+    <!-- ============ 改造后 ============ -->
+    <div class="col">
+      <div class="col-hd">改造后 <span class="badge keep">待确认</span></div>
+      <div class="phone"><div class="screen">
+        <div class="statusbar"></div>
+
+        <div class="brief-head">
+          <div class="store-bar" style="border-bottom:0">
+            <div class="store-sel" style="flex:0 1 auto;min-width:0">
+              <span class="store-name" style="max-width:150px">兰山蒙牛专营店</span><span class="store-arrow">▾</span>
+            </div>
+            <div class="store-sel" style="flex:0 0 auto;margin-left:14px;padding-left:14px;border-left:1px solid #e3ebe9">
+              <span class="store-name" style="font-size:12.5px;font-weight:500;color:#3d514e">11/11报单 · 11/13到货</span><span class="store-arrow" style="font-size:11px">▾</span>
+            </div>
+            <span class="store-count">12 项</span>
+          </div>
+        </div>
+
+        <div class="notice-card">
+          <div class="notice-hd"><span class="notice-hd-t">本期要点</span></div>
+
+          <!-- 默认只露这 1 条 -->
+          <div class="pending">
+            <div class="pending-txt">
+              <span class="pending-title">你负责的 3 家店还没报单</span>
+              <span class="pending-sub">兰山店、河东店 等</span>
+            </div>
+          </div>
+
+          <!-- 本期可报品牌：默认展开，常显 -->
+          <div class="bw">
+            <div class="bw-txt">本期可报品牌：蒙牛、简爱、每日鲜语、特仑苏（无报单日的品牌已自动算入）</div>
+          </div>
+
+          <div class="toggle">
+            <span class="toggle-t">其余 2 条 · 含 2 条未读通知</span>
+            <span class="toggle-a">展开 ▾</span>
+          </div>
+        </div>
+
+        <div class="sec"><span class="sec-t">本期可报商品</span><span class="sec-n">共 73 项</span></div>
+        <div class="note-inline"><span class="ic">✓</span><span>省掉一整行头部 + 一条要点，商品列表整体上移约 96px（≈192rpx）</span></div>
+      </div></div>
+    </div>
+
+  </div>
+
+  <h2>五条要求对应到哪儿</h2>
+  <table>
+    <thead><tr><th>#</th><th>要求</th><th>怎么落</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>1</td><td>期次名称挪到客户名称后面，省一行</td>
+        <td>两个 picker 并排进同一行：<b>门店 ▾ ｜ 期次 ▾ ｜ N 项</b>。期次名从「11月11日报单 · 11月13日到货」压成「11/11报单 · 11/13到货」（只改显示，<b>不动后端数据</b>；picker 弹层里仍是完整名，方便区分多期）。门店名过长时优先截门店、期次保持可读。</td>
+      </tr>
+      <tr>
+        <td>2</td><td>取消「分享到群」横幅</td>
+        <td>删 <code>.share-bar</code> 节点。<b>转发能力不受影响</b>：右上角「···」→ 转发给朋友，仍按当期期次生成卡片、群成员点开自动选中该期（<code>onShareAppMessage</code> 保留不动）。</td>
+      </tr>
+      <tr>
+        <td>3</td><td>取消「往期报过的单，改完直接提交」横幅</td>
+        <td>删 <code>.sample-bar</code> 节点。复制报单能力仍在「我的提交 → 某一期的『复制』」，走的是同一套实现（v434 那条件），落到同一门店同一期次，越界商品照样提示。</td>
+      </tr>
+      <tr>
+        <td>4</td><td>本期要点默认只显示 1 条</td>
+        <td>默认露的那 1 条按优先级取：<b>有「还没报单」就显示它</b>，没有则显示未读通知。其余进折叠区。</td>
+      </tr>
+      <tr>
+        <td>5</td><td>本期可报品牌默认展开，其余横幅保持折叠</td>
+        <td><code>.bw-bar</code> 从折叠区<b>提到常显</b>，位置在「要点 1 条」正下方；最近报单、草稿补传、断网、销量新鲜度仍留在折叠区。</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>两个地方要你拍板</h2>
+
+  <div class="ask">
+    <b>A · 期次名压成什么写法？</b>（一行放得下才有"省一行"）
+    <div class="sub" style="margin:6px 0 0;color:#7a8f8c">完整名「11月11日报单 · 11月13日到货」有 14 个全角字，跟门店名挤一行放不下，必须缩写。</div>
+
+    <div class="opt">
+      <span class="lb">推荐</span>
+      <span class="demo">11/11报单 · 11/13到货</span>
+      <div style="font-size:12.5px;color:#5f7b77;margin-top:4px">两个日期都在，语义和现在一致，只是「月/日」换成「/」。375 屏用量 ≈ 一次性占 190px，门店名仍能显示 8 个字；320 屏也放得下。</div>
+    </div>
+    <div class="opt">
+      <span class="lb b">备选 1</span>
+      <span class="demo">11/11 → 11/13</span>
+      <div style="font-size:12.5px;color:#5f7b77;margin-top:4px">最短（约 110px），能多让出空间给门店名。代价是「报单」和「到货」两个词没了，老客户可能要多想一下箭头哪头是哪头。</div>
+    </div>
+    <div class="opt">
+      <span class="lb b">备选 2</span>
+      <span class="demo">11/11报单</span> <span style="font-size:12px;color:#86868b">（到货日只在 picker 弹层里看）</span>
+      <div style="font-size:12.5px;color:#5f7b77;margin-top:4px">最清爽，但把「什么时候到货」从首屏拿掉了 —— 而这是决定报不报、报多少的依据之一。<b>我不建议</b>。</div>
+    </div>
+  </div>
+
+  <div class="ask">
+    <b>B · 有「还没报单」时，未读通知进折叠区，接受吗？</b>
+    <div style="font-size:13px;margin-top:6px">
+      两条都是「你现在该看」的，但默认只留 1 条就必须分先后。我的做法：<br>
+      · 首屏优先给「你负责的 3 家店还没报单」（能推动动作）；<br>
+      · 未读通知降到折叠区，<b>但折叠开关那行会点名</b>——「其余 2 条 · 含 2 条未读通知」，不会被静默藏掉；<br>
+      · 加上「我的」页那个红点角标，三处都还能找到。<br>
+      <span style="color:#7a8f8c;font-size:12.5px">如果你更想让未读通知常驻，那就得默认露 2 条 —— 与第 4 条要求冲突，需要你定谁优先。</span>
+    </div>
+  </div>
+
+  <h2>320 小屏（小屏安卓）已验算</h2>
+  <table>
+    <thead><tr><th>位置</th><th>320 屏可用宽（640rpx）</th><th>结论</th></tr></thead>
+    <tbody>
+      <tr><td>头部一行</td><td>门店名 ≤ 8 字（224rpx）＋ 期次 190rpx ＋ 项数 60rpx ＋ 内距 48rpx ≈ 522rpx</td><td>放得下，还剩约 118rpx 余量</td></tr>
+      <tr><td>门店名超过 8 字</td><td>门店名 CSS 截断出省略号，期次与项数不压缩</td><td>截断可接受（点开 picker 看全称）</td></tr>
+      <tr><td>「本期可报品牌」长句</td><td>自动换行，最多 3 行；超过 3 行内部滚动</td><td>不会顶掉商品列表</td></tr>
+    </tbody>
+  </table>
+
+  <div class="foot">
+    示意图只表达布局与信息取舍，不是最终像素稿。确认后我再改 <code>fill.wxml</code> / <code>fill.wxss</code> / <code>fill.js</code>，
+    并同步更新折叠计数与「我的提交 → 复制」的落地路径验证。
+  </div>
+
+</div>
+</body>
+</html>

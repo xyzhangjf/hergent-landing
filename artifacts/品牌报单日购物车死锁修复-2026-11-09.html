@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>v841 · 品牌报单日 × 购物车 三方互锁修复</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif;background:#f2f5f4;color:#1c1c1e;padding:34px 30px 44px;font-size:14px;line-height:1.6}
+  .wrap{max-width:1020px;margin:0 auto}
+  h1{font-size:23px;font-weight:800;letter-spacing:-.3px;color:#0a4c46}
+  h1 em{font-style:normal;font-size:13px;font-weight:600;color:#86868b;margin-left:9px;letter-spacing:0}
+  .lead{font-size:13px;color:#5a6b68;margin-top:9px;max-width:820px}
+  h2{font-size:15px;font-weight:800;color:#0a4c46;margin:30px 0 13px;display:flex;align-items:center;gap:8px}
+  h2::before{content:"";width:3px;height:14px;border-radius:2px;background:#0f766e}
+  h2 .tag{font-size:11px;font-weight:700;padding:1px 7px;border-radius:20px;background:#ffe9e7;color:#c0392b;letter-spacing:0}
+  h2 .tag.ok{background:#dff5e6;color:#1a7f43}
+
+  /* 事故闭环 */
+  .loop{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+  .step{background:#fff;border:1px solid #e3eae8;border-radius:11px;padding:12px 12px 13px;position:relative}
+  .step .n{position:absolute;top:-7px;left:10px;width:19px;height:19px;border-radius:50%;background:#ff3b30;color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center}
+  .step .t{font-size:12px;font-weight:700;color:#1c1c1e;margin:4px 0 5px}
+  .step .d{font-size:11.5px;color:#6b7a77;line-height:1.55}
+  .step code{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;background:#f1f5f4;padding:0 3px;border-radius:3px;color:#0a4c46}
+  .step.dead{background:#fff5f4;border-color:#ffd7d3}
+  .step.dead .t{color:#c0392b}
+  .arrowbar{margin:11px 0 0;display:flex;align-items:center;gap:9px;font-size:11.5px;color:#8a9693}
+  .arrowbar i{flex:1;height:1px;background:repeating-linear-gradient(90deg,#cfd8d6 0 6px,transparent 6px 11px)}
+
+  /* 双列对比 */
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+  .col-h{font-size:11.5px;font-weight:800;letter-spacing:.4px;margin-bottom:9px;display:flex;align-items:center;gap:6px}
+  .col-h .dot{width:7px;height:7px;border-radius:50%}
+  .col-h .dot.b{background:#c0392b}
+  .col-h .dot.g{background:#34c759}
+  .phone{background:#fff;border-radius:14px;border:1px solid #e3eae8;overflow:hidden;box-shadow:0 1px 3px rgba(10,76,70,.05)}
+  .ph-bar{background:#f8fbfa;border-bottom:1px solid #eef3f2;padding:7px 12px;font-size:11px;font-weight:700;color:#0a4c46;display:flex;justify-content:space-between}
+  .ph-bar span{font-weight:600;color:#8a9693}
+  .row{display:flex;align-items:center;gap:9px;padding:9px 12px;border-bottom:1px solid #f4f7f6}
+  .row:last-child{border-bottom:0}
+  .row .nm{flex:1;min-width:0;font-size:12.5px;font-weight:600;color:#1c1c1e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .nm small{display:block;font-size:10.5px;font-weight:600;color:#a0aca9;margin-top:1px}
+  .row .qty{font-size:12.5px;font-weight:800;color:#0a4c46;min-width:34px;text-align:right}
+  .row .stp{display:flex;gap:5px}
+  .stp b{width:21px;height:21px;border-radius:6px;background:#f1f5f4;color:#0a4c46;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .row.bad{background:#fffaf9}
+  .row.bad .nm{color:#c0392b}
+  .row.bad .qty{color:#c0392b}
+  .row.zero .qty{color:#b6c0be}
+  .row.zero .nm{color:#a0aca9;text-decoration:line-through;text-decoration-color:#d8e2e0}
+
+  /* 弹窗 */
+  .modalwrap{padding:13px 12px 15px;background:#f6f9f8}
+  .modal{background:#fff;border-radius:12px;border:1px solid #e3eae8;padding:12px 12px 0;box-shadow:0 2px 10px rgba(10,76,70,.07)}
+  .modal .mt{font-size:12.5px;font-weight:800;text-align:center;color:#1c1c1e;margin-bottom:7px}
+  .modal .mc{font-size:11px;color:#5a6b68;white-space:pre-line;line-height:1.6;text-align:center}
+  .modal .mc b{color:#c0392b;font-weight:700}
+  .modal .mb{display:flex;border-top:1px solid #eef3f2;margin-top:11px}
+  .modal .mb div{flex:1;text-align:center;padding:9px 0;font-size:12px;font-weight:700}
+  .modal .mb div+div{border-left:1px solid #eef3f2}
+  .modal .mb .only{color:#0f766e}
+  .modal .mb .ok{color:#0f766e}
+  .modal .mb .no{color:#86868b}
+  .verdict{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:20px;display:inline-block;margin-top:9px}
+  .verdict.bad{background:#ffe9e7;color:#c0392b}
+  .verdict.good{background:#dff5e6;color:#1a7f43}
+
+  /* 三条出路 */
+  .ways{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .way{background:#fff;border:1px solid #e3eae8;border-radius:11px;padding:13px;position:relative;border-top:3px solid #0f766e}
+  .way .wt{font-size:12.5px;font-weight:800;color:#0a4c46;margin-bottom:5px}
+  .way .wb{font-size:11px;font-weight:700;color:#fff;background:#0f766e;border-radius:20px;padding:0 7px;position:absolute;top:-10px;right:10px;line-height:18px}
+  .way .wd{font-size:11.5px;color:#6b7a77;line-height:1.6}
+  .way .wx{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;background:#f1f5f4;color:#0a4c46;padding:1px 4px;border-radius:3px}
+
+  /* 边界表 */
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:11px;overflow:hidden;border:1px solid #e3eae8}
+  th,td{text-align:left;padding:9px 12px;font-size:11.5px;border-bottom:1px solid #eef3f2;vertical-align:top}
+  th{background:#f8fbfa;font-weight:800;color:#0a4c46;font-size:11px;letter-spacing:.3px}
+  tr:last-child td{border-bottom:0}
+  td.k{font-weight:800;color:#1c1c1e;white-space:nowrap}
+  td b{color:#0a4c46}
+  td .no{color:#c0392b;font-weight:700}
+  .foot{margin-top:22px;font-size:11px;color:#8a9693;line-height:1.7;border-top:1px solid #e3eae8;padding-top:12px}
+  .foot code{font-family:ui-monospace,Menlo,monospace;background:#eef3f2;padding:0 4px;border-radius:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>品牌报单日 × 购物车<em>v841 · 2026-11-09 · 小程序填报页</em></h1>
+  <p class="lead">业务员报 11/10 那期时，系统把上期的新希望数量自动带了出来。他删不掉、提交不了，最后只能整车清空重填。
+    根因不是哪一处写错，而是三个各自正确的动作环起来把人锁死了。</p>
+
+  <h2>改前：四步成环，没有出口 <span class="tag">死锁</span></h2>
+  <div class="loop">
+    <div class="step">
+      <div class="n">1</div>
+      <div class="t">自动带出上期数量</div>
+      <div class="d">购物车按<strong>门店</strong>分键、不含期次，上期的 13 件新希望跟着恢复。<code>restoreCart</code></div>
+    </div>
+    <div class="step dead">
+      <div class="n">2</div>
+      <div class="t">删不掉</div>
+      <div class="d">手输 0、点「−」都落到 <code>setQty</code>，被「本期不可提报」弹窗退回。<strong>减到 0 也被当成"填进去"</strong>。</div>
+    </div>
+    <div class="step dead">
+      <div class="n">3</div>
+      <div class="t">提交被拦</div>
+      <div class="d">弹窗说「请先把这几项的件数删掉再提交」—— 而第 2 步让这句话<strong>做不到</strong>。</div>
+    </div>
+    <div class="step">
+      <div class="n">4</div>
+      <div class="t">只剩清空整车</div>
+      <div class="d">点「清空」把这一期其它已填的 23 项<strong>一起丢掉</strong>，从头重填。</div>
+    </div>
+  </div>
+  <div class="arrowbar"><i></i><span>第 2 步堵死了 1 → 3 之间唯一的解</span><i></i></div>
+
+  <h2>改前 / 改后：同一个弹窗，两种结局</h2>
+  <div class="cols">
+    <div>
+      <div class="col-h"><span class="dot b"></span>改前 · 只有一个「知道了」</div>
+      <div class="phone">
+        <div class="ph-bar">本期不可提报 <span>弹窗</span></div>
+        <div class="row bad">
+          <div class="nm">新希望鲜奶 24 盒<small>箱 · 上期带出</small></div>
+          <div class="qty">13</div>
+          <div class="stp"><b>−</b><b>+</b></div>
+        </div>
+        <div class="modalwrap">
+          <div class="modal">
+            <div class="mt">本期不可提报</div>
+            <div class="mc">新希望 只能在每周一、五报单，请在 11月13日（周五）填报</div>
+            <div class="mb"><div class="only">知道了</div></div>
+          </div>
+          <div class="verdict bad">点完还是 13 件，出不去</div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="col-h"><span class="dot g"></span>改后 · 拦住"加"，放行"删"</div>
+      <div class="phone">
+        <div class="ph-bar">本期不可提报 <span>弹窗</span></div>
+        <div class="row bad zero">
+          <div class="nm">新希望鲜奶 24 盒<small>箱 · 已减到 0</small></div>
+          <div class="qty">0</div>
+          <div class="stp"><b>−</b><b>+</b></div>
+        </div>
+        <div class="modalwrap">
+          <div class="modal">
+            <div class="mt">本期有商品不可提报</div>
+            <div class="mc">下面 <b>1</b> 项商品本期不可提报：
+· 新希望 只能在每周一、五报单，请在 11月13日（周五）填报
+
+可一键移除这 <b>1</b> 项（其它已填数量不受影响），也可以返回自己改。</div>
+            <div class="mb"><div class="no">返回修改</div><div class="ok">一键移除</div></div>
+          </div>
+          <div class="verdict good">点「−」直接归零；提交时也能一键剔</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2>改后：三条出路，任意一条都能走通 <span class="tag ok">已修</span></h2>
+  <div class="ways">
+    <div class="way">
+      <div class="wb">A 自动</div>
+      <div class="wt">进页面就清零</div>
+      <div class="wd">商品清单一铺开就扫一遍购物车，把本期不该报的剔掉并<strong>点名提示</strong>：
+        「已清零 2 项（新希望本期不可报）」。不静默 —— 少几行数量不说，用户会以为系统吃单了。</div>
+    </div>
+    <div class="way">
+      <div class="wb">B 手动</div>
+      <div class="wt">点「−」能删了</div>
+      <div class="wd">闸从「不许填」改成<strong>「不许加」</strong>：只在写入正数量时拦。
+        <span class="wx">orderable === false &amp;&amp; qty &gt; 0</span>
+        加 5 件照旧弹窗，减到 0 放行 —— 删掉任何商品任何时候都是安全动作。</div>
+    </div>
+    <div class="way">
+      <div class="wb">C 兜底</div>
+      <div class="wt">提交前一键移除</div>
+      <div class="wd">车里有一部分商品<strong>不在已加载的页里</strong>（30 条一页），用户翻不到那一行、手动删无从下手。
+        弹窗问一句，点了才剔，剔完<strong>不自动提交</strong>。</div>
+    </div>
+  </div>
+
+  <h2>四个边界，逐个定死</h2>
+  <table>
+    <tr>
+      <th style="width:88px">维度</th><th>定法</th>
+    </tr>
+    <tr>
+      <td class="k">商品范围</td>
+      <td>只清「<b>品牌本期不可报</b>」这一类，判据是行级 <code>orderable === false</code> —— 与 <code>setQty</code>、提交闸门<b>同一把尺子</b>（同一个服务端字段）。<br>
+          <span class="no">不清</span>「不在本期清单」的商品：恢复购物车时清单可能还没导完，误清就是丢数。</td>
+    </tr>
+    <tr>
+      <td class="k">判断条件</td>
+      <td>严格比 <code>=== false</code>。字段缺失、接口失败、品牌没配规则 ⇒ <b>一律不清</b>（fail-open）。<br>
+          与后端同向：误判成「不能报」的代价是<b>全员报不了单</b>，比漏清严重得多。</td>
+    </tr>
+    <tr>
+      <td class="k">清零时机</td>
+      <td>① 进页面恢复购物车后、<b>商品清单首次全量铺开那一刻</b>（不能更早 —— 早于它 <code>_prodIndex</code> 是空的，会空跑一次、看着做了其实没做）；<br>
+          ② 切期次后新清单铺开时；③ 切店 / 断网恢复，车被整体换掉 ⇒ 重判一次。<b>不是</b>每次切 tab 都扫。</td>
+    </tr>
+    <tr>
+      <td class="k">与提交校验<br>的交互</td>
+      <td>后端<b>一行没改</b>。它本来就是「剔除并记账、整单都被剔才拒」，逻辑是对的 —— 前端这三层只是让用户<b>不用</b>走到那一步。<br>
+          三层全失效的极端情况（分页外 + 手动翻页前提交），后端照样兜住。</td>
+    </tr>
+  </table>
+
+  <div class="foot">
+    验证：结构守卫 <code>verify-brand-window-cart-v841.py</code> G1~G7 全绿、8/8 坏样本全被抓 ·
+    行为测试 <code>v841-cart-behavior.cjs</code> 18/18 通过（含一条反向证明：把清零挂错位置时一项都清不掉）·
+    既有守卫 v820 / v829 / v824 全绿 · 品牌色校验通过 · 语法与标签配平通过。
+  </div>
+
+</div>
+</body>
+</html>

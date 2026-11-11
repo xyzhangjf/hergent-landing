@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hergent 品牌主色 · 浅色模式对照板</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#fff;color:#1d1d1f;padding:32px 28px 56px}
+  .board-title{font-size:22px;font-weight:700;letter-spacing:.5px}
+  .board-sub{font-size:13px;color:#6a6a70;margin-top:6px;line-height:1.6}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:26px}
+  @media(max-width:1100px){.grid{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:560px){.grid{grid-template-columns:1fr}}
+  .col{border:1px solid #e5e5ea;border-radius:14px;padding:18px 16px 22px;background:#fff;display:flex;flex-direction:column}
+  .col.base{background:#fafafa}
+  .c-name{font-size:15px;font-weight:700}
+  .c-tag{font-size:11px;color:#6a6a70;margin-top:3px;font-variant-numeric:tabular-nums}
+  .c-note{font-size:11px;color:#9a9aa0;margin-top:4px;min-height:28px;line-height:1.4}
+  .swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0 6px}
+  .sw{height:54px;border-radius:8px;border:1px solid rgba(0,0,0,.06)}
+  .sw-label{font-size:9.5px;color:#6a6a70;text-align:center;margin-top:5px;letter-spacing:-.2px;font-variant-numeric:tabular-nums}
+  .sw-name{font-size:9px;color:#9a9aa0;text-align:center;margin-top:1px}
+  .sec{margin-top:16px}
+  .sec-h{font-size:10px;color:#9a9aa0;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 18px;border-radius:9px;font-size:13px;font-weight:600;cursor:default}
+  .btn-primary{color:#fff}
+  .btn-ghost{background:#fff;border:1px solid currentColor}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap}
+  .tag{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:999px;font-size:12px;font-weight:600}
+  .chip{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:9px;font-size:13px;font-weight:600;border-left:3px solid}
+  .logo{display:flex;align-items:center;gap:10px}
+  .logo-mark{width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:20px}
+  .logo-word{font-size:16px;font-weight:700;letter-spacing:.3px}
+  .sample{font-size:12.5px;line-height:1.7;color:#3a3a3c}
+  .sample a{text-decoration:none;font-weight:600}
+  .contrast{font-size:10.5px;font-weight:600;margin-top:7px;font-variant-numeric:tabular-nums}
+  .pass{color:#0F7B3F}.fail{color:#C62828}
+  .foot{font-size:11px;color:#9a9aa0;margin-top:30px;line-height:1.7}
+</style>
+</head>
+<body>
+  <div class="board-title">Hergent 品牌主色 · 浅色模式对照板</div>
+  <div class="board-sub">白底实物同框：主色 / 深档 / 浅染 / 点缀 四色 → 主按钮 / 次按钮 / 标签 / 选中态 / Logo / 文字链接。<br>
+  主色白字对比度实时计算（WCAG AA 正文需 ≥4.5:1）。当前点缀亮青 <b>#06b6d4</b> 仅作装饰，不可作白字底。</div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="foot">
+    注：当前基线浅染为 <code>rgba(6,182,212,.06)</code>，在白底上几乎不可见（已如实呈现）；A/B/C 三方案的浅染均为主色同色相、约 10% 可见。<br>
+    点击对比后，告诉我选哪套，我直接改 <code>variables.css</code> 真实令牌 + 小程序 <code>--brand</code> + 品牌色校验脚本，并跑护栏自证对比度。
+  </div>
+
+<script>
+const schemes=[
+  {key:'base',name:'当前（基线）',tag:'#0e7490 · H193°',note:'Logo 偏绿(H175°)、浅染 6% 几乎不可见——正是“土气/不一致”的来源',
+   primary:'#0e7490',deep:'#0b5f75',tint:'#eef9fb',accent:'#06b6d4',tintNote:'6% 隐形'},
+  {key:'a',name:'方案 A · 沉稳青瓷',tag:'#0F766E · H175°',note:'最保真：色相拉回贴 Logo，补同色相浅染',
+   primary:'#0F766E',deep:'#0B5C56',tint:'#E7F1F0',accent:'#0D9488',tintNote:'可见'},
+  {key:'b',name:'方案 B · 清冽冰川',tag:'#0E7C86 · H185°',note:'明快冷青，突出低温奶/冷链的新鲜感',
+   primary:'#0E7C86',deep:'#0A5C66',tint:'#E7F2F3',accent:'#22B8C7',tintNote:'可见'},
+  {key:'c',name:'方案 C · 现代墨青',tag:'#0F5C63 · H183°',note:'更深更克制，彩色只作点缀，企业级质感',
+   primary:'#0F5C63',deep:'#0A4047',tint:'#DCEAEC',accent:'#0D9488',tintNote:'可见'},
+];
+
+function lum(hex){
+  const n=hex.replace('#','');const r=parseInt(n.substr(0,2),16)/255,g=parseInt(n.substr(2,2),16)/255,b=parseInt(n.substr(4,2),16)/255;
+  const f=c=>c<=0.03928?c/12.92:Math.pow((c+0.055)/1.055,2.4);
+  return 0.2126*f(r)+0.7152*f(g)+0.0722*f(b);
+}
+function contrast(fg,bg){const L1=lum(fg),L2=lum(bg);const a=Math.max(L1,L2),b=Math.min(L1,L2);return (a+0.05)/(b+0.05);}
+
+const grid=document.getElementById('grid');
+schemes.forEach(s=>{
+  const cr=contrast('#ffffff',s.primary);
+  const ok=cr>=4.5;
+  const col=document.createElement('div');
+  col.className='col'+(s.key==='base'?' base':'');
+  col.innerHTML=`
+    <div class="c-name">${s.name}</div>
+    <div class="c-tag">${s.tag}</div>
+    <div class="c-note">${s.note}</div>
+    <div class="swatches">
+      <div><div class="sw" style="background:${s.primary}"></div><div class="sw-label">${s.primary.toUpperCase()}</div><div class="sw-name">主色</div></div>
+      <div><div class="sw" style="background:${s.deep}"></div><div class="sw-label">${s.deep.toUpperCase()}</div><div class="sw-name">深档</div></div>
+      <div><div class="sw" style="background:${s.tint}"></div><div class="sw-label">${s.tint.toUpperCase()}</div><div class="sw-name">浅染</div></div>
+      <div><div class="sw" style="background:${s.accent}"></div><div class="sw-label">${s.accent.toUpperCase()}</div><div class="sw-name">点缀</div></div>
+    </div>
+    <div class="contrast ${ok?'pass':'fail'}">主色白字对比度 ${cr.toFixed(2)}:1 ${ok?'✓ AA':'✗'}</div>
+
+    <div class="sec"><div class="sec-h">按钮</div>
+      <div class="btn-row">
+        <div class="btn btn-primary" style="background:${s.primary}">主操作</div>
+        <div class="btn btn-ghost" style="color:${s.primary}">次操作</div>
+      </div>
+    </div>
+
+    <div class="sec"><div class="sec-h">标签 / 选中态</div>
+      <div class="btn-row" style="align-items:center">
+        <div class="tag" style="background:${s.tint};color:${s.primary}">进行中</div>
+        <div class="chip" style="background:${s.tint};color:${s.primary};border-color:${s.primary}">✓ 已选中</div>
+      </div>
+    </div>
+
+    <div class="sec"><div class="sec-h">Logo 同框</div>
+      <div class="logo">
+        <div class="logo-mark" style="background:${s.primary}">H</div>
+        <div class="logo-word" style="color:${s.primary}">Hergent</div>
+      </div>
+    </div>
+
+    <div class="sec"><div class="sec-h">文字 / 链接</div>
+      <div class="sample">本月动销 <a href="#" style="color:${s.accent}">查看明细</a>，库存预警已推送至门店。</div>
+    </div>
+  `;
+  grid.appendChild(col);
+});
+</script>
+</body>
+</html>

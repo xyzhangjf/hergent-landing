@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>填报页 · 删掉「本期要点」卡头 前后对比（v837）</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 28px 56px;
+    background: #eef1f0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    color: #1d1d1f;
+  }
+  h1 { font-size: 21px; margin: 0 0 6px; letter-spacing: -.2px; }
+  .sub { font-size: 13px; color: #6b7775; margin: 0 0 28px; line-height: 1.7; }
+  .sub code { background: #dde4e2; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+
+  .stage { display: flex; gap: 26px; align-items: flex-start; flex-wrap: wrap; }
+  .col { }
+  .col-hd { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; height: 22px; }
+  .col-t { font-size: 14px; font-weight: 700; }
+  .col-v { font-size: 11px; color: #6b7775; }
+  .tag-before { color: #b45309; }
+  .tag-after  { color: #0f766e; }
+  .tag-empty  { color: #6b7775; }
+
+  /* ── 375px 手机框（750rpx = 375px ⇒ 1rpx = 0.5px） ───────────────── */
+  .phone { width: 375px; background: #f2f2f7; padding: 10px 0 16px; border-radius: 10px; }
+
+  /* 头部两格（v835） */
+  .brief-head { margin: 8px 12px 0; background: #fff; border: 1px solid #dbeae9; border-radius: 8px; overflow: hidden; }
+  .store-bar { padding: 9px 12px; display: flex; align-items: center; }
+  .cell { display: flex; align-items: center; min-width: 0; }
+  .cell-main { flex: 1 1 auto; min-width: 0; }
+  .cell-period { flex: 0 0 auto; max-width: 56%; margin-left: 8px; padding-left: 8px; border-left: 1px solid #e5e5ea; }
+  .store-name { font-size: 14px; font-weight: 600; color: #1d1d1f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .period-name { font-weight: 500; }
+  .arrow { font-size: 11px; color: #8e8e93; margin-left: 4px; flex: none; }
+
+  /* 要点卡 */
+  .notice-card { margin: 8px 12px 0; background: #fff; border: 1px solid #dbeae9; border-radius: 8px; overflow: hidden; position: relative; }
+  .notice-hd { padding: 8px 12px; border-bottom: 1px solid #eef3f2; }
+  .notice-hd-t { font-size: 14px; font-weight: 700; color: #0a4c46; }
+
+  .bw-bar { display: flex; background: #fff7ed; border-bottom: 1px solid #f0f3f2; }
+  .bw-accent { width: 3px; background: #ea580c; flex: none; }
+  .bw-body { flex: 1; min-width: 0; padding: 7px 9px; }
+  .bw-title { font-size: 12px; font-weight: 500; color: #9a3412; line-height: 1.45; }
+
+  .period-warn { background: #fef2f2; border-bottom: 1px solid #f0f3f2; border-left: 3px solid #dc2626;
+                 padding: 9px 12px; font-size: 13px; color: #b91c1c; line-height: 1.5; }
+
+  .notice-toggle { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+                   padding: 9px 12px; background: #f7f9f8; }
+  .notice-toggle-t { font-size: 11px; color: #586a68; flex: 1; line-height: 1.5; }
+  .notice-toggle-a { font-size: 12px; color: #0f766e; font-weight: 600; flex: 0 0 auto; }
+
+  /* 标注 */
+  .mark { position: absolute; inset: 0 0 auto 0; height: 37px; border: 2px dashed #b45309;
+          border-radius: 8px 8px 0 0; background: rgba(180,83,9,.07); pointer-events: none; }
+  .mark-t { position: absolute; right: -6px; top: -10px; background: #b45309; color: #fff;
+            font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 10px; white-space: nowrap; }
+
+  /* 省下的 37px */
+  .cutbar { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; }
+  .cutbar .line { flex: 1; height: 2px; background: #0f766e; }
+  .cutbar .num { font-size: 13px; font-weight: 700; color: #0f766e; white-space: nowrap; }
+
+  .note { margin-top: 16px; font-size: 11.5px; color: #7a8785; line-height: 1.75; }
+  .note b { color: #4a5654; }
+
+  /* 空态列 */
+  .empty-slot { margin: 8px 12px 0; height: 74px; border: 2px dashed #c3cbc9; border-radius: 8px;
+                display: flex; align-items: center; justify-content: center; text-align: center;
+                font-size: 11px; color: #8b9895; line-height: 1.6; background: rgba(255,255,255,.45); }
+
+  .verdict { margin-top: 34px; background: #fff; border: 1px solid #dbeae9; border-radius: 10px;
+             padding: 18px 20px; max-width: 1090px; }
+  .verdict h2 { font-size: 14px; margin: 0 0 12px; }
+  table { border-collapse: collapse; font-size: 12.5px; }
+  td, th { text-align: left; padding: 6px 16px 6px 0; vertical-align: top; }
+  th { font-size: 11px; color: #8b9895; font-weight: 600; border-bottom: 1px solid #eef3f2; padding-bottom: 7px; }
+  td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ok { color: #0f766e; font-weight: 700; }
+  .warn { color: #b45309; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<h1>删掉「本期要点」卡头 · 前后对比</h1>
+<p class="sub">
+  尺寸按微信小程序 rpx 换算复刻（750rpx = 375px，即 <code>1rpx = 0.5px</code>），数值全部取自
+  <code>fill.wxss</code> 现网样式，不是手画的示意图。卡内条目用本图相同的演示数据。
+</p>
+
+<div class="stage">
+
+  <!-- ① 改前 -->
+  <div class="col">
+    <div class="col-hd">
+      <span class="col-t tag-before">① 改前</span>
+      <span class="col-v">有卡头 · 卡高 104px</span>
+    </div>
+    <div class="phone">
+      <div class="brief-head">
+        <div class="store-bar">
+          <div class="cell cell-main"><span class="store-name">阳光小区店(蒙牛)</span><span class="arrow">▾</span></div>
+          <div class="cell cell-period"><span class="store-name period-name">11/11报单 · 11/13到货</span><span class="arrow">▾</span></div>
+        </div>
+      </div>
+      <div class="notice-card">
+        <div class="mark"><span class="mark-t">这一行 = 37px</span></div>
+        <div class="notice-hd"><span class="notice-hd-t">本期要点</span></div>
+        <div class="bw-bar">
+          <div class="bw-accent"></div>
+          <div class="bw-body"><span class="bw-title">本期可报：蒙牛、简爱、特仑苏、每日鲜语（报单日 11/11）</span></div>
+        </div>
+        <div class="notice-toggle">
+          <span class="notice-toggle-t">其余 1 条 · 含本期已报</span>
+          <span class="notice-toggle-a">展开 ▾</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ② 改后 -->
+  <div class="col">
+    <div class="col-hd">
+      <span class="col-t tag-after">② 改后（本次）</span>
+      <span class="col-v">无卡头 · 卡高 67px</span>
+    </div>
+    <div class="phone">
+      <div class="brief-head">
+        <div class="store-bar">
+          <div class="cell cell-main"><span class="store-name">阳光小区店(蒙牛)</span><span class="arrow">▾</span></div>
+          <div class="cell cell-period"><span class="store-name period-name">11/11报单 · 11/13到货</span><span class="arrow">▾</span></div>
+        </div>
+      </div>
+      <div class="notice-card">
+        <div class="bw-bar">
+          <div class="bw-accent"></div>
+          <div class="bw-body"><span class="bw-title">本期可报：蒙牛、简爱、特仑苏、每日鲜语（报单日 11/11）</span></div>
+        </div>
+        <div class="notice-toggle">
+          <span class="notice-toggle-t">其余 1 条 · 含本期已报</span>
+          <span class="notice-toggle-a">展开 ▾</span>
+        </div>
+      </div>
+    </div>
+    <div class="cutbar">
+      <span class="num">−37px</span>
+      <span class="line"></span>
+    </div>
+    <p class="note">橙条顶到 8px 圆角，被 <b>overflow:hidden</b> 裁成圆角首段 —— 没有白缝，不需要补内边距。</p>
+  </div>
+
+  <!-- ③ 空态 -->
+  <div class="col">
+    <div class="col-hd">
+      <span class="col-t tag-empty">③ 改后 · 一条都没有</span>
+      <span class="col-v">整卡不渲染 · 0px</span>
+    </div>
+    <div class="phone">
+      <div class="brief-head">
+        <div class="store-bar">
+          <div class="cell cell-main"><span class="store-name">阳光小区店(蒙牛)</span><span class="arrow">▾</span></div>
+          <div class="cell cell-period"><span class="store-name period-name">11/11报单 · 11/13到货</span><span class="arrow">▾</span></div>
+        </div>
+      </div>
+      <div class="empty-slot">（此区域为空白标注位，实际页面上什么都不渲染）</div>
+    </div>
+    <p class="note">
+      新用户首开 / 没报过单 / 没通知 / 销量新鲜时，卡内一条都没有。<br>
+      改前靠标题撑着不至于像 bug；<b>删标题后必须整卡不渲染</b>，否则这里会剩一个白框。
+    </p>
+  </div>
+
+</div>
+
+<div class="verdict">
+  <h2>账目核对</h2>
+  <table>
+    <tr><th>项</th><th>改前</th><th>改后</th><th>变化</th></tr>
+    <tr><td>卡头「本期要点」</td><td class="n">37px（8+8 padding + 20 字高 + 1 分隔线）</td><td class="n">—</td><td class="n ok">−37px</td></tr>
+    <tr><td>可报品牌条</td><td class="n">32px</td><td class="n">32px</td><td class="n">不变</td></tr>
+    <tr><td>折叠条</td><td class="n">35px</td><td class="n">35px</td><td class="n">不变</td></tr>
+    <tr><td><b>要点卡总高</b></td><td class="n"><b>104px</b></td><td class="n"><b>67px</b></td><td class="n ok"><b>−37px</b></td></tr>
+    <tr><td>与头部卡的间距</td><td class="n">8px</td><td class="n">8px</td><td class="n">不变</td></tr>
+  </table>
+  <p class="note" style="margin-top:14px">
+    <b>37px 是什么概念</b>：商品行约 44–48px，所以约等于 <b>0.8 个商品行</b>；
+    按一屏 667px 算，等于多露出 <b>5.5%</b> 的可视高度。
+    用户滚动一次通常移 300–400px，感知不强 —— <b>但它把「要点卡」从三行压到两行</b>，
+    默认态下这张卡不再有一行纯标签，这是这次改动真正的收益。
+  </p>
+</div>
+
+</body>
+</html>
