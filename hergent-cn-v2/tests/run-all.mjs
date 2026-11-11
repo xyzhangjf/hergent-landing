@@ -1118,6 +1118,20 @@ if (has('skip-sfc')) {
   results.push({ name: '侧栏弹窗圆点身份', ok: r.code === 0, code: r.code })
 }
 
+// ── 侧栏弹窗版式契约（v850）──────────────────────────────────
+/* 老板实看弹窗提的两处：① 「创建」按钮离前面的字段太远；② 圆点在「创建」前面。
+   查实 ① 不是 gap 大，是 `.sb-pop-col{flex:1 1 auto}` 把视口给的 maxWidth 全吃满
+   ⇒ 弹窗出现「最近打开」后 671→791px，空白 14→44~70px；② 是圆点挂在条目链接里
+   被 margin-left:auto 顶到右端。两处都「构建不报错、只有眼睛看得出」⇒ 静态契约钉死，
+   并带 4 个坏样本自证 + SFC 模板编译校验。 */
+{
+  console.log('\n── 侧栏弹窗版式契约（圆点在「创建」后 + 列宽不 grow）──')
+  const r = run('sidebar-pop-layout.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '侧栏弹窗版式', ok: r.code === 0, code: r.code })
+}
+
 // ── 汇总 ────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('\n' + '='.repeat(66))

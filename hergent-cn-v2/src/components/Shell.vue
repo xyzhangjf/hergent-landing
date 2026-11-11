@@ -129,11 +129,10 @@
                     <!-- v395：`key` 必须带上 `q` —— 「自提订单 / 自提退单 / 车销订单 …」
                          是**同一 path、不同 query** 的几条，只按 path 拼 key 会重复。 -->
                     <div v-for="x in sg.items" :key="x.path + (x.tab || '') + (x.q ? JSON.stringify(x.q) : '')" class="sb-pop-row">
-                      <router-link :to="navTo(x)" class="sb-pop-item" :class="{cur: isCur(x)}" @click="onPick(x)"><Icon :name="x.icon" :size="16" /><span>{{ x.name }}</span>
-                        <!-- v645 P2：已打开标记（读 useTabs，与标签栏同源）—— 避免重复开同一张表。
-                             v849：传**整个条目**而不是 x.path，按 path+tab+q 判身份。 -->
-                        <i v-if="isTabOpen(x)" class="sb-pop-dot" title="已打开" aria-label="已打开"></i>
-                      </router-link>
+                      <!-- v850：已从「条目链接内部」搬到**整行最末**（见下方 `.sb-pop-dot`）。
+                           旧位置 + `margin-left:auto` 会把圆点顶到条目链接右端，
+                           正好夹在名字与「创建」按钮之间 ⇒ 看着像「创建」按钮前面的点。 -->
+                      <router-link :to="navTo(x)" class="sb-pop-item" :class="{cur: isCur(x)}" @click="onPick(x)"><Icon :name="x.icon" :size="16" /><span>{{ x.name }}</span></router-link>
                       <!-- v640（2026-10-22）：借鉴舟谱「弹窗内汇总行直接挂明细入口 + 状态标签」。
                            ① `x.drill`（明细）：与舟谱「明细」次级入口同形态 —— 点开对应明细报表，
                               一步从汇总下钻到明细，不用另去侧栏找。仅当目标页真实存在才配，
@@ -147,6 +146,9 @@
                       <router-link v-if="x.create" :to="navTo(x.create.to)" class="sb-pop-new"
                                    :title="x.create.title || ('新建' + x.name)"
                                    :aria-label="x.create.title || ('新建' + x.name)" @click="areaClose"><Icon name="plus" :size="14" /><span>创建</span></router-link>
+                      <!-- v850：「已打开」圆点在**「创建」按钮之后**（整行最末）。
+                           v849 的身份判据一字未动 —— 只是换渲染位置，不碰 isTabOpen。 -->
+                      <i v-if="isTabOpen(x)" class="sb-pop-dot" title="已打开" aria-label="已打开"></i>
                     </div>
                   </div>
                 </div>
@@ -1854,8 +1856,14 @@ function stopResize() {
   overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
   box-shadow:0 8px 24px rgba(0,0,0,.12)}
 /* 一个分组 = 一列。列宽自适应：`min-width` 保底、`max-width` 防某列过长，
-   条目名字长的列自然更宽（同舟谱「设置」弹窗各列宽窄不一）。 */
-.sb-pop-col{flex:1 1 auto;min-width:124px;max-width:240px;padding:0 var(--sp-2) var(--sp-h2)}
+   条目名字长的列自然更宽（同舟谱「设置」弹窗各列宽窄不一）。
+   🔴 v850：`flex:1 1 auto` → `flex:0 1 auto`（不再 grow）。旧值会把 `_placePop`
+      按「视口剩余宽度」给的 `maxWidth` 全部吃满 ⇒ 弹窗一出现「最近打开」行就
+      从 671px 撑到 791px，4 列各涨 30px，名字→「创建」的空白随之从 14px 跳到
+      44~70px（实测），看起来就是「创建按钮离前面的字段太远」。改成不 grow 后
+      列宽回到内容所需，空白稳定在 14~40px，且不再随最近打开出现/消失而抖动。
+      只改 grow，不改 shrink / min / max ⇒ 窄屏折行与列宽上限行为一字未变。 */
+.sb-pop-col{flex:0 1 auto;min-width:124px;max-width:240px;padding:0 var(--sp-2) var(--sp-h2)}
 .sb-pop-col + .sb-pop-col{border-left:1px solid var(--bd)}
 /* 列标题：粗体置顶 + 下方细分隔线（同舟谱「采销管理」弹窗）。 */
 .sb-pop-hd{font-size:var(--fs-xs);font-weight:600;color:var(--t2);letter-spacing:.8px;
@@ -1897,8 +1905,10 @@ function stopResize() {
   color:var(--t2);text-decoration:none;white-space:nowrap;max-width:160px;overflow:hidden;
   text-overflow:ellipsis;transition:all var(--dur-base)}
 .sb-pop-recent-chip:hover{background:var(--p-bg);color:var(--p-ink)}
-/* 已打开：条目名右侧一个小圆点（不占额外行高，避免改动行节奏）。 */
-.sb-pop-dot{width:5px;height:5px;border-radius:var(--radius-circle);background:var(--p);flex-shrink:0;margin-left:auto}
+/* v850：**整行最末**（「创建」按钮之后）一个小圆点，不占额外行高。
+   旧版挂在 `.sb-pop-item` 内 + `margin-left:auto` ⇒ 被顶到条目链接右端，
+   恰好落在「创建」按钮**前面**；现在靠 DOM 顺序定位，不再需要 auto 推。 */
+.sb-pop-dot{width:5px;height:5px;border-radius:var(--radius-circle);background:var(--p);flex-shrink:0}
 
 .md-group-hd{font-size:var(--fs-xs);font-weight:500;color:var(--t3);padding:var(--sp-4) var(--sp-5) var(--sp-1);letter-spacing:.8px}
 

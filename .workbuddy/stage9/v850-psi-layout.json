@@ -1,0 +1,836 @@
+{
+  "initial": {
+    "ok": true,
+    "popW": 671,
+    "popRect": {
+      "l": 245,
+      "t": 132,
+      "w": 671,
+      "h": 197
+    },
+    "computed": {
+      "rowGap": "4px",
+      "itemFlex": "1 1 0%",
+      "itemPad": "8px 10px",
+      "newPad": "6px 9px",
+      "newFont": "12px",
+      "itemMarginLeftAuto": "12px"
+    },
+    "tabs": [
+      "采购单"
+    ],
+    "cols": [
+      {
+        "hd": "采购",
+        "w": 189,
+        "rows": [
+          {
+            "name": "采购单",
+            "row": {
+              "l": 260,
+              "r": 433,
+              "w": 173
+            },
+            "item": {
+              "l": 260,
+              "r": 370,
+              "w": 110
+            },
+            "label": {
+              "l": 295,
+              "r": 334,
+              "w": 39
+            },
+            "dot": {
+              "l": 355,
+              "r": 360,
+              "w": 5
+            },
+            "create": {
+              "l": 374,
+              "r": 433,
+              "w": 59
+            },
+            "gapLabelToCreate": 40,
+            "gapItemToCreate": 4,
+            "gapDotToCreate": 14,
+            "gapCreateToDot": -78,
+            "gapCreateToRowEnd": 0,
+            "dotInsideItem": true,
+            "dotLeftOfCreate": true,
+            "dotRightOfCreate": false
+          },
+          {
+            "name": "采购退货单",
+            "row": {
+              "l": 260,
+              "r": 433,
+              "w": 173
+            },
+            "item": {
+              "l": 260,
+              "r": 370,
+              "w": 110
+            },
+            "label": {
+              "l": 295,
+              "r": 360,
+              "w": 65
+            },
+            "dot": null,
+            "create": {
+              "l": 374,
+              "r": 433,
+              "w": 59
+            },
+            "gapLabelToCreate": 14,
+            "gapItemToCreate": 4,
+            "gapDotToCreate": null,
+            "gapCreateToDot": null,
+            "gapCreateToRowEnd": 0,
+            "dotInsideItem": false,
+            "dotLeftOfCreate": false,
+            "dotRightOfCreate": false
+          }
+        ]
+      },
+      {
+        "hd": "销售",
+        "w": 177,
+        "rows": [
+          {
+            "name": "自提订单",
+            "row": {
+              "l": 450,
+              "r": 610,
+              "w": 160
+            },
+            "item": {
+              "l": 450,
+              "r": 547,
+              "w": 97
+            },
+            "label": {
+              "l": 485,
+              "r": 537,
+              "w": 52
+            },
+            "dot": null,
+            "create": {
+              "l": 551,
+              "r": 610,
+              "w": 59
+            },
+            "gapLabelToCreate": 14,
+            "gapItemToCreate": 4,
+            "gapDotToCreate": null,
+            "gapCreateToDot": null,
+            "gapCreateToRowEnd": 0,
+            "dotInsideItem": false,
+            "dotLeftOfCreate": false,
+            "dotRightOfCreate": false
+          },
+          {
+            "name": "自提退单",
+            "row": {
+              "l": 450,
+              "r": 610,
+              "w": 160
+            },
+            "item": {
+              "l": 450,
+              "r": 547,
+              "w": 97
+            },
+            "label": {
+              "l": 485,
+              "r": 537,
+              "w": 52
+            },
+            "dot": null,
+            "create": {
+              "l": 551,
+              "r": 610,
+              "w": 59
+            },
+            "gapLabelToCreate": 14,
+            "gapItemToCreate": 4,
+            "gapDotToCreate": null,
+            "gapCreateToDot": null,
+            "gapCreateToRowEnd": 0,
+            "dotInsideItem": false,
+            "dotLeftOfCreate": false,
+            "dotRightOfCreate": false
+          },
+          {
+            "name": "车销订单",
+            "row": {
+              "l": 450,
+              "r": 610,
+              "w": 160
+            },
+            "item": {
+              "l": 450,
+              "r": 547,
+              "w": 97
+            },
+            "label": {
+              "l": 485,
+              "r": 537,
+              "w": 52
+            },
+            "dot": null,
+            "create": {
+              "l": 551,
+              "r": 610,
+              "w": 59
+            },
+            "gapLabelToCreate": 14,
+            "gapItemToCreate": 4,
+            "gapDotToCreate": null,
+            "gapCreateToDot": null,
+            "gapCreateToRowEnd": 0,
+            "dotInsideItem": false,
+            "dotLeftOfCreate": false,
+            "dotRightOfCreate": false
+          },
+          {
+            "name": "车销退单",
+            "row": {
+              "l": 450,
+              "r": 610,
+              "w": 160
+            },
+            "item": {
+              "l": 450,
+              "r": 547,
+              "w": 97
+            },
+            "label": {
+              "l": 485,
+              "r": 537,
+              "w": 52
+            },
+            "dot": null,
+            "create": {
+              "l": 551,
+              "r": 610,
+              "w": 59
+            },
+            "gapLabelToCreate": 14,
+            "gapItemToCreate": 4,
+            "gapDotToCreate": null,
+            "gapCreateToDot": null,
+            "gapCreateToRowEnd": 0,
+            "dotInsideItem": false,
+            "dotLeftOfCreate": false,
+            "dotRightOfCreate": false
+          }
+        ]
+      },
+      {
+        "hd": "调拨",
+        "w": 164,
+        "rows": [
+          {
+            "name": "调拨单",
+            "row": {
+              "l": 627,
+              "r": 774,
+              "w": 147
+            },
+            "item": {
+              "l": 627,
+              "r": 711,
+              "w": 84
+            },
+            "label": {
+              "l": 662,
+              "r": 701,
+              "w": 39
+            },
+            "dot": null,
+            "create": {
+              "l": 715,
+              "r": 774,
+              "w": 59
+            },
+            "gapLabelToCreate": 14,
+            "gapItemToCreate": 4,
+            "gapDotToCreate": null,
+            "gapCreateToDot": null,
+            "gapCreateToRowEnd": 0,
+            "dotInsideItem": false,
+            "dotLeftOfCreate": false,
+            "dotRightOfCreate": false
+          }
+        ]
+      },
+      {
+        "hd": "其他",
+        "w": 127,
+        "rows": [
+          {
+            "name": "进销存总览",
+            "row": {
+              "l": 791,
+              "r": 901,
+              "w": 110
+            },
+            "item": {
+              "l": 791,
+              "r": 901,
+              "w": 110
+            },
+            "label": {
+              "l": 826,
+              "r": 891,
+              "w": 65
+            },
+            "dot": null,
+            "create": null,
+            "gapLabelToCreate": null,
+            "gapItemToCreate": null,
+            "gapDotToCreate": null,
+            "gapCreateToDot": null,
+            "gapCreateToRowEnd": null,
+            "dotInsideItem": false,
+            "dotLeftOfCreate": false,
+            "dotRightOfCreate": false
+          },
+          {
+            "name": "待我审核",
+            "row": {
+              "l": 791,
+              "r": 901,
+              "w": 110
+            },
+            "item": {
+              "l": 791,
+              "r": 901,
+              "w": 110
+            },
+            "label": {
+              "l": 826,
+              "r": 878,
+              "w": 52
+            },
+            "dot": null,
+            "create": null,
+            "gapLabelToCreate": null,
+            "gapItemToCreate": null,
+            "gapDotToCreate": null,
+            "gapCreateToDot": null,
+            "gapCreateToRowEnd": null,
+            "dotInsideItem": false,
+            "dotLeftOfCreate": false,
+            "dotRightOfCreate": false
+          },
+          {
+            "name": "审批链配置",
+            "row": {
+              "l": 791,
+              "r": 901,
+              "w": 110
+            },
+            "item": {
+              "l": 791,
+              "r": 901,
+              "w": 110
+            },
+            "label": {
+              "l": 826,
+              "r": 891,
+              "w": 65
+            },
+            "dot": null,
+            "create": null,
+            "gapLabelToCreate": null,
+            "gapItemToCreate": null,
+            "gapDotToCreate": null,
+            "gapCreateToDot": null,
+            "gapCreateToRowEnd": null,
+            "dotInsideItem": false,
+            "dotLeftOfCreate": false,
+            "dotRightOfCreate": false
+          }
+        ]
+      }
+    ]
+  },
+  "afterOpen": {
+    "ok": true,
+    "popW": 791,
+    "popRect": {
+      "l": 245,
+      "t": 132,
+      "w": 791,
+      "h": 243
+    },
+    "computed": {
+      "rowGap": "4px",
+      "itemFlex": "1 1 0%",
+      "itemPad": "8px 10px",
+      "newPad": "6px 9px",
+      "newFont": "12px",
+      "itemMarginLeftAuto": "42px"
+    },
+    "tabs": [
+      "采购单"
+    ],
+    "cols": [
+      {
+        "hd": "采购",
+        "w": 219,
+        "rows": [
+          {
+            "name": "采购单",
+            "row": {
+              "l": 260,
+              "r": 463,
+              "w": 203
+            },
+            "item": {
+              "l": 260,
+              "r": 400,
+              "w": 140
+            },
+            "label": {
+              "l": 295,
+              "r": 334,
+              "w": 39
+            },
+            "dot": {
+              "l": 385,
+              "r": 390,
+              "w": 5
+            },
+            "create": {
+              "l": 404,
+              "r": 463,
+              "w": 59
+            },
+            "gapLabelToCreate": 70,
+            "gapItemToCreate": 4,
+            "gapDotToCreate": 14,
+            "gapCreateToDot": -78,
+            "gapCreateToRowEnd": 0,
+            "dotInsideItem": true,
+            "dotLeftOfCreate": true,
+            "dotRightOfCreate": false
+          },
+          {
+            "name": "采购退货单",
+            "row": {
+              "l": 260,
+              "r": 463,
+              "w": 203
+            },
+            "item": {
+              "l": 260,
+              "r": 400,
+              "w": 140
+            },
+            "label": {
+              "l": 295,
+              "r": 360,
+              "w": 65
+            },
+            "dot": null,
+            "create": {
+              "l": 404,
+              "r": 463,
+              "w": 59
+            },
+            "gapLabelToCreate": 44,
+            "gapItemToCreate": 4,
+            "gapDotToCreate": null,
+            "gapCreateToDot": null,
+            "gapCreateToRowEnd": 0,
+            "dotInsideItem": false,
+            "dotLeftOfCreate": false,
+            "dotRightOfCreate": false
+          }
+        ]
+      },
+      {
+        "hd": "销售",
+        "w": 207,
+        "rows": [
+          {
+            "name": "自提订单",
+            "row": {
+              "l": 480,
+              "r": 670,
+              "w": 190
+            },
+            "item": {
+              "l": 480,
+              "r": 607,
+              "w": 127
+            },
+            "label": {
+              "l": 515,
+              "r": 567,
+              "w": 52
+            },
+            "dot": null,
+            "create": {
+              "l": 611,
+              "r": 670,
+              "w": 59
+            },
+            "gapLabelToCreate": 44,
+            "gapItemToCreate": 4,
+            "gapDotToCreate": null,
+            "gapCreateToDot": null,
+            "gapCreateToRowEnd": 0,
+            "dotInsideItem": false,
+            "dotLeftOfCreate": false,
+            "dotRightOfCreate": false
+          },
+          {
+            "name": "自提退单",
+            "row": {
+              "l": 480,
+              "r": 670,
+              "w": 190
+            },
+            "item": {
+              "l": 480,
+              "r": 607,
+              "w": 127
+            },
+            "label": {
+              "l": 515,
+              "r": 567,
+              "w": 52
+            },
+            "dot": null,
+            "create": {
+              "l": 611,
+              "r": 670,
+              "w": 59
+            },
+            "gapLabelToCreate": 44,
+            "gapItemToCreate": 4,
+            "gapDotToCreate": null,
+            "gapCreateToDot": null,
+            "gapCreateToRowEnd": 0,
+            "dotInsideItem": false,
+            "dotLeftOfCreate": false,
+            "dotRightOfCreate": false
+          },
+          {
+            "name": "车销订单",
+            "row": {
+              "l": 480,
+              "r": 670,
+              "w": 190
+            },
+            "item": {
+              "l": 480,
+              "r": 607,
+              "w": 127
+            },
+            "label": {
+              "l": 515,
+              "r": 567,
+              "w": 52
+            },
+            "dot": null,
+            "create": {
+              "l": 611,
+              "r": 670,
+              "w": 59
+            },
+            "gapLabelToCreate": 44,
+            "gapItemToCreate": 4,
+            "gapDotToCreate": null,
+            "gapCreateToDot": null,
+            "gapCreateToRowEnd": 0,
+            "dotInsideItem": false,
+            "dotLeftOfCreate": false,
+            "dotRightOfCreate": false
+          },
+          {
+            "name": "车销退单",
+            "row": {
+              "l": 480,
+              "r": 670,
+              "w": 190
+            },
+            "item": {
+              "l": 480,
+              "r": 607,
+              "w": 127
+            },
+            "label": {
+              "l": 515,
+              "r": 567,
+              "w": 52
+            },
+            "dot": null,
+            "create": {
+              "l": 611,
+              "r": 670,
+              "w": 59
+            },
+            "gapLabelToCreate": 44,
+            "gapItemToCreate": 4,
+            "gapDotToCreate": null,
+            "gapCreateToDot": null,
+            "gapCreateToRowEnd": 0,
+            "dotInsideItem": false,
+            "dotLeftOfCreate": false,
+            "dotRightOfCreate": false
+          }
+        ]
+      },
+      {
+        "hd": "调拨",
+        "w": 194,
+        "rows": [
+          {
+            "name": "调拨单",
+            "row": {
+              "l": 687,
+              "r": 864,
+              "w": 177
+            },
+            "item": {
+              "l": 687,
+              "r": 801,
+              "w": 114
+            },
+            "label": {
+              "l": 722,
+              "r": 761,
+              "w": 39
+            },
+            "dot": null,
+            "create": {
+              "l": 805,
+              "r": 864,
+              "w": 59
+            },
+            "gapLabelToCreate": 44,
+            "gapItemToCreate": 4,
+            "gapDotToCreate": null,
+            "gapCreateToDot": null,
+            "gapCreateToRowEnd": 0,
+            "dotInsideItem": false,
+            "dotLeftOfCreate": false,
+            "dotRightOfCreate": false
+          }
+        ]
+      },
+      {
+        "hd": "其他",
+        "w": 157,
+        "rows": [
+          {
+            "name": "进销存总览",
+            "row": {
+              "l": 881,
+              "r": 1021,
+              "w": 140
+            },
+            "item": {
+              "l": 881,
+              "r": 1021,
+              "w": 140
+            },
+            "label": {
+              "l": 916,
+              "r": 981,
+              "w": 65
+            },
+            "dot": null,
+            "create": null,
+            "gapLabelToCreate": null,
+            "gapItemToCreate": null,
+            "gapDotToCreate": null,
+            "gapCreateToDot": null,
+            "gapCreateToRowEnd": null,
+            "dotInsideItem": false,
+            "dotLeftOfCreate": false,
+            "dotRightOfCreate": false
+          },
+          {
+            "name": "待我审核",
+            "row": {
+              "l": 881,
+              "r": 1021,
+              "w": 140
+            },
+            "item": {
+              "l": 881,
+              "r": 1021,
+              "w": 140
+            },
+            "label": {
+              "l": 916,
+              "r": 968,
+              "w": 52
+            },
+            "dot": null,
+            "create": null,
+            "gapLabelToCreate": null,
+            "gapItemToCreate": null,
+            "gapDotToCreate": null,
+            "gapCreateToDot": null,
+            "gapCreateToRowEnd": null,
+            "dotInsideItem": false,
+            "dotLeftOfCreate": false,
+            "dotRightOfCreate": false
+          },
+          {
+            "name": "审批链配置",
+            "row": {
+              "l": 881,
+              "r": 1021,
+              "w": 140
+            },
+            "item": {
+              "l": 881,
+              "r": 1021,
+              "w": 140
+            },
+            "label": {
+              "l": 916,
+              "r": 981,
+              "w": 65
+            },
+            "dot": null,
+            "create": null,
+            "gapLabelToCreate": null,
+            "gapItemToCreate": null,
+            "gapDotToCreate": null,
+            "gapCreateToDot": null,
+            "gapCreateToRowEnd": null,
+            "dotInsideItem": false,
+            "dotLeftOfCreate": false,
+            "dotRightOfCreate": false
+          }
+        ]
+      }
+    ]
+  },
+  "ab": [
+    {
+      "label": "baseline（现状，无覆盖）",
+      "popW": 791,
+      "colW": [
+        219,
+        207,
+        194,
+        157
+      ],
+      "gaps": [
+        70,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44
+      ]
+    },
+    {
+      "label": "A 列不再被多余宽度拉扯：flex:0 1 auto",
+      "popW": 791,
+      "colW": [
+        189,
+        177,
+        164,
+        127
+      ],
+      "gaps": [
+        40,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14
+      ]
+    },
+    {
+      "label": "B A + 最近打开行不撑宽容器",
+      "popW": 791,
+      "colW": [
+        189,
+        177,
+        164,
+        127
+      ],
+      "gaps": [
+        40,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14
+      ]
+    },
+    {
+      "label": "C A + 列上限收到 190px",
+      "popW": 791,
+      "colW": [
+        189,
+        177,
+        164,
+        127
+      ],
+      "gaps": [
+        40,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14
+      ]
+    },
+    {
+      "label": "D 只让容器按列自然宽：.sb-pop{width:max-content}",
+      "popW": 791,
+      "colW": [
+        219,
+        207,
+        194,
+        157
+      ],
+      "gaps": [
+        70,
+        44,
+        44,
+        44,
+        44,
+        44,
+        44
+      ]
+    },
+    {
+      "label": "E D + A",
+      "popW": 791,
+      "colW": [
+        189,
+        177,
+        164,
+        127
+      ],
+      "gaps": [
+        40,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14
+      ]
+    }
+  ]
+}
