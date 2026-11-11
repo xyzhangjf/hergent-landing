@@ -106,13 +106,16 @@ ok(/<template v-if="!isAdd">[\s\S]{0,400}?pa-sec-click/.test(bodyHtml),
 ok(/<template v-if="!isAdd">[\s\S]{0,300}?pa-active/.test(bodyHtml),
   '「状态」区在新增时隐藏（新建一律启用）')
 
-/* 新增必须能填条码 / 厂家编码 —— 否则建档时这两列永远空 */
-ok(/<input v-if="isAdd" v-model="editForm\.barcode"/.test(bodyHtml),
-  '新增时条码可填（v-model 绑 editForm.barcode）')
+/* v804：条码新增 / 编辑共用同一个**可填**输入框 —— 文员输错要能改，不能再退回只读。
+   条理由「关联键不可改」改成「可改 + 护栏」，见 ProductArchive.vue 顶部注释 ②。 */
+ok(/<input v-model="editForm\.barcode"/.test(bodyHtml),
+  '条码新增/编辑共用同一个可填输入框（v-model 绑 editForm.barcode）')
 ok(/<input v-if="isAdd" v-model="editForm\.product_code"/.test(bodyHtml),
   '新增时厂家编码可填')
-ok(/<input v-else :value="detailTarget\?\.barcode/.test(bodyHtml),
-  '编辑时条码仍是只读展示（关联键不给改）')
+ok(!/<input v-else :value="detailTarget\?\.barcode/.test(bodyHtml),
+  '编辑时条码不再有只读展示分支')
+ok(!/title="条码是关联键，不可修改"/.test(bodyHtml),
+  '「关联键不可修改」的旧 title 已删除')
 
 /* ══════════════════════════════════════════════════════════════════════
    ③ 新增走 POST /api/products（不再靠 bulk-upsert 覆盖别人）
@@ -126,7 +129,7 @@ ok(!/bulkUpsert/.test(saveAddBody), '新增不再走 bulk-upsert（那条路 17 
 ok(/body\[k\]\s*=\s*_norm\(k,\s*f\[k\]\)/.test(saveAddBody),
   '新增提交全部 EDIT_FIELDS（不是手写几个字段的子集）')
 ok(/body\.barcode\s*=/.test(saveAddBody) && /body\.product_code\s*=/.test(saveAddBody),
-  '新增额外提交条码 / 厂家编码（它们不在 EDIT_FIELDS 里）')
+  '新增对条码做 trim 兜底、并单独提交厂家编码（后者仍不在 EDIT_FIELDS 里）')
 ok(/unit-prices/.test(saveAddBody),
   '价格矩阵在新增时随主保存一起写（有填才发，见下一条）')
 ok(/const priced\s*=/.test(saveAddBody),
@@ -157,9 +160,9 @@ console.log('\n④ 坏样本自证（注回缺陷必须判红）')
   const badSave = `async function saveAdd () { const r = await productsApi.bulkUpsert([row]) }`
   ok(!/api\('\/api\/products',\s*\{\s*method:\s*'POST'/.test(badSave), '坏样本：走 bulkUpsert 时本判据能抓到')
 
-  /* C. 条码在新增里仍是只读 ⇒ 必须被判红 */
+  /* C. 条码又退回只读（v804 回归）⇒ 必须被判红 */
   const badBarcode = `<input :value="detailTarget?.barcode || '—'" class="input" readonly>`
-  ok(!/<input v-if="isAdd" v-model="editForm\.barcode"/.test(badBarcode), '坏样本：条码只读时本判据能抓到')
+  ok(!/<input v-model="editForm\.barcode"/.test(badBarcode), '坏样本：条码退回只读时本判据能抓到')
 
   /* D. 只提交手写的几个字段 ⇒ 必须被判红 */
   const badBody = `body = { name: f.name, sale_price: f.sale_price }`

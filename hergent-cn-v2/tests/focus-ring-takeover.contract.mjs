@@ -14,7 +14,9 @@
  * v750 根因：全局那条环是按「鼠标点按钮不该出圈、Tab 才出圈」写的，
  *   但 **`:focus-visible` 对文本类控件在鼠标点击时同样成立**（浏览器按"能接受键盘输入"
  *   判定），所以每条 input/select/textarea 一被点就是「边框变色 + 隔 2px 一圈游离框」。
- *   修法只能是**环内缩**（-1px），不能删环（键盘指示归零）、也不能换 box-shadow（盖掉错误态）。
+ *   修法只能是**环内缩**（v750 写 -1px，v806 纠正为 -2px：2px 环 -1px offset
+ *   仍有 1px 画在元素外侧，贴边滚动容器会把它裁掉 ⇒ 上/左 1px、下/右 2px），
+ *   不能删环（键盘指示归零）、也不能换 box-shadow（盖掉错误态）。
  *
  * 🔴 这套判据要挡的是三件事，缺一条就有一类回归能溜过去：
  *   ① **接管规则存在**，且只压 `input/select/textarea`（组框里的按钮压掉就是零指示）
@@ -265,9 +267,28 @@ ok(!!globalRule, '全局 :focus-visible 环仍在（删了就是全站键盘零�
 {
   const anyOutlineNone = varsRules.filter(
     (r) => /outline\s*:\s*none/.test(r.body) && !/:focus-within/.test(r.sel) && /:focus-visible/.test(r.sel)
+      /* v807：允许「outline:none + 同一规则内 box-shadow 环」这一形态。
+         outline 画在圆角上时半径按 `radius + |offset|` 取，四角会向外溢出 1~2px
+         抗锯齿弧线（4x 像素扫描实证）；box-shadow 严格跟随 border-radius，不溢出。
+         ⇒ 只有**同规则内给了 box-shadow 环**的 outline:none 才算合法替代。 */
+      && !/box-shadow\s*:[^;]*0 0 0/.test(r.body)
   )
   ok(anyOutlineNone.length === 0, '没有"无条件的 :focus-visible{outline:none}"',
     anyOutlineNone.length ? anyOutlineNone.map((r) => r.sel).join(' | ') : '')
+
+  /* v807：按钮焦点环必须是「贴边零间隙 box-shadow 环」
+     —— 不许退回 outline（圆角外溢）/ 不许退回外扩 outline-offset:2px（＝悬浮光晕） */
+  const btnRing = varsRules.find((r) => /button:not\(\.chip\)/.test(r.sel) && /:focus-visible/.test(r.sel))
+  if (!btnRing) {
+    ok(false, 'v807：存在"按钮焦点环"规则（button:not(.chip) + :focus-visible）')
+  } else {
+    ok(/outline\s*:\s*none/.test(btnRing.body),
+      'v807：按钮规则关掉 outline（outline 在圆角处会外溢成光圈）', btnRing.sel.slice(0, 60))
+    ok(/box-shadow\s*:\s*0 0 0 \d+px/.test(btnRing.body),
+      'v807：按钮规则用 box-shadow 0 0 0 Npx 贴边外环（offset 0，无白缝）')
+    ok(!/outline-offset\s*:\s*2px/.test(btnRing.body),
+      'v807：按钮规则没退回外扩 offset（那是"外悬浮光晕"的原症状）')
+  }
 }
 
 /* ---------------- ⑤ 文本控件：焦点环贴内侧（v750） ----------------
@@ -275,12 +296,12 @@ ok(!!globalRule, '全局 :focus-visible 环仍在（删了就是全站键盘零�
      ①–④ 管「组框已经画环 ⇒ 框内控件别再画」（一大一小）
      ⑤   管「控件自己画环 ⇒ 环别浮在边框外 2px」（边框 + 一圈游离框）
    用户两次报障分别对应这两层；只修一层另一种照旧，所以必须在同一个契约里双向守着。 */
-console.log('\n⑤ 文本控件焦点环贴内侧（v750）')
+console.log('\n⑤ 文本控件焦点环贴内侧（v750 → v806 改为完全内缩）')
 /* 判据写成纯函数：真实规则跑一遍要 0 条，若干坏样本各跑一遍要 ≥1 条 ——
    只对真实规则断言，只能证明"现在是对的"，不能证明"改错会被发现"。 */
 function innerRingViolations(sel, body) {
   const v = []
-  if (!/outline-offset\s*:\s*-1px/.test(body)) v.push('offset 不是 -1px')
+  if (!/outline-offset\s*:\s*-2px/.test(body)) v.push('offset 不是 -2px（v806：-1px 仍外扩 1px，会被贴边滚动容器裁掉）')
   if (/outline\s*:\s*none/.test(body)) v.push('写成 outline:none（键盘用户零指示）')
   if (/box-shadow\s*:/.test(body)) v.push('改用 box-shadow（会盖掉错误态的 --dan-bg 光晕）')
   for (const t of ['checkbox', 'radio', 'range', 'color', 'file']) {
@@ -358,9 +379,9 @@ console.log('\n坏样本自证（改坏了必须红）')
   {
     const g = innerRing || { sel: '', body: '' }
     const cases = [
-      ['F offset 写回 2px（＝这次要修的症状）', g.sel, g.body.replace('-1px', '2px')],
+      ['F offset 写回 2px（＝这次要修的症状）', g.sel, g.body.replace('-2px', '2px')],
       ['G `:is(...)` 与 `:where(...)` 之间加空格', g.sel.replace('):where(', ') :where('), g.body],
-      ['H 顺手改成 outline:none', g.sel, g.body.replace(/outline-offset\s*:\s*-1px/, 'outline:none')],
+      ['H 顺手改成 outline:none', g.sel, g.body.replace(/outline-offset\s*:\s*-2px/, 'outline:none')],
       ['I 去掉 [type=checkbox] 排除', g.sel.replace(':not([type=checkbox])', ''), g.body],
       ['J 去掉 .err 排除', g.sel.replace(':not(.err *)', '').replace(':not(.err)', ''), g.body],
     ]

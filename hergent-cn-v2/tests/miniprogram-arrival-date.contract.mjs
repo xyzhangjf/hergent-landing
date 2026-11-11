@@ -26,6 +26,14 @@
  *
  * 判据写法沿用 `miniprogram-recall-gate`：**每个坏样本都必须能判否**，
  * 否则护栏只是「写了」而不是「被执行了」。
+ *
+ * 🔴 v803（2026-11-07）**第三次改口径**：期次名称已自带「报单日 · 到货日」，
+ *   新期次在「我的预报提交」里用一行期次名**替代**两处裸日期（hideDates=true）。
+ *   ⇒ 两处日期的 WXML 文案逐字保留，只收进 `wx:if="{{!item.hideDates}}"` 兜底分支：
+ *     历史名称没写到货日 / 后端未部署 / period_name 缺键 ⇒ 原样显示，老期次不丢信息。
+ *   ⚠️ 本契约 B 组静态判据全部不作废（查的是源码结构，不是运行时可见性），
+ *      只需把 F 组仿真的入参加上两个新纯函数、补三态断言；G 组一个坏样本的
+ *      匹配锚点跟着 WXML 缩进变化更新 —— 这正是 v769 那条「口径变了判据要跟着变」。
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -38,6 +46,7 @@ const WXML = path.join(MINI, 'pages/mine/mine.wxml')
 const MJS = path.join(MINI, 'pages/mine/mine.js')
 const WXSS = path.join(MINI, 'pages/mine/mine.wxss')
 const UTIL = path.join(MINI, 'utils/arrivalDate.js')
+const UTIL2 = path.join(MINI, 'utils/periodName.js')   // v803：期次名归一 + 是否自带双日期
 const ERP = path.join(PROJ, '.workbuddy/remote-erp/erp_db.py')
 const ROUTE = path.join(PROJ, '.workbuddy/remote-erp/routers/forecast_submissions.py')
 
@@ -135,6 +144,13 @@ function loadUtil(code) {
   return mod.exports.normalizeArrivalDate
 }
 const norm = loadUtil(read(UTIL))
+/* v803：小程序端新工具同样用 new Function 加载（CommonJS，无 wx 依赖）。 */
+function loadPeriodUtil(code) {
+  const mod = { exports: {} }
+  new Function('module', 'exports', code + '\nreturn module.exports')(mod, mod.exports)
+  return mod.exports
+}
+const pn = loadPeriodUtil(read(UTIL2))
 const cases = [
   ['2026-11-10', '2026-11-10', '有值原样'],
   [' 2026-11-10 ', '2026-11-10', '前后空白'],
@@ -165,15 +181,17 @@ console.log('\nF. 记录映射仿真：三态呈现 + 原有字段/功能不受�
   ok(mapLine.length > 0, '从 mine.js 抽到真实的 records map 行')
   let rows
   try {
-    rows = new Function('d', 'STATUS_TEXT', 'normalizeArrivalDate',
+    rows = new Function('d', 'STATUS_TEXT', 'normalizeArrivalDate', 'normalizePeriodName', 'periodNameHasBothDates',
       mapLine.trim() + '\nreturn records')(
       { records: [
-        { id: 2566, status: 'pending', order_date: '2026-11-05', period_id: 43, arrival_date: '2026-11-10', can_recall: true, can_delete: true, items: [{ quantity: 3 }] },
-        { id: 2560, status: 'recalled', order_date: '2026-11-03', period_id: 42, arrival_date: '', can_recall: false },
+        { id: 2566, status: 'pending', order_date: '2026-11-05', period_id: 43, arrival_date: '2026-11-10', period_name: '11月5日报单 · 11月10日到货', can_recall: true, can_delete: true, items: [{ quantity: 3 }] },
+        { id: 2560, status: 'recalled', order_date: '2026-11-03', period_id: 42, arrival_date: '', period_name: '9月7日报单 · 蒙牛+简爱', can_recall: false },
         { id: 2550, status: 'approved', order_date: '2026-11-01', period_id: 41 },
       ] },
       { pending: '已提交', approved: '已定稿', rejected: '已驳回', recalled: '已撤回' },
-      norm
+      norm,
+      pn.normalizePeriodName,
+      pn.periodNameHasBothDates
     )
   } catch (e) { console.log('  ❌ map 仿真抛错：' + e.message); failed++ }
   if (rows) {
@@ -186,6 +204,13 @@ console.log('\nF. 记录映射仿真：三态呈现 + 原有字段/功能不受�
     ok(rows[0].can_recall === true && rows[0].can_delete === true && rows[0].items.length === 1,
       '撤回/删除闸门与明细等既有字段原样透传（现有功能不受影响）')
     ok(rows[0].order_date === '2026-11-05', '报单日期原值未变')
+    // v803 三态：新期次只显示名称；历史名缺到货日 / 后端未部署 ⇒ 回落到两处日期
+    ok(rows[0].periodName === '11月5日报单 · 11月10日到货' && rows[0].hideDates === true,
+      '新期次（名称自带双日期）⇒ 一行期次名替代两处裸日期')
+    ok(rows[1].periodName === '9月7日报单 · 蒙牛+简爱' && rows[1].hideDates === false,
+      '历史名没写到货日 ⇒ 名称与两处日期都保留，不丢信息')
+    ok(rows[2].periodName === '' && rows[2].hideDates === false,
+      'period_name 缺键（后端未部署）⇒ 原样显示两处日期，卡片不留空')
   }
 }
 
@@ -199,7 +224,7 @@ const bads = [
   ['wxss 删掉 .rec-order 的 nowrap（报单与日期折成两行）', 'wxss', (s) => s.replace('.rec-order{white-space:nowrap}', '')],
   ['wxss 删掉 flex-wrap 兜底（长门店名把到货挤出卡片）', 'wxss', (s) => s.replace(';flex-wrap:wrap', '')],
   ['把报单日期移出日期组（布局被重排）', 'wxml', (s) => s.replace(
-    '<view class="rec-dates">\n              <text class="rec-date rec-order">报单 {{item.order_date}}</text>',
+    '<view class="rec-dates">',
     '<text class="rec-date rec-order">报单 {{item.order_date}}</text>\n            <view class="rec-dates">')],
   ['到货日期改用服务端原字段（脏值会显示出来）', 'wxml', (s) => s.replace(/\{\{item\.arrivalDate\}\}/g, '{{item.arrival_date}}')],
   ['mine.js 改成字段白名单（静默丢字段）', 'mjs', (s) => s.replace(/const records = \(d\.records \|\| \[\]\)\.map\(r => \(\{ \.\.\.r,/, 'const records = (d.records || []).map(r => ({ id: r.id,')],

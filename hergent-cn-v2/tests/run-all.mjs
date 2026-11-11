@@ -942,6 +942,157 @@ if (has('skip-sfc')) {
   results.push({ name: '采购单生产日期可选', ok: r.code === 0, code: r.code })
 }
 
+// ── ㊿·d 小程序「退出」按钮宽度（2026-11-07）─────────────────────
+/* 报障：两字「退出」在真机上被撑到约半屏宽。根因不是设计取舍 —— 微信基础库
+   对非 mini button 硬设 wx-button:not([size=mini]){width:184px;margin:auto}，
+   同页三个行内小按钮都写了 size="mini"，唯独头部退出漏了。
+   护栏：23 判据（size=mini / width:auto!important / max-width 上限 / 右对齐与 24rpx 间距
+   / 文案 bindtap 高度圆角描边一律未动）＋13 个坏样本自证。
+   🔴 必须显式注册：run-all 不自动扫描 *.contract.mjs。 */
+{
+  console.log('\n── ㊿·d 小程序退出按钮宽度（184px 内置宽度不许回归）──')
+  const r = run('miniprogram-logout-width.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-3).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '小程序退出按钮宽度', ok: r.code === 0, code: r.code })
+}
+
+// ── ㊿·e 期次名称体现「报单日 / 到货日」+ 三页联动（v803）─────────
+/* 老张 2026-11-07 拍板三项推荐档：① 命名 `M月D日报单 · M月D日到货`
+   ② 只对新期次自动命名、历史原名不动 ③ 「我的预报提交」用一行期次名替换两处裸日期。
+   🔴 名称不是纯展示（还被反解析成日期、被复制期次按月日平移）⇒ 改为由
+      「下单截止 + 预计到货」只读派生，杜绝双源；历史名缺到货日时两页必须回落显示。
+   护栏：A–G 源码四层 + 数据层判据、H/I 两端纯函数真跑、J 21 组坏样本自证。
+   🔴 必须显式注册：run-all 不自动扫描 *.contract.mjs。 */
+{
+  console.log('\n── ㊿·e 期次名称与三页日期展示（v803）──')
+  const r = run('period-name-dates.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-3).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '期次名称与三页日期', ok: r.code === 0, code: r.code })
+}
+
+/* ㊿·f 自动开表期次命名同源（v803 补漏，2026-11-07）。
+   生产日常期次由 scheduler._auto_period_open 自动生成，首版 v803 漏了这条路径，
+   导致「名称自带双日期」判据在生产永远为 false。护栏：9 项静态判据 + 纯函数真跑
+   与 Web buildPeriodName 逐案比对 + 7 个坏样本自证。
+   🔴 必须显式注册：run-all 不自动扫描 *.contract.mjs。 */
+{
+  console.log('\n── ㊿·f 自动开表期次命名（v803）──')
+  const r = run('period-name-auto-open.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-3).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '自动开表期次命名', ok: r.code === 0, code: r.code })
+}
+
+/* ㊿·g 商品档案「条码可修改」（v804，2026-11-07）。
+   老张实操作中发现条码输错改不了：根因是前端锁成 readonly + 不进 EDIT_FIELDS，
+   而后端白名单一直允许改；「唯一索引」这个理由在生产也不成立
+   （idx_products_barcode 的 unique=0，24 组合法共码）。
+   护栏：前后端同源格式闸、真重复拦截、合法共码提示、forecast_barcode_units 映射搬迁、
+   字段级修改留痕。判据 4 组 + 6 个坏样本自证。
+   🔴 必须显式注册：run-all 不自动扫描 *.contract.mjs。 */
+{
+  console.log('\n── ㊿·g 商品档案条码可修改（v804）──')
+  const r = run('product-barcode-editable.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-3).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '商品档案条码可修改', ok: r.code === 0, code: r.code })
+}
+
+/* ㊿·h v805：包装单位的中 / 大单位条码能保存。
+   老张实报「增加中单位条码时保存按钮是灰的」—— 两个输入框一直在、
+   后端白名单也认，唯独漏在前端 EDIT_FIELDS 之外 ⇒ dirtyCount=0 且提交不带。
+   除钉死这两个字段外，另立通用护栏：模板里所有 v-model="editForm.X"
+   必须登记在 EDIT_FIELDS（product_code 例外），下次加字段漏登记直接判红。 */
+{
+  console.log('\n── ㊿·h 包装单位条码可保存（v805）──')
+  const r = run('product-unit-barcode-fields.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-3).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '包装单位条码可保存', ok: r.code === 0, code: r.code })
+}
+
+/* ㊿·i v806：聚焦 / 高亮边框四边等宽、圆角完整、不被祖先裁切。
+   老张实报「高亮状态，输入框有的地方粗，有点地方细，而且不够圆润」——
+   真机像素量到 上/左 1px、下/右 2px：v750 的 `outline:2px + offset:-1px`
+   仍外扩 1px，被 `.pa-filters{overflow-x:auto}` 直角裁掉。
+   修法 = 文本控件 offset 改 -2px（完全内缩）+ 裁切容器内按钮环也内缩。
+   契约双向查：全局环保留 / 无 -1px 残留 / 容器名单登记且不过期 /
+   `:is()` 与 `:where()` 的后代空格 / 只改 offset 不改 outline，5 个坏样本自证。 */
+{
+  console.log('\n── ㊿·i 聚焦边框完整性（v806）──')
+  const r = run('focus-border-integrity.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-3).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '聚焦边框完整性', ok: r.code === 0, code: r.code })
+}
+
+/* ㊿·j v808：部署自检判据扩到「JS + CSS 双入口」。
+   老张原话：「之前部署到生产后，页面上会有一个刷新按钮，现在没有了，所以我怀疑是不是还没部署」。
+   查实：v306c 的正则只认 `index-*.js`，而那次是**纯 CSS 手术式部署**（JS 入口 md5 与线上完全一致）
+   ⇒ 自检判定"无新版本" ⇒ 提示永不出现 ⇒ 一直开着的标签页永远跑旧 CSS 且零提示。
+   🔴 这一族的贵处：界面完全正常，只是新样式永不生效；而 2px 焦点环、色阶偏差这类差异
+      恰恰最难肉眼发现，人会先怀疑"是不是没部署"，排查成本极高。
+   护栏：实跑零依赖纯函数（updateAssets.js）+ 反向坏样本（旧判据在同场景必须漏报）
+       + 静态三态（判据唯一源 / 提示与刷新动作一个不少）。
+   🔴 必须显式注册：run-all 不自动扫描 *.contract.mjs。 */
+{
+  console.log('\n── ㊿·j 部署自检 JS+CSS 双入口（v808）──')
+  const r = run('app-update-detect.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-3).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '部署自检JS+CSS双入口', ok: r.code === 0, code: r.code })
+}
+
+/* ㊿·k v809：实心按钮的边框必须与底色同值。
+   老张原话：「还有光圈，我之前报的那三处没有任何变化」—— 三处分别是
+   报单对象「新建配置」/ 报单自动化「关闭拦截」/ 模板参数「保存」。
+   深色模式实机取证：底色 --p-solid(#0f766e) 而边框取 --p-dark(#6fada8)，Δ209；
+   浅色段两档同值故不可见 ⇒ 这一族**只在深色下复现**，浅色验证永远抓不到。
+   ⚠️ 此前 v807/v808 一直在 focus-visible 上找原因，方向错了 —— 那个圈默认态就在。
+   护栏：源码级扫描 215 个 .vue/.css + 6 个坏样本自证 + 3 个正例防误报。
+   🔴 必须显式注册：run-all 不自动扫描 *.contract.mjs。 */
+{
+  console.log('\n── ㊿·k 实心按钮边框同色（v809）──')
+  const r = run('solid-button-border.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-3).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '实心按钮边框同色', ok: r.code === 0, code: r.code })
+}
+
+/* ㊿·l v810：客户列（报单人）顺序「查看态 ↔ 改单态」必须同源。
+   老张原话：「11月8日期次，报单人在本期预报页面里的顺序，点击『改单』前后不一致」。
+   查实：查看态 `loadCross` 调 `orderedUnits()`（按客户列拖拽偏好 cfg.cust 排），
+   改单态 `loadEditGrid` **从未调用** ⇒ 用服务端 `ORDER BY MIN(s.id)`（首次报单先后）。
+   tenant_1 实证：cust 23 列（唐成…美联保康 + 成丽/备货/易胜玲），尾部三人次序与
+   服务端不同 ⇒ 一点改单列就跑。生产 erp_db.py 的 apply_unit_order 调用在后续部署中
+   丢失（仅存在于 backups/），后端 unit_order 已是孤儿数据，实际顺序源只有前端 cust。
+   护栏：函数体级定位 —— 两态都必须出现 orderedUnits()，且每处 colTotals 之前已排序。
+   🔴 必须显式注册：run-all 不自动扫描 *.contract.mjs。 */
+{
+  console.log('\n── ㊿·l 客户列顺序两态一致（v810）──')
+  const r = run('forecast-unit-order-parity.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-3).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '客户列顺序两态一致', ok: r.code === 0, code: r.code })
+}
+
+/* ㊿·m v811：删除 / 修改报单人之后列顺序不许跳位。
+   老张补充场景：「用户在实际运用过程中，会删除或修改报单人」。
+   查实：客户列顺序偏好 custOrder 是**列名快照**，而 renameCol 只改 cross.units[i].name、
+   不同步偏好 ⇒ 回查看态排序时新名 rank=MAX_SAFE_INTEGER ⇒ 该列被排到**最末位**
+   （第 1 列改名后跑到第 21 列）。契约含**行为级**验证：从源码抽出真实 orderedUnits
+   跑一遍，并保留"不同步就跳末尾"的对照断言，防止护栏退化成恒真。
+   🔴 必须显式注册：run-all 不自动扫描 *.contract.mjs。 */
+{
+  console.log('\n── ㊿·m 改名后列顺序不跳位（v811）──')
+  const r = run('forecast-rename-order.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-3).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '改名后列序不跳位', ok: r.code === 0, code: r.code })
+}
+
 // ── 汇总 ────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('\n' + '='.repeat(66))

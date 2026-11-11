@@ -20,7 +20,7 @@
  *   ② 校验脚本里确实有"按数值判 rgb()/rgba()"这条规则（防被删掉后仍绿）
  *   ③ 副本未注入时也通过（证明 HG_MINI_ROOT 生效，① 不是"读的真树"混过去）
  *   ④ 副本注入 `rgba(6,182,212,.92)`（旧值）⇒ 必须红，且点名 #06b6d4
- *   ⑤ 副本注入 `rgba(14,116,144,.92)`（值对了但仍是半透明）⇒ 必须红
+ *   ⑤ 副本注入 `rgba(15,118,110,.92)`（值对了但仍是半透明）⇒ 必须红
  *   ⑥ `.back-top` 精确断言用 var(--brand)（本版回归点，精确到选择器，报错信息更直白）
  */
 import fs from 'node:fs'
@@ -88,11 +88,11 @@ if (anchorHits === 1) {
   fs.writeFileSync(target, targetSrc)
 }
 
-/* ---------------- ⑤ 注入 rgba(14,116,144,.92)（值对了但半透明）→ 必须红 ---------------- */
+/* ---------------- ⑤ 注入 rgba(15,118,110,.92)（值对了但半透明）→ 必须红 ---------------- */
 if (anchorHits === 1) {
-  fs.writeFileSync(target, targetSrc.replace(ANCHOR, 'background:rgba(14,116,144,.92);color:#fff;font-size:44rpx'))
+  fs.writeFileSync(target, targetSrc.replace(ANCHOR, 'background:rgba(15,118,110,.92);color:#fff;font-size:44rpx'))
   const r = runGuard(tmp)
-  ok(r.code === 1, '⑤ 副本注入 rgba(14,116,144,.92) ⇒ 校验报红（半修正也不放过）', `exit=${r.code}`)
+  ok(r.code === 1, '⑤ 副本注入 rgba(15,118,110,.92) ⇒ 校验报红（半修正也不放过）', `exit=${r.code}`)
   ok(/品牌色/.test(r.out), '⑤ 报错说明它是品牌色的 rgb 写法、应写 var(--brand)')
   fs.writeFileSync(target, targetSrc)
 }
@@ -131,16 +131,16 @@ if (tintHits === 1) {
   ok(/旧亮青 tint/.test(a.out) && /--brand-bg/.test(a.out), '⑦a 报错点明"旧亮青 tint"并指向 --brand-bg')
 
   /* ⑦b 值**对了**但没走令牌 —— 最隐蔽的一种：所有色值检查都过，只有这一条能抓 */
-  fs.writeFileSync(target, targetSrc.replace(TINT_ANCHOR, 'background:#ECF4F3;color:var(--brand);font-size:22rpx'))
+  fs.writeFileSync(target, targetSrc.replace(TINT_ANCHOR, 'background:#ecf4f3;color:var(--brand);font-size:22rpx'))
   const b = runGuard(tmp)
-  ok(b.code === 1, '⑦b 副本写死 tint 值 #ECF4F3（值对、没走令牌）⇒ 校验也报红', `exit=${b.code}`)
+  ok(b.code === 1, '⑦b 副本写死 tint 值 #ecf4f3（值对、没走令牌）⇒ 校验也报红', `exit=${b.code}`)
   ok(/var\(--brand-bg\)/.test(b.out), '⑦b 报错指出应写 var(--brand-bg)（不是笼统的 var(--brand)）')
   fs.writeFileSync(target, targetSrc)
 }
 
 /* ⑦c keyframes 内回旧值 —— 关键帧不能写 var()，所以它是唯一允许写字面量的地方，
  *     也正因如此最容易在改品牌色时被忘掉（症状是"定位到了但行没闪/闪成另一种青"，没人看得见）。 */
-const KF_ANCHOR = '50%{background:#ECF4F3}'
+const KF_ANCHOR = '50%{background:#ecf4f3}'
 const kfHits = targetSrc.split(KF_ANCHOR).length - 1
 ok(kfHits === 1, '⑦c 注入锚点唯一（@keyframes cfRowFlash 的 50% 帧）', `命中 ${kfHits} 次`)
 if (kfHits === 1) {
@@ -155,7 +155,7 @@ if (kfHits === 1) {
 const appWxssPath = path.join(tmp, 'app.wxss')
 const appSrc = fs.readFileSync(appWxssPath, 'utf8')
 {
-  const decl = '--brand-bg:#ECF4F3;'
+  const decl = '--brand-bg:#ecf4f3;'
   const dHits = appSrc.split(decl).length - 1
   ok(dHits === 1, '⑦d app.wxss 里 --brand-bg 声明唯一', `命中 ${dHits} 次`)
   if (dHits === 1) {
