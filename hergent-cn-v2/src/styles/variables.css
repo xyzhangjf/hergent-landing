@@ -1,6 +1,8 @@
 /* ============================================================
    Hergent v2 — 蓝图设计令牌（浅色默认 + 深色）
-   对齐《hergent-cn-ui改造蓝图-优化版》：品牌青 #06b6d4
+   v801 品牌统一：主色回到 #0F766E（沉稳青绿 H175°），与桌面 / 小程序 / PWA 图标同色。
+   保留 v800 建立的 --brand-1..10 十档色阶与语义映射，只换基准色；不是回退到 v751 零散令牌。
+   下方色阶为唯一事实源，改品牌色只改这一组。
    ============================================================ */
 
 :root{
@@ -10,6 +12,27 @@
      本仓日期/时间控件**全部是原生 input**（无第三方日期库）⇒ 这是白底弹窗的**唯一根因**，
      CSS 变量只能改输入框本体，弹窗在浏览器内部、CSS 够不到，只能靠本属性。 */
   color-scheme:light;
+  /* ===== v801 Hergent 品牌色阶（唯一事实源）=================================
+     基准 brand-8 = #0f766e（沉稳青绿 H175°）＝ 桌面 / 小程序 / PWA / Web 图标底色。
+     1~7 = 主色按不同比例叠白的实色（浅染底 / 描边 / 禁用态）；9~10 = 主色压黑（hover / pressed）。
+     🔴 v800 建立的这套十档结构保留不变，v801 只把基准色由 #0f766e 换回青绿；
+        以后换品牌色只改这一组，下方语义令牌按档位取值，不许各处另挑色相。
+     语义映射（浅色）：--p=7 / --p-dark=8 / --p-solid=8 / --p-solid-h=9 /
+               --p-ink=10 / --p-bg≈2 / --p-border≈4 / --chart-1=8
+     v802 深色段**反向取档**：--p=7 / --p-dark=6 / --p-ink=5 / --p-rgb·--p-border·--chart-1=6。
+               --p-solid=8、--p-solid-h=9、--p-bg=10% 主色均不反转（白字底不随主题变亮）。
+     实测：brand-7 白底 3.73:1、brand-8 白字 5.47:1、brand-9 白字 7.31:1、
+           --p-ink 对 --p-bg 8.54:1（闸 >=7）。 */
+  --brand-1:#f5faf9;   /*  4% 叠白 · 最浅底 */
+  --brand-2:#ecf4f3;   /*  8% 叠白 · 选中浅染 */
+  --brand-3:#dbeae9;   /* 15% 叠白 */
+  --brand-4:#c3dddb;   /* 25% 叠白 · 描边 */
+  --brand-5:#9fc8c5;   /* 40% 叠白 · 禁用实心底 */
+  --brand-6:#6fada8;   /* 60% 叠白 */
+  --brand-7:#3f918b;   /* 80% 叠白 · 装饰 / 边框（白底 3.73:1 过 UI 组件闸） */
+  --brand-8:#0f766e;   /* 品牌主色 · 实心底 / 主交互（白字 5.47:1） */
+  --brand-9:#0c615a;   /* 压黑 18% · hover（白字 7.31:1） */
+  --brand-10:#0a4c46;  /* 压黑 36% · pressed / --p-ink */
   /* 品牌主色（青）
      🔴 P0(v717)：`--p-dark` 是全站用量最大的交互色 —— 254 处当**文字**、32 处当**实心底
         （配白字）**。原值 #0891b2 两个方向都不够：文字 on 白 3.68:1、白字 on 它 3.68:1，
@@ -18,8 +41,8 @@
         `--p-deep` 再深一档做 hover/pressed（7.22:1）。这样 286 处一次达标，
         **组件一行都不用改**；`.btn-primary` 也自动从 3.68 变 5.36。
         `--p-rgb`/`--p-bg`/`--p-border` 不动（浅青底观感保持原样）。 */
-  --p:#0D9488;            /* 品牌青 — 装饰/高亮（v751：由 #06b6d4→#0D9488，与主色同色相 H175°） */
-  --p-dark:#0F766E;       /* 主交互（白字可读 5.47:1；v751 品牌焕新 #0e7490→#0F766E，色相 H193°→H175° 贴 Logo） */
+  --p:#3f918b;            /* 装饰/边框 = brand-7（v801：白底 3.73:1 过 UI 组件闸） */
+  --p-dark:#0f766e;       /* 主交互 = brand-8（v801：白字 5.47:1；与品牌图标同色） */
                              🔴 v735：它**只当实心底 / 边框 / accent-color / SVG 描边**，不再当文字。
                              理由：5.36 比侧栏未选中项（当时 5.25）只高一点点，一屏里找不到"深"的锚点。
                              文字侧 247 处已全部迁 `--p-ink`；剩下的 54 处边框(css) + 7 处 accent-color
@@ -27,26 +50,25 @@
   /* v735：`--p-deep` 已并入 `--p-ink` 并删除 —— 它那 10 处用法**全部**是 `color` on `--p-bg`，
      与 `--p-ink` 的语义完全重合，深色下两者本来就同值 #22d3ee（又一个"同值两个名字"）。
      浅色原值 #0b5f75 → 并入后取 #0a5a6d（更暗一档，方向一致）。 */
-  /* 🔴 v735：`--p-ink` 是全站唯一的「强调文字色」，值由 #0e7490 压深到 #0a5a6d。
-     判据不是"更黑更好看"，是**它压在最差的底上够不够**：`--p-ink` 最常在 `--p-bg`
-     (rgba(6,182,212,.06) 叠白 ≈ #f0fbfc) 上当"选中态文字"，而 #0e7490 在那块底上只有 **4.96:1**
-     —— 比侧栏**未选中**项的 5.25 还低，层级是倒的。
-     实测目标（可点文字按 AAA 7:1）：#0a5a6d 在旧 --p-bg 上 7.39、白底 7.79；
-     v751 把 --p-bg 升级为 10% 主色同色相浅染（底色更深）后，--p-ink 同步压到 #0a5564，
-     对新 --p-bg 7.32、白底 8.41，仍守住 ≥7。 */
-  --p-ink:#0a5564;        /* v751：由 #0a5a6d→#0a5564（只压深一档，因 --p-bg 从 6% 亮青改为 10% 主色浅染后底色更深）；对 --p-bg 7.32 / 白底 8.41；v735 语义：强调态**文字色**，勿用于白字背景 */
+  /* 🔴 v735 起 `--p-ink` 是全站唯一的「强调文字色」。判据不是"更黑更好看"，
+     而是**它压在最差的底上够不够**：最常压在 `--p-bg`（主色浅染）上当选中态文字，
+     历史主色 #0f766e 在旧 6% 浅底上只有 4.96:1，比侧栏未选中项还低，层级是倒的。
+     v801：不再另挑一个色阶外的值，直接取 **brand-10 #0a4c46**（与基准同色相、
+     语义令牌完全按档位取值）。对 v801 --p-bg（10% 青绿叠白）8.54:1、白底 9.84:1，
+     留足 ≥7:1 闸门余量。 */
+  --p-ink:#0a4c46;        /* v801：= brand-10，对 rgba(15,118,110,.10) 叠白 8.54:1（闸 >=7）、白底 9.84；强调态**文字色**，勿用于白字背景 */
   /* v717：**实心选中底**（chip/seg-btn 选中、小圆形序号、主色按钮 hover）。
      原写法是 background:var(--p-solid) + color:#fff —— #06b6d4 上白字只有 2.43:1，
-     看板「近 7 天」、销售单「全部」都属于这一类。深浅两套同取 #0e7490（白字 5.36），
+     看板「近 7 天」、销售单「全部」都属于这一类。深浅两套同取 #0f766e（白字 5.36），
      深色下故意不用亮青：亮青当底配白字在哪个主题都是 2.43。 */
-  --p-solid:#0F766E;      /* v751 品牌焕新：#0e7490→#0F766E（白字 5.47:1） */
+  --p-solid:#0f766e;      /* 实心选中底 = brand-8（v801：白字 5.47:1） */
   /* v723：**实心底 hover**。原来 `.btn-primary:hover` 用 `--p-deep`，浅色 #0b5f75 没问题，
      但深色 `--p-deep:#0891b2` 上白字只有 3.7:1 ⇒ hover 一移上去就掉出 AA。
      单独开一格：深浅同取 #0b5f75（白字 7.22），不影响 `--p-deep` 作文字色的既有用法。 */
-  --p-solid-h:#0B5C56;
-  --p-rgb:13,148,136;
-  --p-bg:rgba(15,118,110,.10);   /* v751：由 6% 隐形亮青改为 10% 主色同色相浅染，选中态/徽标底可见 */
-  --p-border:rgba(15,118,110,.28);
+  --p-solid-h:#0c615a;   /* = brand-9，hover 白字 7.31:1 */
+  --p-rgb:15,118,110;
+  --p-bg:rgba(15,118,110,.10);   /* v801：10% 主色浅染（约 brand-2），选中态/徽标底可见 */
+  --p-border:rgba(15,118,110,.28);   /* 约 brand-4 */
 
   /* 语义色
      🔴 P0(v717)：这三个值是「语义色」同时被当**文字**用（color 占 76~84%，共 250 处：
@@ -103,7 +125,7 @@
         组件里只允许 `fill="var(--chart-1)"` 这种写法 ⇒ 换主题零成本、无需 JS 桥接。
      ⚠️ 与 MonthlyAchvChart 里既有的硬编码色（#06b6d4 等）暂存两套 —— 那个组件高度调优过
         12 轮、本轮只抽几何不碰配色，避免回归；新组件一律用本组令牌。 */
-  --chart-1:#0F766E;   /* 青（品牌，v751 与 --p-solid 同值） */
+  --chart-1:#0f766e;   /* 品牌青绿 = brand-8（v801） */
   --chart-2:#f59e0b;   /* 琥珀 */
   --chart-3:#8b5cf6;   /* 紫 */
   --chart-4:#10b981;   /* 绿（凉） */
@@ -144,7 +166,7 @@
   --st-info-txt:#4338CA;  /* 6.64:1，原 #6366f1 仅 3.75 */
   --st-cust-txt:#7E22CE;  /* 5.88:1，原 #a855f7 仅 3.33 */
   --st-off-txt:#C62828;   /* 白底 5.62:1、灰底 5.03:1，原 #ff3b30 仅 3.55 */
-  --st-teal-txt:#0F766E;  /* P1(v717)：原 --teal #1d9e75 当文字仅 3.39，本底 4.69 */
+  --st-teal-txt:#0f766e;  /* v801：白底 5.47:1（原 --teal #1d9e75 当文字仅 3.39） */
 
   /* 角色标签前景色（员工档案 .df-role，9 个角色）：原先全是 Tailwind 500 系亮色当文字，
      对各自 rgba(.14) 浅底只有 1.93~3.75:1 —— 同屏十几个标签，谁是主管谁是导购靠猜。
@@ -155,7 +177,7 @@
   --role-txt-sales:#047857;        /* 4.80:1 */
   --role-txt-guide:#7E22CE;        /* 5.88:1 */
   --role-txt-driver:#B45309;       /* 4.51:1 */
-  --role-txt-staff:#0F766E;        /* 4.71:1 */
+  --role-txt-staff:#0f766e;        /* 5.47:1（v801） */
   --role-txt-supervisor:#4338CA;   /* 6.64:1 */
   --role-txt-distributor:#BE123C;  /* 5.22:1 */
 
@@ -502,13 +524,13 @@
      🔴 这些名字此前**全部带 hex 兜底出现** ⇒ 兜底一直在生效，等于「各页偷偷用自己发明的主色」：
         · 报表中心 ReportBuilder 的主色是**蓝** `#2b6cb0`（`--pri`），
         · 副驾与资金四页的主色是**另一个蓝** `#2f6bff`（`--brand`）、`#2f6fed`（`--c-primary`），
-        · 而站内主色是青 `#0e7490`。同屏出现两种"主色"，用户会以为来自两个产品。
+        · 而站内主色是青 `#0f766e`。同屏出现两种"主色"，用户会以为来自两个产品。
      一律指向既有 canonical 令牌（守「值的唯一源」铁律），于是这几处**自动收敛到青**。
      新增的 `--war-bg/--war-border/--suc-bg` 是警告与成功三件套里此前缺的底/边
      （文字色早有 `--war`/`--suc`，底色却靠各页硬编码 `#fff7e6/#e6f6ec`）。 */
   --brand:var(--p-dark);         /* 主色别名（此前 7 处兜底蓝 #2563eb/#2f6bff） */
   /* v723：别名目标由 --p-dark 改 --p-solid —— 它只被当**白字底**用（.rb-save 等 2 处），
-     深色下 --p-dark 是亮青 #06b6d4 ⇒ 白字 2.43。浅色两者同值，外观不变。 */
+     v802 起深色 --p-dark 已按色阶改为 brand-6 #6fada8；结论不变：白字底一律走 --p-solid。 */
   --pri:var(--p-solid);
   --pri-w:var(--p-bg);           /* 主色浅底（此前 #eaf1fb 浅蓝） */
   --c-primary:var(--chart-1);    /* 图表主色系列位 */
@@ -539,20 +561,24 @@
   /* v321：原生控件配色方案跟随深色 —— 日历/月份/时间弹窗、下拉列表、滚动条、输入框内光标与
      选区一并转为深色（见上方 :root 处的说明）。此前缺这一条 ⇒ 深色下所有日期选择弹窗白底。 */
   color-scheme:dark;
-  --p:#22d3ee;            /* 深色下品牌青提亮 */
-  --p-dark:#06b6d4;       /* v735：深色下同样只当实心底/边框/SVG 描边，文字一律走 --p-ink */
-  /* v723：`--p-ink`(原 --p-deep) 深色下由 #0891b2 提亮到 #22d3ee —— 它只当「淡青底(--p-bg)
-     上的青字」用（btn-badge / pin-more / err-grp.on / la-ml-badge 等 10 处），#0891b2 对 10% 青底
-     只有 3.7~4.0:1，11~12px 小字读不清。提亮后 7.6:1。
-     🔴 前提：它**不再当白字底** —— 原先 3 处 hover 底已一并改为 --p-solid-h。
-     浅色侧 v735 已从 #0e7490 压深到 #0a5a6d（原 4.96 不达标），见 :root 处说明。 */
-  --p-ink:#22d3ee;        /* v376 建；v735 起是**唯一的强调文字色**（--p-deep 已并入）—— 对选中青底约 7:1 */
-  --p-solid:#0F766E;      /* v717：实心选中底，白字 5.47:1（v751 #0e7490→#0F766E；深色下也不用亮青 --p） */
-  --p-solid-h:#0B5C56;    /* v723：实心底 hover，白字 ~7.5:1（v751 #0b5f75→#0B5C56） */
+  /* v802：深色段语义令牌**反向取档**，全部落在 :root 的十档色阶内（brand-7/6/5）。
+     由来：v801 只把 --p-solid/--p-solid-h 同步成 brand-8/9，而 --p/--p-dark/--p-ink/
+     --p-rgb/--p-border 仍是 v735 的亮青系（#22d3ee / #06b6d4，H189°），与青绿实心底
+     （H175°）跨色系 ⇒ 深色下「按钮是青绿、边框和焦点环是亮青」。
+     深底不能照搬浅色的暗档（brand-8 对 #1c1c1e 只有 3.11:1），故按亮度反取：
+       --p      = brand-7 #3f918b  装饰/边框   对 bg 4.57:1（UI 闸 3:1）
+       --p-dark = brand-6 #6fada8  焦点环/SVG  对 bg 6.66:1
+       --p-ink  = brand-5 #9fc8c5  强调文字    对 --p-bg 8.62:1（护栏 ≥7）、对 bg4 5.34:1
+     三档递增亮度、无「同值两个名字」；--p-solid/--p-solid-h 保持 brand-8/9 作白字底。 */
+  --p:#3f918b;            /* v802：= brand-7，与浅色同值（装饰/边框） */
+  --p-dark:#6fada8;       /* v802：= brand-6，深底提亮一档；焦点环/SVG 描边/指示条 */
+  --p-ink:#9fc8c5;        /* v802：= brand-5，唯一强调文字色；对 --p-bg 8.62:1 */
+  --p-solid:#0f766e;      /* v801：= brand-8，白字 5.47:1 */
+  --p-solid-h:#0c615a;    /* v801：= brand-9，hover 白字 7.31:1 */
 
-  --p-rgb:34,211,238;
-  --p-bg:rgba(15,118,110,.10);
-  --p-border:rgba(34,211,238,.30);
+  --p-rgb:111,173,168;              /* v802：= brand-6 RGB（浅染/描边用，深底可见） */
+  --p-bg:rgba(15,118,110,.10);      /* v801：10% 主色浅染 */
+  --p-border:rgba(111,173,168,.30); /* v802：= brand-6，30% 描边 */
 
   --suc:#30d158; --suc-rgb:48,209,88;
   --dan:#ff453a; --dan-rgb:255,69,58;
@@ -594,7 +620,7 @@
   /* ===== v491 图表令牌（深色）=================================================
      提亮 + 降饱和，在 #1c1c1e 底上保证线条与面积读得出来；
      `--chart-grid` 必须**比 --border-subtle 稍亮**，否则深色下网格彻底消失（浅色下相反）。 */
-  --chart-1:#22d3ee;
+  --chart-1:#6fada8;   /* v802：= brand-6（原亮青；浅色 --chart-1 已是 brand-8 #0f766e） */
   --chart-2:#fbbf24;
   --chart-3:#a78bfa;
   --chart-4:#34d399;
@@ -716,7 +742,8 @@ input,select,textarea{font-family:inherit;font-size:var(--fs-md);color:var(--t1)
    - `outline-offset` 必须写 —— 密集工具栏里贴边的焦点圈会被相邻元素「吞掉」
      （`.tb-btn` 之间 gap 只有 6px，0 offset 时相邻圈的边会重叠）；
    - 用 `--p-dark` 而不是 `--p`：亮青 #06b6d4 在白底只有 2.43:1，
-     焦点指示属 UI 组件需 3:1，--p-dark(#0e7490) 是 5.36:1 且深色主题已适配。
+     焦点指示属 UI 组件需 3:1；v801 起浅色 --p-dark=brand-8 #0f766e 是 5.47:1，
+     v802 起深色 --p-dark=brand-6 #6fada8 对深底 6.66:1，两套主题均已适配。
    - 用 `:where()` 包住元素列表 ⇒ 元素名那部分特异性归 0，只剩 `:focus-visible`
      的 (0,1,0)。本来是想"让组件自己的焦点样式能覆盖"，实测这个想法是错的：
      `.input{...outline:none}` 这类**基类**也是 (0,1,0)，而后加载者胜 ⇒
@@ -736,6 +763,44 @@ input,select,textarea{font-family:inherit;font-size:var(--fs-md);color:var(--t1)
 :where(button,a,input,select,textarea,summary,[tabindex]):focus-visible:focus-visible{
   outline:2px solid var(--p-dark);
   outline-offset:2px;
+}
+
+/* ============================================================
+   v807：按钮焦点环改为「贴边零间隙外环」，消除按钮光圈
+   ------------------------------------------------------------
+   上面全局环对 button 用 `outline-offset:2px` ⇒ 环画在按钮**外侧 2px**，
+   中间隔 2px 背景留白 ⇒ 视觉上是一圈「与按钮底色不一致的悬浮光晕」
+   （浅底按钮上尤明显：白底按钮 + 青绿外圈）。用户明确反馈此为异常。
+
+   🔴🔴 三种写法都试过并逐一被像素证据否掉，别再回头：
+     ① `outline-offset:-2px`（内缩 outline）：outline 的圆角半径按
+        `radius + |offset|` 计算，4x 扫描可见四个角**向外溢出 1~2px 抗锯齿弧线**
+        —— 直边干净了，四角还挂着一圈淡光圈。
+     ② `box-shadow: inset 0 0 0 2px #fff`（白色内嵌环）：按钮自带
+        `border:1px solid` 与底色同色，inset 阴影从 **padding box** 起画 ⇒
+        呈现「1px 青绿细边 → 2px 白圈 → 青绿填充」，肉眼仍是"套了一圈白"。
+     ③ `filter:brightness(.9)`（整体压暗）：无环，但**语义危险** ——
+        变暗在 UI 语言里等于"不可用/禁用"，比光圈更容易误读。
+     最终采用 ④：`box-shadow:0 0 0 2px`（外部扩展、**offset 0**）——
+     环紧贴按钮边缘、中间**没有白缝**，且 box-shadow 严格跟随 border-radius
+     （不像 outline 会在圆角处溢出）。主按钮环色取 `--p-solid-h`（与自身
+     同色系、略深）⇒ 观感是"按钮边缘本来就厚一点"，没有任何异色光圈。
+
+   边界：
+     - 不含 `.chip`：实底 chip 在普通容器靠外扩环才看得清（v802 修 chip 光圈
+       口径），故保留全局外扩，只收 button 与按钮样式锚点 `a.btn`。
+     - 其余按钮环色 `--p-dark`（与全局环同色），贴边而非外悬。
+     - 特异性：主按钮那条 `button.btn-primary`(0,3,1) 与通用那条
+       `button:not(.chip)`(0,3,1) 同级，靠**书写顺序在后**取胜（勿调序）。
+   ============================================================ */
+button:not(.chip):focus-visible:focus-visible,
+a.btn:focus-visible:focus-visible{
+  outline:none;
+  box-shadow:0 0 0 2px var(--p-dark);
+}
+button.btn-primary:focus-visible:focus-visible,
+a.btn-primary:focus-visible:focus-visible{
+  box-shadow:0 0 0 2px var(--p-solid-h);
 }
 
 /* ============================================================
@@ -759,9 +824,19 @@ input,select,textarea{font-family:inherit;font-size:var(--fs-md);color:var(--t1)
        删掉环等于把键盘用户的焦点指示降到 1px（v717 当初加环就是为了这个）。
      - **不能换 `box-shadow`**：错误态用的是 `box-shadow:0 0 0 3px --dan-bg`
        与 inset 会互相覆盖，红色错误框会丢。
-     - **offset 归负**：环画在边框**内侧**，与 1px 边框叠成一条 2px 实边，
-       外侧一个像素都不长 ⇒ 观感上"这一格变品牌色"，而不是"外面又套一个框"。
+     - **offset 必须 ≤ -2px**：2px 环 + offset -2px ⇒ 环占 `-2px…0`，
+       **全部画在 border box 内侧**，与 1px 边框叠成一条 2px 实边 ⇒
+       观感上"这一格变品牌色"，而不是"外面又套一个框"。
        密集工具栏里也顺带解决 v717 担心的"相邻焦点圈互相吞"（环不再向外扩张）。
+
+   🔴🔴 v806 实测纠错（用户报障「高亮状态有的地方粗、有的地方细，而且不够圆润」）：
+     v750 当初写的是 **-1px**，注释还写着"外侧一个像素都不长" —— 这句是错的：
+       2px 宽 + offset -1px ⇒ 环占 `-1px…+1px`，**仍有 1px 画在元素外侧**。
+     只要控件的上/左边缘贴着 `overflow:auto/hidden` 的祖先（如商品档案
+     `.pa-filters{overflow-x:auto}` ⇒ 计算后 `overflow-y` 也是 auto），
+     那 1px 就被裁掉 ⇒ 真机 3x 截图量到 **上/左 1px、下/右 2px**，
+     圆角弧线也被直角裁出缺口，看着"粗细不一 + 不够圆润"。
+     改成 -2px 后四边全 2px、圆角完整，且**不再依赖任何祖先留白**。
 
    边界：
      - 不含 `checkbox/radio/range/color/file` —— 它们没有可对齐的边框，
@@ -769,8 +844,8 @@ input,select,textarea{font-family:inherit;font-size:var(--fs-md);color:var(--t1)
      - 不含 `.err`（自身或 `.err` 容器内的控件）—— 错误态边框是 `--dan`，
        环内缩会把红边盖住，变成"出错却显示主色"。错误态沿用全局外环
        （红边与外环分开，两者都看得见）。
-     - **不写 `border-color`**：offset -1px + 2px 宽 = 覆盖 -1px…+1px，
-       正好把 1px 边框整条盖住 ⇒ 再写 border-color 既多余，
+     - **不写 `border-color`**：offset -2px + 2px 宽 = 覆盖 -2px…0，
+       整条压在 1px 边框内侧 ⇒ 再写 border-color 既多余，
        又会跟 `.field.err .combo-input` 这类错误态规则抢优先级。
      - 特异性 (0,4,1)，压过全局 (0,2,0)；错误态被排除在外，不受影响。
    🔴 选择器必须写成**一行、中间不能有空白**：`:is(...)` 与 `:where(...)` 之间
@@ -778,7 +853,7 @@ input,select,textarea{font-family:inherit;font-size:var(--fs-md);color:var(--t1)
       规则静默失效（v749 首版就栽在这上面 —— 改一个漏一个，比没改更难发现）。
    ============================================================ */
 :is(input,select,textarea):where(:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file])):not(.err):not(.err *):focus-visible:focus-visible{
-  outline-offset:-1px;
+  outline-offset:-2px;   /* v806：完全内缩，外侧 0px（原 -1px 仍外扩 1px，会被滚动容器裁掉） */
 }
 
 /* ============================================================
@@ -829,6 +904,39 @@ input,select,textarea{font-family:inherit;font-size:var(--fs-md);color:var(--t1)
   :where(input,select,textarea):focus-visible{
   outline:none;
 }
+
+/* ============================================================
+   裁切容器内的焦点环：也贴内侧（v806）
+   ------------------------------------------------------------
+   v806 全站渲染审计（8 个代表页）发现同一机理的另一批：
+     侧栏 `.sb-nav` / 标签栏 `.tb-strip` / 表格滚动区 `.table-wrap` /
+     `.view-wrap` / `.seg` 等祖先是 `overflow:auto|hidden`，且子控件贴着
+     容器上、左边缘（实测余量 0px）。全局按钮焦点环是
+     `outline:2px + offset:2px` ⇒ 外侧 4px 全被裁 ⇒ Tab 到这些按钮时
+     只看见半圈，和输入框「有的地方粗有的地方细」是同一个病。
+
+   🔴 为什么只改 `outline-offset`、不碰全局按钮环：
+     - 纯文字链接 / `.chip` 实底按钮在**普通容器**里靠外扩环才看得清
+       （内缩环会压文字、且在实底上与底色撞色，v802 刚修过 chip 光圈）。
+       所以只在**确实会裁切的容器**里把环移到内侧，其余位置风格不变。
+     - 颜色 / 宽度 / 圆角 / `:focus-visible` 触发条件全部不动 ⇒
+       修好的是「不完整」，不是换一套视觉语言。
+
+   🔴 `:is()` 与 `:where()` 之间**必须留空格**：这里要的是「容器内的后代控件」
+      （与上面 v749 那条 `:is(...):focus-within` 紧贴右括号的写法恰恰相反）。
+   🔴 特异性 (0,3,0) > 全局 (0,2,0)；v749 组框接管 (0,4,0) 压的是
+      `outline:none`（本规则不碰 outline），两者互不干扰。
+   🔴🔴 **不要登记 `.view-wrap` / `.cp-split` 这类「整页内容根滚动容器」**：
+      它们包住几乎全站控件，一刀切内缩 = 全站按钮换风格（回归），
+      而且其中大多数控件并不贴边、外扩环本来就没被裁。
+      只收「整体紧密贴边」的容器：侧栏 / 标签栏 / 表格滚动区 / 分段控件 / 筛选栏。
+      大滚动容器里的**输入控件**已由上面 ① 的全局 -2px 规则保护，无需登记。
+   🔴 新增同类紧密裁切容器，**必须登记进下面 `:is()`**；契约
+      `focus-border-integrity.contract.mjs` 双向查「已登记 / 不过期 / 不误收根容器」。
+   ============================================================ */
+:is(.sb-nav,.tb-strip,.table-wrap,.seg,.pa-filters) :where(button,a,input,select,textarea,summary,[tabindex]):focus-visible:focus-visible{
+  outline-offset:-2px;
+}
 /* 滚动条：加粗放粗，方便鼠标点击/拖动（v454） */
 ::-webkit-scrollbar{width:14px;height:14px}
 ::-webkit-scrollbar-thumb{background:var(--scroll-thumb);border-radius:var(--radius-sm)}
@@ -860,7 +968,7 @@ input,select,textarea{font-family:inherit;font-size:var(--fs-md);color:var(--t1)
 .btn{
   display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-h6);
   height:36px;padding:0 var(--sp-4);border:none;border-radius:var(--radius-sm);
-  font-size:var(--fs-md);font-weight:500;transition:all var(--dur-base);
+  font-size:var(--fs-md);font-weight:500;transition:background-color var(--dur-base),box-shadow var(--dur-base),color var(--dur-base),border-color var(--dur-base);
 }
 /* 文字链接式按钮（v713 补）：嵌在一句话中间的可点词，如空态里的
    「当前没有在职员工（6 人已停用已收起）——**显示已停用**」。
@@ -886,11 +994,40 @@ input,select,textarea{font-family:inherit;font-size:var(--fs-md);color:var(--t1)
    ⚠️ 这是**全局**规则：改它会同时改全站所有 `.btn` 的禁用外观（这正是目的）。 */
 .btn:disabled{opacity:.45;cursor:not-allowed}
 /* v723：底色/悬停色由 `--p-dark`/`--p-deep` 改为 `--p-solid`/`--p-solid-h`。
-   🔴 根因：`--p-dark` 在深色模式下是**亮青 #06b6d4**（它当文字色是对的，对深底 5:1+），
+   🔴 根因：`--p-dark` 在 v801 前的深色模式下是**亮青 #06b6d4**（跨色系且白字底不达标），
       但拿它当**白字底**在哪个主题都是 2.43:1。全站主按钮（新建/保存/诊断）深色下因此读不清。
-      浅色下 `--p-solid` 与 `--p-dark` 同值 #0e7490 ⇒ 浅色外观零变化。 */
+      浅色下 `--p-solid` 与 `--p-dark` 同值 #0f766e ⇒ 浅色外观零变化。 */
 .btn-primary{background:var(--p-solid);color:#fff}
 .btn-primary:hover:not(:disabled){background:var(--p-solid-h)}
+/* ============================================================
+   v809：实心按钮的边框必须与底色同值 —— 否则深色下露出一圈「光圈」
+   ------------------------------------------------------------
+   用户反馈「按钮周围一圈与底色不一致的光圈」，点了三处：
+   报单对象「新建配置」/ 报单自动化「关闭拦截」/ 模板参数「保存」。
+
+   根因**不是焦点环**（v807/v808 一路在修 focus-visible，方向错了），而是：
+   这些按钮是**实心底**（`background:var(--p-solid)` = brand-8 #0f766e），
+   但 border-color 取了**另一档**：
+     .btn-primary  → border-color:var(--p-dark)  = brand-6 #6fada8（深色）Δ209
+     .bw-btn-on    → border-color:var(--p)       = brand-7 #3f918b（深色）Δ104
+   浅色段这两档与 --p-solid 同值（都是 #0f766e）⇒ 完全看不见；
+   v802 深色段**反向取档**后它们才拉开 ⇒ 深色下露出 1px 亮青描边。
+   这就是「只在浅色下验证永远复现不了」的原因。
+
+   修法：实心底的边框一律 `border-color:transparent`（默认 background-clip
+   为 border-box，背景会填满边框区）—— border-width 布局不变、hover 换底
+   （--p-solid-h）时也不会露出原色边。
+   正例参考：`.chip.on`（v802 已用 border-color:var(--p-solid)）、
+   `.ui-cd-danger`、`BrandArchive/EmployeeArchive` 的 `.btn-danger`（border:none）。
+
+   本规则作**全局兜底**：特异性 (0,2,1) 高于组件 scoped 的 `.btn[data-v-x]`
+   与 `.btn-primary[data-v-x]`（均 (0,2,0)）⇒ 新页面照抄 scoped `.btn`
+   导致 `border:1px solid var(--border-subtle)` 漏进来时也不会长回光圈。
+   源头 7 处 scoped 定义已逐一改到位，本规则是第二道闸。
+   护栏：tests/solid-button-border.contract.mjs 扫描源码禁止异档组合。
+   ============================================================ */
+button.btn-primary, a.btn-primary,
+button.btn-danger,  a.btn-danger{border-color:transparent}
 .btn-ghost{background:transparent;color:var(--t1);border:1px solid var(--bd)}
 .btn-ghost:hover:not(:disabled){background:var(--bg2)}
 /* v169 补齐：`.btn.on` 此前**全站没有定义** —— 模板里「导出 / 工具箱 / 修改日志 / 品牌 /
@@ -899,8 +1036,9 @@ input,select,textarea{font-family:inherit;font-size:var(--fs-md);color:var(--t1)
    视觉语言不新造，直接对齐同页已有的 .view-seg button.on（浅底 + 主色字 + 细阴影），
    另按 ghost 有边框这一点把边框一并染成主色，使「已展开」在带框按钮上同样成立。
    置于 .btn-ghost:hover 之后：同特异性（0,2,0）时后者胜，on 态不会被 hover 底色盖掉。 */
-/* v723：文字色 --p-dark → --p-ink。深色下 --p-dark 是亮青 #06b6d4，对 --bg4 只有 4.0:1；
-   --p-ink 浅色与 --p-dark 同值 #0e7490（浅色零变化）、深色 #22d3ee（对 bg4 5.39）。 */
+/* v723：文字色 --p-dark → --p-ink。
+   v801：--p-ink 浅色取 brand-10 #0a4c46、--p-dark 取 brand-8 #0f766e（不再同值）。
+   v802：深色 --p-ink 取 brand-5 #9fc8c5（对 bg4 5.34）、--p-dark 取 brand-6 #6fada8。 */
 .btn.on{background:var(--bg4);color:var(--p-ink);border-color:var(--p);box-shadow:var(--shadow-sm)}
 .btn-block{width:100%}
 
@@ -993,7 +1131,11 @@ input,select,textarea{font-family:inherit;font-size:var(--fs-md);color:var(--t1)
 .fld:focus{border-color:var(--p-dark)}
 .chip{display:inline-flex;align-items:center;gap:var(--sp-h6);height:32px;padding:0 var(--sp-3);border:1px solid transparent;border-radius:var(--radius-sm);background:var(--bg2);color:var(--t1);font-size:var(--fs-base);font-weight:500;cursor:pointer;transition:background var(--dur-base),color var(--dur-base),border-color var(--dur-base)}
 .chip:hover{border-color:var(--p)}
-.chip.on{background:var(--p-solid);color:#fff;border-color:var(--p)}
+/* v802：选中态实底按钮不再套一圈更浅的边。此前 border-color:var(--p) 是 v496 从
+   .chip:hover 顺手沿用的装饰令牌 —— 浅色下 #3f918b 比底 #0f766e 浅三档，深色下更是
+   亮青 #22d3ee 配青绿底（跨色系），看着像贴错色的一圈「光圈」。边框跟底同色即视觉消失；
+   :focus-visible 的键盘焦点环保留不动（可访问性不能删）。 */
+.chip.on{background:var(--p-solid);color:#fff;border-color:var(--p-solid)}
 /* 🔴 v720：这里**不能再写 width/height**。
    由来：此前是 `.ico{width:16px;height:16px;…}`，而 `size` 在 Icon 组件里是
    **presentation attribute**（`<svg :width="size">`）—— 它的优先级低于任何 CSS 规则，
@@ -1179,8 +1321,8 @@ input,select,textarea{font-family:inherit;font-size:var(--fs-md);color:var(--t1)
   /* v717：删掉这里的 outline:none —— 它曾把全局 2px 焦点环压掉（同特异性、后加载者胜），
      导致 315 个 .input 键盘聚焦时零指示。无需抑制 UA 环，全局规则已接管。 */
 }
-/* P1(v717)：去掉原来 3px `--p-bg`（rgba(6,182,212,.06)）光晕 —— 6% 透明度在白底上
-   基本看不见，等于没有焦点指示。鼠标点进来靠边框变色（#e5e5ea→#0e7490，5.36:1）足够；
+/* P1(v717)：去掉原来 3px `--p-bg`（rgba(15,118,110,.06)）光晕 —— 6% 透明度在白底上
+   基本看不见，等于没有焦点指示。鼠标点进来靠边框变色（#e5e5ea→#0f766e，5.47:1）足够；
    键盘 Tab 进来另由全局 `:where(...):focus-visible` 的 2px 环兜底。 */
 .input:focus{border-color:var(--p-dark)}
 /* v720：悬停态。此前 `.input` 有 :focus 与 :disabled、**没有 :hover** ⇒ 鼠标划过零反馈。

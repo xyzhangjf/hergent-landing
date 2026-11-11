@@ -465,7 +465,7 @@ function checkMobileBodyOnly () {
       "把 --t3 改成 --t2"是**零变化**，肉眼与截图都看不出 ⇒ 下一个人会以为改了。
    ③ `--p-ink` 的值必须扛得住最暗的强调底：对 `--p-bg` ≥ 7:1（可点文字按 AAA）。
       只拦"有人手工把它改浅"，不拦"改深"；也拦 `--p-deep` 复活（它就是 `--p-ink`
-      的第二个名字，深色下同值 #22d3ee）。
+      的第二个名字；v802 起深色已按色阶分成 brand-6/5，不再同值）。
    ───────────────────────────────────────────────────────────────────────────── */
 const NAV_SELECTORS = ['.sb-item', '.sb-pop-item', '.mnav-item']
 /* 图形语义的 *color* 属性：门槛是 UI 组件 3:1，不是文字 7:1 ⇒ 放行 --p-dark */
@@ -722,7 +722,7 @@ if (accentBad.wordBad.length) {
   console.error('\n✗ 强调文字色：`color` 用了 --p-dark\n')
   for (const b of accentBad.wordBad.slice(0, 15)) console.error(`  ${b.rel}  ${b.prop}: ${b.text}`)
   if (accentBad.wordBad.length > 15) console.error(`  …… 另有 ${accentBad.wordBad.length - 15} 处`)
-  console.error('\n--p-dark(#0e7490) 对白底 5.36、对 --p-bg 只有 4.96 —— 比"次要文字"还淡，')
+  console.error('\n--p-dark(#0f766e) 对白底 5.47、对 --p-bg 只有 4.96 —— 比"次要文字"还淡，')
   console.error('用户会直接说「字不够黑」。**文字一律用 var(--p-ink)**（浅 7.39 / 深 8.12）。')
   console.error('保留 --p-dark 的场合只有**图形**：border-color / accent-color / SVG stroke·fill / outline。')
   console.error('判据是门槛不同：文字要 7:1（AAA），UI 图形 3:1 就够；加深边框只会让它显得粗重。\n')

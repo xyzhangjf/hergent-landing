@@ -486,7 +486,7 @@ defineExpose({ load })
 }
 .woi-pg:hover:not(:disabled) { border-color: var(--p); color: var(--p-ink) }
 .woi-pg:disabled { opacity: .45; cursor: not-allowed }
-.woi-pg.on { background: var(--p-solid); border-color: var(--p-dark); color: #fff }
+.woi-pg.on { background: var(--p-solid); border-color: transparent; color: #fff }
 .woi-pg-size { width: auto; height: 28px; padding: 0 var(--sp-2); font-size:var(--fs-base); border-radius: var(--radius-sm) }
 
 .woi-foot { font-size:var(--fs-sm); color: var(--t2); margin-top: var(--sp-3); line-height: var(--lh-normal)}

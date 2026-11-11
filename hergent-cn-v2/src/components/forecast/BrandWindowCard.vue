@@ -238,7 +238,9 @@ onMounted(load)
 .bw-sub{display:block;font-size:var(--fs-sm);color:var(--t3);line-height:var(--lh-normal);margin-top:var(--sp-h2)}
 .bw-btn{padding:var(--sp-h6) var(--sp-4);border:1px solid var(--bd2);background:var(--bg1);color:var(--t1);
   border-radius:var(--radius-sm);cursor:pointer;font-size:var(--fs-sm);white-space:nowrap}
-.bw-btn-on{background:var(--p-solid);border-color:var(--p);color:#fff}
+/* v809：启用态是实心底，边框透明 —— border-color:var(--p)（7 档）比 --p-solid（8 档）
+   亮一档，深色下按钮会套一圈浅青「光圈」。这正是用户报的「关闭拦截」那处。 */
+.bw-btn-on{background:var(--p-solid);border-color:transparent;color:#fff}
 .bw-btn:disabled{opacity:.5;cursor:default}
 .bw-empty{padding:var(--sp-3);font-size:var(--fs-sm);color:var(--t3);line-height:var(--lh-normal)}
 .bw-err{color:var(--danger)}

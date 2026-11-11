@@ -380,7 +380,8 @@ onMounted(load)
 .dl-btn{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 var(--sp-3);
   border-radius:var(--radius-sm);font-size:var(--fs-sm);border:1px solid var(--bd);background:var(--bg);color:var(--t2);cursor:pointer}
 .dl-btn:hover{border-color:var(--p-dark);color:var(--p-ink)}
-.dl-btn.primary{background:var(--p-solid);border-color:var(--p-dark);color:#fff}
+/* v809：实心底边框 transparent（--p-dark 深色下比 --p-solid 亮两档 ⇒ 光圈） */
+.dl-btn.primary{background:var(--p-solid);border-color:transparent;color:#fff}
 .dl-foot{font-size:var(--fs-sm);color:var(--t3);line-height:var(--lh-normal);margin:var(--sp-h10) 0 0}
 .dl-err{display:flex;align-items:flex-start;gap:var(--sp-2);padding:var(--sp-3) var(--sp-4);border-radius:var(--radius-md);
   background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.25);

@@ -945,7 +945,7 @@ onMounted(async () => {
 .pc-card-hd{display:flex;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-2);flex-wrap:wrap}
 .pc-card-hd b{font-size:var(--fs-md);color:var(--t1)}
 .pc-tag{font-size:var(--fs-xs);padding:1px var(--sp-h6);border-radius:var(--radius-2xs);border:1px solid var(--bd);color:var(--t2)}
-.pc-tag.def{background:var(--p-solid);border-color:var(--p-dark);color:#fff}
+.pc-tag.def{background:var(--p-solid);border-color:transparent;color:#fff}
 .pc-tag.off{background:var(--bg2);color:var(--t3)}
 .pc-card-bd{flex:1;display:flex;flex-direction:column;gap:var(--sp-1)}
 .pc-ln{display:flex;justify-content:space-between;gap:var(--sp-h10);font-size:var(--fs-sm);line-height:var(--lh-normal)}

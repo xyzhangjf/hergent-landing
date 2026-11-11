@@ -505,11 +505,11 @@ function rankW(r) {
 
   /* ── 图表语义色 · 浅色 ── */
   --c-gross: #f97316;   /* 货损毛额：橙 = 损失总量 */
-  --c-net:   #0F766E;   /* 货损净额：品牌青（与 --p-dark 同源，v751 品牌焕新 #0891b2→#0F766E 沉稳青瓷） */
+  --c-net:   #0f766e;   /* 货损净额：品牌青绿 = brand-8（v801，与 --p-dark 同源） */
   --c-ded:   #10b981;   /* 临期销售：绿 = 挽回的钱 */
   --c-rate:  #7c77dd;   /* 货损净率：紫 —— 与金额柱分色，标明它走右轴 */
   /* ① ~ ④ 行分组的堆叠色（顺序跟后端 row_groups，见 script 里的 GCOL） */
-  --c-g1: #0F766E;       /* v751 品牌焕新：#0891b2→#0F766E */
+  --c-g1: #0f766e;       /* v801：= brand-8 */
   --c-g2: #f59e0b;
   --c-g3: #10b981;
   --c-g4: #f43f5e;
@@ -523,10 +523,10 @@ function rankW(r) {
    ⚠️ 主题是 `documentElement` 上的 `.light`/`.dark` class，不是 data-theme。 */
 html.dark .dsh {
   --c-gross: #fb923c;
-  --c-net:   #22d3ee;
+  --c-net:   #6fada8;  /* v802：= brand-6，与深色 --chart-1 同源 */
   --c-ded:   #34d399;
   --c-rate:  #a5a0f0;
-  --c-g1: #22d3ee;
+  --c-g1: #6fada8;     /* v802：= brand-6 */
   --c-g2: #fbbf24;
   --c-g3: #34d399;
   --c-g4: #fb7185;

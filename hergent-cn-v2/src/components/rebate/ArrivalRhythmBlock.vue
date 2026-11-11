@@ -229,7 +229,8 @@ function wkLabel(iso) {
 .seg-btn.on{background:var(--p-solid);color:#fff}
 .wk-chips{display:flex;gap:var(--sp-h6);flex-wrap:wrap}
 .wk-chip{padding:var(--sp-h6) var(--sp-3);border:1px solid var(--bd2);border-radius:var(--radius-pill);background:var(--bg1);cursor:pointer;font-size:var(--fs-base);color:var(--t2)}
-.wk-chip.on{background:var(--p-solid);color:#fff;border-color:var(--p)}
+/* v809：选中态实心底，边框 transparent（--p 比 --p-solid 亮一档 ⇒ 深色下露光圈） */
+.wk-chip.on{background:var(--p-solid);color:#fff;border-color:transparent}
 /* v765：报单星期的含义说明 —— 压在 chips 正下方，用中性色（信息）/
    警示色（未勾星期）两档。全部走设计令牌，不写死底色（v735 层级倒挂的教训）。 */
 .wk-note{font-size:var(--fs-sm);color:var(--t3);line-height:var(--lh-normal);margin:0 0 var(--sp-h6)}
@@ -244,7 +245,7 @@ function wkLabel(iso) {
 .ap-sec-note{font-weight:400;font-size:var(--fs-sm);color:var(--t3)}
 .ap-moved{margin:var(--sp-2) 0 0;font-size:var(--fs-sm);color:var(--t3);line-height:var(--lh-normal)}
 .ap-moved a{color:var(--p-ink);text-decoration:none;border-bottom:1px dashed var(--p)}
-.ap-derive{margin:var(--sp-h2) 0 0;font-size:var(--fs-sm);color:var(--p-ink);background:rgba(6,182,212,.08);border-radius:var(--radius-xs);padding:var(--sp-h6) var(--sp-2)}
+.ap-derive{margin:var(--sp-h2) 0 0;font-size:var(--fs-sm);color:var(--p-ink);background:rgba(15,118,110,.08);border-radius:var(--radius-xs);padding:var(--sp-h6) var(--sp-2)}
 .ap-warn{font-size:var(--fs-sm);color:var(--danger);background:rgba(192,57,43,.08);border-radius:var(--radius-xs);padding:var(--sp-h6) var(--sp-2);margin-bottom:var(--sp-h6);line-height:var(--lh-normal)}
 .ap-adopt{margin-left:var(--sp-2);border:1px solid var(--p);background:transparent;color:var(--p-ink);border-radius:var(--radius-xs);padding:1px var(--sp-h10);font-size:var(--fs-sm);cursor:pointer}
 .ap-adopt:hover{background:var(--p-solid);color:#fff}

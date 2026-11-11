@@ -2,7 +2,7 @@
   <div class="login">
     <div class="login-card">
       <div class="login-logo">
-        <img src="/favicon.svg" alt="Hergent" />
+        <img src="/favicon-v3.svg" alt="Hergent" />
       </div>
       <h1>Hergent · AI 经营副驾</h1>
       <p class="login-sub">低温奶经销商的经营好帮手</p>
@@ -396,7 +396,7 @@ function goWorkbench() {
    这正是当初把高度锁死要避免的 —— 锁定值必须 ≥ 较高的那一侧。 */
 .login-card{width:360px;max-width:100%;background:var(--bg);border-radius:var(--radius-xl);padding:40px var(--sp-7);box-shadow:var(--shadow-lg);border:1px solid var(--border-subtle);min-height:620px;display:flex;flex-direction:column}
 .login-logo{display:flex;justify-content:center;margin-bottom:var(--sp-4)}
-.login-logo img{width:48px;height:48px;border-radius:var(--radius-sm);box-shadow:0 4px 12px rgba(13,148,136,.18)}
+.login-logo img{width:48px;height:48px;border-radius:var(--radius-sm);box-shadow:0 4px 12px rgba(15,118,110,.18)}
 h1{font-size:var(--fs-xl);font-weight:600;text-align:center;margin-bottom:var(--sp-1)}
 .login-sub{font-size:var(--fs-base);color:var(--t3);text-align:center;margin-bottom:var(--sp-6)}
 form{display:flex;flex-direction:column;gap:var(--sp-3);flex:1}
@@ -440,7 +440,7 @@ form{display:flex;flex-direction:column;gap:var(--sp-3);flex:1}
 .login-agree a{color:var(--p-ink);text-decoration:none}
 .login-agree a:hover{text-decoration:underline}
 .lg-tabs{display:flex;gap:var(--sp-2);margin-bottom:var(--sp-5);background:var(--bg2);border-radius:var(--radius-sm);padding:var(--sp-1)}
-.demo-btn{color:var(--p-ink);border-color:rgba(6,182,212,.35);margin-top:var(--sp-h2)}
+.demo-btn{color:var(--p-ink);border-color:rgba(15,118,110,.35);margin-top:var(--sp-h2)}
 .lg-tab{flex:1;border:none;background:none;padding:var(--sp-2);border-radius:var(--radius-sm);font-size:var(--fs-base);color:var(--t3);cursor:pointer;transition:all var(--dur-base)}
 .lg-tab.on{background:var(--bg);color:var(--p-ink);font-weight:500;box-shadow:var(--shadow-sm)}
 /* 激活引导弹窗 */

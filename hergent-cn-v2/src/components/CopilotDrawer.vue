@@ -4151,7 +4151,7 @@ watch(() => store.chat.messages.length, () => { stopRead(); scrollBottom() })
 .cp-chip{padding:7px var(--sp-3);border:1px solid var(--bd);border-radius:var(--radius-lg);background:var(--bg);font-size:var(--fs-sm);color:var(--t2);cursor:pointer;transition:all var(--dur-base)}
 .cp-chip:hover{border-color:var(--p-dark);color:var(--p-ink);background:var(--p-bg)}
 .cp-demo{margin-top:var(--sp-4);padding:var(--sp-2) var(--sp-5);border:1px solid var(--p-border);border-radius:var(--radius-pill);background:var(--p-bg);font-size:var(--fs-sm);color:var(--p-ink);cursor:pointer;transition:all var(--dur-base)}
-.cp-demo:hover{background:rgba(6,182,212,.12);border-color:var(--p-dark)}
+.cp-demo:hover{background:rgba(15,118,110,.12);border-color:var(--p-dark)}
 
 .msg{display:flex;gap:var(--sp-2)}
 .msg.user{flex-direction:row;align-items:flex-end;justify-content:flex-end}
@@ -4263,7 +4263,7 @@ watch(() => store.chat.messages.length, () => { stopRead(); scrollBottom() })
 .cp-tools{display:flex;align-items:center;gap:var(--sp-1);flex:0 1 auto;min-width:0}
 .cp-trailing{display:flex;align-items:center;gap:var(--sp-3);flex:none;margin-left:auto}
 .cp-role{position:relative;display:inline-flex;align-items:center;gap:var(--sp-1);height:32px;padding:0 var(--sp-h10);border-radius:var(--radius-lg);background:var(--p-bg);color:var(--p-ink);cursor:pointer;flex-shrink:1;min-width:0;transition:background var(--dur-base);max-width:220px}
-.cp-role:hover{background:rgba(6,182,212,.16)}
+.cp-role:hover{background:rgba(15,118,110,.16)}
 .cp-role-av{font-size:var(--fs-md);line-height:var(--lh-none);flex-shrink:0;display:flex;align-items:center}
 .cp-role-av-img{width:18px;height:18px;border-radius:var(--radius-circle);object-fit:cover;display:block}
 .cp-role-name{font-size:var(--fs-sm);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -4396,7 +4396,7 @@ button.cp-plus:hover{background:var(--bg2);color:var(--t1)}
 /* M2 渐进式访谈引导 chips */
 .cp-followups{display:flex;flex-wrap:wrap;gap:var(--sp-h6);margin-top:var(--sp-h2)}
 .cp-fubtn{padding:var(--sp-h6) 11px;border:1px solid var(--p);border-radius:var(--radius-lg);background:var(--p-bg);font-size:var(--fs-sm);color:var(--p-ink);cursor:pointer;transition:all var(--dur-base)}
-.cp-fubtn:hover{background:rgba(6,182,212,.16);border-color:var(--p-dark)}
+.cp-fubtn:hover{background:rgba(15,118,110,.16);border-color:var(--p-dark)}
 
 /* P0-① 主动澄清：AI 反问 + 结构化选项 */
 .cp-clarify{margin-top:var(--sp-2);padding:var(--sp-h10) var(--sp-3);background:var(--bg2);border:1px solid var(--border-subtle);border-radius:var(--radius-md)}
@@ -4478,7 +4478,7 @@ button.cp-plus:hover{background:var(--bg2);color:var(--t1)}
 .cp-voice{width:32px;height:32px;border-radius:var(--radius-pill);display:flex;align-items:center;justify-content:center;color:var(--t2);cursor:pointer;transition:all var(--dur-base);flex-shrink:0;border:none;background:none}
 .cp-voice:hover{background:var(--bg4);color:var(--t1)}
 .cp-voice.on{background:var(--p-solid);color:#fff;animation:cp-voice-pulse 1.2s infinite}
-@keyframes cp-voice-pulse{0%,100%{box-shadow:0 0 0 0 rgba(6,182,212,.4)}50%{box-shadow:0 0 0 5px rgba(6,182,212,0)}}
+@keyframes cp-voice-pulse{0%,100%{box-shadow:0 0 0 0 rgba(15,118,110,.4)}50%{box-shadow:0 0 0 5px rgba(15,118,110,0)}}
 /* M7 截图（剪刀）按钮：与 .cp-voice 同款几何（32px 圆形、currentColor 线性图标），对齐 UI 规范 */
 .cp-snap{width:32px;height:32px;border-radius:var(--radius-pill);display:flex;align-items:center;justify-content:center;color:var(--t2);cursor:pointer;transition:all var(--dur-base);flex-shrink:0;border:none;background:none}
 .cp-snap:hover{background:var(--bg4);color:var(--t1)}
@@ -4506,7 +4506,7 @@ button.cp-plus:hover{background:var(--bg2);color:var(--t1)}
 .cp-fwd-ops{display:flex;justify-content:flex-end;gap:var(--sp-2)}
 
 /* 智能导入卡（B 路径） */
-.cp-smart{margin:0 var(--sp-3) var(--sp-2);border:1px solid rgba(6,182,212,.3);background:rgba(6,182,212,.05);border-radius:var(--radius-md);padding:var(--sp-h10) var(--sp-3)}
+.cp-smart{margin:0 var(--sp-3) var(--sp-2);border:1px solid rgba(15,118,110,.3);background:rgba(15,118,110,.05);border-radius:var(--radius-md);padding:var(--sp-h10) var(--sp-3)}
 .cp-smart-hd{display:flex;align-items:center;gap:var(--sp-h10)}
 .cp-smart-ic{font-size:var(--fs-lg)}
 .cp-smart-title{font-size:var(--fs-base);font-weight:500;color:var(--t1)}
@@ -4554,7 +4554,7 @@ button.cp-plus:hover{background:var(--bg2);color:var(--t1)}
 .md :deep(table){border-collapse:collapse;margin:var(--sp-2) 0;font-size:max(11px,.9em);width:100%;table-layout:fixed}
 .md :deep(th),.md :deep(td){border:1px solid var(--b2);padding:5px var(--sp-2);text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:break-word}
 .md :deep(th){background:var(--bg2);font-weight:600}
-.md :deep(blockquote){margin:var(--sp-h6) 0;padding:var(--sp-1) var(--sp-h10);border-left:3px solid var(--p);background:rgba(6,182,212,.06);color:var(--t2);border-radius:0 var(--radius-xs) var(--radius-xs) 0}
+.md :deep(blockquote){margin:var(--sp-h6) 0;padding:var(--sp-1) var(--sp-h10);border-left:3px solid var(--p);background:rgba(15,118,110,.06);color:var(--t2);border-radius:0 var(--radius-xs) var(--radius-xs) 0}
 .md :deep(hr){border:none;border-top:1px solid var(--b2);margin:var(--sp-2) 0}
 .md :deep(code){background:var(--bg2);padding:1px var(--sp-1);border-radius:var(--radius-2xs);font-size:max(11px,.9em);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .md :deep(pre){background:var(--bg2);padding:var(--sp-2);border-radius:var(--radius-xs);overflow-x:auto;margin:var(--sp-h6) 0}
@@ -4580,7 +4580,7 @@ button.cp-plus:hover{background:var(--bg2);color:var(--t1)}
 .md :deep(.md-toc-link){color:var(--p);cursor:pointer;font-size:var(--fs-base)}
 .md :deep(.md-toc-link:hover){text-decoration:underline}
 /* —— P2-a / P3-a 引用块：区分 AI 结论 / 引用资料 / 关键结论卡片 —— */
-.md :deep(blockquote.md-quote--ai){border-left-color:var(--p);background:rgba(6,182,212,.06)}
+.md :deep(blockquote.md-quote--ai){border-left-color:var(--p);background:rgba(15,118,110,.06)}
 .md :deep(blockquote.md-quote--src){border-left-color:var(--t3);background:rgba(148,163,184,.08);color:var(--t2)}
 .md :deep(blockquote.md-quote--key){border-left-color:var(--war);background:rgba(245,158,11,.10);color:var(--t1)}
 .md :deep(blockquote.md-quote--key .md-quote__tag){display:inline-block;margin-bottom:var(--sp-h2);padding:0 var(--sp-h6);border-radius:var(--radius-2xs);background:var(--war-solid);color:#fff;font-size:var(--fs-xs);font-weight:700;line-height:var(--lh-normal)}

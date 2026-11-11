@@ -3,7 +3,7 @@
     <!-- 顶部栏 -->
     <header class="topbar">
       <div class="tb-brand">
-        <img class="tb-brand-logo" src="/favicon.svg" alt="Hergent" />
+        <img class="tb-brand-logo" src="/favicon-v3.svg" alt="Hergent" />
         <b>Hergent</b><span class="tb-sub">AI 经营副驾</span>
         <span v-if="store.demo" class="tb-demo">演示模式 · 模拟数据</span>
       </div>
@@ -1685,7 +1685,7 @@ function stopResize() {
 </script>
 
 <style scoped>
-.shell{display:flex;flex-direction:column;height:100vh;background:radial-gradient(1200px 420px at 72% -8%,rgba(6,182,212,.07),transparent 60%),var(--bg2)}
+.shell{display:flex;flex-direction:column;height:100vh;background:radial-gradient(1200px 420px at 72% -8%,rgba(15,118,110,.07),transparent 60%),var(--bg2)}
 .topbar{height:var(--topbar-h);display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4);padding:0 var(--sp-5);background:var(--glass-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border-bottom:1px solid var(--glass-border);flex-shrink:0;z-index:10}
 .tb-demo{margin-left:var(--sp-h10);font-size:var(--fs-xs);background:rgba(255,149,0,.15);color:var(--war);padding:var(--sp-h2) var(--sp-h10);border-radius:var(--radius-sm)}
 /* v417f：标签栏插进顶栏中间 ⇒ 左右三组**都不许收缩**，否则标签一多就把
@@ -1711,7 +1711,7 @@ function stopResize() {
 
 .tb-ai{display:flex;align-items:center;gap:var(--sp-3);flex-shrink:0}
 .tb-copilot{display:flex;align-items:center;gap:var(--sp-2);height:34px;padding:0 13px 0 11px;border:1px solid transparent;border-radius:var(--radius-pill);background:var(--p-bg);color:var(--p-ink);font-size:var(--fs-base);font-weight:500;cursor:pointer;transition:all var(--dur-base)}
-.tb-copilot:hover{background:var(--p-solid);color:#fff;box-shadow:0 4px 14px rgba(6,182,212,.22)}
+.tb-copilot:hover{background:var(--p-solid);color:#fff;box-shadow:0 4px 14px rgba(15,118,110,.22)}
 .tb-cp-ic{display:flex;align-items:center;justify-content:center}
 
 .body{flex:1;display:flex;overflow:hidden;position:relative}

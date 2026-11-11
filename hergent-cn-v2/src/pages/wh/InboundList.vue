@@ -442,7 +442,7 @@ defineExpose({ load })
 }
 .win-pg:hover:not(:disabled) { border-color: var(--p); color: var(--p-ink) }
 .win-pg:disabled { opacity: .45; cursor: not-allowed }
-.win-pg.on { background: var(--p-solid); border-color: var(--p-dark); color: #fff }
+.win-pg.on { background: var(--p-solid); border-color: transparent; color: #fff }
 .win-pg-size { width: auto; height: 28px; padding: 0 var(--sp-2); font-size:var(--fs-base); border-radius: var(--radius-sm) }
 
 .win-foot { font-size:var(--fs-sm); color: var(--t2); margin-top: var(--sp-3); line-height: var(--lh-normal)}

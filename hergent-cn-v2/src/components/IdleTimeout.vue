@@ -134,7 +134,8 @@ onBeforeUnmount(() => {
 .ito-actions{display:flex;gap:var(--sp-h10);margin-top:var(--sp-5)}
 .ito-btn{flex:1;height:38px;border:1px solid var(--bd);background:var(--bg);color:var(--t1);border-radius:var(--radius-sm);font-size:var(--fs-base);cursor:pointer;transition:all var(--dur-base)}
 .ito-btn:hover{border-color:var(--p);color:var(--p-ink)}
-.ito-btn.primary{background:var(--p-solid);border-color:var(--p-dark);color:#fff}
+/* v809：实心底边框 transparent（--p-dark 深色下比 --p-solid 亮两档 ⇒ 光圈） */
+.ito-btn.primary{background:var(--p-solid);border-color:transparent;color:#fff}
 .ito-btn.primary:hover{filter:brightness(1.06);color:#fff}
 
 .ito-fade-enter-active,.ito-fade-leave-active{transition:opacity var(--dur-base) ease}

@@ -3490,7 +3490,8 @@ onMounted(() => { loadRules(); loadBrandOptions(); loadProductRefs(); loadSuppli
 .seg-btn.on{background:var(--p-solid);color:#fff}
 .wk-chips{display:flex;gap:var(--sp-h6);flex-wrap:wrap}
 .wk-chip{padding:var(--sp-h6) var(--sp-3);border:1px solid var(--bd2);border-radius:var(--radius-pill);background:var(--bg1);cursor:pointer;font-size:var(--fs-base);color:var(--t2)}
-.wk-chip.on{background:var(--p-solid);color:#fff;border-color:var(--p)}
+/* v809：选中态实心底，边框 transparent（--p 比 --p-solid 亮一档 ⇒ 深色下露光圈） */
+.wk-chip.on{background:var(--p-solid);color:#fff;border-color:transparent}
 .input-affix{display:flex;align-items:center;gap:var(--sp-h6)}
 .input-affix .input{flex:1}
 .input-affix .affix{font-size:var(--fs-sm);color:var(--t3);white-space:nowrap}
@@ -3550,7 +3551,7 @@ onMounted(() => { loadRules(); loadBrandOptions(); loadProductRefs(); loadSuppli
 .ap-sec{display:flex;align-items:center;gap:var(--sp-2);margin:var(--sp-3) 0 var(--sp-2);font-size:var(--fs-sm);font-weight:600;color:var(--t1)}
 .ap-sec:first-child{margin-top:0}
 .ap-sec-note{font-weight:400;font-size:var(--fs-sm);color:var(--t3)}
-.ap-derive{margin:var(--sp-h2) 0 0;font-size:var(--fs-sm);color:var(--p-ink);background:rgba(6,182,212,.08);border-radius:var(--radius-xs);padding:var(--sp-h6) var(--sp-2)}
+.ap-derive{margin:var(--sp-h2) 0 0;font-size:var(--fs-sm);color:var(--p-ink);background:rgba(15,118,110,.08);border-radius:var(--radius-xs);padding:var(--sp-h6) var(--sp-2)}
 .ap-preview{margin-top:var(--sp-h10);border:1px solid var(--border-subtle);border-radius:var(--radius-md);padding:var(--sp-h10);background:var(--bg2)}
 .ap-head{display:flex;gap:var(--sp-4);flex-wrap:wrap;font-size:var(--fs-sm);color:var(--t3);margin-bottom:var(--sp-2)}
 .ap-warn{font-size:var(--fs-sm);color:var(--danger);background:rgba(192,57,43,.08);border-radius:var(--radius-xs);padding:var(--sp-h6) var(--sp-2);margin-bottom:var(--sp-h6);line-height:var(--lh-normal)}
@@ -3561,7 +3562,7 @@ onMounted(() => { loadRules(); loadBrandOptions(); loadProductRefs(); loadSuppli
 .ap-tbl th{text-align:left;color:var(--t3);font-weight:500;padding:var(--sp-1) var(--sp-h6);border-bottom:1px solid var(--border-subtle)}
 .ap-tbl td{padding:5px var(--sp-h6);border-bottom:1px solid var(--border-subtle);vertical-align:middle}
 .ap-dim{color:var(--t3);font-size:var(--fs-xs)}
-.ap-brand{display:inline-block;background:rgba(6,182,212,.12);color:var(--p-ink);border-radius:var(--radius-2xs);padding:1px var(--sp-h6);margin:1px var(--sp-1) 1px 0;font-size:var(--fs-xs)}
+.ap-brand{display:inline-block;background:rgba(15,118,110,.12);color:var(--p-ink);border-radius:var(--radius-2xs);padding:1px var(--sp-h6);margin:1px var(--sp-1) 1px 0;font-size:var(--fs-xs)}
 .ap-brand i{font-style:normal;opacity:.7;margin-left:var(--sp-h2)}
 .sim-result{background:var(--bg2);border-radius:var(--radius-md);padding:var(--sp-4);margin-top:var(--sp-h6)}
 .sr-row{display:flex;justify-content:space-between;align-items:center;padding:var(--sp-1) 0}
@@ -3604,7 +3605,7 @@ onMounted(() => { loadRules(); loadBrandOptions(); loadProductRefs(); loadSuppli
 
 /* KPI */
 .dash-kpi{display:flex;gap:var(--sp-3);flex-wrap:wrap;margin-bottom:var(--sp-4)}
-.kpi-hero{flex:1.4;min-width:170px;background:linear-gradient(135deg,rgba(6,182,212,.12),rgba(6,182,212,.04));border:1px solid rgba(6,182,212,.35);border-radius:var(--radius-lg);padding:var(--sp-4) var(--sp-5);display:flex;flex-direction:column;gap:var(--sp-1)}
+.kpi-hero{flex:1.4;min-width:170px;background:linear-gradient(135deg,rgba(15,118,110,.12),rgba(15,118,110,.04));border:1px solid rgba(15,118,110,.35);border-radius:var(--radius-lg);padding:var(--sp-4) var(--sp-5);display:flex;flex-direction:column;gap:var(--sp-1)}
 .kpi-hero.risk{background:linear-gradient(135deg,rgba(var(--dan-rgb),.16),rgba(var(--dan-rgb),.05));border-color:rgba(var(--dan-rgb),.45)}
 .kpi-sm{flex:1;min-width:130px;background:var(--bg2);border:1px solid var(--border-subtle);border-radius:var(--radius-lg);padding:var(--sp-4) var(--sp-4);display:flex;flex-direction:column;gap:var(--sp-1);justify-content:center}
 .kpi-num{font-size:var(--fs-num-lg);font-weight:700;color:var(--t1);line-height:var(--lh-title)}
@@ -3688,7 +3689,7 @@ onMounted(() => { loadRules(); loadBrandOptions(); loadProductRefs(); loadSuppli
 .calc-sec h4{margin:0 0 var(--sp-2);font-size:var(--fs-base);font-weight:600;color:var(--t2)}
 .calc-steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--sp-h6)}
 .cs-step{display:flex;align-items:center;gap:var(--sp-h10);background:var(--bg2);border:1px solid var(--border-subtle);border-radius:var(--radius-sm);padding:var(--sp-2) var(--sp-3)}
-.cs-key{flex:none;min-width:84px;font-size:var(--fs-sm);font-weight:600;color:var(--p-ink);background:rgba(6,182,212,.1);border-radius:var(--radius-xs);padding:var(--sp-h2) var(--sp-2);text-align:center}
+.cs-key{flex:none;min-width:84px;font-size:var(--fs-sm);font-weight:600;color:var(--p-ink);background:rgba(15,118,110,.1);border-radius:var(--radius-xs);padding:var(--sp-h2) var(--sp-2);text-align:center}
 .cs-text{flex:1;font-size:var(--fs-sm);color:var(--t1);line-height:var(--lh-tight)}
 .cs-val{flex:none;font-size:var(--fs-base);font-weight:700;color:var(--t1);font-variant-numeric:tabular-nums}
 .calc-tiers th,.calc-tiers td{text-align:left}
@@ -3796,7 +3797,7 @@ onMounted(() => { loadRules(); loadBrandOptions(); loadProductRefs(); loadSuppli
 .achv-saving{font-size:var(--fs-sm);color:var(--t3);margin-left:var(--sp-h6)}
 .achv-fail{font-size:var(--fs-sm);color:var(--dan);margin-left:var(--sp-h6);cursor:pointer;text-decoration:underline}
 .cf-mo-cell label{display:block;font-size:var(--fs-sm);color:var(--t2);margin-bottom:3px}
-.cf-mo-sum{display:flex;justify-content:space-between;align-items:center;margin-top:var(--sp-3);padding:var(--sp-h10) var(--sp-4);background:rgba(6,182,212,.08);border:1px solid rgba(6,182,212,.18);border-radius:var(--radius-sm)}
+.cf-mo-sum{display:flex;justify-content:space-between;align-items:center;margin-top:var(--sp-3);padding:var(--sp-h10) var(--sp-4);background:rgba(15,118,110,.08);border:1px solid rgba(15,118,110,.18);border-radius:var(--radius-sm)}
 .cf-mo-sum span{font-size:var(--fs-base);color:var(--p-ink)}
 .cf-mo-sum b{font-size:var(--fs-stat);color:var(--p-ink);font-weight:600}
 .cf-tip b{color:var(--t1)}
@@ -3813,7 +3814,7 @@ onMounted(() => { loadRules(); loadBrandOptions(); loadProductRefs(); loadSuppli
 .cf-steps{display:flex;gap:var(--sp-h6);padding:var(--sp-3) var(--sp-5) 0;border-bottom:1px solid var(--border-subtle)}
 .cf-step{display:flex;align-items:center;gap:var(--sp-h6);font-size:var(--fs-sm);color:var(--t3);padding:var(--sp-h6) var(--sp-h10);border-radius:var(--radius-sm);flex:1;justify-content:center}
 .cf-step span{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:var(--radius-circle);background:var(--bg2);color:var(--t2);font-size:var(--fs-sm);font-weight:700}
-.cf-step.active{color:var(--t1);font-weight:600;background:rgba(6,182,212,.1)}
+.cf-step.active{color:var(--t1);font-weight:600;background:rgba(15,118,110,.1)}
 .cf-step.active span{background:var(--p-solid);color:#fff}
 .cf-step.done span{background:var(--suc-solid);color:#fff}
 .cf-step.done{color:var(--suc)}

@@ -1134,9 +1134,14 @@ onMounted(() => { loadRefs(); loadAll(); loadChannels(); loadAliasPool() })
 /* C2：按钮对齐全局令牌（.btn/.btn-sm/.btn-primary/.btn-ghost/.btn-danger 为 scoped 复刻，尺寸/圆角与 variables.css 保持一致） */
 .btn{border:1px solid var(--border-subtle);background:var(--bg);border-radius:var(--radius-md);padding:7px 13px;font-size:var(--fs-base);color:var(--t1);cursor:pointer}
 .btn-sm{height:32px;padding:0 var(--sp-3);font-size:var(--fs-base);border-radius:var(--radius-sm)}
-.btn-primary{background:var(--p-solid);border-color:var(--p-dark);color:#fff}
+/* v809：实心底 + **异档**边框 ⇒ 深色下露出一圈更亮的描边（用户报的「光圈」）。
+   底色 8 档（--p-solid #0f766e）而边框取 6 档（--p-dark #6fada8），色差 209；
+   浅色下两档同值故看不见，所以此前一直没被发现。
+   修法：实心底的边框一律 transparent（背景默认 border-box，会填满边框区），
+   既保持 border-width 布局不变，hover 换底（--p-solid-h）时也不会再露边。 */
+.btn-primary{background:var(--p-solid);border-color:transparent;color:#fff}
 .btn-ghost{background:transparent}
-.btn-danger{background:var(--dan-solid);border-color:var(--dan);color:#fff}
+.btn-danger{background:var(--dan-solid);border-color:transparent;color:#fff}
 .btn.danger{color:var(--dan)}
 .btn:disabled{opacity:.55;cursor:not-allowed}
 

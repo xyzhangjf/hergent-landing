@@ -541,7 +541,7 @@ onBeforeUnmount(() => {
 @media(max-width:768px){ .wx{display:none} }
 .wx-now{display:flex;align-items:center;gap:var(--sp-h6);height:34px;padding:0 var(--sp-3);border-radius:var(--radius-pill);
   background:var(--p-bg);color:var(--p-ink);font-size:var(--fs-base);font-weight:500;cursor:pointer;border:1px solid transparent;transition:all var(--dur-base);white-space:nowrap}
-.wx-now:hover{background:var(--p-solid);color:#fff;box-shadow:0 4px 14px rgba(6,182,212,.22)}
+.wx-now:hover{background:var(--p-solid);color:#fff;box-shadow:0 4px 14px rgba(15,118,110,.22)}
 .wx-now.dim{opacity:.6}
 .wx-ic{font-size:var(--fs-lg);line-height:var(--lh-none)}
 .wx-temp{font-variant-numeric:tabular-nums}

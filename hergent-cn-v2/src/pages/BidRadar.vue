@@ -382,7 +382,7 @@ onMounted(load)
 .br-presets{display:flex;gap:var(--sp-2);margin-bottom:var(--sp-3);flex-wrap:wrap}
 .br-chip{height:32px;padding:0 var(--sp-4);border:1px solid var(--border-subtle);background:var(--bg2);color:var(--t2);border-radius:var(--radius-pill);font-size:var(--fs-sm);cursor:pointer;transition:all var(--dur-base)}
 .br-chip:hover{border-color:var(--p)}
-.br-chip.on{background:var(--p-solid);color:#fff;border-color:var(--p)}
+.br-chip.on{background:var(--p-solid);color:#fff;border-color:transparent}
 
 .br-filters{display:flex;align-items:center;gap:var(--sp-h10);flex-wrap:wrap;margin-bottom:var(--sp-4)}
 /* 「默认地区」chip：只在当前区域 == 已记住的区域时出现，点击取消记住（弱化样式，不与主按钮抢视线） */

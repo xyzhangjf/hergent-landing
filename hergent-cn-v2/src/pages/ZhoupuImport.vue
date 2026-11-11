@@ -320,7 +320,7 @@ onMounted(async () => {
 .zp-btn{padding:7px var(--sp-4);border-radius:var(--radius-sm);border:1px solid var(--bd);
   background:var(--bg2);color:var(--t1);font-size:var(--fs-base);cursor:pointer}
 .zp-btn:disabled{opacity:.5;cursor:not-allowed}
-.zp-btn.zp-primary{background:var(--p-solid);border-color:var(--p-dark);color:#fff}
+.zp-btn.zp-primary{background:var(--p-solid);border-color:transparent;color:#fff}
 .zp-hint{margin:var(--sp-2) 0 0;font-size:var(--fs-sm);color:var(--t3);line-height:var(--lh-normal)}
 .zp-err{margin:var(--sp-h10) 0 0;padding:var(--sp-2) var(--sp-3);border-radius:var(--radius-sm);background:var(--dan-bg);
   color:var(--dan);font-size:var(--fs-base)}

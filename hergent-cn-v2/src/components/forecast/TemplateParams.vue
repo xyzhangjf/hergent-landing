@@ -148,6 +148,7 @@ onMounted(loadProfile)
 /* C2：按钮对齐全局令牌（.btn/.btn-sm/.btn-primary 为 scoped 复刻，尺寸/圆角与 variables.css 保持一致） */
 .btn{border:1px solid var(--border-subtle);background:var(--bg);border-radius:var(--radius-md);padding:7px 13px;font-size:var(--fs-base);color:var(--t1);cursor:pointer}
 .btn-sm{height:32px;padding:0 var(--sp-3);font-size:var(--fs-base);border-radius:var(--radius-sm)}
-.btn-primary{background:var(--p-solid);border-color:var(--p-dark);color:#fff}
+/* v809：边框须与实心底同色 —— --p-dark 深色下比 --p-solid 亮两档，会露成浅青「光圈」 */
+.btn-primary{background:var(--p-solid);border-color:transparent;color:#fff}
 .btn:disabled{opacity:.55;cursor:not-allowed}
 </style>

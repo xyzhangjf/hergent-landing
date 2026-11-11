@@ -608,7 +608,7 @@ onMounted(() => { loadTenantParams(); loadRebateRules(); loadRebateAchievements(
 .sprint-card .panel-hd .sprint-toggle :deep(svg.ico){width:18px;height:18px;vertical-align:middle}
 
 .sprint-card{}
-.sprint-card.is-pinned{margin:var(--sp-4) 0 var(--sp-1);border:1px solid var(--p);box-shadow:0 2px 12px rgba(6,182,212,.14);background:linear-gradient(180deg,color-mix(in srgb,var(--p) 6%,var(--bg2)) 0%,var(--bg2) 60px)}
+.sprint-card.is-pinned{margin:var(--sp-4) 0 var(--sp-1);border:1px solid var(--p);box-shadow:0 2px 12px rgba(15,118,110,.14);background:linear-gradient(180deg,color-mix(in srgb,var(--p) 6%,var(--bg2)) 0%,var(--bg2) 60px)}
 .sprint-card.is-pinned .panel-hd{border-bottom:1px dashed var(--border-subtle);padding-bottom:var(--sp-h10);margin-bottom:0}
 /* 决策横幅（A2）：一行承载「未达标数 / 总缺口 / 剩余到货机会 / 均单需报」，折叠与展开都常显 */
 .sprint-banner{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-h6);padding:9px var(--sp-4);font-size:var(--fs-sm);line-height:var(--lh-normal);color:var(--t2)}
