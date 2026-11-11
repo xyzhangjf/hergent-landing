@@ -9,6 +9,7 @@
 - 🔴 **分页条必须在滚动容器外面**（v675）；移出后滚动区 `max-height` 减掉分页高度，且**翻页/改条数/换筛选后 `scrollTop=0`**。
 - 🔴 给商品加字段改 **4 处**（v670）：`_safe_migrate` 加列＋`GRID_COLUMNS`＋`products_grid` 输出＋summary 的 `imported_products` SQL；前端另需 `asProdRow`＋`loadEditGrid`/`loadCross`＋`applySaved` 补列 + `after:'<锚点>'`。缺一处 = 某态恒空。
 - 🔴 **给 `hr_employees` 加列也是 4 处（v707）**，且 `employee_create` 还有第三份 `allowed` 白名单 ⇒ 动手前 `grep -c "allowed = \["` 数清（应 ≥3）。
+- 🔴🔴 **「保存了又变回原值」= 假保存三连（v737，v706 的同族第二次）**：前端 `|| undefined` ⇒ `JSON.stringify` 丢掉该键 ⇒ 后端 `if k in d` 判不到 ⇒ 不写库（HTTP 200）；**更坑的是保存后回读校验 `if (body[k] === undefined) continue` 也跳过它** ⇒ 三道闸门同时放行，toast 照常「已保存」，重开弹窗又是旧值。判据不是"这一轮新加了哪些字段"，而是 **"界面上用户能不能删空它"**：能，就必须三处同时具备 —— ①前端发 `''`（**数字列必须发 0**，发 `''` 会被 `d[k] != ''` 同样当"没传"）②后端 `_clearable` 收录 ③回读校验覆盖。少一处 = 静默失效且零报错。护栏 `hergent-cn-v2/tests/employee-clearable.contract.mjs`（接进 `npm test` 第 ㉓ 组，六组含坏样本自证；④ 比对前后端两个清单必须**集合完全相同**）。兜底循环 `for (const k of CLEARABLE_FIELDS) if (body[k] === undefined) body[k] = ''` 只补可清空列 —— `salary_structure` 这类"不填就不该动"的字段补成空串会**清掉底薪**。
 - 🔴 `GET /api/products` 是 `SELECT *` ⇒ 新字段自动下发；`PUT` 白名单**故意不收** `order_days`。`.pa-ft-note` 全局是警告橙 ⇒ 正常态自带 class 压灰。
 - 🔴 `ui_col_prefs` 是**租户级**不是 per-user ⇒ 探针切列会改全租户视野，测完查库确认。`visibleCols` 元素**没有 `type` 字段**（v668）⇒ 按 `col.type` 取值必须走 `colOrderList`，否则静默 `return ''`。
 - 🔴 `Icon.vue` 是手写 `ICONS` 映射，写错名字**静默兜底成齿轮**。｜scopeId 由文件内容派生（动过 SFC 必重构建）｜全屏层外的元素全屏看不见｜Modal 一律 `--z-page-modal-overlay/-modal`（1125/1130）｜与视口相关的尺寸不许写死 vh｜判「折行」只认行高｜打开即输入用 `data-autofocus`。

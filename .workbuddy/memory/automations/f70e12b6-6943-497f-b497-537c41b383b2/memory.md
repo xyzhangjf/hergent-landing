@@ -1815,3 +1815,261 @@
 - ✅ **`Duplicate Operation ID` 是「端点重复注册」的可读信号**：出现时机不是启动瞬间，而是**第一次请求 `/openapi.json` 时**（`fastapi/openapi/utils.py:252`），所以时间戳与重启时间对不上是正常的，别据此怀疑又重启了。
 - ✅ **4 次重启 3 分 41 秒内仍可能是干净发版**：判据依旧是「成对 Stopping/Stopped + `NRestarts=0` + 无 `Main process exited`」，不看密集程度。
 - ✅ 想复用本轮演示会话做余下探针时：**令牌可从生产 `sessions` 表只读取回**（`select s.token from sessions s join users u on u.id=s.user_id where u.username='demo_boss' order by s.created_at desc limit 1`），比再调一次 `demo-login` 更守纪律。
+
+---
+
+## 最近执行：2026-11-03（第 36 次 · 04:00）
+- 模式：严格只读。未改/删/重命名生产文件，未部署、未重启；库仅 `mode=ro`；只把 21 个生产文件 `tar cf - | tar xf -` 单向拉到本机 `/tmp/prod21`（已删）。副作用 1 次 `demo-login`。`MainPID=4169882` 首尾一致、`NRestarts=0`、24h **零重启**。
+- 结果：**总体 🔴 高危（1 项 · 3 条风险）** —— 5 项正常、2 项需关注、1 项高危、0 项未知。
+  - 🔴🔴 **`report_engine.py` 未入库第 4 天**。本轮新增硬证据：把 HEAD `server.py` 的 **110 个本地模块导入逐一核对，缺失的正好只有它 1 个**（`git cat-file -e` 报 exists on disk but not in HEAD）。三个死代码 `product_pricing`/`partner_history`/`forecast_unit_order` 在 HEAD 中零引用（只命中 `memory.py` 注释/字符串）⇒ 不影响启动。
+  - 🔴 `server.py` 生产独有第 3 天（+116/−3）、`erp_db.py` +111/−10，须成对提交。HEAD 自 10-29 `0ff0be5` 起**零提交第 5 天**。
+  - 第 8 项 **44 = 44**，构成 2+18+1+10+13、健康 345、生产 389，21 个文件逐条 numstat **+1468/−535**（昨日 +1463/−534）⇒ 24h 无发版无提交，持平是预期。
+  - ✅ 第 4 项连续第 4 天全清：traceback 0、`[ERROR]` 0、5xx 0（窗口 27705 行）、WARNING 归并 0 条。窗口从 10401 涨到 27705，归并后全是前端轮询（perms-rev 1889 / weather 1857 / briefing 1305），非刷屏。
+  - ✅ 第 3 项 `NRestarts=0` + Started **0 次**（最好的一轮）。第 1 项 200/200/active；第 2 项备份**第 12 天**（7 份 74.0MB，alert「本地 7/期望 7/异地 7」+「结果：全部正常 ✅」）；第 5 项 51%/inode 14%/journal **476.0M**；第 6 项 **66.3 天**；第 7 项 3/3=403 原因正确 + 对照 200，第 4 探针 **39 天**。
+  - ⚠️ **内存连涨第 2 天、今日升级为需关注**：283MB(11-01) → 404MB(11-02) → **RSS 529304KB≈517MB**（cgroup 576MB）；进程 1 天 20 小时未重启 ⇒ 非发版瞬时占用。
+  - 👀 `/api/auth/me` 24h **401=1134 / 200=5**（约每 76 秒一次）⇒ 某个前端会话持过期令牌持续轮询，不影响服务端。首次记录。
+  - 👀 昨日 17 条 `Duplicate Operation ID` 今日 **0 条** —— 零重启、未拉 `/openapi.json` ⇒ 「未出现」≠「已修复」。
+  - 迁移 0006~0010 未入库**第 7 天**；三库 `schema_patches` 一致（1,2,3,6~14）；`backup_config_get` 第 **36** 天（def 0、调用 5576/5607）；通知通道第 **35** 天（0 次）；世界可读整库副本 4 份/220M 第 4 天；`routers/*.bak*` 58、根 `*.bak-*` **55**（+1）；`tenant_9.db` 不存在（结案）；`tenants=[1,10]`。
+- ✅ 报告落盘 `docs/prod-inspection/2026-11-03.md`；目录 31 → 删 `2026-09-30.md` 后 **30 份**（现最早 2026-10-01）。
+- ✅ 推送成功：`scp` → `hermes send --to wecom:ZhangJunFeng -f … < /dev/null` → `Sent to wecom home channel (chat_id: ZhangJunFeng)`；两侧临时文件已删。
+
+## 下轮必做（2026-11-04 起）
+1. 🔴🔴 `report_engine.py` 是否入库（第 5 天）—— 仍是唯一禁令项。
+2. 🔴 `server.py` + `erp_db.py` 是否成对入库（第 4 天）。
+3. 🔴 第 8 项 44 → 0；**必须比 numstat**（本轮 +1468/−535 为基线）。
+4. 🔴 迁移 0006~0010（第 8 天）。
+5. ⚠️ 内存是否破 600MB（283→404→517，两天 +83%）；journal 是否 ≥500M（5 天触线）。
+6. ✅ 备份守第 13 天；第 7 项第 4 探针（40 天）；`backup_config_get`（37 天）；通知通道（36 天）。
+
+## 复用要点补充（2026-11-03）
+- 🔴 **zsh 里 `for f in $FILES`（空格分隔的字符串）不会拆词**：`FILES="a b c"` 会当成一个文件名，本次导致 21 个文件全报「HEAD缺失」。必须用数组 `files=(a b c)` 或 `${=FILES}`。
+- 🔴 **`git show HEAD:<path>` 的 path 要带 `server/` 前缀**（本仓是 `server/` 子目录布局，pss-check 的 `--strip-prefix server/` 正是这个意思）。不带前缀 ⇒ 全部「HEAD缺失」，会误判成「文件都没入库」。
+- ✅ **判「HEAD 能不能起来」的定式**：`git show HEAD:server/server.py` 抽出所有顶层 `from/import`，逐个 `git cat-file -e HEAD:server/<mod>.py` ⇒ 一行给出「导入 N 个 / 缺失 M 个」的硬证据，比逐个 grep 稳。本轮 110 / 1。
+- ✅ **日志行数暴涨先归并再判断**：27705 行看着吓人，按 PID+时间戳剥前缀后用 `sed` 把 IP:PORT、数字抹平成 `N` 归并，立刻看出是 `perms-rev`/`weather` 前端的固定轮询。
+- ✅ **`sed -n "s/^[A-Z][a-z][a-z] [0-9][0-9] … .*hergent: //p"` 会失效**：真实前缀含主机名（`… iZf8z… hergent-erp[PID]:`），要用 `s/^[A-Z][a-z]+ [0-9]+ [0-9:]+ [^ ]+ hergent-erp\[[0-9]+\]: //`。失效时的表现就是「输出全空」，容易被当成「没有警告」。
+- ✅ **备份告警日志真实路径是 `/var/log/hergent-backup-alert.log`**（不是 `backup-alert.log`），主日志 `/var/log/hergent-backup.log` 仍停在 10-21 ⇒ 判备份看产物 + alert 日志，别看主日志。
+- ✅ **`grep -c` 命中 0 使 ssh 返回 exit 2/1** 属正常（本轮 `ls` 报 No such file 也让整条 exit 2），别当命令失败重跑。
+
+---
+
+## 最近执行：2026-11-04（第 37 次 · 04:00）
+- 模式：严格只读。未改/删/重命名生产文件，未部署、未重启；库仅 `mode=ro`；只把 22 个生产文件 `tar cf - | tar xf -` 单向拉到本机 `/tmp/prod22`（已删）。副作用 1 次 `demo-login`。`MainPID=76421` 首尾一致、`NRestarts=0`。
+- 结果：**总体 🔴 高危（1 项）** —— 5 项正常、1 项观察、1 项需关注、1 项高危、0 项未知。
+  - 🔴 **第 8 项 34 → 35**（基线 0，生产 390、健康 355）；构成 **2+18+1+0+14**。新增的 1 个是 `tests/test_copilot_media_scope_v744.py`（173 行，11-03 21:21 只在生产、本机与 git 均无 ⇒ 换机/重部署永久消失）。逐文件 numstat **+1548/−547**（昨日 +1468/−535），涨在 `server.py` +116→**+127**、`erp_db.py` +111→**+118**、`ai_assist.py` +295→**+324**、`forecast_submissions.py` +38→**+71**，mtime 全在 11-03 21:00~21:23。
+  - ✅ **`report_engine.py` 修复守住**：HEAD 114 个本地导入 0 缺失 ⇒ 可启动（昨日 111/0）。迁移 0006~0010 已在 HEAD；0004/0005 仍 `??` 未执行（第 8 天）。
+  - 🔴🆕 **本轮最重要新发现（不是第 8 项，而是「磁盘≠运行」）**：`routers/ai_assist.py` mtime **21:23** > 最后启动 **21:19:26**，且 `ps` 显示 `/usr/bin/python3 server.py` **无 `--reload`** ⇒ 线上跑 21:19 版、磁盘 21:23 版。全仓晚于进程启动的 `.py` 只有 2 个（该文件 + v744 测试）。若 v744 副驾下载修复含在 21:23 那次编辑里则该修复未生效 ⇒ 已写进人工清单第 1 条，建议线上点一次下载验证。
+  - ✅ 第 4 项连续第 5 天全清：traceback 0、`[ERROR]` 0、5xx 0、**WARNING 0 行**（窗口 8299 行）。`Duplicate Operation ID` 0 条（未拉 `/openapi.json`）。
+  - ✅ 第 3 项 3 次重启（11-03 11:33:05 / 21:01:05 / 21:19:26）全为完整 `Stopping→Stopped→Started` 对、`NRestarts=0`、无 `Main process exited`/`status=9` ⇒ 部署式。≤5 不告警。
+  - ✅ 第 1 项 200/200/active；**内存 576MB→320MB**（重启归零，昨日「连涨三天」**结案**）。第 2 项备份**第 13 天**（7 份 75M，alert「本地 7/期望 7/异地 7」+「全部正常 ✅」）。第 6 项 **65.3 天**。第 7 项 3/4=403 原因正确 + 对照 200，第 4 探针 READONLY 第 **40** 天。
+  - 👀 第 5 项：根分区 53%（+1G，主因 `backups/` 1.3G/25 份）、journal **484.0M**（+8M/天，昨日 +24M）⇒ **由「需关注」降级为「观察」**（未超 600M，距线余 116M）。
+  - 👀 `/api/auth/me` 401 **1134 → 33** ⇒ 昨日那条「失效会话持续轮询」**结案**。
+  - 世界可读整库副本 4 份/220M 第 5 天；`routers/*.bak*` **60**、根 `*.bak-*` **57**（+2/+2）；`backup_config_get` 第 **37** 天；通知通道第 **36** 天；`tenant_9.db` 不存在（结案）；`tenants=[1,10]`；HEAD ahead 17 未推送。
+- ✅ 报告落盘 `docs/prod-inspection/2026-11-04.md`；目录 31 → 删 `2026-10-01.md` 后 **30 份**（现最早 2026-10-03）。`2026-10-02` 仍缺失（累计 5 天：10-02/10-09/10-10/10-24）。
+- ✅ 推送成功：写入生产 `/tmp` → `hermes send --to wecom:ZhangJunFeng -f … < /dev/null` → `Sent to wecom home channel (chat_id: ZhangJunFeng)`；两侧临时文件已删。本机 `wecom-cli` 仍 850003，按纪律未试。
+
+## 下轮必做（2026-11-05 起）
+1. 🔴🔴 **`ai_assist.py` 是否仍在「磁盘晚于启动」状态**（第 2 天）—— 若期间重启过则自动关闭；否则 v744 修复仍未生效。
+2. 🔴 第 8 项 35 → 0；逐文件比 numstat（本轮 +1548/−547 为基线）。`tests/test_copilot_media_scope_v744.py` 是否入库（第 2 天）。
+3. 🔴 `server.py`(+127) + `erp_db.py`(+118) 是否成对入库（第 5 天）。
+4. 🔴 迁移 0004/0005 去向（第 9 天）。
+5. ✅ 备份守第 14 天；第 7 项第 4 探针（41 天）；`backup_config_get`（38 天）；通知通道（37 天）。
+6. 👀 内存从 320MB 新基线重算；journal 是否破 500M。
+
+## 复用要点补充（2026-11-04）
+- 🔴🔴 **「服务重启过」不等于「磁盘代码已生效」**：本轮 `find . -name "*.py" -newermt "<进程启动时刻>"` 一跑就抓到 `ai_assist.py` 晚 4 分钟，而 `ps -o args=` 显示无 `--reload` ⇒ **跑的是旧代码**。这是「部署完成后又改了一笔但没重启」的典型静默不一致，**任何「改了东西却没生效」的报障先查这一条**；定式 = `systemctl show -p ExecMainStartTimestamp` + `find -newermt` + `ps args | grep -c reload`，三行出结论。
+- 🔴 **内存「连涨几天」会被一次重启归零，不能直接与昨日数字比**：昨日 517MB → 今日 320MB 是 PID 换了（4169882 → 76421），不是「治理成功」。判「是否泄漏」必须在**同一进程生命周期内**比（记录 `MainPID` + `ActiveEnterTimestamp`，PID 变了就重算基线）。
+- ✅ `grep -c "[WARNING]"` 与 `grep -ci warning` 同时为 0 才能写「0 条警告」；本轮两者皆 0，所以 WARNING 归并命令输出为空是真空，不是 sed 失效（昨日踩过 sed 前缀不匹配的坑，要交叉验证）。
+- ✅ 磁盘单日 +1G 别急着报异常：先 `du -sh` 三个大头，本轮 `backups/` 1.3G/25 份即解释全部增量。
+- ✅ `git ls-tree -r --name-only HEAD server/migrations/patches/` 是判「迁移是否入库」最快的一条，比逐个 `git cat-file -e` 直观；配合三库 `schema_patches` 一起看才能区分「已入库未执行」和「已执行未入库」。
+
+## 2026-11-05（第 N 轮）
+- 结论 **🔴 高危（1 项）**；8 项全实测、0 未知。服务 200/200/active（PID 121277，11-04 22:34 启动，325MB）；备份第 **14** 天（7 份 75M，告警日志「本地 7/期望 7/异地 7」）；24h traceback 0 / `[ERROR]` 0 / 5xx 0 / **WARNING 原始行数 0**（连续第 6 天）；根分区 53%、inode 14%；journal **508.0M**（+24M/天，距 600M 余 92M）⇒ 观察；证书 **64 天**；第 7 项 3/4=403 原因正确 + 对照 200，第 4 探针 READONLY 第 **41** 天。
+- ⚠️ **第 3 项由「正常」升「需关注」**：24h Started **12 次**（>5）—— 但 Stopping/Stopped/Started **12:12 严格成对**、`NRestarts=0`、`Main process exited`/`Failed with result`/`status=9` 全 0 ⇒ 部署式（11-04 集中发版 v765），不是崩溃。**发版日重启数会掩盖真实崩溃重启，判据必须看三件套不是只看次数。**
+- 🔴 **第 8 项 35 → 51**（2+19+1+0+**29**，生产 405 / 健康 354，numstat +1548/−547 → **+1937/−576**）。
+- 🔴🆕 **最紧迫：`domain/brand_order_window.py`（502 行 / 22.8KB）只在生产、git 与本机皆无** —— v765「品牌报单日」唯一实现，被 `routers/data.py:220`（模块级 import）与 `routers/forecast.py:2457` 引用。丢它 ⇒ **品牌报单窗口限制静默失效**（不报错，变成谁都能随时报单）。同批只落服务器的还有 erp_db.py(+216/−16)、routers/data.py(+159/−23)、routers/forecast.py(+144/−1)、routers/forecast_submissions.py(+143/−7)，mtime 全为 11-04 22:34。
+- 🆕 另：`tools/v755/v757-can-recall-harness.py` 只在生产；`tools/ddl_parity/` 3 个（原根目录 2 个搬进子目录，只 1 个真新增）；**`domain.bak-v765-20261104-185456/` 14 个 .py（540K）整目录备份副本留在代码目录** ⇒ 占 51 个里的 14 个，属噪声但会天天多报，建议移出。
+- ✅ 昨日第 1 条（`ai_assist.py` 晚于启动）**已结案**：11-04 22:34 重启后 `find -newermt` = **0**。
+- ✅ 结案维持：`tenant_9.db` 不存在；主库 tenants=[[1 湖北福宝],[10 张记乳品（演示）]]。世界可读 4 份 220M 第 6 天；`backup_config_get` 第 38 天；通知通道第 37 天；迁移 0004/0005 第 9 天；HEAD ahead 17 第 3 天；`routers/*.bak*` 72 / 根 `*.bak-*` 75（+12/+18）。
+- 报告 `docs/prod-inspection/2026-11-05.md`；目录 31 → 删 `2026-10-03.md` 后 **30 份**（现最早 2026-10-04）。
+- ✅ 推送成功：`cat msg | ssh ... 'hermes send --to wecom:ZhangJunFeng -f -'` → `Sent to wecom home channel (chat_id: ZhangJunFeng)`。**注意 `hermes --help` 顶层不显示 `send`，但 `hermes send --help` 存在且可用；用 `-f -` 走标准输入可完全不在生产落文件**（比上一轮写 /tmp 再删更干净）。
+
+## 下轮必做（2026-11-06 起）
+1. 🔴🔴 **`domain/brand_order_window.py` 是否入库**（第 2 天）—— 同时看 `routers/data.py` / `routers/forecast.py` / `erp_db.py` / `routers/forecast_submissions.py` 是否成对提交。
+2. 🔴 `domain.bak-v765-*` 是否已移出代码目录（第 2 天）。
+3. 🔴 第 8 项 51 是否降；`test_copilot_media_scope_v744.py` 第 3 天；v755/v757 harness 第 2 天。
+4. 🔴 `server.py`(+127)+`erp_db.py`(+216) 是否成对入库（第 7 天）。
+5. 🔴 迁移 0004/0005 去向（第 10 天）。
+6. ✅ 备份守第 15 天；第 7 项第 4 探针（42 天）；`backup_config_get`（39 天）；通知通道（38 天）。
+7. 👀 journal 是否破 600M（508M，+24M/天 ⇒ 约 4 天触线）；根分区是否破 55%。
+8. 👀 重启次数是否回落（发版日 12 次不代表常态，连续多天 >5 再升级）。
+
+## 复用要点补充（2026-11-05）
+- 🔴 **「生产有、git 无」的判定里必须剔掉「备份副本目录」再报数**：本轮 51 个里有 14 个来自 `domain.bak-*/`（人工 `cp -a` 的整目录副本，名字带日期）。不剔除会把「1 个真新增」放大成「15 个新缺陷」，也会掩盖真正需要入库的那 1 个。**报告里要拆成「真新增 N 个 + 备份副本 M 个」两行。**
+- 🔴 **`sqlite3` 命令行在生产的镜像里不存在**（`bash: sqlite3: command not found`）—— 读库一律走 `python3 -c 'import sqlite3; connect("file:...?mode=ro", uri=True)'`。**且 `schema_patches` 表的主键列名是 `version` 不是 `patch_id`**（历史报告口径写错了，会得 `no such column` 假报错）。
+- ✅ **「磁盘代码是否等于运行代码」定式三行**：`systemctl show -p ExecMainStartTimestamp` → `find . -name "*.py" -newermt "<启动时刻>"` → `ps -o args=` 看有无 `--reload`。本轮 0 命中 = 一致；上一轮 1 命中 = 不一致。**这是判「部署了但没生效」最快的办法。**
+- ✅ **推送可完全不在生产落文件**：`cat msg | ssh ... 'hermes send --to wecom:ZhangJunFeng -f -'`。
+
+## 2026-11-06（第 39 轮 · 04:01）
+- 结论 **🔴 高危（1 项）**；8 项全实测、0 未知。服务 200/200/active（PID 158887，11-05 23:35:42 启动，277MB 新基线）；备份第 **15** 天（7 份 74.5M，告警「本地 7/期望 7/异地 7」+「全部正常 ✅」）；24h traceback 0 / `[ERROR]` 0 / 5xx 0；根分区 53%/inode 14%；journal **528.0M**（+20M/天，余 72M）⇒ 观察；证书 **63.6 天**；第 7 项 3/4=403 原因正确 + 对照 200，第 4 探针 READONLY 第 **42** 天。
+- ⚠️ 第 3 项 9 次重启（昨日 12）：9:9:9 成对、`NRestarts=0`、无 `Main process exited`/`status=9` ⇒ 部署式，11-05 全天连续发版（07:39→23:35 九次）。
+- 👀 第 4 项 WARNING 由 0 行变 **2 行**：`[hermes_tenants] send 失败 tenant=1 tgt=wecom:ZhangJunFeng`，20:58:26/31，落在 20:57:54 重启后 32 秒（网关 `Cannot write to closing transport`），各 1 次未达阈值。**告警本身走企微，这条链路值得记。**
+- 🔴 第 8 项 **51 → 53**（2+21+1+0+29，生产 405 / 健康 352）。+2 全是新入「生产独有版本」：**`scheduler.py` +165/−7（mtime 11-05 23:35:21）**、**`routers/rebate_rules.py` +18/−12（mtime 11-05 07:39:01）**。
+- 🔴🔴 **`domain/brand_order_window.py` 第 2 天，且本轮证到更坏的后果**：`git grep "brand_order_window" HEAD` = **0 命中** ⇒ 按已提交版本重部署**不报错不崩**，而是 v765 品牌报单日限制**整条静默消失**（谁都能随时报单）。文件 502→**650 行**（22.8K→32.4K，mtime 11-05 20:57）。生产侧 3 文件 6 处 import 依赖。
+- 同日同批只落服务器：erp_db.py +240/−16（13:47）、forecast.py +144/−1（15:37）、forecast_submissions.py +151/−8（23:35）、db/queries/finance.py +46/−43（17:46）、data.py +159/−23（11-04 19:06）。合计 **+2196/−608**。
+- ✅ 磁盘=运行 0 命中（连续第 3 天）；HEAD 46 顶层导入仅缺 stdlib/三方 ⇒ 可启动。仓库 **11-03 起零提交第 3 天**、ahead 17、工作区 34 项；迁移 0004/0005 未入库第 **10** 天。
+- 迁移事项：`backup_config_get()` 无 def 第 **39** 天（调用 server.py:5576/5607、backup.py:19）；世界可读整库副本 4 份/220M 第 **7** 天；`routers/*.bak*` **74**、根 `*.bak-*` **77**（+2/+2）；`domain.bak-v765-*` 14 个仍在代码目录第 **2** 天；`tenant_9.db` 不存在（结案）。
+- 报告 `docs/prod-inspection/2026-11-06.md`；目录 31 → 删 `2026-10-04.md` 后 **30 份**（现最早 2026-10-05）。
+- ✅ 推送成功：`cat msg | ssh ... 'hermes send --to wecom:ZhangJunFeng -f -'` → `Sent to wecom home channel (chat_id: ZhangJunFeng)`，本机临时文件已删。
+
+## 下轮必做（2026-11-07 起）
+1. 🔴🔴 `domain/brand_order_window.py` 是否入库（第 3 天）+ 6 个同批文件是否成对提交。
+2. 🔴 `scheduler.py` / `routers/rebate_rules.py` 是否入库（第 2 天）。
+3. 🔴 第 8 项 53 是否降；`domain.bak-v765-*` 是否移出代码目录（第 3 天）。
+4. 🔴 迁移 0004/0005（第 11 天）；`backup_config_get`（40 天）。
+5. ✅ 备份守第 16 天；第 4 探针（43 天）。
+6. 👀 journal 是否破 550M（528M，+20M/天 ⇒ 约 3.6 天触 600M）。
+7. 👀 企业微信外发失败是否再现（本轮 2 次，均在重启窗口内）。
+
+## 复用要点补充（2026-11-06）
+- 🔴 **BSD `diff` 不支持 `--numstat`**（无输出、退出码非 0，python 里 `stdout` 空）⇒ 会得到「24 个文件全部 0 差异」的完美假绿。逐文件比行数必须用 **`git diff --no-index --numstat A B`**。
+- 🔴 **本仓没有 `origin/main`**（上游是 `upgrade/v84-international`）；`git rev-list --count origin/main..HEAD` 会给 222 这种错数，判「领先多少」看 `git status -sb` 第一行（ahead 17）。
+- 🔴🔴 **「HEAD 能启动」≠「功能完整」**：必须补一条 `git grep <只在生产的模块> HEAD -- server/`。本轮 0 命中 ⇒ 无 ImportError，但功能整条消失 —— 这是比「启动崩溃」更坏的静默降级，报告要单独写这段，别只写「HEAD 可启动 ✅」。
+- ✅ `grep "$(date +%F)" /var/log/hergent-backup.log` 为空是已知正常：主日志自 10-21 冻结（末 5 行全是修复前 `can't open file`，正是任务书说的误报陷阱）；真实判据 = `backups/<日期>/` 产物 + `hergent-backup-alert.log`（03:20 体检那两行）。`/etc/cron.d/hergent-backup` 可直接 `cat` 看清 02:00 只备目录、02:30 异地、03:20 体检。
+- ✅ `/var/log/hergent-erp.log` 是 6 月 12 日的 350 字节遗留文件，服务日志只走 journald ⇒ 在里面 grep 任何东西都是 0，别当「功能没跑」。
+
+## 2026-11-07（第 40 轮 · 04:00）
+- 结论 **🔴 高危（1 项）**；8 项全实测、0 未知。服务 200/200/active（**PID 158887 与昨日同号、启动 11-05 23:35:42**，已连续 28.4 小时；内存 277→273MB 可直比，无泄漏迹象）；备份第 **16** 天（7 份 74.6M，alert「全部正常 ✅」）；24h **traceback 0 / `[ERROR]` 0 / 5xx 0 / WARNING 0 行**（窗口 3,001 行）；根分区 53%/inode 14%；journal **536.0M**（+8M/天，余 64M）；证书 **62.6 天**；第 7 项 3/4=403 原因正确 + 对照 200，第 4 探针 READONLY 第 **43** 天。
+- ✅ **第 3 项转正常**：24h Started **0 次**、`NRestarts=0`、PID 未变 ⇒ 过去 24 小时**既无发版也无崩溃**，生产完全静止。
+- 🔴 第 8 项 **53 持平**（2+21+1+0+29，生产 405 / 健康 352），24 文件 numstat **+2196/−608 与昨日逐字节相同**；`brand_order_window.py` 第 3 天（650 行/32.4K 未动）；仓库 11-03 起零提交第 4 天、ahead 17、工作区 34；迁移 0004/0005 未入库第 **11** 天（三库 schema_patches 均缺 4、5）。
+- 🔴🆕 **本轮最重要新发现（不在 8 项内）：每日 08:00「盈亏快报」大模型调用连续 3 天 402 付费失败**（11-04/05/06 各 3 次，全落 08:00:40~52），失败被吞、日报静默降级为「无大模型摘要 + 仅站内」，界面不报错。同日另有 webhook 未配置（企微/飞书均为空，第 38 天）。
+- 🆕 第 4 项另见 `[Scheduler] Off-site backup error: module 'erp_db' has no attribute 'backup_config_get'`（11-07 02:00:37，每天必犯）⇒ 即 `backup_config_get` 第 **40** 天的新日志形态；恢复能力靠 02:30 脚本托底（异地=7 成功）。
+- 口径纠正：`domain.bak-v765-*` 实为 **12 个 .py / 540K**（目录 mtime 停在 10-24，未变），昨日报告的「14 个」是上一轮把 `product_targets.py.bak-*` 与 `__pycache__` 混入的计数误差，**非文件消失**。
+- 世界可读整库副本 4 份 **211M**/12 文件第 **8** 天；`routers/*.bak*` 74、根 `*.bak-*` 77（持平）；`tenant_9.db` 不存在（结案）；`tenants=[1,10]`。
+- 报告 `docs/prod-inspection/2026-11-07.md`；目录 31 → 删 `2026-10-05.md` 后 **30 份**（现最早 2026-10-06）。
+- ✅ 推送成功：`cat msg | ssh ... 'hermes send --to wecom:ZhangJunFeng -f -'` → `Sent to wecom home channel (chat_id: ZhangJunFeng)`。
+- ⚠️ 过程偏差（如实记录）：`demo-login` 本轮调用 **2 次**（第 1 次取令牌、第 2 次多余地重复取状态码），超约定 1 次；下轮改为单次取回并用返回体自证。
+
+## 下轮必做（2026-11-08 起）
+1. 🔴 **402 是否第 4 天**（11-07 08:00 是否又失败）—— 按日期聚合 `grep "Payment Required" 全 journal`，别只查 24h。
+2. 🔴🔴 `domain/brand_order_window.py` 是否入库（第 4 天）+ 6 个同批文件是否成对提交。
+3. 🔴 第 8 项 53 是否降（若仍为零提交则应仍为 53）；`domain.bak-v765-*` 是否移出（第 4 天）。
+4. 🔴 迁移 0004/0005（第 12 天）；`backup_config_get`（41 天）。
+5. ✅ 备份守第 17 天；第 4 探针（44 天）。
+6. 👀 journal 是否破 550M（536M，+8M/天）。
+
+## 复用要点补充（2026-11-07）
+- 🔴🔴 **`[ERROR]`/traceback/5xx 三个计数器全 0 ≠ 没有错误**：402 与 `Off-site backup error` 都是普通 INFO 文本，三计数器抓不到。**必须补 `grep -ci error` 并逐行看**，否则「错误侧连续 N 天全清」是假绿。
+- 🔴 **「同一条 ≥5 次/24h」抓不到「每天 1 次、连续 N 天」的慢性失败**：定式 = `grep <关键字> 全 journal | awk '{print $1,$2,$3}' | sort | uniq -c | tail -20`，按日期聚合才看得见慢性病。
+- ✅ **证明「24 小时生产静止」的三件套**：`MainPID` 同号 + `find -newermt` = 0 + numstat 合计与昨日**逐字节相同**。三条同向才能写「无变化」，否则只能写「未查到变化」。
+- 🔴 **zsh `for f in $FILES` 不拆词（又踩一次，24 个文件只拉到 1 个）** ⇒ 必须 `files=(...)` 数组。
+- ✅ **备份副本计数要与 pss 分类计数对齐**：pss 的 29 里含 12 个 `domain.bak-*`；自己 `find -name "*.py"` 若得 14 即是把 `*.py.bak-*` 与 `__pycache__` 混入。两数不一致 ⇒ 先怀疑自己口径。
+- ✅ `grep -c` 命中 0 会让 ssh 返回 exit 1/2，属正常。
+
+## 2026-11-08（第 41 轮 · 04:00）
+- 结论 **🔴 高危（1 项）**；8 项全实测、0 未知。服务 200/200/active（**PID 158887 → 210925**，11-07 23:20:01 启动，内存 327MB 新基线）；备份第 **17** 天（7 份 74.9M，alert「本地 7/期望 7/异地 7」+「全部正常 ✅」）；24h **traceback 0 / `[ERROR]` 0 / 5xx 0 / WARNING 0**（窗口 5,407 行）；根分区 54%/inode 14%；journal **544.0M**（+8M/天，余 56M）；证书 **61.6 天**；第 7 项 3/4=403 原因正确 + 对照 200，第 4 探针 READONLY 第 **44** 天。
+- ✅ 第 3 项 4 次重启（11-07 11:08:25 / 22:08:46 / 23:01:23 / 23:20:01）：Stopping:Started **4:4 同秒成对**、`NRestarts=0`、无 `Main process exited`/`status=9` ⇒ 部署式，≤5 不告警。
+- 🔴 第 8 项 **53 → 55**（2+22+1+0+30；生产 406 / 健康 351；26 文件 numstat **+2950/−636**，昨 +2196/−608）。**+2 全部来自 11-07 11:08 部署**：`db/queries/approvals.py` 由「一致」转「生产独有」（+34/−11，mtime 11:07:51）、`db/queries/doc_state.py` 成为「只在生产」新文件。
+- 🔴🔴 **本轮最重要新发现：`db/queries/doc_state.py`（587 行 / 30,226 字节）只在生产，git 与本机皆无** —— 承载阶段一全部实现（`IllegalTransition`/`_phase`/`editable_fields`/`assert_no_locked_fields`/`status_token_clause`/`check_transition`/`guard_sql`/`set_doc_status` 等 14 个顶层定义），`erp_db.py` **3 处**（3389/3421/8420）`from db.queries.doc_state import guard_sql`。按 HEAD 重部署 ⇒ 服务能起、跑到单据写操作才抛 ModuleNotFoundError。**这比「启动崩溃」更隐蔽，报告已列为第 1 条人工确认。**
+- ⚠️ 第 4 项 `grep -ci error` = 4：3×`402 Payment Required`（11-07 08:00:52）+ 1×`Off-site backup error`（11-08 02:00:47）。**402 已连续第 4 天**（11-04~11-07 各 3 次，按日期聚合确认）；同刻 webhook 两侧皆空（第 39 天）⇒ 快报既无摘要也无外发。
+- 🆕 **`erp_db.py` 昨夜 21:57:55 被再改一次，偏差反而缩小**：+240/−16 → **+174/−10**（净减 60 行），HEAD 23576 / 生产 23740。同夜 `scheduler.py`（22:05:31，+165/−7→+190/−8）、`routers/data.py`（23:20:00，+159/−23→+241/−24）被重写。已列为人工确认第 4 条（确认是「按合并基线重部署」还是「部分回退」）。`grep assert_no_locked_fields|editable_fields|_phase|doc_versions` 在 HEAD 与生产 erp_db.py **均为 0** ⇒ 字段锁不在该文件内，无法据此判回退。
+- ✅ 磁盘=运行一致（连续第 4 天）：`find -newermt "2026-11-07 23:20:01"` = **0**，`ps args` 无 `--reload`。HEAD 自 11-03 08:03 `7d88503` 起**零提交第 5 天**、ahead 17；迁移 0004/0005 未入库第 **12** 天。
+- 其他：`brand_order_window.py` 650 行/32.4K 第 **4** 天未动、HEAD 零引用；`domain.bak-v765-*` 12 个第 4 天；`backup_config_get` 第 **41** 天；世界可读整库副本 4 份 220M 第 **9** 天；`routers/*.bak*` 74、根 `*.bak-*` 77（持平）；`tenant_9.db` 不存在（结案）；`tenants=[1,10]`；三库 patches `[1,2,3,6~14]`。
+- 报告 `docs/prod-inspection/2026-11-08.md`；目录 31 → 删 `2026-10-06.md` 后 **30 份**（现最早 2026-10-07）。
+- ✅ 推送成功：`cat msg | ssh ... 'hermes send --to wecom:ZhangJunFeng -f -'` → `Sent to wecom home channel (chat_id: ZhangJunFeng)`。`demo-login` 本轮**只调 1 次**（昨日 2 次的偏差已改正）。
+
+## 下轮必做（2026-11-09 起）
+1. 🔴🔴 **`db/queries/doc_state.py` 是否入库**（第 2 天）—— 唯一「只在生产的功能实现」，最优先。
+2. 🔴 `erp_db.py` 偏差是否继续缩小（+174/−10 为基线）—— 判是否发生了部分回退。
+3. 🔴 第 8 项 55 是否降；`brand_order_window.py` 第 5 天；`domain.bak-v765-*` 是否移出（第 5 天）。
+4. 🔴 402 是否第 5 天（11-08 08:00 落在本轮之后，下轮 24h 窗口内必含）。
+5. 🔴 迁移 0004/0005（第 13 天）；`backup_config_get`（42 天）。
+6. ✅ 备份守第 18 天；第 4 探针（45 天）。
+7. 👀 journal 是否破 560M（544M，+8M/天）。
+
+## 复用要点补充（2026-11-08）
+- 🔴🔴 **判「生产独有」必须落到「是不是功能实现」**：30 个里 12 个是备份副本、16 个是脚本/测试，真正的功能实现只有 `doc_state.py` 与 `brand_order_window.py` 两个。**逐个 `grep "^def \|^class "` 看内容 + `grep -rn <模块名> --include=*.py` 看被谁导入**，才能把「55 个」压成「2 个真要命」，否则报告会淹没在噪声里。
+- 🔴 **`doc_state.py` 是「重部署不崩但业务写操作崩」的样本**：`erp_db.py` 里是**函数内懒惰导入**（缩进 8 空格），所以启动不报 ImportError，走到 `guard_sql` 才炸。**判「HEAD 能否起来」的定式必须补一条：把「只在生产且被 import 的模块」单独列出来，别只看顶层 import。**
+- ✅ **偏差「反向缩小」是重要信号**：numstat 从 +240/−16 变 +174/−10，说明生产文件被替换成了更接近 HEAD 的版本 —— 可能是按合并基线重部署（正常），也可能是把刚上线的改动覆盖掉（回退）。**只要偏差变小就要单独报一条「需确认意图」**，不能当「变好了」轻轻放过。
+- ✅ **`grep -i "WARNING"` 与 `grep -i warn` 结果不一样**：前者 0（真无警告）、后者 4（是 `/api/forecast/realtime-warn` 这个路由名里含 warn）。写「0 条警告」前必须用大写精确匹配，否则会把正常请求日志当成警告。
+- ✅ **`demo-login` 单次取回自证**：一次 `curl` 拿 token 并直接在同一 ssh 会话里跑完 4 探针 + 1 对照，既不重复调用也不会因令牌过期失败。
+
+## 2026-11-09（第 42 轮 · 04:00）
+- 结论 **🔴 高危（1 项）**；8 项全实测、0 未知。服务 200/200/active（PID 210925 → **239130**，11-08 17:46:17 启动，即 v819 上线时刻）；备份第 **18** 天（7 份 / 75.0MB，alert「本地 7/期望 7/异地 7」+「全部正常 ✅」）；24h traceback 0 / `[ERROR]` 0 / 5xx 0，窗口 6 129 行；根分区 **56%**/inode 15%；journal **561.0M**（+17M）；证书 **60.6 天**；第 7 项 3/4=403 原因正确 + 对照 200，第 4 探针 READONLY 第 **45** 天。
+- ✅ 第 3 项 2 次重启（11-08 13:31:41 / 17:46:10）：Stopping:Started **2:2 成对**、`NRestarts=0`、无 `Main process exited`/`status=9` ⇒ 部署式（v816 13:32、v819 17:46）。
+- 🔴 第 8 项 **55 → 57**（2+24+1+0+30；生产 406 / 健康 349；25 文件 numstat **+2 542/−684**，昨 +2 950/−636）。**+2 全部来自 11-08 17:46 v819**：`datasource_adapter.py`（+2/−2，`role!='导入'` → `source='mini'`，预报来源期 2 读点）、`routers/import_router.py`（+5/−4）。生产 `erp_db.py` md5 `d2069d93…`/23 925 行、`server.py` md5 `49851cd8…`/6 810 行，**与 v819 记录逐字节一致** ⇒ 偏差由 +174/−10 扩到 **+386/−37** 是「11-07 回补进生产未进 git」，非新破坏。
+- 🔴🔴 **本轮最重要新发现（不在 8 项内）：`brand-window` 预览端点对演示租户静默失效**。`routers/forecast.py:2499` 写 `COALESCE(NULLIF(TRIM(order_end),''), order_end_date)`，而 `forecast_periods` 在 `tenant_10.db`/`erp.db` 只有 12 列**无 order_end_date**（仅 tenant_1 是 14 列有）。异常被 `except` 吞 → `periods=[]` → 预览页整片空白、界面不报错，而该页唯一价值就是标红「某品牌永久断报」。日志 `brand-window 预览取期次失败: no such column: order_end_date` **23 次**，全在 11-08 07:10:42~08:25:20（PID 210925），之后无重启却归零 ⇒ **不是修好了，是没人再打开那个页面**。修复只落在 `domain/brand_order_window.py:578`（注释写明「不许写 COALESCE」），**路由层没跟着改**；且该端点在 HEAD 里根本不存在（属第 8 项欠账）。
+- ⚠️ 第 4 项 WARNING **0 → 23**（唯一一条即上述）。`grep -ci error` = 4：3×402（11-08 08:00:04~05）+ 1×`Off-site backup error`（11-09 02:00:12）。**402 已连续第 5 天**（11-04~11-08 各 3 次）。
+- 🔴 `db/queries/doc_state.py` 第 **2** 天（587 行，mtime 未变）；`grep "from db.queries.doc_state"` 生产 erp_db.py **8 处**（3456/3488/8504/18115/18173/18250/21238/21245），HEAD erp_db.py **0 处**（HEAD 里 `doc_state_set/get` 是旧审批函数，同名不同物）。`brand_order_window.py` 第 **5** 天（650 行）。两条均已写进人工清单第 1、2 条。
+- 其他：仓库零提交第 **6** 天（7d88503 / 11-03 08:03）、ahead 17、工作区 34；迁移 0004/0005 未入库第 **13** 天（三库 patches 均缺 4、5）；`backup_config_get` 第 **42** 天（全仓 `def` 0 处，只有 `backup_config_get_endpoint`）；世界可读整库副本 6 份/276M、其中 **4 份 -rw-r--r--（root:root）220M** 第 **10** 天；`routers/*.bak*` 74、根 `*.bak-*` 74（find 口径）；`tenant_9.db` 不存在（结案）；`tenants=[1,10]`。
+- 报告 `docs/prod-inspection/2026-11-09.md`；目录 31 → 删 `2026-10-07.md` 后 **30 份**（现最早 2026-10-08）。
+- ⚠️ 过程偏差：推送第一次误加 `< /dev/null` 覆盖了管道，**可能发出一条空消息**（命令仍回「已发送」），已去掉重定向重发完整正文成功。**这是「命令返回成功」≠「内容送达」的样本。**
+
+## 下轮必做（2026-11-10 起）
+1. 🔴🔴 **`brand-window` 预览端点是否修**（第 2 天）—— 查 `routers/forecast.py:2499` 是否仍写 `COALESCE(..., order_end_date)`；若日志再出现即证明有人又打开了该页。
+2. 🔴🔴 `db/queries/doc_state.py` 是否入库（第 3 天）—— 唯一「只在生产的功能实现」，最优先。
+3. 🔴 `erp_db.py` 偏差（+386/−37 为基线）是否回落；`brand_order_window.py` 第 6 天。
+4. 🔴 第 8 项 57 是否降；402 是否第 6 天（11-09 08:00）。
+5. 🔴 迁移 0004/0005（第 14 天）；`backup_config_get`（43 天）。
+6. ✅ 备份守第 19 天；第 4 探针（46 天）。
+7. 👀 journal 是否破 580M（561M，+17M/天 ⇒ 约 2 天触 600M）；根分区是否破 58%。
+
+## 复用要点补充（2026-11-09）
+- 🔴🔴 **`except Exception: logging.warning(...)` 吞掉 SQL 列不存在，是「静默失效」的标准形态**：本轮 preview 端点抛 `no such column` 被吞 → 返回空列表 → 页面空白。**凡看到「按租户多库」的代码里写跨库 `COALESCE(旧列)`，都要先 PRAGMA 判列**，因为老租户库列数不同（tenant_1=14 列、tenant_10/erp=12 列）。判据 = 该租户库是否存在该列，而非「代码看起来对」。
+- 🔴 **「警告突然归零」不等于「被修好」**：本轮 23 次警告在 08:25 后归零，但期间**没有任何重启**、代码 mtime 也未变 ⇒ 只能是「没人再触发」。判「问题是否解决」必须三选一：代码改了 / 进程重启了 / 数据变了；三者皆无 ⇒ 只是**未被触发**，要按「仍存在」报。
+- 🔴 **`cat f | ssh ... 'cmd' < /dev/null` 会让 `< /dev/null` 覆盖管道**，接收方拿到空输入却仍回成功。**推送正文的命令绝不能带输入重定向**；发完要意识到「已发送」只证明通道通，不证明正文送达。
+- ✅ **判「生产偏差扩大是欠账还是破坏」的一条捷径**：比对生产文件 md5 与上次上线记录的 md5。本轮 `erp_db.py` = `d2069d93…` 与 v819 记录逐字节相同 ⇒ 偏差扩大是「已上线未入库」，不是被改坏。**没有上次 md5 就没有这条捷径 —— 所以每轮必须把关键文件 md5 写进记忆。**
+- ✅ `grep -rn "def backup_config_get"` 会命中 `def backup_config_get_endpoint`（server.py:5627）造成「已定义」假象；判「有无定义」要用 `grep -rln` 看文件 + 人工确认函数名边界。
+
+## 2026-11-10（第 43 轮 · 04:00）
+- 结论 **🔴 高危（1 项）**；8 项全实测、0 未知。服务 200/200/active（PID 239130 → **259103**，11-09 19:11:25 启动）；备份第 **19** 天（7 份 / 75.1MB，异地 7，「全部正常 ✅」）；24h traceback 0 / `[ERROR]` 0 / 5xx 0 / **WARNING 0**（窗口 3 719 行，比昨 6 129 行少一半）；根分区 **56%**/inode 15%；journal **568.0M**（+7M）；证书 **59.6 天**；第 7 项 3/4=403 原因正确 + 对照 200，第 4 探针 READONLY 第 **46** 天。
+- ✅ 第 3 项 1 次重启（11-09 19:11:25）：Stopping:Started **1:1 同秒**、`NRestarts=0`、无 `Main process exited`/`status=9`。
+- 🔴 第 8 项 **57 持平**（2+24+1+0+30；生产 406 / 健康 349；27 文件 numstat **+2 635/−688**，昨 +2 542/−684）。增量只有 `routers/forecast.py`（+147/−4→**+159/−5**）；把昨日汇总表漏列的 `routers/data_health.py`（2/270）补进合计。
+- 🆕 **`routers/forecast.py` 11-09 19:11:19 被改**（139 825→**140 981** 字节、2 570→2 586 行、md5 `7da82f4a…`），19:11:25 重启 —— **记忆与 git 里都没有这次发版**（仓库零提交第 7 天 7d88503）。已列人工清单第 10 条。
+- 🔴🔴 **本轮最重要新发现：小程序报单页调 `/api/forecast/brand-window` 被判 403，11-09 全天 159 次（当天全站 403 全是这一个接口）**。同会话 `/api/forecast-submissions/*`、`/api/products/fill-*`、`/api/product-targets/*` 全 200 ⇒ 按**模块权限**拦截而非登录失效。**`core.py:548` 注释明确写着「小程序只调 `-submissions`、从不调 `/api/forecast/*`」——被日志推翻**（`/api/forecast/*` 已拆给 `forecast` 模块，小程序角色只持 `data`）。后果：报单页品牌可报横幅取不到 → 前端按「取不到=可报」降级 → 品牌报单日限制对小程序用户**静默失效**、界面不报错。按日 403：11-04 2 / 11-05 82 / 11-07 19 / 11-08 5 / **11-09 150**；小时分布 19 时 69、20 时 72（与 19:11 部署同批）。已列人工清单第 6 条。
+- ⚠️ 第 4 项 WARNING **23 → 0**：`COALESCE(..., order_end_date)` **仍在**（位移到第 **2510** 行，昨日 2499），只是没人再打开预览页 ⇒ 判「未修复」。`grep -ci error` = 4：3×402（11-09 08:00:26~27）+ 1×`Off-site backup error`（11-10 02:00:03）。**402 连续第 6 天**（11-04~11-09 各 3 次）。
+- 其他：`db/queries/doc_state.py` 第 **3** 天（587 行，mtime 未变，生产 erp_db.py **8 处**惰性导入）；`brand_order_window.py` 第 **6** 天（650 行）；迁移 0004/0005 第 **14** 天；`backup_config_get` 第 **43** 天；世界可读整库副本 6 份/276M 其中 4 份 220M 第 **11** 天；`tenant_9.db` 不存在（结案）；`tenants=[1,10]`；`*.bak` 74/74；`du` 2.2G + 备份 1.4G。
+- 报告 `docs/prod-inspection/2026-11-10.md`；目录 30 → 删 `2026-10-08.md` 后 **30 份**（现最早 2026-10-11）。
+- ✅ 推送成功：`cat msg | ssh ... 'hermes send --to wecom:ZhangJunFeng -f -'` → `Sent to wecom home channel (chat_id: ZhangJunFeng)`。`demo-login` **只调 1 次**（用 `cat <<EOS | ssh 'bash -s'` 把 5 个探针放同一会话，无引号地狱、不写生产临时文件）。
+
+## 下轮必做（2026-11-11 起）
+1. 🔴🔴 **小程序 brand-window 403 是否止血**（第 2 天）—— 按日数 `grep "forecast/brand-window" | grep " 403 "`；若仍 ≥100/天 ⇒ 仍有用户在报单页撞墙。
+2. 🔴🔴 `db/queries/doc_state.py` 是否入库（第 4 天）；`routers/forecast.py` 19:11 那次改动是否进 git。
+3. 🔴 `erp_db.py` 偏差（+386/−37 基线）是否变；`brand_order_window.py` 第 7 天。
+4. 🔴 第 8 项 57 是否降；402 是否第 7 天（11-10 08:00）；`brand-window` 预览警告是否复现（复现即证明又有人打开该页）。
+5. 🔴 迁移 0004/0005（第 15 天）；`backup_config_get`（44 天）。
+6. ✅ 备份守第 20 天；第 4 探针（47 天）。
+7. 👀 journal 是否破 590M（568M，+7M/天）；根分区是否破 58%。
+
+## 复用要点补充（2026-11-10）
+- 🔴🔴 **「注释里写的前提」会过期，必须用日志反证**：`core.py:548` 断言「小程序从不调 `/api/forecast/*`」，而 11-09 有 150 次 `/api/forecast/brand-window` 403 ⇒ 小程序改了、注释没改，接口被模块权限按 fail-closed 拦掉。**凡看到「某端从不调某前缀」的注释，都用 `grep "<前缀" journal` 数一次当天命中**，这是最省力的静默失效探测器。
+- 🔴 **接口 403 要判「是登录问题还是权限问题」，看同会话相邻请求**：同一秒内 `auth/permissions`、`forecast-submissions/*`、`products/*` 全 200、只有一条 403 ⇒ 必定是**按模块权限**拦截（`_auth` 只会抛 401，403 来自 `_auth_perm`/模块映射 fail-closed）。只看单条 403 会误判成"没登录"。
+- ✅ **`grep -c " 403 "` 按日聚合能一眼看出「当天的 403 全来自一个接口」**：本次 11-09 全站 403 = 159，正好等于该接口的 403 数 ⇒ 无需怀疑是扫描器或全局鉴权故障。
+- ✅ **推送命令用 `cat file | ssh '... -f -'`，绝无输入重定向**；本次一次成功，未再复现昨日「`< /dev/null` 覆盖管道」的坑。
+- ✅ **`find -newermt <启动时刻>` + `ps args` + `md5sum` 三件套能同时回答「谁改的、什么时候、现在跑的是不是它」**：本轮靠 `find ... -newermt "2026-11-09 19:11:25"` = 0 证明「磁盘 = 运行」，靠 `md5sum` 与上次记录比对证明 `erp_db.py` 未动。
+- ✅ **`schema_patches` 的列名是 `version` 不是 `patch_id`**（本轮踩过一次，三库全报 `no such column`）。
+- ✅ `find . -maxdepth 1 -name "*.bak-*"` 比 `ls *.bak-*` 可靠：非交互 ssh 里通配符可能不展开，`ls` 会返回 0 或报错，口径必须统一到 find。
+
+## 2026-11-11（第 44 轮 · 12:36，本轮起改到中午跑）
+- 结论 **🔴 高危（1 项）**；8 项全实测、0 未知。服务 200/200/active（PID **259103 未变**，11-09 19:11:25 启动，已连续 1 天 17.4 小时）；**24 小时零重启**（Started 0 / Stopping 0 / NRestarts 0 / 崩溃标记 0）；备份第 **20** 天（7 份 / 75.3MB，异地 7，「全部正常 ✅」）；traceback 0 / `[ERROR]` 0 / 5xx 0 / WARNING 0（窗口 2 007 行）；`grep -ci error` = 4（1×异地备份 + 3×402 08:00:34~35）；根分区 **56%**/inode 15%；journal **576.0M**（+8M，距 600M 余约 24M）；证书 **58.3 天**；第 7 项 3/4=403 原因正确 + 对照 200，第 4 探针 READONLY 第 **47** 天。
+- 🔴 第 8 项 **57 持平**（2+24+1+0+30；生产 406 / 健康 349）。🔴🔴 **27 个可比文件 numstat 与昨日逐项完全同值（+2 635 / −688）⇒ 生产代码 24 小时零变动**；`find -newermt "2026-11-09 19:11:25"` = **0**、`ps args` = `/usr/bin/python3 server.py` ⇒ 磁盘=运行。关键文件 md5 全部未变（erp_db `d2069d93…`、server `49851cd8…`、forecast `7da82f4a…`、doc_state `742a3113…`、brand_order_window `24283b18…`）。
+- 🟢 **小程序 brand-window 403 走势 150（11-09）→ 43（11-10）→ 1（11-11 至 12:36）**，大幅缓解但**代码与模块归属一字未改** ⇒ 判「用量下降」非「已修复」。11-10 的 43 次昨报未记，本轮补上。
+- 🆕 **今日 403 结构迁移**：全站 16 次，其中 **12 次集中在 12:34:51~12:35:36** 的 `/api/ai-mode`、`/api/ai/tts/voices`、`/api/ai/quota`（各 4 次），同 IP `27.27.122.66`，而**同 IP 12:32:24 对 `/api/ai/quota` 还是 200** ⇒ 两分钟内由通到不通，前端按秒级重试。映射证据 `server.py:436 "/api/ai": "chat"` ⇒ 需 `chat` 模块；判「不是登录失效（否则 401）」而是角色/模块权限被改或切账号。已列人工清单第 10 条。另 3 次 `/api/weather` 与 `/api/weather/pref` 403 与 `server.py:820 _PUBLIC_PATHS` 含 `/api/weather` 矛盾，仅记录不推断（第 11 条）。
+- ⚠️ `COALESCE(..., order_end_date)` 仍 `routers/forecast.py:2510`（行号未变，第 **4** 天未修）；累计 23 次警告，最后一次 11-08 08:25:20 后无复发 ⇒ 仍「没人打开该页」。
+- 其他：`doc_state.py` 第 **4** 天（生产 erp_db.py **8 处**惰性导入）；`brand_order_window.py` 第 **7** 天；迁移 0004/0005 第 **15** 天；`backup_config_get` 第 **44** 天；世界可读整库副本 6 份/276M 其中 4 份 220M 第 **12** 天；仓库零提交第 **8** 天（7d88503 / ahead 17 / 工作区 34）；`tenant_9.db` 不存在（结案）；`tenants=[1,10]`；`*.bak` 74/74；`du` 2.2G。
+- 报告 `docs/prod-inspection/2026-11-11.md`；目录 30 → 加今日后删 `2026-10-11.md` 维持 **30 份**（现最早 2026-10-12）。
+- ✅ 推送成功：`cat /tmp/inspect-msg.txt | ssh ... 'hermes send --to wecom:ZhangJunFeng -f -'` → `Sent to wecom home channel (chat_id: ZhangJunFeng)`。`demo-login` **只调 1 次**（`ssh 'bash -s' <<EOS` 把 5 个探针放同一会话）。
+- 🟢 生产文件副本 `/tmp/prod-20261111`（9.2M / 406 个 .py）用 `tar` 单向拉取后已删。
+
+## 下轮必做（2026-11-12 起）
+1. 🔴🔴 `db/queries/doc_state.py` 是否入库（第 5 天）—— 唯一「只在生产的功能实现」，最优先。
+2. 🔴 `domain/brand_order_window.py` 第 8 天；`COALESCE` 第 5 天；第 8 项 57 是否降。
+3. 🔴 402 是否第 8 天（11-12 08:00，按日表已连续 8 个日历日）；`backup_config_get` 第 45 天；迁移 0004/0005 第 16 天。
+4. ⚠️ 小程序 brand-window 403 是否归零；今日 12 次副驾接口 403 是否复现（复现即证明角色权限被改实锤）。
+5. ✅ 备份守第 21 天；第 4 探针（48 天）。
+6. 👀 journal 是否破 590M（576M，+8M/天 ⇒ 约 3 天触 600M）。
+
+## 复用要点补充（2026-11-11）
+- ✅ **「numstat 合计与昨日逐项同值」是「生产代码零变动」的最强证据**，比逐个 md5 更省事：只要 27 行差异全一致，就不必再怀疑有人偷偷改过。反过来，**只要有一行变了就必须定位到文件**。
+- 🔴 **403 的「IP 维度时间线」比接口维度更能定性**：本次同 IP 12:32 通、12:34 不通 ⇒ 排除登录失效、排除全局鉴权故障，直指「该账号两分钟内被改了角色权限」。**查 403 时先按 IP 抽 3 分钟窗口的相邻请求**。
+- ⚠️ **「公开白名单里的接口返回 403」是一条独立异常**（`_PUBLIC_PATHS` 含 `/api/weather` 却 403）：不要因为『量小』就不记，白名单与实际行为不符通常意味着有前置闸门（限流/验证码/模块映射）在拦截。
+- ✅ **中午跑巡检的好处**：今日备份窗口（02:00）已过、当天日志有半天量，不会踩「今天目录还没生成」的误判；但**当日 403/警告计数只是半天**，报数时必须注明「截至 12:36」。

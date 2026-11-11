@@ -601,3 +601,93 @@
 - 未提交：前端 src 工作树干净（v707–v720 全入库）；后端 3 carry-over tracked-M（sales.py/funds_db.py/funds.py = 10-29）+ 未跟踪 report_engine/patches/0004–0010/prompts/tools 仍遗留，窗口内无新增。
 - UI 规范：新增/合并件合规（零新增硬编码色/v-html/内联svg/原生confirm）；偏离=H4/L12 + 本轮指出的 FundsPartyReconcile 白底。
 - 报告落盘：docs/code-review/2026-11-02.md（目录 31→30，删最旧 2026-09-30.md）。
+
+## 最近执行：2026-11-03
+- 模式：严格只读，未改/删/重命名任何代码配置（仅依任务授权删最旧报告 2026-10-01.md 留 30 份），未部署/重启，无 git 写操作（git status/diff/log 仅读）。
+- 范围：窗口 11-02 02:00→11-03 02:00。前端 hergent-cn-v2/src 34 提交（v721–v735，158 文件 +5059/−4442，设计系统硬化 + v733移动端竖排/v725加载态/v721表头冻结/v723深色/v722单滚动区 等修复），全部已提交 HEAD `21469660`；后端 hergent-erp/server 窗口内 0 改动（HEAD 仍为 10-29 `0ff0be5`）；根 erp/ 0 改动。
+- 结果：高 0 / 中 0 / 低 0（新增缺陷）。风险正则扫描对 `git diff 574d0702..HEAD` 新增行零命中 v-html(非renderMd)/window.confirm/alert(/JSON.parse/innerHTML/console/内联svg/.catch吞错/新增硬编码#hex（仅 #fff 落 -solid 实心底合法）；v733 竖排修复经核算正确（.task-row flex-wrap:wrap @Workbench.vue:857，根因固定项277.8>277）。
+- 本轮闭环 0 项（v721–v735 未触历史遗留）；FundsPartyReconcile 白底偏差经复核系上轮路径误记（真实路径 pages/funds/，当前零命中），非本窗口修复。
+- 历史遗留未修 9 项（1 高 / 1 中 / 7 低），轮次 +1：H-A(erp_db.py 四审批表 0 命中，第18轮，建表仅 tools/v525-approval-schema.py:46)、M-A(sales.py:729-751 商品级ret_map)、H3(CopilotDrawer:213 v-html)/H4(BidRadar:5/66 内联svg)/L5(rebate_settlement:47/155 缺键3)/L6(原生confirm 17处)/L7(SettlementScheduleTab 静默catch)/L10(approvals.py:25 仅_auth)/L12(CopilotDrawer:4183 cp-doc-chip rgba)。L11 构建号 main.js:71='v735' 已正确维护，不再计缺陷。
+- 未提交：前端 src 工作树干净；后端 3 carry-over tracked-M（sales.py/funds_db.py/funds.py=10-29）+ 未跟踪 patches/0004-0010/report_engine/prompts/tools（窗口内无新增，均历史遗留）。
+- UI 规范：新增/整改件合规（零新增硬编码色/v-html/内联svg/原生confirm）；偏离=H4/L12/L6 历史项。
+- 报告落盘：docs/code-review/2026-11-03.md（目录 31→30，删最旧 2026-10-01.md）。
+
+## 最近执行：2026-11-04
+- 模式：严格只读，未改/删/重命名任何代码与配置文件（仅依任务授权删最旧报告 2026-10-02.md 留 30 份），未部署/重启，无 git 写操作（git log/diff/status 仅读）。
+- 范围：窗口 11-03 02:00→11-04 02:00。前端 hergent-cn-v2/src 15 提交（v736–v751：品牌主色焕新 v751 / 焦点环 v749+v750 / 预报改数回跳·列拖拽·删列·缩放留白 v737–v746 / 侧栏图标撞车 v747 / 小程序置顶按钮 v748），全部已提交 HEAD `dd9b9099`（+4646/−142，68 文件）；后端 hergent-erp/server 窗口内 0 提交（HEAD 仍为 10-29 `0ff0be5`），但近 7 天 53 个 .py 有 mtime 变动（生产同步/部署产物，非本仓跟踪改动）。
+- 结果：高 0 / 中 0 / 低 0（新增缺陷）。深度逐项核验 v737(`EmployeeArchive.vue:762-783,1266-1312` CLEARABLE_FIELDS+numOrZero+尾部兜底) / v738(`Forecast.vue:14186,14276-14280,14594` --row-bg 统一) / v739-v742(`useColMenu.js:73-82` 面板内滚动不收起) / v741-v743(`Forecast.vue:4965-4969` nonImportByPid 排除主管调整) / v745(`4141-4164` scrollTop/z 换算) / v746(`3429,3486,3489` needFloor 先于击键让路) / v747(`Shell.vue:753,781-788` bar-chart/file-text) / v749-v750(`variables.css:821-825,780-782` 组框接管+内缩) / v751(`variables.css:37,42,48` 令牌) 全部正确落地。风险正则扫描（v-html 非 renderMd / window.confirm / alert( / JSON.parse 裸 / except: / print( / 活动硬编码旧品牌 hex）零命中；旧品牌色 `#06b6d4/#0e7490/#0891b2/#0a5a6d` 在 src 仅存于注释。
+- **正向（护栏防孤儿契约）**：本批 11 个 `*.contract.mjs` 全部显式注册进 `tests/run-all.mjs`（401–549 行），且 504 行有自校验（扫描目录比对注册、只认带引号实参）—— 杜绝「加了契约却从不执行」的历史陷阱。
+- 本轮闭环 0 项（窗口为功能/视觉批次，未触遗留点）。历史遗留未修 9 项（1 高 / 1 中 / 7 低），轮次 +1：H-A(erp_db.py 四审批表 0 命中、仅 tools/v525:46 建表，第19轮)、M-A(sales.py:719/729/751 商品级 ret_map)、H3(CopilotDrawer:213 v-html)/H4(pages/BidRadar.vue:5/66 内联svg)/L5(rebate_settlement.py:47/155 缺键3)/L6(原生confirm 17处)/L7(SettlementScheduleTab:265 静默catch)/L10(approvals.py:25 仅_auth)/L12(CopilotDrawer:4183 cp-doc-chip rgba)。
+- 未提交：前端 src 工作树干净；后端 hergent-erp/server 为非 git 工作副本、53 文件近 7 天变动属部署同步；本仓 git status 398 项均为 .workbuddy 工具/记忆文档 + 旧报告索引残留删除标记，**无产品源码未提交**。
+- UI 规范：新增/整改件合规（零新增硬编码色/v-html/内联svg/原生confirm）；偏离=H4/L6/L12 历史项。
+- ⚠️ 部署提示（非代码缺陷，仅备忘）：v751 上线须 `deploy-frontend-closure.py --push` 补传 assets 后**再 rsync dist/index.html**（脚本不传入口，只跑 --push=假部署）。
+- 报告落盘：docs/code-review/2026-11-04.md（目录 31→30，删最旧 2026-10-02.md）。
+
+## 最近执行：2026-11-05
+- 模式：严格只读，未改/删/重命名任何代码与配置文件（仅依任务授权删最旧报告 2026-10-03.md 留 30 份），未部署/重启，无 git 写操作（git log/diff/status 仅读）。
+- 范围：窗口 11-04 02:00→11-05 02:00。前端 hergent-cn-v2/src 34 提交（v752–v768：报单日配置+死文案改可点入口+跳转收敛 v765–v768 / 品牌报单日横幅与拦截 v765a–e / 撤回后继续修改 v758 / 本期已有单横幅 v759 / 已关闭期次可保存+粘贴落点可视化 v756 / 扫码三件 v761–v762 / 小程序扫一扫入口 v760 / 工具行右键菜单 v753–v755），全部已提交 HEAD `6fba532c`（41 文件 +1144/−205）；后端 hergent-erp/server 窗口内 0 提交（HEAD 仍 10-29 `7d885031`），仅 3 个 tracked-M 为 10-28/10-29 遗留（sales.py/funds_db.py/funds.py，mtime 早于窗口）；根 erp/ 0 改动。
+- 结果：高 0 / 中 0 / 低 1（新增，范围外但同源陷阱）。低-新-1 = 后端 mirror `routers/forecast.py:2499` `brand_window_preview` 仍用 `COALESCE(NULLIF(TRIM(order_end),''), order_end_date)` 硬引用缺列 → 对无该列的租户库（tenant_10 仅 12 列）抛 `no such column` 被 except 吞成 `periods=[]`、预览矩阵静默为空；与同窗口已修好的强制路径 `period_brand_windows`（domain/brand_order_window.py:433-445 改 `SELECT *`+按列名 .get）同陷阱类，但仅影响管理端预览、非强制路径，故判低。窗口 diff 风险正则扫描（v-html 非 renderMd / window.confirm / alert( / JSON.parse / 活动 #hex / 裸 except / innerHTML / 内联 svg）零命中。
+- 本轮正向核验（所触及历史陷阱均正确落地）：v756 已关闭期次三处闸门对齐（Forecast.vue:4874 periodLocked / :4920 enterEdit / :5969 saveDisabled / :5981 saveEdits 共用 canEditClosedPeriod）；v765c 强制路径按列名取值+全 fail-open（get_config/load_rules/has_unrestricted_brand/period_brand_windows 外层 except 全返放行，has_unrestricted_brand 缺列 fail→True）；v768 GoLink.vue+useGoPage.js 用 goNav 避开与分页函数 goPage 冲突、页名 pageTitle 反查；api() 第二参用 options 对象（Forecast.vue:343 附防御注释），无 `api(url,'METHOD',{})` 形态；v765d 横幅四态常量同源下发。
+- 本轮闭环 0 项（v752–v768 功能批次，未触任一遗留点）。历史遗留未修 9 项（1 高 / 1 中 / 7 低），轮次 +1：H-A(erp_db.py 四审批表 0 命中、approvals.py:45/70 查孤儿 approval_flows，第20轮)、M-A(sales.py:751 商品级 ret_map)、H3(CopilotDrawer:213 v-html)/H4(pages/BidRadar.vue:5/66 内联svg)/L5(rebate_settlement.py:47 缺键3)/L6(原生 confirm 6处)/L7(SettlementScheduleTab:265 静默catch)/L10(approvals.py:25 仅_auth)/L12(CopilotDrawer:225 cp-doc-chip rgba)。
+- 未提交：前端 src 工作树干净（0）；后端 3 个 tracked-M 为 10-29 遗留、非窗口新增；未跟踪为 tools/docs/patches（排除）；本仓 git status 的删除项是历史报告留存清理（非产品码）。
+- UI 规范：新增件合规（GoLink.vue 复用 .lnk-btn、useGoPage.js 无渲染层、BrandWindowCard.vue 走 ConfigCard+主题令牌；零新增硬编码色/v-html/内联svg/原生confirm）；仅历史偏离 H4/L6/L12。
+- 报告落盘：docs/code-review/2026-11-05.md（目录 31→30，删最旧 2026-10-03.md）。
+
+## 最近执行：2026-11-06
+- 模式：严格只读，未改/删/重命名任何代码与配置（仅依任务授权删最旧报告 2026-10-04.md 留 30 份），未部署/重启，无 git 写操作（git status/diff/log 仅读）。
+- 范围：窗口 11-05 02:00→11-06 02:00。前端 hergent-cn-v2/src 18 提交（v769–v784：返利率留空 / 中文短文案竖排修复 / 到货日期·横幅口径 / 通知受众收敛 / 小程序文案 / 纯数字列粘贴防误新增 / 反转 v379 空白覆盖清空 / 粘贴自动取消品牌筛选），全部已提交 HEAD `0a0ef087`（9 文件，+175/−69）；后端 hergent-erp/server 窗口内 0 提交（HEAD `7d885031`）；根 erp/ 0 改动。
+- 结果：高 0 / 中 0 / 低 0（新增缺陷）。风险正则扫描（v-html 非 renderMd / window.confirm / alert( / JSON.parse 裸 / 活动 #hex / 裸 except / innerHTML / 内联 svg）零命中；v783 空白覆盖/v784 筛选松弛/v781 纯数字拦截三处边界均按注释锁死；v769 ret_map 留空显式落0 消除「向前继承费率」真金白银错；v770 `.tag` 全局 nowrap 修复中文竖排（实测 +12px、滚动尺寸不变）。
+- 历史遗留未修 10 项（1 高 / 1 中 / 8 低），轮次 +1：H-A(erp_db.py 四审批表 0 命中、approvals.py:45/70 查孤儿 approval_flows，第21轮)、M-A(sales.py:751 商品级 ret_map)、H3(CopilotDrawer:213 v-html)/H4(pages/BidRadar.vue:5/66 内联svg)/L5(rebate_settlement.py:46-48 缺键3)/L6(原生confirm 6处)/L7(SettlementScheduleTab:265 静默catch)/L10(approvals.py:25 仅_auth)/L12(CopilotDrawer:4183 cp-doc-chip rgba)/L13(routers/forecast.py:2499 缺列硬引用·第2轮，自11-05转来)。本轮闭环 0 项。
+- 未提交：前端 src 工作树干净（0）；后端 3 carry-over tracked-M（sales.py/funds_db.py/funds.py=10-29）+ 未跟踪 tools/docs/patches（排除）；本仓 git status 423 项多为旧报告 staged 删除+记忆文件，无产品源码未提交。
+- UI 规范：新增件合规（零新增硬编码色/v-html/内联svg/原生confirm）；v770 修复中文竖排历史偏离；仅历史偏离 H4/L6/L12。
+- 报告落盘：docs/code-review/2026-11-06.md（目录 31→30，删最旧 2026-10-04.md）。
+
+## 最近执行：2026-11-07
+- 模式：严格只读，未改/删/重命名任何代码与配置（仅依任务授权删最旧报告 2026-10-05.md 留 30 份），未部署/重启，无 git 写操作（git status/diff/log/show/grep 仅读）。
+- 范围：窗口 11-06 02:00→11-07 02:00。前端 hergent-cn-v2/src 8 提交（v785 粘贴严格N行全覆盖 / v786→v790 粘贴结果面板三段反转至整块删除 / v791 负数诊断带当前值+一键清0 / v792 粘贴=绝对覆盖接管分摊 / v788 构建号构建时注入+清理两死页面+焦点环收敛 / v789 演示沙箱+生产日期可选），全部已提交 HEAD `7eeb320f`（016c90fb 已为祖先）；后端 hergent-erp/server 窗口内 0 提交（HEAD 仍 `7d885031`）。
+- 结果：高 0 / 中 0 / 低 1（新增，潜在）。低-新-1 = v789 生产日期提交门控 `PurchaseOrderForm.vue:1392` `production_date: isExtra('recordProdDate',false)?(r.production_date||''):''`，在「旧单已录生产日期+租户未开开关」场景静默清历史值（:1196 确会载入旧值，可达）；非强制路径、属条件性数据完整性边界，建议老板定语义。风险正则扫描全窗口新增行零命中（仅 main.js 一处合法启动版本播报 console.info）。
+- 本轮闭环 1 项（纠正上轮误带）：L13 = `brand_window_preview` 硬引用缺列 `order_end_date`，经全仓 grep（含 `git log -S`）复核**在 hergent-erp 产品源码中从未存在**（forecast.py 仅 1 处 COALESCE 作用于 forecast_template_exports），11-06 报告的「第2轮」为误带（疑似更早由 production 镜像快照 grep 得来后未本仓复核即向下复制）⇒ 判已消解、移出清单。另 v788 主动撤掉 main.js 手工构建号硬编码（历史 L11 同族），非清单项不计入闭环。
+- 历史遗留未修 9 项（1 高 / 1 中 / 7 低），轮次 +1（H-A 第22轮 / M-A·H3·H4·L5·L6·L7·L10·L12 多轮）；L13 消解移出。L6 本轮重数=11 处原生 alert（window.confirm 已全部迁 store.confirm）。
+- 未提交：前端 src 工作树干净（0）；后端 3 carry-over tracked-M（sales.py/funds_db.py/funds.py=10-29）+ 未跟踪 patches/tools/prompts（排除）；本仓 git status 10 tracked-M 均为 .workbuddy 记忆/镜像 + docs，无产品源码未提交；阶段1「库存写入点收敛」补丁仅沙箱验证 61 判据、未落地后端仓、未部署。
+- UI 规范：新增件合规（variables.css 令牌化焦点环、PurchaseOrderForm 全主题令牌、无新硬编码色/v-html/内联svg/原生confirm）；仅历史偏离 H4/L12。
+- 报告落盘：docs/code-review/2026-11-07.md（目录 31→30，删最旧 2026-10-05.md）。
+
+## 最近执行：2026-11-08
+- 模式：严格只读，未改/删/重命名任何代码配置（仅依任务授权删最旧报告 2026-10-06.md 留 30 份），未部署/重启，无 git 写操作（git status/diff/log/show/grep 仅读）。
+- 范围：窗口 11-07 02:00→11-08 02:00。前端 hergent-cn-v2/src **0 提交但 15 文件未提交**（v801/v802 品牌色 + v803 期次名派生 + v804/v805 条码放开编辑，+375/−185）；根/public 4 tracked-M（index.html 切 favicon-v3 + legal 两页）+ 2 untracked favicon（v2/v3）；后端 hergent-erp/server 窗口内 0 提交（HEAD 仍 `7d885031` @10-29），3 carry-over tracked-M（sales.py/funds_db.py/funds.py）未变。
+- 结果：高 0 / 中 0 / 低 2（新增，均非功能故障）。低-新-1 = 品牌色 33 处 `rgba(15,118,110,…)` 字面量绕过 `--p-rgb` 令牌（仅 1 处走令牌）+ `ProductArchive.vue:2098` 兜底值过期 `111,173,168`；低-新-2 = favicon.svg（tracked-M 改过）与 favicon-v2.svg（untracked）孤儿化，index.html 已切 v3。风险正则扫描（alert/v-html/内联svg/JSON.parse/except）对 src diff 新增行全 0 命中。v804/v805 已读 `res.barcode_warning` 确认前后端条码契约接通；buildPeriodName 已接入 Forecast.vue（非死代码）。
+- 本轮闭环 0 项（品牌/条码/期次名批次未触任一遗留点）；L6 因 printable.js 在改动集内重新计数仍 11 处、坐标不变；H3(:213)/L12(:4183) 在改动文件内但未被改动、复核仍在。
+- 历史遗留未修 9 项（1 高 / 1 中 / 7 低），轮次 +1：H-A(erp_db.py 四审批表 0 命中，第23轮)、M-A(sales.py:751 商品级 ret_map)、H3(CopilotDrawer:213 v-html)/H4(BidRadar:5/66 内联svg)/L5(rebate_settlement:47 缺键3)/L6(原生alert 11处)/L7(SettlementScheduleTab:265 静默catch)/L10(approvals.py:25 仅_auth)/L12(CopilotDrawer:4183 cp-doc-chip rgba)。
+- 未提交（本轮重点风险）：前端 src 15 + 根/public 4 + favicon 2 全部未提交，而 v801/v802 品牌色按工作记忆已上线 hergent.cn ⇒ 生产已跑代码与 git 源码漂移；建议尽快提交。后端条码护栏（_clean_barcode/update_product/forecast_barcode_units）未在被扫后端工作树，是否进 hergent-erp git 属「生产已部署但 git 没有」→ 转 prod-inspection。
+- UI 规范：新增件合规（主色 #0f766e 十档同源、深色反向取档、零调色板外色/v-html/内联svg/alert）；唯一偏离=低-新-1 令牌绕过（工程纪律类，非视觉）。
+- 报告落盘：docs/code-review/2026-11-08.md（目录 31→30，删最旧 2026-10-06.md）。
+
+## 最近执行：2026-11-09
+- 模式：严格只读，未改/删/重命名任何代码与配置（仅依任务授权删最旧报告 2026-10-07.md 留 30 份），未部署/重启，无 git 写操作（git status/diff/log 仅读）。
+- 范围：窗口 11-08 02:00→11-09 02:00。前端 hergent-cn-v2/src 1 提交（v820–v823 预报来源契约统一 + 小程序三页改版快照，HEAD `78f7b68`@11-08 22:44）+ **26 未提交修改文件 + updateAssets.js 未跟踪**；后端 hergent-erp/server 窗口内 0 提交（HEAD 仍 `7d885031`@11-03，仅 3 carry-over tracked-M）；根 erp/ 无变动。
+- 结果：高 0 / 中 0 / 低 0（新增缺陷）。风险正则扫描（v-html 非 renderMd/window.confirm/alert(/JSON.parse/except:/innerHTML/活动旧品牌#hex）对 `78f7b68^..HEAD -- src` 与未提交 `git diff -- src` 全部新增行零命中。核心新逻辑逐行复核无缺陷：sourceScope.js（isWebSourceRow 与 v741 旧判据逐字等价）、date.js（buildPeriodName/periodNameHasBothDates 正则正确）、useAppUpdate.js+updateAssets.js（isStale 双入口比+误报防护）、ProductArchive.vue 条码放开（BARCODE_RE 同源/FIELD_CN:1021/errors 赋值:1649:1806/EDIT_FIELDS 补齐 v277 同类漏项）、Forecast.vue v823（curNI 改 isNonImportSource:179 与后端同源）。
+- 本轮闭环 0 项（窗口内无历史遗留被修复）。
+- 历史遗留未修 10 项（1 高 / 1 中 / 8 低），轮次整体 +1：H-A(erp_db.py 四审批表 0 命中、approvals.py:45/70 查孤儿 approval_flows，第24轮)/M-A(sales.py:751 商品级 ret_map)/H3(CopilotDrawer:213 v-html)/H4(BidRadar:5/66 内联svg)/L5(routers/rebate_settlement.py:47 OFFSET_LABELS 缺键3)/L6(原生alert 11处)/L7(SettlementScheduleTab:265 静默catch)/L10(approvals.py 原:25 仅_auth——本轮复核锚点漂移：当前 :25=DEFAULT_FLOW、全文件无 _auth 函数，⚠️待确认是否仍成立)/L12(CopilotDrawer:4183 cp-doc-chip rgba)/L-品牌(src 33 处 rgba(15,118,110) 绕过 --p-rgb，第2轮·自 11-08 转来)。
+- 未提交：前端 src 26 M + updateAssets.js untracked（v801/v802 品牌色+v803 期次名+v804/v805 条码放开+v808 部署自检双入口+v820–v823 预报来源契约，全部未进 git）；根/public 4 tracked-M + favicon 2 untracked 延续 11-08；后端 3 carry-over tracked-M 未变。v801/v802 按记忆已上线 hergent.cn ⇒ 生产代码与 git 漂移加剧（转 prod-inspection）。
+- UI 规范：新增/整改件合规（零新增 v-html/alert/内联svg/裸except/活动旧品牌hex；CopilotDrawer 11 处 #06b6d4→#0f766e 迁移；MonthlyAchvChart 语义色 #f59e0b/#16a34a/#dc2626 非品牌色）；唯一偏离=品牌令牌绕过(33处)+历史 H4/L12。variables.css:581 `--p-rgb:111,173,168` 与 ProductArchive.vue:2098 兜底现已一致（11-08「兜底过期」子项消解）。
+- 报告落盘：docs/code-review/2026-11-09.md（目录 31→30，删最旧 2026-10-07.md）。
+
+## 最近执行：2026-11-10
+- 模式：严格只读，未改/删/重命名任何代码与配置文件（仅依任务授权删最旧报告 2026-10-08.md 留 30 份），未部署/重启，无 git 写操作（git log/diff/status/grep 仅读）。
+- 范围：窗口 11-09 02:00→11-10 02:00。前端 hergent-cn-v2/src 提交 v826–v833（全站冗余文案清理 A~F 六组 + 报单小程序 C 组 + 文案审计器接构建/发版闸门，HEAD `85635741` @11-09 15:50，全部已提交，43 文件 +79/−93）；后端 hergent-erp/server 窗口内 0 提交、近 7 天 0 .py 改动（出扫描范围）。
+- 结果：高 0 / 中 0 / 低 0（新增缺陷）。风险正则扫描（v-html 非 renderMd/window.confirm/alert(/JSON.parse/except:/console./innerHTML/内联svg/活动旧品牌#hex）对 `78f7b68..HEAD -- src` 与未提交 `git diff -- src` 全部新增行零命中（仅命中文件名头 OpenApiConsole.vue 与品牌色历史注释/十档令牌定义）；v826–v833 逐文件复核为纯文案删改（删冗余副文案/🔴标记/重复说明），无 `<script>` 逻辑、无结构破坏；窗口内两处未提交改动态为 v809「光晕」CSS 修复（InboundList.vue:445 / BrandWindowCard.vue:241 `border-color:transparent`），属改进非缺陷。
+- 本轮闭环 0 项（文案清理批次未触遗留点）。L10 经复核消解移出：直读 approvals.py 现为 DOC_TABLES(:21)+DEFAULT_FLOW(:28) 结构、全文件无 `_auth` 函数 ⇒ 原判定所依代码已随重构消失，属历史误带（非本轮修复、不计入闭环）。
+- 历史遗留未修 9 项（1 高 / 1 中 / 7 低），轮次整体 +1：H-A(approvals.py:45/70 查孤儿 approval_flows、erp_db.py:14914-14917 建异名孤儿表、approval_flows 无 CREATE，第25轮——已用绝对路径 /Users/zhangjunfeng/Documents/hergent-erp 复核确认，早前相对路径误判「零命中」已纠正)/M-A(sales.py:751 商品级 ret_map)/H3(CopilotDrawer:213 v-html)/H4(BidRadar:5/66 内联svg)/L5(routers/rebate_settlement.py:47 OFFSET_LABELS 缺键3)/L6(原生alert 11处：printable.js:81/FundsPartyReconcile.vue 5/OpenApiConsole.vue 2/ReportBuilder.vue 3)/L7(SettlementScheduleTab:265 静默catch)/L12(CopilotDrawer:4183 cp-doc-chip rgba)/L-品牌(src 33 处 rgba(15,118,110) 绕过 --p-rgb，第2轮·自 11-08 转来)。
+- 未提交：前端 src 27 M + updateAssets.js untracked（v801/v802 品牌色+v803 期次名+v804/v805 条码放开+v808 部署自检双入口+v820–v823 预报来源契约+v809 光晕）；根/public 4 tracked-M + favicon 2 untracked 延续 11-08；后端 3 carry-over tracked-M（sales.py/funds_db.py/funds.py=10-29）未变。v801/v802 按记忆已上线 hergent.cn ⇒ 生产代码与 git 漂移加剧（转 prod-inspection）。
+- UI 规范：新增/整改件合规（零新增 v-html/alert/内联svg/裸except/活动旧品牌hex；删 🔴 emoji 反更贴合非技术读者）；唯一偏离=品牌令牌绕过(33处)+历史 H4/L12。
+- 报告落盘：docs/code-review/2026-11-10.md（目录 31→30，删最旧 2026-10-08.md）。
+
+---
+## 2026-11-11 02:00 执行（第 27 轮）
+- 模式：严格只读。未改/删/重命名任何代码与配置文件（仅依任务授权删最旧报告留 30 份）；未部署/重启；无 git 写操作（git log/diff/status/grep 仅读）。
+- 范围：窗口 11-10 02:00→11-11 02:00。**本窗口零新增代码改动**：`git log` 该区间无提交（HEAD 仍 `85635741` @11-09 15:50）；`find -mtime -2` 扫描范围内仅命中 `dist/`（排除）；全部未提交源码 mtime 早于 11-09（carry-over）。后端 `hergent-erp/server` 近 7 天 0 .py 改动（出范围）。
+- 结果：高 0 / 中 0 / 低 0（新增缺陷）。风险正则对未提交 `git diff -- hergent-cn-v2/src` 全部新增行零命中（v-html 非 renderMd / window.confirm / alert( / 裸 JSON.parse / 裸 except: / console. / innerHTML / 内联<svg / 活动旧品牌#hex 均无）；仅命中 renderMd 主路径 v-html（已在 H3 历史项登记）。
+- 本轮闭环 0 项（窗口无改动）；9 项历史遗留经直读复核全部仍存在、无一消解。H-A(approvals.py:45/70 查孤儿 approval_flows、erp_db.py:14914-14917 建异名孤儿表、approval_flows 无 CREATE，第26轮——用绝对路径 /Users/zhangjunfeng/Documents/hergent-erp 复核确认仍成立)/M-A(sales.py:751 ret_map.get(pid,0.0))/L5(rebate_settlement.py:47 OFFSET_LABELS 缺键3)/H3(CopilotDrawer:213 v-html)/H4(BidRadar:5/66 内联svg)/L6(原生alert 11处)/L7(SettlementScheduleTab:265 静默catch)/L12(CopilotDrawer:4183 rgba)/L-品牌(src 33 处 rgba(15,118,110) 绕过 --p-rgb，第2轮)。
+- 未提交：前端 src 26 M + updateAssets.js 未跟踪（v801/v802 品牌色+v803 期次名+v804/v805 条码+v808 自检+v820–v823 预报契约+v809 光晕，全 ≤11-09 carry-over）；hergent-cn-v2/public 2 未跟踪 favicon-v2/v3；后端 3 carry-over tracked-M（sales.py/funds_db.py/funds.py=10-29）未变。另有本仓旧 code-review/prod-inspection 旧报告磁盘已删、git 仍标 D（自动化清理未提交，非代码）。v801/v802 按记忆已上线 hergent.cn ⇒ 生产代码与 git 持续漂移（转 prod-inspection）。
+- UI 规范：未提交/已提交件合规（零新增 v-html/alert/内联svg/裸except/活动旧品牌hex）；现存偏离均为历史遗留（L-品牌+H4+L12）。
+- 报告落盘：docs/code-review/2026-11-11.md（目录 31→30，删最旧 2026-10-11.md；注 2026-10-12.md 已于更早轮次缺失）。

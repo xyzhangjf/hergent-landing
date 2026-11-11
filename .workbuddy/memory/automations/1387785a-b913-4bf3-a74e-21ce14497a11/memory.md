@@ -92,6 +92,18 @@
 - 报告：docs/hermes-update-monitor/2026-10-26.md（目录现 10 份，无需清理）。
 - 升级触发条件不变：headless/server 发行说明、cron bridge/config/18765 兼容修复、或波及 v0.19.0 的严重安全公告。
 
+## 2026-11-09（例行周检）
+- 结论：**A 无需升级，维持生产 v0.19.0**。
+- 官方最新：GitHub 已推进至 **v0.23.0「The Hearth Release」(2026-11-05)**；自 11-02 评估后新增 3 tag：v0.22.6(11-02)/v0.22.7(11-03)/v0.23.0(11-05)。PyPI 仍停 0.19.0（滞后）。
+- 克隆 v0.23.0 到 /tmp/hermes-230-src（10746 py，codeload tarball 90MB）对 5 耦合点做 grep 核查，结果与 v0.22.5 **完全一致、无回归无新增 hergent 相关项**：
+  - ① /v1/chat/completions 仍在（api_server.py:5/8642 + wake.py:267）→ 语义兼容；形态待迁（强制 API_SERVER_KEY）
+  - ② /v1/skills 已恢复 api_server.py:71/1561/2381，返回 {object,list,data} → 兼容
+  - ③ **cron bridge 全仓零命中仍未回归（否决项不变）**；/api/cron/fire(:1592)+/api/jobs(:3337) HTTP 替代仍在
+  - ④ cors_origins 改读 extra/env（config_env.py:128 / api_server.py:1060，旧键自动桥接软迁移）；**API_SERVER_KEY 强制≥16字符启动**（:1415 无 key 拒绝）→ 新增约束；mcp_servers 顶层仍读（cron/scheduler.py:1833）→ spreadsheet stdio 兼容
+  - ⑤ SOUL.md 仍逐轮 load_soul_identity 注入（session_execution.py:183 / session_tui_side.py:115）→ 格式协议存活，新增 refresh-prompts 自动重载
+- v0.23.0 增量全桌面/多机/插件/Webapp 向，hergent 增益≈0；安全补丁针对新能力面、非 v0.19.0 CVE → 未达触发阈值 → 维持 A。
+- 报告：docs/hermes-update-monitor/2026-11-09.md（目录现 12 份，无需清理）。升级触发条件不变。
+
 ## 2026-11-02（例行周检）
 - 结论：**A 无需升级，维持生产 v0.19.0**。
 - 官方最新：**仍止于 v0.22.5（2026-10-23）**，自 10-26 评估后 10 天内**无新 tag**（GitHub Releases 顶部 15 条全部 ≤2026-10-23）；PyPI 仍停 0.19.0（滞后）。
