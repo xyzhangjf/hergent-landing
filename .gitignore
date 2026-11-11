@@ -138,3 +138,5 @@ desktop-app/*.tar.gz
 # 文档配图（2026-11-11）：hergent-cn-v2/docs/assets 历来 0 张入库（实测），
 # 沿用同一政策 —— md 正文入库、截图本地保留。1.5M / 9 张，省下来不亏。
 /hergent-cn-v2/docs/assets/*.png
+# 巡检脚本的「上次跑到哪」游标（临时状态，每次重跑覆盖）
+docs/prod-inspection/tools/.pss-last.txt
