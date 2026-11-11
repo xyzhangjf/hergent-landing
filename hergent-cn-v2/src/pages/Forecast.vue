@@ -73,7 +73,11 @@
            编辑态多出 5 个编辑按钮，故编辑控制组 .tb-edit-group 独占第二行（flex:0 0 100%）。
            v169 校准：原写「6 个」—— v168 撤掉编辑态的「复制报单」后实为 5 个（取消、回退、查错、补录商品、保存）。 -->
       <div class="tb-group tb-ctx">
-          <select v-model="curPeriod" class="input sel-period" aria-label="期次选择" @change="onPeriodChange">
+          <!-- v842：` :title` —— ≤1369 档期次名仍然装不下整句（宽度物理限制，见 .sel-period 注释），
+               窄屏用户至少能悬停看全名。option 上也有 title，但那只在**展开下拉时**才可见，
+               收起状态（默认）鼠标悬停什么提示都没有 —— 这条补的正是那个缺口。 -->
+          <select v-model="curPeriod" class="input sel-period" aria-label="期次选择" @change="onPeriodChange"
+                  :title="periodSelTitle">
             <option value="0">— 选择期次 —</option>
             <option v-for="p in periods" :key="p.id" :value="p.id" :title="p.name + '｜报单 ' + p.order_start + ' ~ ' + p.order_end + (p.arrival_date ? '｜到货 ' + p.arrival_date : '')">{{ p.name }}</option>
           </select>
@@ -12911,6 +12915,16 @@ const delTarget = ref(null)
 const deleting = ref(false)
 const historyKey = ref(0)
 const currentPeriod = computed(() => (periods.value || []).find(p => p.id === curPeriod.value) || null)
+/* v842：期次选择器收起态的全名悬停提示。窗口窄到装不下整句时（≤1369）这是唯一的读全名途径。
+   与 <option> 上的 title 同一口径，不另造一套文案。 */
+const periodSelTitle = computed(() => {
+  const p = currentPeriod.value
+  if (!p) return '选择要报单的期次'
+  const seg = [p.name]
+  if (p.order_start || p.order_end) seg.push('报单 ' + (p.order_start || '?') + ' ~ ' + (p.order_end || '?'))
+  if (p.arrival_date) seg.push('到货 ' + p.arrival_date)
+  return seg.join('｜')
+})
 
 function askDelete(row) {
   delTarget.value = row
@@ -14530,7 +14544,11 @@ provide('sprintSummary', sprintSummary)
   .toolbar,.toolbar>.tb-group,.toolbar>.tb-edit-group{gap:var(--sp-h6)}
   .toolbar .tb-sep{margin:0 3px}
   .tb-ai-txt{display:none}
-  .toolbar .sel-period{max-width:192px}
+  /* v842：192 → 212。v619 那个 192 是「1440 下 200 起折行」测出来的，但该结论的前提是
+     期次名 163.3px + 原生箭头预留；v842 把箭头改成自绘、预留还给了文字，且 .sel-period
+     期次名字号降到 13px 后整句只需 196px ⇒ 212 仍在本档「不折行上限（v842 实测 1440 档 ≥300）」之内。
+     这里不再单独收窄，与默认档同值，避免"1440 比 1512 还窄"的倒挂。 */
+  .toolbar .sel-period{max-width:212px}
 }
 /* 🔴 v621f 审批人姓名让位：断点**独立**在1539（不是 1459）—— 真机实测 1512 下这条角标
    整条 164.8px（姓名占 88.8），去掉姓名后工具栏 need 1130 / 可用 1177 才回到单行。
@@ -14557,12 +14575,15 @@ provide('sprintSummary', sprintSummary)
    ① 隐藏两条 .tb-sep 装饰分隔条 —— 不丢任何信息/控件；
    ② 段间距 6 → 5（1px，肉眼不可辨；编辑态第一行多一个 89px 的「工具箱」按钮，靠它压住不折行）；
    ③ 期次选择器收到 150 —— v619 实测 150 是该档不折行的上限。
-   ⚠️ 取舍：该档期次名可能被截（150 装不下 136.8px 的文字 + 箭头）。1370 及以上一律显示全名
-     （≥1460 给 208、1370-1459 给 192）。用户若在意期次全名，拉宽窗口即可。 */
+   ⚠️ 取舍：该档期次名仍装不下整句（13px 下整句需 196px，而 1280 档不折行上限只有
+     164px）—— 这是**宽度**的物理限制，不是样式没写对。v842 把该档从 150 提到 160
+     （仍在 164 上限内），多露约 1 个字；完整全名由 `.sel-period` 的 :title 悬停显示兜底。
+     1370 及以上一律显示全名（≥1370 给 212）。用户若在意期次全名，拉宽窗口即可。 */
 @media(max-width:1369px){
   .toolbar>.tb-sep{display:none}
   .toolbar,.toolbar>.tb-group,.toolbar>.tb-edit-group{gap:5px}
-  .toolbar .sel-period{max-width:150px}
+  /* v842：150 → 160。实测该档（含 1280）不折行上限 164，留 4px 余量。 */
+  .toolbar .sel-period{max-width:160px}
   /* v619：该档编辑态回落到 126（v619 之前的原值）—— 实测 150 会让编辑态多折一行（100 → 138） */
   .toolbar.tb-dense .sel-period{max-width:126px}
   /* v621f：「新建期次」收成纯 `+` 图标（省 66px）。它本来就带 title 与 aria-label，
@@ -14578,8 +14599,31 @@ provide('sprintSummary', sprintSummary)
    现改 width:auto（浏览器按**最长 option** 自然算宽，这是唯一不需要猜箭头宽度的算法），
    max-width 208 只作兜底：实测最长历史期次名「9月20日报单9月25日到货」=163.3px，
    +padding16 +箭头预留 ≈ 203px，208 留 5px 余量。宽度由最长名决定、切换期次**不抖动**。
-   分档见下方 @media：窄屏优先保「工具栏不折行」，宽屏优先保「期次名显示全」。 */
-.sel-period{width:auto;max-width:208px;height:32px;padding:0 var(--sp-2);flex-shrink:0;appearance:auto;-webkit-appearance:auto;cursor:pointer;position:relative;z-index:2}
+   分档见下方 @media：窄屏优先保「工具栏不折行」，宽屏优先保「期次名显示全」。
+
+   🔴 v842（2026-11-11）又截了 —— 老板报「期次没有完整显示」。根因：**v803 改了期次名格式**，
+   从「2026-11-08 报单期次」变成自动派生的「11月10日报单 · 11月14日到货」（14px 下文字宽 179.2px），
+   而 208 这个上限是按旧名 163.3px 定的。**上限是死的、名字是会长长的，绑死具体字数必复发。**
+
+   ⚠️ 两条「看起来该管用」的路都不通，别再试（v842 逐条实测过）：
+     ① 加宽：1512 档工具栏「不折行上限」实测 212px（216 折），加不上去；
+     ② `appearance:none` + 自绘箭头：**换不掉** Chrome 给 select 的内部预留（约 17px）。
+        实测 max-width 设成 260 甚至 none，框宽仍是 208、末尾「货」照样被裁 —— 裁它的是
+        「自然宽本身就少算」，不是 max-width。自绘箭头仍保留（外观可控、深色下也看得见），
+        但它**不省宽**，别指望它。
+
+   ✅ 真解法：**字号 14 → 13px**（`--fs-base`，与同排 `.btn-sm` 按钮、`.fld` 搜索框本来同值）。
+     整句所需 208 → **196px**，212 上限够用，且比原来还窄 12px，所以分档断点一个都不用动。
+     视觉上也是归一：工具栏里只有 input/select 是 14px，其余控件一直是 13px。
+
+   🔴 判「装不装得下」不能用「canvas 文字宽 + padding」—— 那只算了两头，漏掉浏览器给 select
+     的内部预留。v842 连算两次都说「够」，截图一看末尾「货」就是没了。**唯一可信的判据是截图目视。**
+   ⚠️ 也别指望 text-overflow:ellipsis：原生 select 不认，宽度不够就是硬裁，连省略号都没有。 */
+.sel-period{width:auto;max-width:212px;height:32px;font-size:var(--fs-base);
+  padding:0 var(--sp-5) 0 var(--sp-h6);flex-shrink:0;
+  appearance:none;-webkit-appearance:none;cursor:pointer;position:relative;z-index:2;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a8a92' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right var(--sp-1) center;text-overflow:ellipsis;white-space:nowrap}
 
 /* ---- P0-1 交叉表视图 ---- */
 /* v621：视图切换整行撤销 —— 组件化到 components/forecast/ViewSeg.vue（骨架 + 提示浮层 + 样式

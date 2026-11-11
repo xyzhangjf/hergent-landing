@@ -40,6 +40,8 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 GUARDS = [
     ('ForecastAgg 组件注册', 'forecast-agg-import-guard.py'),
     ('界面文案实现层措辞', 'ui-devtext-leak-audit.py'),
+    # v842：期次选择器能整句显示期次名。同一 bug 已复发两次（v619/v842），必须进闸门。
+    ('期次选择器完整显示', 'verify-period-pill-v842.py'),
 ]
 
 RE_REL = re.compile(r'["\'()]\./\.?([\w\-.]+\.(?:js|css))')
