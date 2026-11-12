@@ -1132,6 +1132,43 @@ if (has('skip-sfc')) {
   results.push({ name: '侧栏弹窗版式', ok: r.code === 0, code: r.code })
 }
 
+// ── W0/T0 口径单一事实源契约（v855）─────────────────────────
+/* §4 五条拍板口径只能有一处代码定义。共性问题 #3 是「10 张经营报表各自取数
+   ⇒ 同一指标互相打架」；本契约钉住 8 项取值、冻结、禁止项与下线名单，
+   并扫全 src 禁止第二处口径字面量。T3/T8 后续一律接这一份。 */
+{
+  console.log('\n── 口径单一事实源契约（§4 五条拍板）──')
+  const r = run('biz-caliber.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '口径单一事实源', ok: r.code === 0, code: r.code })
+}
+
+// ── W0/T16 下线入口契约（v855）──────────────────────────────
+/* §4.5 决议 5：下线「个性化报表」「库存上报分析」。验收不止「侧栏看不见」，
+   §4.3 明令禁止「隐藏但可直达」的深链 ⇒ 四层（注册表／动态路由／NAV／守卫）
+   一起钉，且守卫必须消费口径配置源里的名单。 */
+{
+  console.log('\n── 下线入口契约（2 个空态报表）──')
+  const r = run('offline-reports.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '下线入口', ok: r.code === 0, code: r.code })
+}
+
+// ── W0/T1 A 类字段上页面契约（v855）────────────────────────
+/* 核心判据不是「前端有没有输入框」，而是**后端白名单收不收**：
+   products.py::product_update 有 allowed，不登记就「填了保存、静默回旧值」
+   （v277 large_ratio 同款坑）。契约读生产白名单快照做交叉校验，
+   并守住 tax_rate 等 4 列在后端补丁落地前不许提前上页面。 */
+{
+  console.log('\n── A 类字段上页面契约（防静默回退）──')
+  const r = run('archive-a-fields.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: 'A 类字段白名单', ok: r.code === 0, code: r.code })
+}
+
 // ── 汇总 ────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('\n' + '='.repeat(66))

@@ -399,8 +399,10 @@ export const PAGE_RULES = {
   '/reports/attendance':      { title: '考勤统计', module: 'reports', roles: REPORT_VIEWER_ROLES, lock: true, cat: 'biz' },
   '/reports/visit-log':       { title: '拜访记录', module: 'reports', roles: REPORT_VIEWER_ROLES, lock: true, cat: 'biz' },
   '/reports/visit-achv':      { title: '拜访达成', module: 'reports', roles: REPORT_VIEWER_ROLES, lock: true, cat: 'biz' },
-  '/reports/stock-upload':    { title: '库存上报分析', module: 'reports', roles: REPORT_VIEWER_ROLES, lock: true, cat: 'biz' },
-  '/reports/personal':        { title: '个性化报表', module: 'reports', roles: REPORT_VIEWER_ROLES, lock: true, cat: 'biz' },
+  /* 🔴 v855（W0/T16，§4.5 决议 5）：「库存上报分析」「个性化报表」两页**已下线**，
+     故不在此登记。下线名字与路径的唯一清单在 `constants/bizCaliber.js`
+     （`empty_reports_offline` / `OFFLINE_REPORT_PATHS`），路由守卫消费它拦深链。
+     ⚠️ 别把这两行加回来：下方 `REPORT_PAGES` 循环会自动给登记行赋权，下线立刻失效。 */
   /* —— v720（2026-10-28 阶段1/M5）：**数据健康自检落真身**的正式登记行 ——
      🔴 `module:'reports'` 与数据源一致：本页读 `GET /api/reports/data-health`，
         该路径命中后端 `_PATH_MODULE_MAP` 的既有 `/api/reports` 前缀（首个 startswith 即停）
@@ -783,14 +785,12 @@ export const REPORT_PAGES = [
   { path: '/reports/attendance',             title: '考勤统计',                name: 'attendance' },
   { path: '/reports/visit-log',              title: '拜访记录',                name: 'visit-log' },
   { path: '/reports/visit-achv',             title: '拜访达成',                name: 'visit-achv' },
-  { path: '/reports/stock-upload',           title: '库存上报分析',              name: 'stock-upload' },
   { path: '/reports/company-profit',         title: '企业经营利润',              name: 'company-profit' },
   { path: '/reports/customer-profit',        title: '客户利润概览',              name: 'customer-profit' },
   { path: '/reports/customer-profit-analysis', title: '客户利润分析',              name: 'customer-profit-analysis' },
   { path: '/reports/staff-profit',           title: '员工利润分析',              name: 'staff-profit' },
   { path: '/reports/goods-sales',            title: '商品销售分析',              name: 'goods-sales' },
-  { path: '/reports/customer-rank',          title: '客户销额排名',              name: 'customer-rank' },
-  { path: '/reports/personal',               title: '个性化报表',               name: 'personal' }
+  { path: '/reports/customer-rank',          title: '客户销额排名',              name: 'customer-rank' }
 ]
 
 export const PLACEHOLDER_PAGES = [
@@ -838,12 +838,12 @@ export const PLACEHOLDER_PAGES = [
   /* v636（P2-1 批次4）：考勤统计已落真身（Attendance.vue），从占位表移除 */
   /* v636（P2-1 批次4）：拜访记录已落真身（VisitLog.vue），从占位表移除 */
   /* v636（P2-1 批次4）：拜访达成已落真身（VisitAchv.vue），从占位表移除 */
-  /* v636（P2-1 批次3）：库存上报分析已落真身（StockUpload.vue，诚实空态），从占位表移除 */
+  /* 🔴 v855（W0/T16）：库存上报分析按 §4.5 决议 5 已下线，不再登记占位／真身。 */
   /* v635（P2-1 批次2）：企业经营利润已落真身（CompanyProfit.vue），从占位表移除 */
   /* v635（P2-1 批次2）：客户利润分析已落真身（CustomerProfitAnalysis.vue），从占位表移除 */
   /* v635（P2-1 批次2）：商品销售分析已落真身（GoodsSales.vue），从占位表移除 */
   /* v635（P2-1 批次2）：客户销额排名已落真身（CustomerRank.vue），从占位表移除 */
-  /* v636（P2-1 批次3）：个性化报表已落真身（PersonalReport.vue，诚实空态），从占位表移除 */
+  /* 🔴 v855（W0/T16）：个性化报表按 §4.5 决议 5 已下线，报表设计器另有一页承载。 */
 
   /* —— 市场营销（/mkt/*）—— v638（P2 市场区）：原 17 占位页已收口：
        2 张有表/已实现落真身（订货模板 / 拜访计划），其余 15 张后端无表 ⇒ 诚实空态（MktPlaceholder）。

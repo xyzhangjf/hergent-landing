@@ -1,0 +1,38 @@
+--- w1-products-baseline.py	2026-11-12 08:03:11
++++ w1-products-candidate.py	2026-11-12 08:02:51
+@@ -153,7 +153,16 @@
+                # v234：业务范围/默认单位/移动端可见/排序号（商品档案 P0/P1）。不登记 = 前端填了也静默回旧值。
+                #   can_*/order_seq/mobile_order_units 是 int（位掩码），default_* 是 TEXT（单位名，空=跟随档案单位）。
+                'can_sale','can_return','can_purchase','order_seq',
+-               'default_purchase_unit','default_sale_unit','default_gift_unit','mobile_order_units']
++               'default_purchase_unit','default_sale_unit','default_gift_unit','mobile_order_units',
++               # 🔴 W0→W1 候补补丁（v855 / 2026-11-12）：下列 4 列在 tenant_1.db 的
++               #   products 表里早已存在（81 列），但 product_create / product_update
++               #   两处 allowed 白名单都不收 ⇒ 前端加了输入框会「填了保存、静默回旧值」
++               #   （v277 large_ratio 同款坑，注释原文就写着这句）。
++               #   尤其 tax_rate 是 §4-C3 含税口径的硬前置：不放行，含税价反算出的
++               #   税额恒为 0 ⇒「字段加了、价税分离假上线」。
++               #   ⚠️ 本补丁只放行写入：不回填历史、不设税率默认值、不重算历史成本；
++               #      税率默认值与不开票客户税处理须先按 §4.4 由老板拍板。
++               'tax_rate','lead_time_days','review_period_days','reorder_point']
+     fields = {'name':name}
+     for k in allowed:
+         if k in kw:
+@@ -226,7 +235,16 @@
+                'order_unit',
+                # v234：业务范围/默认单位/移动端可见/排序号（商品档案 P0/P1）。不登记 = 前端填了也静默回旧值。
+                'can_sale','can_return','can_purchase','order_seq',
+-               'default_purchase_unit','default_sale_unit','default_gift_unit','mobile_order_units']
++               'default_purchase_unit','default_sale_unit','default_gift_unit','mobile_order_units',
++               # 🔴 W0→W1 候补补丁（v855 / 2026-11-12）：下列 4 列在 tenant_1.db 的
++               #   products 表里早已存在（81 列），但 product_create / product_update
++               #   两处 allowed 白名单都不收 ⇒ 前端加了输入框会「填了保存、静默回旧值」
++               #   （v277 large_ratio 同款坑，注释原文就写着这句）。
++               #   尤其 tax_rate 是 §4-C3 含税口径的硬前置：不放行，含税价反算出的
++               #   税额恒为 0 ⇒「字段加了、价税分离假上线」。
++               #   ⚠️ 本补丁只放行写入：不回填历史、不设税率默认值、不重算历史成本；
++               #      税率默认值与不开票客户税处理须先按 §4.4 由老板拍板。
++               'tax_rate','lead_time_days','review_period_days','reorder_point']
+     sets = []
+     vals = []
+     for k in allowed:

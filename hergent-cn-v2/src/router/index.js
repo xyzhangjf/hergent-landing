@@ -17,6 +17,9 @@ import { auth } from '../api/client'
    本文件不再自己写判据 —— 侧栏 / 命令面板 / 守卫 / 页内跳转读的是同一份表。
    （旧写法是各页 `meta.roles` 自己带名单，只有 1 个页面填了。见文件末尾守卫处注释。） */
 import { ruleFor, pageRoleAllowed, PLACEHOLDER_PAGES, REPORT_PAGES } from '../constants/pages'
+/* 🔴 v855（W0/T16）：下线入口深链拦截的判据来自 §4 口径单一事实源
+   （`empty_reports_offline`），本文件不另写一份名单，避免「改了配置、守卫没跟上」。 */
+import { isOfflineReport, offlineReportName } from '../constants/bizCaliber'
 /* v449：旧建单入口 → 新独立页面的路径解析。**纯数据模块、零副作用**（只导出常量与
    两个纯函数），静态 import 不影响首屏体积，也不会引入循环依赖。 */
 import { legacySalePath, legacyPurchasePath, DOC_PATHS } from '../pages/inventory/new/docTypes.js'
@@ -100,8 +103,9 @@ const ReportsMaterialUsage = () => import('../pages/reports/MaterialUsage.vue')
 const ReportsAttendance = () => import('../pages/reports/Attendance.vue')
 const ReportsVisitLog = () => import('../pages/reports/VisitLog.vue')
 const ReportsVisitAchv = () => import('../pages/reports/VisitAchv.vue')
-const ReportsStockUpload = () => import('../pages/reports/StockUpload.vue')
-const ReportsPersonalReport = () => import('../pages/reports/PersonalReport.vue')
+/* 🔴 v855（W0/T16，§4.5）：「库存上报分析」「个性化报表」已下线 —— 不再懒加载这两个组件。
+   两个 .vue 文件保留在仓库里（历史留痕），但**没有任何路由或入口引用**；
+   手敲深链由文件末尾的守卫按 `bizCaliber` 的名单拦回工作台。 */
 
 /* v637（P2 数电票 / 开放API）：销项/进项发票台账 + 开票配置 + 开放API 控制台 */
 const InvoiceSales = () => import('../pages/reports/InvoiceSales.vue')
@@ -470,8 +474,8 @@ export const router = createRouter({
         { path: 'reports/attendance', component: ReportsAttendance, meta: { title: '考勤统计' } },
         { path: 'reports/visit-log', component: ReportsVisitLog, meta: { title: '拜访记录' } },
         { path: 'reports/visit-achv', component: ReportsVisitAchv, meta: { title: '拜访达成' } },
-        { path: 'reports/stock-upload', component: ReportsStockUpload, meta: { title: '库存上报分析' } },
-        { path: 'reports/personal', component: ReportsPersonalReport, meta: { title: '个性化报表' } },
+        /* 🔴 v855（W0/T16，§4.5）：两条显式路由已移除。不能只删 NAV 而留路由 ——
+           那会变成「侧栏看不见、手敲地址还能进」的假下线。深链由文件末尾守卫拦截。 */
         { path: 'invoice/sales', component: InvoiceSales, meta: { title: '销项发票台账' } },
         { path: 'invoice/purchase', component: InvoicePurchase, meta: { title: '进项发票台账' } },
         { path: 'invoice/config', component: InvoiceConfig, meta: { title: '开票配置' } },
@@ -699,6 +703,13 @@ router.beforeEach(async (to) => {
   const token = auth.hasSession
   if (!token && to.path !== '/login') return '/login'
   if (token && to.path === '/login') return '/'
+
+  /* 🔴 v855（W0/T16，§4.5）：**深链拦截**。只删 NAV 与路由会留下「侧栏看不见、
+     手敲地址还能进」的假下线（§4.3 明令禁止）。判据读口径配置源，不另写名单；
+     回落到 /workbench 并带 denied，Shell.vue 会弹中文说明并清掉 query。 */
+  if (isOfflineReport(to.path)) {
+    return { path: '/workbench', query: { denied: offlineReportName(to.path) + '（已下线）' } }
+  }
 
   /* v291：判据来自页面注册表。**只有受保护的页面**才走这段并可能发权限请求
      （`ensureRoleLoaded` 幂等，同一租户只真发一次）—— 未登记的页面不进这里，

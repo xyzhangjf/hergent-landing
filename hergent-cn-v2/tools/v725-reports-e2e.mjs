@@ -96,14 +96,14 @@ const SPEC = [
   ['/reports/attendance', '考勤统计', 'empty'],
   ['/reports/visit-log', '拜访记录', 'data'],
   ['/reports/visit-achv', '拜访达成', 'data'],
-  ['/reports/stock-upload', '库存上报分析', 'off'],
+  /* 🔴 v855（W0/T16，§4.5）：「库存上报分析」已下线，不再参与逐页渲染巡检。 */
   ['/reports/company-profit', '企业经营利润', 'data'],
   ['/reports/customer-profit', '客户利润概览', 'data'],
   ['/reports/customer-profit-analysis', '客户利润分析', 'data'],
   ['/reports/staff-profit', '员工利润分析', 'data'],
   ['/reports/goods-sales', '商品销售分析', 'data'],
   ['/reports/customer-rank', '客户销额排名', 'data'],
-  ['/reports/personal', '个性化报表', 'data'],
+  /* 🔴 v855（W0/T16，§4.5）：「个性化报表」已下线，不再参与逐页渲染巡检。 */
 ]
 
 const browser = await launch({ headless: true })
@@ -154,7 +154,7 @@ try {
     ok(id, path + ' → ' + expect, bad.length === 0, bad.join('; ') || (s.rows + '行'))
     if (bad.length === 0) nOk++
   }
-  ok('A0', '29 条报表全部渲染正确', nOk === SPEC.length, nOk + '/' + SPEC.length)
+  ok('A0', '27 条报表全部渲染正确（v855 下线 2 条后）', nOk === SPEC.length, nOk + '/' + SPEC.length)
 
   /* ================= B. fieldtype 真的生效 ================= */
   await page.goto(BASE + '/#/reports/sales-order', 2000)
@@ -276,7 +276,9 @@ try {
   const e1 = await page.eval(`(function(){ ${HELPER};
     return { n: window.__t.n('.rb-item'), first: window.__t.txt('.rb-item .rb-item-t') };
   })()`)
-  ok('E1', '清单列出 28 张（29 减去「个性化报表」自身）', e1.n === 28, e1.n)
+  /* 🔴 v855：这一项读的是 `reportEngineApi.defs()`（**后端报表定义**），与前端 REPORT_PAGES
+     下线动作无关 ⇒ 仍应列出 28 张（过滤 personal 后）。别顺着前端 27 条把它改成 26。 */
+  ok('E1', '报表设计器清单列出 28 张（后端 defs，与前端下线无关）', e1.n === 28, e1.n)
 
   /* 点开「销售订单汇总表» 拿 SQL */
   await page.eval(`(function(){ ${HELPER};

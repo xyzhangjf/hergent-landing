@@ -385,6 +385,9 @@
                 <!-- v226：只留一个「进价」输入框（绑 factory_price）。 -->
                 <label class="pa-f"><span>进价<span class="pa-hint">厂家跟你结算的价（元/箱）；{{ isAdd ? '留空 = 暂不填，可后补' : '留空 = 按档案历史进价列取' }}</span></span><input v-model="editForm.factory_price" class="input" type="number" min="0" step="0.01" placeholder="留空 = 按档案历史进价列取"></label>
                 <label class="pa-f"><span>分销价</span><input v-model="editForm.dist_price" class="input" type="number" min="0" step="0.01" placeholder="0"></label>
+                <!-- v855 W0/T1：库里早有、页面没接的 A 类字段。后端两处白名单都已放行 ⇒ 保存真实生效。 -->
+                <label class="pa-f"><span>最低售价（元）</span><input v-model="editForm.min_sale_price" data-f="min_sale_price" class="input" type="number" min="0" step="0.01" placeholder="0"></label>
+                <label class="pa-f"><span>最高售价（元）</span><input v-model="editForm.max_sale_price" data-f="max_sale_price" class="input" type="number" min="0" step="0.01" placeholder="0"></label>
               </div>
               <!-- v234 P1：价格矩阵（按单位档位），本轮仅展示/录入，不切换预报/返利读价链 -->
               <div class="sub-sec">价格矩阵（按单位档位）</div>
@@ -418,6 +421,10 @@
               <div class="pa-form">
                 <label class="pa-f"><span>安全库存</span><input v-model="editForm.safety_stock" class="input" type="number" min="0" step="1" placeholder="0"></label>
                 <label class="pa-f"><span>保质期(天)</span><input v-model="editForm.expiry_days" class="input" type="number" min="0" step="1" placeholder="0"></label>
+                <!-- v855 W0/T1：冷链储存条件与装车体积/重量，库里已有列，纯前端接通。 -->
+                <label class="pa-f"><span>储存条件<span class="pa-hint">如 冷藏 2~6℃、常温；留空 = 未设置</span></span><input v-model="editForm.storage_condition" data-f="storage_condition" class="input" placeholder="如 冷藏 2~6℃"></label>
+                <label class="pa-f"><span>重量（kg／件）</span><input v-model="editForm.weight_kg" data-f="weight_kg" class="input" type="number" min="0" step="0.001" placeholder="0"></label>
+                <label class="pa-f"><span>体积（立方米／件）</span><input v-model="editForm.volume_m3" data-f="volume_m3" class="input" type="number" min="0" step="0.0001" placeholder="0"></label>
                 <label class="pa-f">
                   <span>到货周期<span class="pa-hint">+几天到货；留空 = {{ isAdd ? '不设置' : '取消设置' }}</span></span>
                   <input v-model="editForm.arrival_lead_days" class="input" data-f="arrival_lead_days" type="number" min="0" :max="ARRIVAL_MAX" step="1"
@@ -861,7 +868,9 @@ const FIELD_TAB = {
   default_purchase_unit: 'pack', default_sale_unit: 'pack',
   order_unit: 'pack', default_gift_unit: 'pack', mobile_order_units: 'pack',
   sale_price: 'price', factory_price: 'price', dist_price: 'price',
+  min_sale_price: 'price', max_sale_price: 'price',
   safety_stock: 'stock', expiry_days: 'stock', arrival_lead_days: 'stock',
+  storage_condition: 'stock', weight_kg: 'stock', volume_m3: 'stock',
 }
 /** 错误汇总条的数据源：把 errors 摊平成「字段名 + 文案」列表（保留插入顺序）。
     为什么还要汇总条 —— 数值字段（售价/进价/库存…）分散在 3 个 Tab，逐字段插错误
@@ -996,6 +1005,14 @@ const EDIT_FIELDS = [
   // v234 P0/P1：业务范围开关 / 排序号 / 起订量 / 默认单位 / 移动端可见位掩码。
   'min_order_qty', 'order_seq', 'can_sale', 'can_return', 'can_purchase', 'mobile_order_units',
   'default_purchase_unit', 'default_sale_unit', 'default_gift_unit',
+  // 🔴 v855（W0/T1）：下面 5 列都在生产 products 表，且 `product_create` /
+  //    `product_update` 两处 allowed 白名单都已放行（证据见
+  //    `.workbuddy/stage11/product-allowlist.json`）⇒ 属「库里有、页面没接」的 A 类字段，
+  //    纯前端即可真实生效，无 DDL、无需改后端。
+  //    ⚠️ 另 4 列 tax_rate / lead_time_days / review_period_days / reorder_point
+  //       **不在白名单** ⇒ 前端加了会「填了保存、静默回旧值」（v277 large_ratio 同款坑），
+  //       必须先落后端补丁，本轮**不接**，见 W0 实施记录。
+  'min_sale_price', 'max_sale_price', 'storage_condition', 'weight_kg', 'volume_m3',
 ]
 /* v233：`order_unit`（报单单位）是**字符串**字段、留空合法（= 跟随 `unit`）⇒
    不进 `EDIT_NUM_FIELDS`；`_norm` 对它做 trim 后比较即可。
@@ -1009,6 +1026,8 @@ const EDIT_NUM_FIELDS = new Set([
   'large_ratio', 'medium_ratio',
   // v234：整数型字段（金额相关走 0.01 步进，这里都是整数）
   'min_order_qty', 'order_seq', 'can_sale', 'can_return', 'can_purchase', 'mobile_order_units',
+  // v855：售价上下限 / 重量 / 体积按数值归一（storage_condition 是文本，不在此）
+  'min_sale_price', 'max_sale_price', 'weight_kg', 'volume_m3',
 ])
 
 /* 修改记录里 `field_name`（英文键）→ 中文。
@@ -1033,6 +1052,9 @@ const FIELD_CN = {
   is_active: '状态', status: '状态', lead_time_days: '补货提前期',
   review_period_days: '复核周期(天)', reorder_point: '补货点',
   weight_kg: '重量(kg)', volume_m3: '体积(立方米)',   large_unit: '大单位',
+  // v855 W0/T1：A 类字段中文名（修改记录展示用；映射不到的键会原样显示英文，故补齐）
+  min_sale_price: '最低售价', max_sale_price: '最高售价',
+  storage_condition: '储存条件', tax_code_id: '税收分类编码',
   large_ratio: '大单位换算比',
   unit_ratio: '换算比', medium_unit: '中包装单位', medium_ratio: '中包装换算比',
   created_at: '创建时间', updated_at: '更新时间',

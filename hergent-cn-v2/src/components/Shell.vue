@@ -859,8 +859,8 @@ const NAV = [
       { label: '考勤外部数据', items: [
         { path: '/reports/attendance',  name: '考勤统计',     icon: 'clock' },
         { path: '/reports/visit-log',   name: '拜访记录',     icon: 'book' },
-        { path: '/reports/visit-achv',  name: '拜访达成',     icon: 'check' },
-        { path: '/reports/stock-upload', name: '库存上报分析', icon: 'bars' }
+        /* 🔴 v855（W0/T16）：「库存上报分析」已下线，见 §4.5。 */
+        { path: '/reports/visit-achv',  name: '拜访达成',     icon: 'check' }
       ] },
       { label: '经营分析', items: [
         /* v506（2026-10-14 数据报表 P1-3）：毛利分析**落真身**，排经营分析组首位
@@ -883,7 +883,7 @@ const NAV = [
         { path: '/reports/customer-rank',            name: '客户销额排名', icon: 'sort' }
       ] },
       { label: '通用报表', items: [
-        { path: '/reports/personal', name: '个性化报表', icon: 'edit' },
+        /* 🔴 v855（W0/T16）：「个性化报表」已下线，见 §4.5。 */
         /* v725：改报表口径的工具。只给老板 —— PAGE_RULES 里 roles=BOSS_ROLES，
            非老板即使直达链接也会被路由守卫挡住，后端 _require_boss 是第三道。 */
         { path: '/reports/builder',  name: '报表设计器', icon: 'settings' }

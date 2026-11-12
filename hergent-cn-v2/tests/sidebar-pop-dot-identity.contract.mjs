@@ -212,7 +212,10 @@ ok(identical.length === 2, '另有 2 组「同一页两个区各挂一个入口�
 for (const [p, xs] of identical) {
   ok(new Set(xs.map((x) => x.area)).size === xs.length, `  ${p} 的两个入口分属不同区`, xs.map((x) => x.area).join(' / '))
 }
-ok(all.length === 165, '弹窗入口总数 165（NAV 表未被误改）', '实际 ' + all.length)
+/* 🔴 v855（W0/T16）：基线 165 → **163**。§4.5 决议 5 下线「个性化报表」
+   「库存上报分析」两个数据报表入口（全站侧栏口径；五模块页面口径是 109 → 107）。
+   这不是放宽断言：数字仍写死，只按已拍板的下线动作同步一次。 */
+ok(all.length === 163, '弹窗入口总数 163（v855 下线 2 个空态入口后）', '实际 ' + all.length)
 
 /* ③ 行为场景：打开 / 关闭 / 多开 */
 const dots = () => all.filter((x) => F.isTabOpen(x)).map((x) => x.area + ' › ' + x.name)
@@ -230,7 +233,7 @@ const label = (x) => x.area + ' › ' + x.name
 
 console.log('\n③ 本期预报复现路径')
 reset()
-ok(dots().length === 0, '什么都没打开 ⇒ 165 个入口一个圆点都没有')
+ok(dots().length === 0, '什么都没打开 ⇒ 163 个入口一个圆点都没有')
 open('/forecast', {})
 eq(dots(), [label(find('/forecast', ''))], '打开「本期预报」⇒ 全站只有这一条亮')
 // 旧版判据对照：同样的状态，旧的「只比 path」实现会把整组点亮
