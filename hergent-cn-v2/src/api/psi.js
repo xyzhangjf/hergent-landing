@@ -525,6 +525,16 @@ export const psiApi = {
    */
   createSale: (body) => api('/api/psi/sale-orders', { method: 'POST', body }),
 
+  /**
+   * v858（T15²）：客户信用额度快照 —— `{limit, used, available, credit_days, shared, parent?}`。
+   *
+   * 开单页选完客户就调，让老板在**保存前**看到「还能赊多少」。
+   * 🔴 只读、不拦截；金额口径与后端超限判定同源（`erp_db.credit_snapshot`），
+   *    前端**不要**自己算已用 —— 那会与判定的应收口径分岔（作废/红冲算不算）。
+   * 🔴 `available === null` 表示「不限制」（额度 0），不是「可用 0」。
+   */
+  customerCredit: (id) => api(`/api/psi/customers/${id}/credit-status`),
+
   getSale: (id) => api(`/api/psi/sale-orders/${id}`),
 
   /** 发货 —— 后端按 **FEFO**（最早到期先出）扣减，缺货则报错。 */

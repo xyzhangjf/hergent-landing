@@ -2,8 +2,10 @@
    approvals.js — 多级可配审批流（P1-2）API 封装
    ------------------------------------------------------------
    后端：`server/routers/approvals.py`（前缀 `/api/approvals`）。
-   🔴 doc_type ∈ {purchase, sale, transfer}（前端只接这三类；退货走各自「过账」
-       流程，不在此列——与 `psi.py` 的 `return_orders` / `purchase_returns` 路由一致）。
+   🔴 doc_type ∈ {purchase, sale, transfer, return}。v859 起 **退货单也走本引擎**：
+       后端 `db/queries/approvals.py` 的 `DOC_TABLES` 早就登记了 `return`，
+       只是前端一直没接（「待我审核」里退单显示「暂未接入」= 点不动的死角）。
+       退单没有详情页 ⇒ 在本页行内通过/驳回。
    🔴 沿用 psi.js 三纪律：不重抄业务规则 / 单位以商品档案为准 / **失败必须显式**
        （`api()` 把后端 detail 抛成 `Error`，页面要显示，不可 `catch{}` 吞）。
    🔴 `api()` 契约（见 `api/client.js`）：成功返回 `data.data`，失败抛 `Error` 带
@@ -21,7 +23,9 @@ export const approvalApi = {
   /* 当前节点审批人驳回（reason 可选）→ 回草稿。 */
   reject: (docType, oid, reason = '') =>
     api(`/api/approvals/${docType}/${oid}/reject`, { method: 'POST', body: reason ? { reason } : undefined }),
-  /* 当前用户待审清单（跨单据类型）。返回 [{doc_type,id,order_no,node,current_node_name,total_nodes}] */
+  /* 当前用户待审清单（跨单据类型）。
+     返回 [{doc_type,id,order_no,node,current_node_name,total_nodes,amount,party_name,reason,doc_date}]
+     —— v859 起补后四个字段，供无详情页的退单在列表内直接审批。 */
   pending: () => api('/api/approvals/pending'),
   /* 读取全部单据类型审批链（admin）。返回 {purchase:[...],sale:[...],transfer:[...],return:[...]} */
   flows: () => api('/api/approvals/flows'),

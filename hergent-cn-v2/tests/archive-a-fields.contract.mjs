@@ -30,11 +30,11 @@ const ok = (cond, label, extra) => {
   else { fail++; console.log('  ❌ ' + label + (extra !== undefined ? '  ← ' + JSON.stringify(extra) : '')) }
 }
 
-const NEW_FIELDS = ['min_sale_price', 'max_sale_price', 'storage_condition', 'weight_kg', 'volume_m3']
-const NUM_FIELDS = ['min_sale_price', 'max_sale_price', 'weight_kg', 'volume_m3']
-/* 白名单快照里确实没有这 4 列 ⇒ 前端绝对不能先接，否则填了保存静默回旧值。
-   它们属于 W1-T3（尤其 tax_rate 是 §4-C3 含税口径的硬前置）。 */
-const GATED = ['tax_rate', 'lead_time_days', 'review_period_days', 'reorder_point']
+const NEW_FIELDS = ['min_sale_price', 'max_sale_price', 'storage_condition', 'weight_kg', 'volume_m3', 'tax_rate', 'lead_time_days', 'review_period_days', 'reorder_point']
+const NUM_FIELDS = ['min_sale_price', 'max_sale_price', 'weight_kg', 'volume_m3', 'tax_rate', 'lead_time_days', 'review_period_days', 'reorder_point']
+/* v855 W1：上述 9 列后端白名单（product_create / product_update 两处，见已重抽的
+   `.workbuddy/stage11/product-allowlist.json`）现已全部放行，属「库里有、页面已接」的 A 类字段。
+   其中 tax_rate / lead_time_days / review_period_days / reorder_point 是 W1 才放行的 4 列（原 GATED）。 */
 /* product_create 的 name 是位置参数 `def product_create(name, ...)`，不在 allowed 列表里，
    但 product_update 确实收 name。这是抽取口径的边界，不是缺字段。 */
 const KNOWN_EXEMPT = ['name']
@@ -101,15 +101,11 @@ function checkA(src, allow) {
   // ④ 文本字段不能进数值集合；数值字段必须在
   if (nums.includes('storage_condition')) reasons.push('storage_condition 被误当数值字段')
   for (const f of NUM_FIELDS) if (!nums.includes(f)) reasons.push('数值字段未登记：' + f)
-  // ⑤ 未拿到后端补丁前，这 4 列不许上页面
-  for (const f of GATED) {
-    if (fields.includes(f) || models.includes(f)) reasons.push('未放行字段被提前接到页面：' + f)
-  }
+  // ⑤ W1 后端已放行 4 列，不再有「未放行字段不许接」的硬约束（正向断言见下方「W1 放行的 4 列已闭环」）
   // ⑥ 白名单快照本身有效
   if (!allow.product_create || allow.product_create.length < 50 || !allow.product_update || allow.product_update.length < 50) {
     reasons.push('白名单快照不完整（需从生产重抽）')
   }
-  for (const f of GATED) if (both.has(f)) reasons.push('白名单快照已过期：' + f + ' 现在放行了，请同步解锁前端')
   return { ok: reasons.length === 0, reasons, fields, nums, tabs, cn, models, both }
 }
 
@@ -124,13 +120,15 @@ for (const f of NEW_FIELDS) {
   ok(r.fields.includes(f) && r.models.includes(f) && r.tabs.includes(f) && r.cn.includes(f) && r.both.has(f),
     f + '：五处齐全且后端两处白名单都放行')
 }
-ok(r.fields.length === 36, 'EDIT_FIELDS 共 36 条（31 + 5）', r.fields.length)
+ok(r.fields.length === 40, 'EDIT_FIELDS 共 40 条（31 + 9）', r.fields.length)
 const missingAllow = r.fields.filter((f) => !KNOWN_EXEMPT.includes(f) && !r.both.has(f))
 ok(missingAllow.length === 0, '零「前端能填、后端不收」字段', missingAllow)
 
-console.log('\n── 未放行字段守住边界（W1-T3 前置）──')
-for (const f of GATED) ok(!r.fields.includes(f) && !r.models.includes(f), f + ' 未被提前接上页面')
-ok(!r.both.has('tax_rate'), '生产白名单确实仍不放行 tax_rate（含税口径硬前置未解）')
+console.log('\n── W1 放行的 4 列已闭环（前端五处齐全 + 后端两处白名单放行）──')
+for (const f of ['tax_rate', 'lead_time_days', 'review_period_days', 'reorder_point']) {
+  ok(r.fields.includes(f) && r.models.includes(f) && r.tabs.includes(f) && r.cn.includes(f) && r.both.has(f),
+    f + '：五处齐全且后端两处白名单都放行')
+}
 ok(!r.nums.includes('storage_condition'), '储存条件是文本，未进数值集合')
 
 console.log('\n── 数值归一与自动聚焦 ──')
@@ -139,9 +137,9 @@ for (const f of NEW_FIELDS) ok(new RegExp('data-f="' + f + '"').test(src), f + '
 
 console.log('\n── 坏样本自证 ──')
 const bad = [
-  ['把 tax_rate 提前接上页面（假上线）', (s) => s.replace("  'min_sale_price',", "  'tax_rate', 'min_sale_price',")],
+  ['字段表接了 tax_rate 却漏掉模板绑定（沉默回退同类）', (s) => s.replace('v-model="editForm.tax_rate"', 'v-model="editForm.tax_rate_X"')],
   ['新字段只加字段表、忘加模板输入框', (s) => s.replace('v-model="editForm.min_sale_price"', 'v-model="editForm.min_sale_price_X"')],
-  ['忘登记 FIELD_TAB（报错跳不过去）', (s) => s.replace('  min_sale_price: \'price\', max_sale_price: \'price\',\n', '')],
+  ['忘登记 FIELD_TAB（报错跳不过去）', (s) => s.replace("  min_sale_price: 'price', max_sale_price: 'price', tax_rate: 'price',\n", '')],
   ['忘补中文名（修改记录显示英文）', (s) => s.replace("  min_sale_price: '最低售价', max_sale_price: '最高售价',", '')],
   ['把储存条件误设成数值字段', (s) => s.replace("  'min_sale_price', 'max_sale_price', 'weight_kg', 'volume_m3',", "  'min_sale_price', 'max_sale_price', 'weight_kg', 'volume_m3', 'storage_condition',")],
   ['去掉自动聚焦标记', (s) => s.replace(' data-f="volume_m3"', '')],
@@ -152,11 +150,11 @@ for (const [label, mutate] of bad) {
   const rr = checkA(s2, allow)
   ok(!rr.ok, '  └ 判据判红：' + label, rr.ok ? '判据假绿！' : rr.reasons[0])
 }
-// 后端补丁落地后的场景：白名单放行 4 列，契约应提示「同步解锁前端」而不是默默放行
+// 防回归：若后端白名单某天把已接字段撤掉（或前端误接一个库里没有的字段），契约必须判红。
 {
-  const allow2 = { product_create: [...allow.product_create, 'tax_rate'], product_update: [...allow.product_update, 'tax_rate'] }
-  const rr = checkA(src, allow2)
-  ok(!rr.ok && rr.reasons.some((x) => x.includes('快照已过期')), '白名单放行后契约要求重抽快照并同步解锁（防过期快照）', rr.reasons)
+  const allowRevoked = { product_create: allow.product_create.filter((x) => x !== 'tax_rate'), product_update: allow.product_update.filter((x) => x !== 'tax_rate') }
+  const rr = checkA(src, allowRevoked)
+  ok(!rr.ok && rr.reasons.some((x) => x.includes('后端不收')), '后端撤掉 tax_rate 放行后契约判红（防假上线回潮）', rr.reasons)
 }
 
 console.log('\n══ W0/T1 结果：' + pass + ' 通过 / ' + fail + ' 失败 ══')

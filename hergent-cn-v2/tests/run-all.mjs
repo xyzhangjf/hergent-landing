@@ -1169,6 +1169,49 @@ if (has('skip-sfc')) {
   results.push({ name: 'A 类字段白名单', ok: r.code === 0, code: r.code })
 }
 
+/* v856/T15 证照到期预警：锁「前端录入 + 后端两处白名单 + 端点注册顺序」
+   —— 缺任一处就是「填了保存、打开为空」或「/license-expiring 被 /{cid} 吞成 422」。 */
+{
+  console.log('\n── 证照到期预警契约（防假上线 / 端点被吞）──')
+  const r = run('contact-license-expiry.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '证照到期预警', ok: r.code === 0, code: r.code })
+}
+
+/* v857/T15² 信用超限拦截：锁「单一校验源 + 失败必须可见 + 失败不污染关联数据」
+   —— 这三件事都不会让构建/页面报错，只能靠契约盯（原来额度校验是零调用的死代码，
+   端点还会把失败回成 success:true ⇒ 前端提示「已保存」而单没建成）。 */
+{
+  console.log('\n── 信用超限拦截契约（防死代码 / 防假成功 / 防脏状态）──')
+  const r = run('credit-intercept.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '信用超限拦截', ok: r.code === 0, code: r.code })
+}
+
+/* v858/T15² 超限**转审批**：锁「超限不再硬拒绝、单必须压成 draft 并进审批流、
+   开单页额度快照与判定同源」。这三件事都不报错，只能靠契约盯 ——
+   改回 400 等于推翻老板 2026-11-12 的决定，落成 signed 则管控当场作废。 */
+{
+  console.log('\n── 超限转审批契约（防回潮 / 防假成功 / 防口径分叉）──')
+  const r = run('credit-hold-approval.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '超限转审批', ok: r.code === 0, code: r.code })
+}
+
+/* v859/T5-a 状态跃迁收口 + 退单接入待我审核：锁「写 status 必须走单一口
+   （否则 doc_versions 永远不落库 = 阶段 1 白做）」「退单不再点不动」「待审清单不盲审」。
+   静态守卫本身也在这里被 --strict 真跑一遍，并有坏样本自证它不会恒绿。 */
+{
+  console.log('\n── 状态收口与退单审批契约（防管道没接 / 防假绿 / 防死角）──')
+  const r = run('state-machine-write.contract.mjs', [], { timeout: 90000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '状态收口与退单审批', ok: r.code === 0, code: r.code })
+}
+
 // ── 汇总 ────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('\n' + '='.repeat(66))

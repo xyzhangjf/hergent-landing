@@ -117,7 +117,15 @@
       </span>
       <span class="isn-si">
         <span class="isn-sk">信用额度</span>
-        <b class="isn-strip-amt">{{ Number(selCustomer.credit_limit) > 0 ? '¥' + fmtMoney(selCustomer.credit_limit) : '—' }}</b>
+        <b class="isn-strip-amt">{{ Number(selCustomer.credit_limit) > 0 ? '¥' + fmtMoney(selCustomer.credit_limit) : '不限制' }}</b>
+      </span>
+      <!-- v858：已用 / 可用 —— 只有真设了额度的客户才显示（额度 0 = 不限制，无需展示） -->
+      <span v-if="creditInfo && Number(creditInfo.limit) > 0" class="isn-si">
+        <span class="isn-sk">已用 / 可用</span>
+        <b class="isn-strip-amt">
+          ¥{{ fmtMoney(creditInfo.used) }} /
+          <span :class="{ 'isn-over': creditOver }">¥{{ fmtMoney(creditInfo.available) }}</span>
+        </b>
       </span>
       <span v-if="Number(selCustomer.credit_days) > 0" class="isn-si">
         <span class="isn-sk">账期</span><b>{{ Number(selCustomer.credit_days) }} 天</b>
@@ -130,6 +138,13 @@
         <b class="isn-strip-amt">¥{{ fmtMoney(totalAmount) }}</b>
       </span>
     </div>
+
+    <!-- v858：本单已超可用额度 ⇒ 事前说明白（**不拦截**：保存后转「待审批」由老板放行）。
+         放在保存按钮之前，让老板在点之前就知道会发生什么，而不是保存后被弹窗吓一跳。 -->
+    <p v-if="creditOver" class="isn-credit-warn">
+      <Icon name="alert" :size="14" />
+      <span>本单 ¥{{ fmtMoney(totalAmount) }} 超出可用额度 ¥{{ fmtMoney(creditInfo.available) }}，保存后会转「待审批」，需在销售单详情点「通过」才能发货。</span>
+    </p>
 
     <div class="isn-body">
       <div class="isn-bar">
@@ -511,11 +526,42 @@ const pricingKind = computed(() => (cfg.value.isReturn ? 'sale_return' : 'sale')
 const pricingCache = createPricingCache(id =>
   psiApi.productPricing(id, pricingKind.value, { customer_id: Number(form.value.customer_id) || 0 }))
 
+/* ══ v858（T15²）：客户信用额度快照 —— 额度 / 已用 / 可用 ══════════════════════════
+   老板 2026-11-12 口径：开单时就要看见「还能赊多少」，而不是保存后被告知超限。
+   🔴 数字全部来自后端 `GET /customers/{cid}/credit-status`（与超限判定**同一份**实现）。
+      前端**绝不自己算已用** —— 那会与判定侧的口径分岔（作废单/红冲算不算欠款），
+      出现「这里显示可用 ¥500、保存却提示超限」这种自相矛盾，比不显示更糟。
+   🔴 只读展示，**不拦截**：超限照样能保存，后端会把单压成「待审批」交老板放行。
+   🔴 退单不显示：退货是冲减应收，不占用额度。
+   🔴 取不到就静默隐藏（辅助信息，绝不能因为它挡住开单）。
+   ══════════════════════════════════════════════════════════════════════════════ */
+const creditInfo = ref(null)
+async function loadCredit () {
+  creditInfo.value = null
+  const cid = Number(form.value.customer_id) || 0
+  if (!cid || cfg.value.isReturn) return
+  try {
+    const r = await psiApi.customerCredit(cid)
+    /* 客户可能已经换人（连点两个客户时响应乱序）⇒ 只接受与当前选择匹配的结果 */
+    if (Number(form.value.customer_id) === cid) creditInfo.value = r
+  } catch (e) {
+    creditInfo.value = null
+  }
+}
+/** 本单金额是否已超可用额度 —— 仅用于提示文案，真正裁决在后端。 */
+const creditOver = computed(() => {
+  const ci = creditInfo.value
+  if (!ci || ci.available === null || ci.available === undefined) return false
+  return Number(totalAmount.value) > Number(ci.available)
+})
+
 /* 换客户 ⇒ 归属价变了（同客户上次成交价优先）⇒ 缓存必须清掉重取。
-   不清就会把上一个客户的价格带过来，而且**看起来完全正常**。 */
+   不清就会把上一个客户的价格带过来，而且**看起来完全正常**。
+   v858：顺带刷新信用额度快照（同一触发点，不多挂一个 watch）。 */
 watch(() => form.value.customer_id, (now, before) => {
   if (Number(now) === Number(before)) return
   pricingCache.clear()
+  loadCredit()
 })
 watch(pricingKind, () => pricingCache.clear())
 
@@ -782,7 +828,13 @@ async function submit (act = 'save') {
     const r = await psiApi.createSale(body)
     idemKey = newIdemKey()
     const oid = r && (r.order_id || r.id)
-    toast(`${cfg.value.shortTitle}已保存（${(r && r.order_no) || oid || ''}）`, 'success')
+    /* v858：超限**不是失败** —— 单已建成「待审批」。必须说清下一步怎么办，
+       否则老板看到「已保存」会以为这就是普通草稿，不知道被压住了要他去放行。 */
+    if (r && r.credit_hold) {
+      toast(`超信用额度，已转「待审批」（${(r && r.order_no) || oid || ''}）：${r.credit_reason || ''}。请到销售单详情点「通过」放行。`, 'warn')
+    } else {
+      toast(`${cfg.value.shortTitle}已保存（${(r && r.order_no) || oid || ''}）`, 'success')
+    }
     if (act === 'new') {
       items.value = []
       for (let i = 0; i < PRESET_ROWS; i++) items.value.push(blankRow())
@@ -843,6 +895,9 @@ function reset () {
   }
   reason.value = ''
   items.value = []
+  /* v858：清空上一张单的额度快照。不能只靠 watch —— 若客户号前后都是 0，
+     watch 里「值没变就 return」会跳过，残留的数字比不显示更误导。 */
+  creditInfo.value = null
   for (let i = 0; i < PRESET_ROWS; i++) items.value.push(blankRow())
   idemKey = newIdemKey(cfg.value.idemSalt)
 }
@@ -1020,6 +1075,18 @@ onMounted(() => { reset(); loadRefs() })
   cursor: help;
 }
 .isn-c-reason { min-width: 132px }
+/* v858：超限事前提醒 —— 刻意与 `.isn-hist-warn` 同款视觉，页面上不要出现第二种警告样式 */
+.isn-credit-warn {
+  display: flex; align-items: flex-start; gap: var(--sp-h6);
+  margin: 0 0 var(--sp-3); padding: 7px var(--sp-h10); max-width: 900px;
+  font-size:var(--fs-sm); line-height: var(--lh-normal); color: var(--t1);
+  background: rgba(var(--war-rgb), .1);
+  border: 1px solid rgba(var(--war-rgb), .35);
+  border-radius: var(--radius-xs);
+}
+.isn-credit-warn svg { flex: 0 0 auto; margin-top: var(--sp-h2); color: var(--war) }
+/* 可用额度的强调：只在「本单会超」时转危险色，平时保持普通字色（不做无意义的红字） */
+.isn-over { color: var(--danger-txt) }
 .isn-reason-na { color: var(--t3); font-size:var(--fs-sm) }
 .isn-tip svg { color: var(--p-ink); flex: none; margin-top: 1px }
 .isn-tip b { color: var(--t1) }

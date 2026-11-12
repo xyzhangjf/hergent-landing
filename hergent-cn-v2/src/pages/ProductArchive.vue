@@ -253,6 +253,8 @@
               <button type="button" class="main-tab" role="tab" :aria-selected="tab==='pack'" :class="{on: tab==='pack'}" @click="tab='pack'">包装单位</button>
               <button type="button" class="main-tab" role="tab" :aria-selected="tab==='price'" :class="{on: tab==='price'}" @click="tab='price'">价格</button>
               <button type="button" class="main-tab" role="tab" :aria-selected="tab==='stock'" :class="{on: tab==='stock'}" @click="tab='stock'">库存效期</button>
+              <!-- v855 W1：主数据子表（条码/供应商/换算/按仓补货点）。仅编辑模式可用：子表挂在 product_id 上，新增态还没 id。 -->
+              <button type="button" class="main-tab" role="tab" :aria-selected="tab==='sub'" :class="{on: tab==='sub'}" :disabled="isAdd" :title="isAdd ? '先保存商品才能维护子表' : ''" @click="tab='sub'">主数据子表</button>
             </div>
 
             <!-- Tab 1 基本信息 -->
@@ -388,6 +390,8 @@
                 <!-- v855 W0/T1：库里早有、页面没接的 A 类字段。后端两处白名单都已放行 ⇒ 保存真实生效。 -->
                 <label class="pa-f"><span>最低售价（元）</span><input v-model="editForm.min_sale_price" data-f="min_sale_price" class="input" type="number" min="0" step="0.01" placeholder="0"></label>
                 <label class="pa-f"><span>最高售价（元）</span><input v-model="editForm.max_sale_price" data-f="max_sale_price" class="input" type="number" min="0" step="0.01" placeholder="0"></label>
+                <!-- v855 W1：税率（%），§4-C3 含税口径硬前置；库里已有列、后端白名单已放行，纯前端接通。 -->
+                <label class="pa-f"><span>税率（%）</span><input v-model="editForm.tax_rate" data-f="tax_rate" class="input" type="number" min="0" step="0.01" placeholder="如 13"></label>
               </div>
               <!-- v234 P1：价格矩阵（按单位档位），本轮仅展示/录入，不切换预报/返利读价链 -->
               <div class="sub-sec">价格矩阵（按单位档位）</div>
@@ -432,7 +436,100 @@
                          aria-describedby="err-arrival" placeholder="如 3">
                   <span id="err-arrival" class="field-err" v-if="errors.arrival_lead_days">{{ errors.arrival_lead_days }}</span>
                 </label>
+                <!-- v855 W1：补货三件套 —— 与「主数据子表 / 按仓补货点」同源。库里已有列、后端白名单已放行。 -->
+                <label class="pa-f"><span>补货提前期（天）</span><input v-model="editForm.lead_time_days" data-f="lead_time_days" class="input" type="number" min="0" step="1" placeholder="如 7"></label>
+                <label class="pa-f"><span>复核周期（天）</span><input v-model="editForm.review_period_days" data-f="review_period_days" class="input" type="number" min="0" step="1" placeholder="如 30"></label>
+                <label class="pa-f"><span>补货点（件）</span><input v-model="editForm.reorder_point" data-f="reorder_point" class="input" type="number" min="0" step="1" placeholder="0"></label>
               </div>
+            </div>
+
+            <!-- Tab 5 主数据子表（v855 W1）：条码 / 供应商货号进价 / 单位换算 / 按仓补货点 -->
+            <div v-show="tab==='sub'" class="tab-pane">
+              <div v-if="isAdd" class="pa-sub-add-hint">先保存商品，才能维护它的条码、供应商、单位换算与按仓补货点。</div>
+              <template v-else>
+                <!-- 5.1 条码：一个商品可挂多个条码（中/大单位码已在「包装单位」页签填，这里补扫不进的异码） -->
+                <div class="sub-sec">条码<span class="pa-hint">一个商品可挂多个条码（中/大单位码已在「包装单位」页签填，这里补扫不进的异码）</span></div>
+                <div class="pa-sub-add">
+                  <input v-model="newBarcode" class="input" placeholder="条码（数字/字母/-/_，最多 32 位）">
+                  <select v-model="newBarcodeType" class="input pa-sub-type">
+                    <option value="ean13">EAN-13</option>
+                    <option value="code128">Code128</option>
+                    <option value="qr">二维码</option>
+                    <option value="other">其它</option>
+                  </select>
+                  <button class="btn btn-sm btn-primary" :disabled="!newBarcode || subSaving" @click="addBarcode">添加</button>
+                </div>
+                <table class="tbl pa-sub-tbl">
+                  <thead><tr><th>条码</th><th>类型</th><th class="pa-sub-op"></th></tr></thead>
+                  <tbody>
+                    <tr v-for="b in barcodes" :key="b.id">
+                      <td>{{ b.barcode }}</td><td>{{ b.barcode_type }}</td>
+                      <td class="pa-sub-op"><button class="btn btn-ghost btn-sm" :disabled="subSaving" @click="delBarcode(b.id)">删除</button></td>
+                    </tr>
+                    <tr v-if="!barcodes.length"><td colspan="3" class="pa-empty">暂无其它条码</td></tr>
+                  </tbody>
+                </table>
+
+                <!-- 5.2 供应商货号 / 进价 -->
+                <div class="sub-sec">供应商货号 / 进价<span class="pa-hint">记录各供应商给这个商品的货号与进价</span></div>
+                <div class="pa-sub-add">
+                  <select v-model="newSupplier.supplier_id" class="input"><option value="">选择供应商</option><option v-for="s in supplierOptions" :key="s.id" :value="s.id">{{ s.name }}</option></select>
+                  <input v-model="newSupplier.supplier_sku" class="input" placeholder="供应商货号（选填）">
+                  <input v-model="newSupplier.supplier_price" class="input pa-sub-num" type="number" min="0" step="0.01" placeholder="进价（元）">
+                  <button class="btn btn-sm btn-primary" :disabled="!newSupplier.supplier_id || subSaving" @click="addSupplier">添加</button>
+                </div>
+                <table class="tbl pa-sub-tbl">
+                  <thead><tr><th>供应商</th><th>货号</th><th class="num">进价(元)</th><th class="pa-sub-op"></th></tr></thead>
+                  <tbody>
+                    <tr v-for="s in productSuppliers" :key="s.id">
+                      <td>{{ s.supplier_name || '—' }}</td><td>{{ s.supplier_sku || '—' }}</td><td class="num">{{ s.supplier_price }}</td>
+                      <td class="pa-sub-op"><button class="btn btn-ghost btn-sm" :disabled="subSaving" @click="delSupplier(s.id)">删除</button></td>
+                    </tr>
+                    <tr v-if="!productSuppliers.length"><td colspan="4" class="pa-empty">暂无供应商记录</td></tr>
+                  </tbody>
+                </table>
+
+                <!-- 5.3 单位换算 -->
+                <div class="sub-sec">单位换算<span class="pa-hint">如 1 箱 = 12 件；已删除的不会列出</span></div>
+                <div class="pa-sub-add">
+                  <input v-model="newConv.from_unit" class="input" placeholder="从单位（如 箱）">
+                  <span class="pa-conv-eq">=</span>
+                  <input v-model="newConv.ratio" class="input pa-conv-ratio" type="number" min="0" step="0.0001" placeholder="数量">
+                  <input v-model="newConv.to_unit" class="input" placeholder="到单位（如 件）">
+                  <button class="btn btn-sm btn-primary" :disabled="!newConv.from_unit || !newConv.to_unit || subSaving" @click="addConv">添加</button>
+                </div>
+                <table class="tbl pa-sub-tbl">
+                  <thead><tr><th>从单位</th><th class="num">数量</th><th>到单位</th><th class="pa-sub-op"></th></tr></thead>
+                  <tbody>
+                    <tr v-for="c in conversions" :key="c.id">
+                      <td>{{ c.from_unit }}</td><td class="num">{{ c.ratio }}</td><td>{{ c.to_unit }}</td>
+                      <td class="pa-sub-op"><button class="btn btn-ghost btn-sm" :disabled="subSaving" @click="delConv(c.id)">删除</button></td>
+                    </tr>
+                    <tr v-if="!conversions.length"><td colspan="4" class="pa-empty">暂无换算关系</td></tr>
+                  </tbody>
+                </table>
+
+                <!-- 5.4 按仓补货点 -->
+                <div class="sub-sec">按仓补货点<span class="pa-hint">不同仓库可设不同补货点与安全库存（保存即覆盖）</span></div>
+                <div class="pa-sub-add">
+                  <select v-model="newReorder.warehouse_id" class="input"><option value="">选择仓库</option><option v-for="w in warehouseOptions" :key="w.id" :value="w.id">{{ w.name }}</option></select>
+                  <input v-model="newReorder.reorder_point" class="input pa-sub-num" type="number" min="0" step="1" placeholder="补货点(件)">
+                  <input v-model="newReorder.safety_stock" class="input pa-sub-num" type="number" min="0" step="1" placeholder="安全库存(件)">
+                  <button class="btn btn-sm btn-primary" :disabled="!newReorder.warehouse_id || subSaving" @click="addReorder">保存</button>
+                </div>
+                <table class="tbl pa-sub-tbl">
+                  <thead><tr><th>仓库</th><th class="num">补货点(件)</th><th class="num">安全库存(件)</th><th class="pa-sub-op"></th></tr></thead>
+                  <tbody>
+                    <tr v-for="r in reorderPoints" :key="r.id">
+                      <td>{{ r.warehouse_name || '—' }}</td>
+                      <td class="num"><input v-model="r.reorder_point" class="input pa-sub-num" type="number" min="0" step="1"></td>
+                      <td class="num"><input v-model="r.safety_stock" class="input pa-sub-num" type="number" min="0" step="1"></td>
+                      <td class="pa-sub-op"><button class="btn btn-ghost btn-sm" :disabled="subSaving" @click="saveReorder(r)">更新</button></td>
+                    </tr>
+                    <tr v-if="!reorderPoints.length"><td colspan="4" class="pa-empty">暂无按仓补货点</td></tr>
+                  </tbody>
+                </table>
+              </template>
             </div>
 
             <!-- 常驻底部：描述 / 状态 / 修改记录 -->
@@ -868,9 +965,10 @@ const FIELD_TAB = {
   default_purchase_unit: 'pack', default_sale_unit: 'pack',
   order_unit: 'pack', default_gift_unit: 'pack', mobile_order_units: 'pack',
   sale_price: 'price', factory_price: 'price', dist_price: 'price',
-  min_sale_price: 'price', max_sale_price: 'price',
+  min_sale_price: 'price', max_sale_price: 'price', tax_rate: 'price',
   safety_stock: 'stock', expiry_days: 'stock', arrival_lead_days: 'stock',
   storage_condition: 'stock', weight_kg: 'stock', volume_m3: 'stock',
+  lead_time_days: 'stock', review_period_days: 'stock', reorder_point: 'stock',
 }
 /** 错误汇总条的数据源：把 errors 摊平成「字段名 + 文案」列表（保留插入顺序）。
     为什么还要汇总条 —— 数值字段（售价/进价/库存…）分散在 3 个 Tab，逐字段插错误
@@ -986,6 +1084,167 @@ async function saveUnitPrices() {
   finally { savingPrices.value = false }
 }
 
+/* ============================ v855 W1：商品档案主数据子表（纯前端，消费后端 CRUD 端点） ============================
+   ⚠️ 子表都挂在 product_id 上，故**仅编辑模式**有意义（新增态商品还没 id）；
+      编辑弹窗「主数据子表」页签在 isAdd 时禁用。
+   ⚠️ 端点形态（api() 已对 `data.data` / 裸数组 / {items} 三种信封归一）：
+       · 条码    GET  /api/product-barcodes/{pid}        → 裸数组 [{id,barcode,barcode_type}]
+                 POST /api/product-barcodes              → {success,id}   body {product_id,barcode,barcode_type}
+                 DELETE /api/product-barcodes/{id}
+       · 供应商  GET  /api/product-suppliers/{pid}        → 裸数组 [{id,supplier_id,supplier_sku,supplier_price,supplier_name}]
+                 POST /api/product-suppliers             → {success,id}   body {product_id,supplier_id,supplier_sku,supplier_price}
+                 DELETE /api/product-suppliers/{id}
+       · 换算    GET  /api/unit-conversions               → {success,data:[...全量...]}（前端按 product_id 过滤；已删 is_active=0 不返回）
+                 POST /api/unit-conversions               → {success,id}   body {product_id,from_unit,to_unit,ratio}
+                 DELETE /api/unit-conversions/{id}        （软删 is_active=0）
+       · 补货点  GET  /api/warehouse-reorder-points/{pid}  → {success,data:[...]} [{id,warehouse_id,warehouse_name,reorder_point,safety_stock}]
+                 POST /api/warehouse-reorder-points        → {success}      body {product_id,warehouse_id,reorder_point,safety_stock}（upsert）
+   🔴 供应商/仓库下拉是全局候选（不随商品变），加载一次后缓存，失败不阻塞主流程。 */
+const barcodes = ref([])
+const productSuppliers = ref([])
+const conversions = ref([])
+const reorderPoints = ref([])
+const supplierOptions = ref([])   // [{id,name}]
+const warehouseOptions = ref([])  // [{id,name}]
+const subSaving = ref(false)
+const subLoaded = ref(false)
+const newBarcode = ref('')
+const newBarcodeType = ref('ean13')
+const newSupplier = ref({ supplier_id: '', supplier_sku: '', supplier_price: 0 })
+const newConv = ref({ from_unit: '', to_unit: '', ratio: 1 })
+const newReorder = ref({ warehouse_id: '', reorder_point: 0, safety_stock: 0 })
+
+async function loadSubOptions() {
+  if (supplierOptions.value.length && warehouseOptions.value.length) return
+  try {
+    const cs = await api('/api/contacts?type=supplier&limit=500')
+    supplierOptions.value = (Array.isArray(cs) ? cs : (cs?.items || [])).map(x => ({ id: x.id, name: x.name }))
+  } catch (e) { /* 候选是增强项 */ }
+  try {
+    const ws = await api('/api/warehouses')
+    warehouseOptions.value = (Array.isArray(ws) ? ws : []).map(x => ({ id: x.id, name: x.name }))
+  } catch (e) { /* 候选是增强项 */ }
+}
+
+async function loadSubData(pid) {
+  if (!pid) return
+  subLoaded.value = true
+  const pidN = Number(pid)
+  try { barcodes.value = await api('/api/product-barcodes/' + pidN) || [] } catch (e) { barcodes.value = [] }
+  try { productSuppliers.value = await api('/api/product-suppliers/' + pidN) || [] } catch (e) { productSuppliers.value = [] }
+  try {
+    const all = await api('/api/unit-conversions') || []
+    const list = Array.isArray(all) ? all : (all.data || [])
+    conversions.value = list.filter(c => Number(c.product_id) === pidN)
+  } catch (e) { conversions.value = [] }
+  try {
+    const rp = await api('/api/warehouse-reorder-points/' + pidN) || []
+    reorderPoints.value = Array.isArray(rp) ? rp : (rp.data || [])
+  } catch (e) { reorderPoints.value = [] }
+}
+
+async function addBarcode() {
+  const pid = detailTarget.value?.id
+  const code = String(newBarcode.value || '').trim()
+  if (!pid || !code) return
+  if (!isBarcodeOk(code)) { toast(BARCODE_ERR, 'err'); return }
+  subSaving.value = true
+  try {
+    await api('/api/product-barcodes', { method: 'POST', body: { product_id: pid, barcode: code, barcode_type: newBarcodeType.value } })
+    newBarcode.value = ''
+    barcodes.value = await api('/api/product-barcodes/' + pid) || []
+    toast('已添加条码', 'ok')
+  } catch (e) { toast(e.message || '添加失败', 'err') }
+  finally { subSaving.value = false }
+}
+async function delBarcode(id) {
+  const pid = detailTarget.value?.id
+  if (!pid) return
+  subSaving.value = true
+  try {
+    await api('/api/product-barcodes/' + id, { method: 'DELETE' })
+    barcodes.value = barcodes.value.filter(b => b.id !== id)
+  } catch (e) { toast(e.message || '删除失败', 'err') }
+  finally { subSaving.value = false }
+}
+
+async function addSupplier() {
+  const pid = detailTarget.value?.id
+  const sid = Number(newSupplier.value.supplier_id)
+  if (!pid || !sid) return
+  subSaving.value = true
+  try {
+    await api('/api/product-suppliers', { method: 'POST', body: { product_id: pid, supplier_id: sid, supplier_sku: String(newSupplier.value.supplier_sku || '').trim(), supplier_price: Number(newSupplier.value.supplier_price) || 0 } })
+    newSupplier.value = { supplier_id: '', supplier_sku: '', supplier_price: 0 }
+    productSuppliers.value = await api('/api/product-suppliers/' + pid) || []
+    toast('已添加供应商记录', 'ok')
+  } catch (e) { toast(e.message || '添加失败', 'err') }
+  finally { subSaving.value = false }
+}
+async function delSupplier(id) {
+  const pid = detailTarget.value?.id
+  if (!pid) return
+  subSaving.value = true
+  try {
+    await api('/api/product-suppliers/' + id, { method: 'DELETE' })
+    productSuppliers.value = productSuppliers.value.filter(s => s.id !== id)
+  } catch (e) { toast(e.message || '删除失败', 'err') }
+  finally { subSaving.value = false }
+}
+
+async function addConv() {
+  const pid = detailTarget.value?.id
+  const f = String(newConv.value.from_unit || '').trim()
+  const t = String(newConv.value.to_unit || '').trim()
+  const r = Number(newConv.value.ratio)
+  if (!pid || !f || !t || !(r > 0)) { toast('请填 从单位 / 数量 / 到单位（数量需大于 0）', 'err'); return }
+  subSaving.value = true
+  try {
+    await api('/api/unit-conversions', { method: 'POST', body: { product_id: pid, from_unit: f, to_unit: t, ratio: r } })
+    newConv.value = { from_unit: '', to_unit: '', ratio: 1 }
+    const all = await api('/api/unit-conversions') || []
+    const list = Array.isArray(all) ? all : (all.data || [])
+    conversions.value = list.filter(c => Number(c.product_id) === pid)
+    toast('已添加换算关系', 'ok')
+  } catch (e) { toast(e.message || '添加失败', 'err') }
+  finally { subSaving.value = false }
+}
+async function delConv(id) {
+  const pid = detailTarget.value?.id
+  if (!pid) return
+  subSaving.value = true
+  try {
+    await api('/api/unit-conversions/' + id, { method: 'DELETE' })
+    conversions.value = conversions.value.filter(c => c.id !== id)
+  } catch (e) { toast(e.message || '删除失败', 'err') }
+  finally { subSaving.value = false }
+}
+
+async function saveReorder(rec) {
+  const pid = detailTarget.value?.id
+  const wid = Number(rec.warehouse_id)
+  if (!pid || !wid) return
+  subSaving.value = true
+  try {
+    await api('/api/warehouse-reorder-points', { method: 'POST', body: { product_id: pid, warehouse_id: wid, reorder_point: Number(rec.reorder_point) || 0, safety_stock: Number(rec.safety_stock) || 0 } })
+    toast('已保存按仓补货点', 'ok')
+  } catch (e) { toast(e.message || '保存失败', 'err') }
+  finally { subSaving.value = false }
+}
+async function addReorder() {
+  const pid = detailTarget.value?.id
+  const wid = Number(newReorder.value.warehouse_id)
+  if (!pid || !wid) { toast('请选择仓库', 'err'); return }
+  subSaving.value = true
+  try {
+    await api('/api/warehouse-reorder-points', { method: 'POST', body: { product_id: pid, warehouse_id: wid, reorder_point: Number(newReorder.value.reorder_point) || 0, safety_stock: Number(newReorder.value.safety_stock) || 0 } })
+    newReorder.value = { warehouse_id: '', reorder_point: 0, safety_stock: 0 }
+    reorderPoints.value = await api('/api/warehouse-reorder-points/' + pid) || []
+    toast('已保存按仓补货点', 'ok')
+  } catch (e) { toast(e.message || '保存失败', 'err') }
+  finally { subSaving.value = false }
+}
+
 /* 可编辑字段清单 —— **同时是提交白名单**（只有这里列的才可能进 PUT body）。
    v804：条码纳入本清单（编辑时能改、改动进 diff、后端落字段级修改记录）。
    🔴 v805 补漏：`medium_barcode` / `large_barcode` 两个输入框一直在「包装单位」页签里，
@@ -1005,14 +1264,14 @@ const EDIT_FIELDS = [
   // v234 P0/P1：业务范围开关 / 排序号 / 起订量 / 默认单位 / 移动端可见位掩码。
   'min_order_qty', 'order_seq', 'can_sale', 'can_return', 'can_purchase', 'mobile_order_units',
   'default_purchase_unit', 'default_sale_unit', 'default_gift_unit',
-  // 🔴 v855（W0/T1）：下面 5 列都在生产 products 表，且 `product_create` /
-  //    `product_update` 两处 allowed 白名单都已放行（证据见
-  //    `.workbuddy/stage11/product-allowlist.json`）⇒ 属「库里有、页面没接」的 A 类字段，
-  //    纯前端即可真实生效，无 DDL、无需改后端。
-  //    ⚠️ 另 4 列 tax_rate / lead_time_days / review_period_days / reorder_point
-  //       **不在白名单** ⇒ 前端加了会「填了保存、静默回旧值」（v277 large_ratio 同款坑），
-  //       必须先落后端补丁，本轮**不接**，见 W0 实施记录。
+  // 🔴 v855 W0/T1 + W1：以下 9 列都在生产 products 表，且 `product_create` / `product_update`
+  //    两处 allowed 白名单都已放行（证据见 `.workbuddy/stage11/product-allowlist.json`，
+  //    W1 补丁又追加放行了 tax_rate / lead_time_days / review_period_days / reorder_point）⇒
+  //    属「库里有、页面没接」的 A 类字段，纯前端即可真实生效，无 DDL、无需改后端。
+  //    ⚠️ tax_rate 是 §4-C3 含税口径的硬前置；lead_time_days=补货提前期、review_period_days=复核周期、
+  //       reorder_point=补货点，三列与「库存效期」页签的补货逻辑同源。W1 后端补丁已部署，本轮接上。
   'min_sale_price', 'max_sale_price', 'storage_condition', 'weight_kg', 'volume_m3',
+  'tax_rate', 'lead_time_days', 'review_period_days', 'reorder_point',
 ]
 /* v233：`order_unit`（报单单位）是**字符串**字段、留空合法（= 跟随 `unit`）⇒
    不进 `EDIT_NUM_FIELDS`；`_norm` 对它做 trim 后比较即可。
@@ -1028,6 +1287,8 @@ const EDIT_NUM_FIELDS = new Set([
   'min_order_qty', 'order_seq', 'can_sale', 'can_return', 'can_purchase', 'mobile_order_units',
   // v855：售价上下限 / 重量 / 体积按数值归一（storage_condition 是文本，不在此）
   'min_sale_price', 'max_sale_price', 'weight_kg', 'volume_m3',
+  // v855 W1：税率 / 补货提前期 / 复核周期 / 补货点 均按数值归一（税率留空 = 0 = 未设税率）
+  'tax_rate', 'lead_time_days', 'review_period_days', 'reorder_point',
 ])
 
 /* 修改记录里 `field_name`（英文键）→ 中文。
@@ -1054,7 +1315,7 @@ const FIELD_CN = {
   weight_kg: '重量(kg)', volume_m3: '体积(立方米)',   large_unit: '大单位',
   // v855 W0/T1：A 类字段中文名（修改记录展示用；映射不到的键会原样显示英文，故补齐）
   min_sale_price: '最低售价', max_sale_price: '最高售价',
-  storage_condition: '储存条件', tax_code_id: '税收分类编码',
+  storage_condition: '储存条件', tax_code_id: '税收分类编码', tax_rate: '税率(%)',
   large_ratio: '大单位换算比',
   unit_ratio: '换算比', medium_unit: '中包装单位', medium_ratio: '中包装换算比',
   created_at: '创建时间', updated_at: '更新时间',
@@ -1618,6 +1879,7 @@ function openDetail(p) {
      ① Esc 键（绑在弹窗根元素上）收不到；② 键盘用户要 Tab 很久才走到表单。 */
   nextTick(() => editModal.value?.focus())
   loadUnitPrices(p.id)         // v234 P1：异步拉价格矩阵（铺空行后覆盖）
+  if (!isAdd.value) { loadSubOptions(); loadSubData(p.id) }  // v855 W1：异步拉主数据子表（仅编辑态有 product_id）
   detailOpen.value = true
 }
 
@@ -2269,5 +2531,20 @@ tr.pa-row-off td{opacity:.5}
   .pa-search{flex:1 1 100%;max-width:none}
   .pa-modal-ft{flex-wrap:wrap}
 }
+
+/* v855 W1：主数据子表（条码 / 供应商 / 换算 / 按仓补货点）布局 */
+.pa-sub-add-hint{margin:0 0 var(--sp-3);padding:var(--sp-2) var(--sp-3);border-radius:var(--radius-sm);
+  background:var(--bg2);border:1px solid var(--bd);color:var(--t2);font-size:var(--fs-sm)}
+.pa-sub-add{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap;margin:0 0 var(--sp-3)}
+.pa-sub-add .input{flex:1 1 160px;min-width:120px}
+.pa-sub-add .pa-sub-type{flex:0 0 120px}
+.pa-sub-add .pa-sub-num{flex:0 0 110px}
+.pa-sub-add .pa-conv-ratio{flex:0 0 90px}
+.pa-conv-eq{color:var(--t2);font-weight:600;padding:0 var(--sp-1)}
+.pa-sub-tbl{margin:0 0 var(--sp-4);border:1px solid var(--bd)}
+.pa-sub-tbl td,.pa-sub-tbl th{padding:5px var(--sp-2);white-space:nowrap}
+.pa-sub-op{width:74px;text-align:right}
+.pa-sub-num{width:90px}
+.pa-empty{color:var(--t3);text-align:center;padding:var(--sp-h10) 0 !important}
 
 </style>

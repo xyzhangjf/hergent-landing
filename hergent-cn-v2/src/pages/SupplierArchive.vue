@@ -21,7 +21,9 @@
     </div>
 
     <div class="card sup-panel">
-      <div class="sup-filters">
+      <LicenseExpiryAlert type="supplier" />
+
+    <div class="sup-filters">
         <div class="sup-search">
           <svg class="sup-search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
           <input v-model="keyword" class="input sup-kw" placeholder="供应商名称 / 编码 / 助记码 / 电话" @input="onFilterChange">
@@ -134,6 +136,10 @@
           <input v-model="form.credit_days" class="input" type="text" inputmode="numeric" placeholder="0 = 货到即付"></label>
         <label class="sup-f"><span>营业执照号</span>
           <input v-model="form.business_license" class="input" placeholder="统一社会信用代码"></label>
+        <label class="sup-f"><span>证照类型 <em>选填</em></span>
+          <input v-model="form.license_type" class="input" placeholder="如 食品经营许可证"></label>
+        <label class="sup-f"><span>证照到期日 <em>临期会提醒</em></span>
+          <input v-model="form.license_expiry" class="input" type="date" placeholder="留空则不提醒"></label>
         <label class="sup-f"><span>税号</span>
           <input v-model="form.tax_id" class="input" placeholder="开票用，一般同执照号"></label>
       </div>
@@ -164,6 +170,7 @@
 <script setup>
 import Skeleton from '../components/Skeleton.vue'
 import Modal from '../components/Modal.vue'
+import LicenseExpiryAlert from '../components/LicenseExpiryAlert.vue'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { api } from '../api/client'
 import { toast, canDo } from '../store'
@@ -215,7 +222,8 @@ const connLabel = computed(() => {
 const FORM_FIELDS = ['name', 'supplier_category', 'contact_person', 'phone',
                      'bank_name', 'bank_account', 'address', 'note',
                      'code', 'mnemonic', 'settlement_method', 'credit_days',
-                     'business_license', 'tax_id']
+                     'business_license', 'tax_id',
+                     'license_type', 'license_expiry']
 const NUM_FIELDS = ['credit_days']
 const formOpen = ref(false)
 const formSaving = ref(false)

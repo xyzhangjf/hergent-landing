@@ -23,6 +23,8 @@
       </div>
     </div>
 
+    <LicenseExpiryAlert type="customer" />
+
     <!-- 筛选 -->
     <div class="card cas-panel">
       <div class="cas-filters">
@@ -154,6 +156,10 @@
           <input v-model="form.credit_days" class="input" type="text" inputmode="numeric" placeholder="0 = 现结"></label>
         <label class="cas-f"><span>信用额度（元）</span>
           <input v-model="form.credit_limit" class="input" type="text" inputmode="numeric" placeholder="0 = 不限制"></label>
+        <label class="cas-f"><span>证照类型 <em>选填</em></span>
+          <input v-model="form.license_type" class="input" placeholder="如 食品经营许可证"></label>
+        <label class="cas-f"><span>证照到期日 <em>临期会提醒</em></span>
+          <input v-model="form.license_expiry" class="input" type="date" placeholder="留空则不提醒"></label>
       </div>
       <template #footer>
         <button class="btn btn-ghost" @click="formOpen = false">取消</button>
@@ -213,6 +219,7 @@
 import Skeleton from '../components/Skeleton.vue'
 import Icon from '../components/Icon.vue'
 import Modal from '../components/Modal.vue'
+import LicenseExpiryAlert from '../components/LicenseExpiryAlert.vue'
 import { useColSettings } from '../composables/useColSettings.js'
 import ColMenuPanel from '../components/ColMenuPanel.vue'
 import ImportMapping from '../components/ImportMapping.vue'
@@ -278,7 +285,8 @@ const connLabel = computed(() => {
 const FORM_FIELDS = ['name', 'channel', 'region', 'delivery_route', 'assigned_salesperson',
                      'boss_name', 'boss_phone',
                      'address', 'note', 'code', 'mnemonic', 'phone', 'settlement_method',
-                     'credit_days', 'credit_limit']
+                     'credit_days', 'credit_limit',
+                     'license_type', 'license_expiry']
 const NUM_FIELDS = ['credit_days', 'credit_limit']
 const formOpen = ref(false)
 const formSaving = ref(false)
