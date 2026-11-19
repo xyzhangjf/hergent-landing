@@ -1,5 +1,5 @@
 /**
- * 契约组 — 基础字典维护（S2，2026-11-20 · 对标舟谱「档案管理 › 字典类 8 项」）
+ * 契约组 — 单据选项维护（S2，2026-11-20 · 对标舟谱「档案管理 › 字典类 8 项」）
  * ==========================================================================
  * 钉住四件会**静默失效**的事（都不报错，只会"看起来做了"）：
  *
@@ -45,9 +45,17 @@ console.log('\n[A] 入口登记四处一致（缺一处 = 假入口或假封锁�
 ok(/key: 'dicts',\s*path: '\/archive\/dicts'/.test(archive), 'A1 Archive.vue TABS 登记 dicts')
 ok(/if \(p\.endsWith\('\/dicts'\)\) return 'dicts'/.test(archive), 'A2 tabFromPath 登记 dicts（刷新不落回员工档案）')
 ok(/<DictArchive v-if="activeTab === 'dicts'" \/>/.test(archive), 'A3 模板渲染 DictArchive')
-ok(/'\/archive\/dicts':\s*\{ title: '基础字典', module: 'data'/.test(pages), 'A4 pages.js 登记 /archive/dicts（module:data）')
+ok(/'\/archive\/dicts':\s*\{ title: '单据选项', module: 'data'/.test(pages), 'A4 pages.js 登记 /archive/dicts（module:data，标题为业务名）')
 ok(/\{\s*path: 'dicts', component: Archive/.test(router), 'A5 router 登记 dicts 子路由')
-ok(/path: '\/archive\/dicts',\s*name: '基础字典'/.test(shell), 'A6 侧栏 NAV 加「基础字典」并归入档案管理')
+/* S6（v984）：侧栏不再是一个笼统入口，而是摊成 8 个业务项 —— 账户管理 / 费用类别 /
+   收入类别 / 调账类型 / 结算期限 / 会计科目 / 业务类型 / 标签维护。
+   它们同 path、靠 `q.type` 区分（`entryMatches` 逐键比 ⇒ 各亮各的，不会一开全亮）。 */
+const dictNav = shell.match(/path: '\/archive\/dicts',\s*q: \{ type: '[a-z_]+' \}/g) || []
+ok(dictNav.length === 8, 'A6 侧栏把 8 类摊成业务入口（每项带 q.type）', dictNav.length)
+ok(['accounts', 'expense_categories', 'income_categories', 'adjustment_types',
+    'payment_terms', 'chart_of_accounts', 'business_types', 'tags']
+     .every(k => shell.includes(`type: '${k}'`)), 'A7 8 个入口齐全，一类不少（不自行简化）')
+ok(!/基础字典/.test(pages + shell + archive + pageSrc), 'A8 「基础字典」已从全部文案里清零（换成经销商看得懂的业务名）')
 
 console.log('\n[B] 一个页服务 8 类（前端不写第二份字典清单）')
 ok(/api\('\/api\/dicts'\)/.test(pageSrc), 'B1 类型清单来自 GET /api/dicts（元数据驱动）')

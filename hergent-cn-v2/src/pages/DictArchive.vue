@@ -2,10 +2,10 @@
   <div class="page">
     <div class="page-hd split">
       <div>
-        <h1>基础字典</h1>
+        <h1>单据选项</h1>
         <span class="page-sub">
-          账户、费用类别、收入类别、调账类型、标签、结算期限、业务类型、会计科目 ——
-          <b>全站单据下拉的取值都来自这里</b>。被单据引用过的条目不能删除，只能「停用」。
+          开单、收付款时下拉框里能选的值都来自这里 —— 账户、费用类别、收入类别、调账类型、标签、结算期限、业务类型、会计科目。
+          <b>被单据用过的条目不能删除，只能「停用」</b>（停用后新单不再出现，老单据仍显示原名）。
         </span>
       </div>
       <div class="da-actions">
@@ -18,7 +18,7 @@
 
     <div class="da-wrap">
       <!-- 左侧：8 类字典（元数据来自后端 GET /api/dicts，前端不写第二份清单） -->
-      <aside class="da-rail" aria-label="字典类型">
+      <aside class="da-rail" aria-label="选项类型">
         <button v-for="t in types" :key="t.key" class="da-rail-item"
                 :class="{ on: t.key === activeKey }" @click="selectType(t.key)">
           <span class="da-rail-name">{{ t.label }}</span>
@@ -141,7 +141,7 @@
 </template>
 
 <script setup>
-/* S2（档案管理弹窗缺口 · 2026-11-20）基础字典维护
+/* S2（档案管理弹窗缺口 · 2026-11-20）单据选项维护
    ==========================================================================
    对标舟谱「档案管理」里的字典类入口（账户 / 费用 / 收入 / 调账 / 往来标签 /
    结算期限 / 业务类型 / 科目）。**8 张表早就存在**（费用类别 59 行、科目 343 行、
@@ -155,7 +155,8 @@
       历史单据仍显示原名（停用 ≠ 删除）。
    ③ **不用英文缩写**：类型/状态一律显示中文标签（后端 options 已带 label）。
 */
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import Modal from '../components/Modal.vue'
 import Skeleton from '../components/Skeleton.vue'
 import Icon from '../components/Icon.vue'
@@ -164,6 +165,11 @@ import { toast, canDo, confirm, store } from '../store'
 
 const types = ref([])
 const activeKey = ref('accounts')
+/* S6（2026-11-20 v984）：侧栏有 8 个入口指向本页（账户管理 / 费用类别 / … / 会计科目），
+   靠 `?type=` 决定落在哪一类。**拆的是入口，不是代码** —— 本页仍是一页服务 8 类。
+   只认后端真实存在的 key：URL 里写错 / 换了库少了某类，就落回第一类，不白屏。 */
+const route = useRoute()
+const router = useRouter()
 const loadingTypes = ref(false)
 const loading = ref(false)
 const rows = ref([])
@@ -218,11 +224,14 @@ async function loadTypes () {
   try {
     const d = await api('/api/dicts')
     types.value = Array.isArray(d) ? d : (d.items || [])
+    /* 先认 URL 里的 `?type=`（侧栏 8 个入口各带一个），再兜底第一类 */
+    const want = String((route.query && route.query.type) || '')
+    if (want && types.value.some(t => t.key === want)) activeKey.value = want
     if (!types.value.some(t => t.key === activeKey.value) && types.value.length) {
       activeKey.value = types.value[0].key
     }
   } catch (e) {
-    toast(e.message || '字典类型加载失败', 'err')
+    toast(e.message || '单据选项类型加载失败', 'err')
   } finally { loadingTypes.value = false }
 }
 
@@ -241,7 +250,7 @@ async function load () {
     rows.value = []
     /* 403 要说清是权限，不要说成"暂无数据" —— 否则用户会以为字典是空的 */
     lockedMsg.value = e.status === 403
-      ? '你的角色没有「档案管理」权限，看不到这一类字典。'
+      ? '你的角色没有「档案管理」权限，看不到这一类选项。'
       : (e.message || '加载失败')
   } finally { loading.value = false }
 }
@@ -263,8 +272,27 @@ function selectType (k) {
   includeInactive.value = false
   tagType.value = ''
   rows.value = []
+  /* 侧栏高亮跟着走：`entryMatches` 逐键比 `q`，不写回 URL 就会出现
+     「停在收入类别、侧栏还亮着账户管理」。replace 不新增历史记录。 */
+  if (String(route.query.type || '') !== k) {
+    router.replace({ path: route.path, query: { ...route.query, type: k } }).catch(() => {})
+  }
   load()
 }
+
+/* 从侧栏在 8 个入口之间直接切换时，本页**不重建**（同一个 path），
+   只变 `?type=` ⇒ 必须 watch，否则点「结算期限」停在原地不动。 */
+watch(() => route.query.type, (t) => {
+  const k = String(t || '')
+  if (!k || k === activeKey.value) return
+  if (!types.value.some(x => x.key === k)) return
+  activeKey.value = k
+  keyword.value = ''
+  includeInactive.value = false
+  tagType.value = ''
+  rows.value = []
+  load()
+})
 
 function blankForm () {
   const o = {}
@@ -330,7 +358,7 @@ async function toggleActive (r) {
   const next = r.is_active ? 0 : 1
   if (!next) {
     const ok = await confirm('停用「' + (r[cur.value.name_col] || rowKey(r)) + '」？\n停用后它不再出现在下拉里，但历史单据仍显示原名，之后可随时恢复。',
-                             { title: '停用字典项', confirmLabel: '停用' })
+                             { title: '停用这一条', confirmLabel: '停用' })
     if (!ok) return
   }
   try {
@@ -344,7 +372,7 @@ async function toggleActive (r) {
 async function removeRow (r) {
   const name = r[cur.value.name_col] || rowKey(r)
   const ok = await confirm('删除「' + name + '」？\n若它已被单据引用，系统会拦下并告诉你被用了几笔（那种情况请改用「停用」）。',
-                           { title: '删除字典项', confirmLabel: '删除' })
+                           { title: '删除这一条', confirmLabel: '删除' })
   if (!ok) return
   try {
     const d = await api('/api/dicts/' + cur.value.key + '/' + encodeURIComponent(rowKey(r)),
@@ -359,6 +387,11 @@ async function removeRow (r) {
 
 onMounted(async () => {
   await loadTypes()
+  /* URL 没带 `?type=`（从页签栏、旧书签、或直接敲地址进来）时补上当前这一类 ——
+     否则侧栏那 8 个业务入口**一个都不亮**，用户会以为自己点错了页面。 */
+  if (!String(route.query.type || '') && activeKey.value) {
+    router.replace({ path: route.path, query: { ...route.query, type: activeKey.value } }).catch(() => {})
+  }
   await load()
 })
 </script>

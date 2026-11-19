@@ -37,7 +37,7 @@
           <option value="">全部分类</option>
           <option v-for="c in categoryOptions" :key="c" :value="c">{{ c }}</option>
         </select>
-        <!-- S4（2026-11-20）：按商品标签筛。标签字典在「档案管理 › 基础字典 › 标签字典」维护
+        <!-- S4（2026-11-20）：按商品标签筛。标签字典在「档案管理 › 往来相关 › 标签维护」维护
              （tag_definitions.tag_type='product'）。服务端筛（tag 参数），与分页/总数一致。 -->
         <select v-if="tagOptions.length" v-model="tagFilter" class="input" aria-label="标签筛选" @change="onFilterChange">
           <option value="">全部标签</option>
@@ -82,7 +82,7 @@
             <!-- v674：下单日 —— 「哪天该下单」（到货周期答的是「下单后几天到」）。
                  它同时是预报页「今日下单」筛选的判据来源 ⇒ 在这里就能核对、补配。 -->
             <th v-if="isVisible('order_days')" class="col-od-th" title="该单品哪天该下单（每天 / 单号 / 双号 / 每周几 / 每月几号）。点格子可选；预报页的「今日下单」就按它判断">下单日</th>
-            <th v-if="isVisible('brand')">品牌</th><th v-if="isVisible('tags')" title="商品标签（冰柜投放 / 赠品 / 临期重点…）。在「档案管理 › 基础字典 › 标签字典」维护，编辑商品时勾选">标签</th><th class="num">标准售价</th><th class="num" title="进价 ＝ 厂家跟你结算的价（元/件，即商品大单位），算「本期需付款」用的就是它。可留空：留空则按档案里的历史进价列取（历史进价是元/小单位，列表里已折算成元/件并标 ≈）；点格子可直接改">进价</th>
+            <th v-if="isVisible('brand')">品牌</th><th v-if="isVisible('tags')" title="商品标签（冰柜投放 / 赠品 / 临期重点…）。在「档案管理 › 往来相关 › 标签维护」维护，编辑商品时勾选">标签</th><th class="num">标准售价</th><th class="num" title="进价 ＝ 厂家跟你结算的价（元/件，即商品大单位），算「本期需付款」用的就是它。可留空：留空则按档案里的历史进价列取（历史进价是元/小单位，列表里已折算成元/件并标 ≈）；点格子可直接改">进价</th>
             <!-- S1.1：上次成交价（只读派生列）。与「标准售价/进价」这组档案价分开，
                  让开单核价时能就地对照「档案里写的价」和「实际最近一次卖/进的价」。
                  两列共用一个列开关 last_prices —— 拆两个开关会让「只看上次售价」时

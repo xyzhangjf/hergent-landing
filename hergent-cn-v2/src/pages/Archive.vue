@@ -19,7 +19,7 @@
       <ProductArchive v-if="activeTab === 'products'" />
       <!-- S1.2：单位档案（只读聚合，来自商品主档，不另建单位表） -->
       <UnitArchive v-if="activeTab === 'units'" />
-      <!-- S2：基础字典（8 类参数化维护，字段与选项全部来自后端元数据） -->
+      <!-- S2：单据选项（8 类参数化维护，字段与选项全部来自后端元数据） -->
       <DictArchive v-if="activeTab === 'dicts'" />
       <!-- S3：期初建账（7 项 + 平衡校验 + 锁定状态机） -->
       <OpeningBalance v-if="activeTab === 'opening'" />
@@ -42,7 +42,7 @@ import BrandArchive from './BrandArchive.vue'
 import ProductArchive from './ProductArchive.vue'
 // S1.2：单位档案（只读聚合视图，来自商品主档三档单位，不新建单位表）
 import UnitArchive from './UnitArchive.vue'
-// S2：基础字典（账户/费用/收入/调账/标签/结算期限/业务类型/科目 —— 一个页服务 8 类）
+// S2：单据选项（账户/费用/收入/调账/标签/结算期限/业务类型/科目 —— 一个页服务 8 类）
 import DictArchive from './DictArchive.vue'
 // S3：期初建账向导（opening_balances 表 + /api/opening/* 端点）
 import OpeningBalance from './OpeningBalance.vue'
@@ -105,7 +105,7 @@ const TABS = [
   { key: 'brands',     path: '/archive/brands',     label: '品牌档案' },
   { key: 'products',   path: '/archive/products',   label: '商品档案' },
   { key: 'units',      path: '/archive/units',      label: '单位档案' },
-  { key: 'dicts',      path: '/archive/dicts',      label: '基础字典' },
+  { key: 'dicts',      path: '/archive/dicts',      label: '单据选项' },
   { key: 'opening',    path: '/archive/opening',    label: '期初建账' },
   { key: 'fields',     path: '/archive/fields',     label: '自定义字段' },
   { key: 'warehouses', path: '/archive/warehouses', label: '仓库档案' },

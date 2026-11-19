@@ -312,7 +312,7 @@ export const router = createRouter({
             //   `pages.js` 里另有一条同名精确登记行（那是 `canSee` 的**唯一真源**，
             //   这里只负责路由可达 —— 两处都写是刻意的，缺任一处就是"假入口"或"假封锁"）。
             { path: 'suppliers', component: Archive, meta: { title: '档案管理' } },
-            // S2（2026-11-20）：基础字典（8 类参数化维护页）。与 suppliers 同构 ——
+            // S2（2026-11-20）：单据选项（8 类参数化维护页）。与 suppliers 同构 ——
             //   必须在这里登记，否则刷新 `/archive/dicts` 会静默落回「员工档案」页签。
             { path: 'dicts', component: Archive, meta: { title: '档案管理' } },
             // S3（2026-11-20）：期初建账（7 步向导 + 锁定）。同样必须在这里登记。

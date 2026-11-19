@@ -915,9 +915,38 @@ const NAV = [
       ] },
       { label: '往来相关', items: [
         { path: '/archive/customers',  name: '客户档案',   icon: 'building' },
-        { path: '/archive/suppliers',  name: '供应商档案', icon: 'store' }
+        { path: '/archive/suppliers',  name: '供应商档案', icon: 'store' },
+        { path: '/archive/warehouses', name: '仓库档案',   icon: 'toolbox' },
+        /* S6（2026-11-20）：标签维护 —— 客户 / 商品 / 供应商三类标签是一套字典，
+           按「适用对象」切；故一个入口 + `?type=tags`，不拆成三个重复入口。 */
+        { path: '/archive/dicts', q: { type: 'tags' }, name: '标签维护', icon: 'gift' }
       ] },
-      { label: '组织相关', items: [
+      /* S6（2026-11-20 v984）：资金相关 / 财务相关 / 期初录入 —— 分组与顺序严格对齐舟谱
+         「档案管理」弹窗的 7 列，并且**把原来那个笼统的「字典」入口，摊成舟谱里的
+         具体业务项**（账户管理 / 费用类别 / … / 会计科目）。
+
+         🔴 为什么必须摊开（这是本轮唯一的真理由）：
+            这些条目是**开单、收付款时下拉框里的取值来源**。「字典」是给开发看的名词，
+            经销商看到不知道点进去能改什么、也不知道「开单时客户结算方式不对」该去哪改；
+            换成「结算期限」「账户管理」这类**他平时嘴上说的词**，才找得到。
+            分组的业务归属也照舟谱：账户/费用/收入/调账/期限 → 资金相关；
+            会计科目/业务类型 → 财务相关；期初单独成列（它不是日常维护，是一年一次的建账）。
+
+         🔴 8 个入口指向**同一个页面** `/archive/dicts`，只靠 `q.type` 区分（`entryMatches`
+            逐键比 `q` ⇒ 8 项各自独立高亮/独立「已打开」圆点，不会一开全亮）。
+            页面本身仍是一页服务 8 类、左栏可自由切换 —— 拆的是入口，不是代码。 */
+      { label: '资金相关', items: [
+        { path: '/archive/dicts', q: { type: 'accounts' },           name: '账户管理', icon: 'coins' },
+        { path: '/archive/dicts', q: { type: 'expense_categories' }, name: '费用类别', icon: 'receipt' },
+        { path: '/archive/dicts', q: { type: 'income_categories' },  name: '收入类别', icon: 'payment' },
+        { path: '/archive/dicts', q: { type: 'adjustment_types' },   name: '调账类型', icon: 'template' },
+        { path: '/archive/dicts', q: { type: 'payment_terms' },      name: '结算期限', icon: 'calendar' }
+      ] },
+      { label: '财务相关', items: [
+        { path: '/archive/dicts', q: { type: 'chart_of_accounts' },  name: '会计科目', icon: 'book' },
+        { path: '/archive/dicts', q: { type: 'business_types' },     name: '业务类型', icon: 'grid' }
+      ] },
+      { label: '员工相关', items: [
         { path: '/archive/employees',  name: '员工档案',   icon: 'users' },
         /* v474（2026-10-12）：**角色权限**从「系统 › 系统设置」归位到本列（老板指令：
            「现在的角色权限在系统--权限管理里，把这个移到侧边栏『档案管理--组织相关』分组」）。
@@ -932,7 +961,7 @@ const NAV = [
               · 深链、书签、群里的旧链接**全部不受影响**（不必加条件重定向）；
               · `isCur` 走 `effTab` 归一化 ⇒ 停在权限页时高亮落在**档案管理 › 角色权限**，
                 「系统 › 设置」那一列不再亮（`areaCur` 靠 `some(isCur)`，不是路径前缀匹配）；
-              · 「组织相关」列对主管等仍有「员工档案」兜底 ⇒ 不会因加了这一条而露出空列。
+              · 「员工相关」列对主管等仍有「员工档案」兜底 ⇒ 不会因加了这一条而露出空列。
 
            🔴 **判据仍只有 `canSee(path)` 一处**：`/settings` 是 `module:null` + `ADMIN_ROLES`
               + `lock: true`（`constants/pages.js`）⇒ 只有老板/管理员看得到这一条；别的角色
@@ -943,14 +972,7 @@ const NAV = [
               「账号与组织」（URL 与内容对不上、零报错）。 */
         { path: '/settings', tab: 'perm', name: '角色权限', icon: 'shield' }
       ] },
-      { label: '仓储相关', items: [
-        { path: '/archive/warehouses', name: '仓库档案',   icon: 'toolbox' }
-      ] },
-      /* S2（2026-11-20）：资金相关 / 自定义 —— 对齐舟谱「档案管理」弹窗里的分组。
-         🔴 基础字典与会计科目都在这一组：它们是**单据下拉的取值源**，不是系统配置，
-            所以放「档案管理」而不是「系统 › 设置」（与舟谱的位置也一致）。 */
-      { label: '资金相关', items: [
-        { path: '/archive/dicts',      name: '基础字典', icon: 'list' },
+      { label: '期初录入', items: [
         { path: '/archive/opening',    name: '期初建账', icon: 'wizard' }
       ] },
       /* S5（2026-11-20）：自定义字段 —— 舟谱「自定义」那一列。 */

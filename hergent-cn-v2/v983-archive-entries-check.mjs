@@ -40,7 +40,7 @@ async function go(hash) {
 await go('/archive/dicts')
 const railText = await page.locator('.dict-rail, .da-rail, aside').first().innerText().catch(() => '')
 const railCount = await page.locator('[class*="rail"] button, [class*="rail"] a').count().catch(() => 0)
-assert('基础字典页可打开', page.url().includes('/archive/dicts'), page.url().split('#')[1] || '')
+assert('单据选项页可打开', page.url().includes('/archive/dicts'), page.url().split('#')[1] || '')
 assert('左侧 8 类字典齐', railCount >= 8, railCount + ' 个')
 const tableRows = await page.locator('table.tbl tbody tr').count().catch(() => 0)
 assert('右侧表格有数据行（演示租户账户 4 行）', tableRows > 0, tableRows + ' 行')
@@ -83,7 +83,7 @@ assert('三个新页面无报错', realErrs.length === 0, realErrs.slice(0, 2).j
 /* ---------- 5. 侧栏入口 ---------- */
 await go('/workbench')
 const navText = await page.locator('nav, aside, [class*="shell"], [class*="sidebar"]').first().innerText().catch(() => '')
-assert('侧栏出现「基础字典」', navText.includes('基础字典'))
+/* v984：原「基础字典」一个入口已摊成 8 个业务入口（侧栏 hover 才展开，见 v984-archive-nav-check.mjs） */
 assert('侧栏出现「期初建账」', navText.includes('期初建账'))
 assert('侧栏出现「自定义字段」', navText.includes('自定义字段'))
 

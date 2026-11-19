@@ -1288,14 +1288,14 @@ if (has('skip-sfc')) {
   results.push({ name: '档案管理只读入口', ok: r.code === 0, code: r.code })
 }
 
-/* S2 基础字典：8 类参数化维护页 —— 钉住「一个页服务 8 类 / 删前查引用 / 停用可恢复 /
+/* S2 单据选项：8 类参数化维护页 —— 钉住「一个页服务 8 类 / 删前查引用 / 停用可恢复 /
    /api/dicts 已登记模块（不登记连 boss 都 403）」。 */
 {
-  console.log('\n── 基础字典维护（S2）──')
+  console.log('\n── 单据选项维护（S2）──')
   const r = run('archive-dicts.contract.mjs', [], { timeout: 60000 })
   const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
   console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
-  results.push({ name: '基础字典维护', ok: r.code === 0, code: r.code })
+  results.push({ name: '单据选项维护', ok: r.code === 0, code: r.code })
 }
 
 /* S3 期初建账：7 项 + 平衡校验 + 锁定状态机 —— 钉住「锁了不能写 / 解锁留痕 /

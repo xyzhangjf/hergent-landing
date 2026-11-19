@@ -1039,14 +1039,14 @@ defineExpose({ tryClose, openPriceTab })
           <!-- v983（S4）：商品标签 —— 与「客户标签」共用一套字典（tag_definitions.tag_type='product'），
                不另立第二份打标。保存时按逗号文本写回 products.tags（后端白名单已放行）。 -->
           <div class="pa-f pa-f-full" role="group" aria-labelledby="lbl-tags">
-            <span id="lbl-tags">标签<span class="pa-hint">用于列表筛选；在「档案管理 › 基础字典 › 标签字典」维护</span></span>
+            <span id="lbl-tags">标签<span class="pa-hint">用于列表筛选；在「档案管理 › 往来相关 › 标签维护」维护</span></span>
             <div class="tag-pick" v-if="productTags.length">
               <button v-for="t in productTags" :key="t.id" type="button"
                       class="tag-chip" :class="{ on: selectedTags.includes(t.name) }"
                       :aria-pressed="selectedTags.includes(t.name)"
                       @click="toggleTag(t.name)">{{ t.name }}</button>
             </div>
-            <span v-else class="pa-bc-note">还没有商品标签。到「档案管理 › 基础字典 › 标签字典」建一个（适用对象选「商品」），回来就能勾。</span>
+            <span v-else class="pa-bc-note">还没有商品标签。到「档案管理 › 往来相关 › 标签维护」建一个（适用对象选「商品」），回来就能勾。</span>
           </div>
           <!-- v234 P1：业务范围控制 —— 该商品可用于哪些业务。三个开关独立，默认都开。 -->
           <!-- v241：role="group" + aria-labelledby —— 三个复选框是**一组**（属于同一个语义单元），

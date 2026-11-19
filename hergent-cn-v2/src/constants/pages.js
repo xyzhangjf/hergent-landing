@@ -535,10 +535,11 @@ export const PAGE_RULES = {
   //      供应商页，改这一行的 roles 即可（一行改动，无需动后端）。
   //   `title` 用页签自己的名字（不是「档案管理」）—— 它是守卫那句「你没有访问「xxx」的权限」的文案。
   '/archive/suppliers':  { title: '供应商档案', module: 'data', roles: BIZ_ROLES, cat: 'biz' },
-  // S2（2026-11-20）：基础字典 —— 账户 / 费用类别 / 收入类别 / 调账类型 / 标签 /
+  // S2（2026-11-20）：单据选项 —— 账户 / 费用类别 / 收入类别 / 调账类型 / 标签 /
   //   结算期限 / 业务类型 / 会计科目，**一个页服务 8 类**（后端 /api/dicts 参数化）。
-  //   同 `data` 模块：它就是「档案管理」下的一个页签，与商品/客户档案同域。
-  '/archive/dicts':      { title: '基础字典', module: 'data', roles: BIZ_ROLES, cat: 'biz' },
+  //   S6（v984）：侧栏把它摊成 8 个业务入口（账户管理 / 结算期限 / 会计科目…），
+  //   全部指向本 path、靠 `?type=` 区分 ⇒ 本行仍是**一条**注册（同 data 模块）。
+  '/archive/dicts':      { title: '单据选项', module: 'data', roles: BIZ_ROLES, cat: 'biz' },
   // S3（2026-11-20）：期初建账 —— 7 项期初 + 平衡校验 + 锁定状态机。
   //   同 `data` 模块：它是「档案管理 › 资金相关」下的一步，不是日常资金单据。
   '/archive/opening':    { title: '期初建账', module: 'data', roles: BIZ_ROLES, cat: 'biz' },

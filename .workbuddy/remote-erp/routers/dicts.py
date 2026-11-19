@@ -137,7 +137,7 @@ DICTS = {
     },
     "payment_terms": {
         "label": "结算期限",
-        "hint": "「月结 30 天」「半月结」这类**期限类型**。它和客户档案上的「账期天数」"
+        "hint": "「月结 30 天」「半月结」这类期限类型。它和客户档案上的「账期天数」"
                 "不是一回事：这里定义规则名，客户档案引用它。",
         "table": "payment_terms", "pk": "id", "order": "id",
         "name_col": "name",
@@ -187,9 +187,8 @@ DICTS = {
         "admin_write": True,
     },
     "tags": {
-        "label": "标签字典",
-        "hint": "客户 / 商品 / 供应商共用的**同一套**标签（v983 定口径：只认这张表，"
-                "不再往 document_tags / dimension_tags 里写）。改名会把已打标的档案一起改掉。",
+        "label": "标签",
+        "hint": "客户、商品、供应商共用同一套标签。改名会把已经打过这个标签的档案一起改掉。",
         "table": "tag_definitions", "pk": "id", "order": "sort_order, name",
         "name_col": "name",
         "fields": [
