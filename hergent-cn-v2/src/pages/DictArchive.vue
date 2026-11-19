@@ -2,36 +2,28 @@
   <div class="page">
     <div class="page-hd split">
       <div>
-        <h1>单据选项</h1>
+        <h1>{{ cur.label || '单据选项' }}</h1>
         <span class="page-sub">
-          开单、收付款时下拉框里能选的值都来自这里 —— 账户、费用类别、收入类别、调账类型、标签、结算期限、业务类型、会计科目。
-          <b>被单据用过的条目不能删除，只能「停用」</b>（停用后新单不再出现，老单据仍显示原名）。
+          {{ cur.hint || '开单、收付款时下拉框里能选的值都来自这里。' }}
+          <b>被单据用过的条目不能删除，只能「停用」</b>。
         </span>
       </div>
       <div class="da-actions">
-        <span class="da-stat" v-if="!loadingTypes">{{ types.length }} 类 · 共 {{ totalRows }} 条</span>
+        <span class="da-stat" v-if="!loading">{{ rows.length }} 条</span>
         <button class="btn btn-ghost btn-sm" :disabled="loading" @click="reload">
           <Icon name="refresh" :size="14" /> 刷新
         </button>
       </div>
     </div>
 
+    <!-- S7（v985）：类型切换走侧栏那 8 个业务入口（档案管理弹层里已有分组），
+         页面内不再放一排重复的左栏 —— 同一件事只留一个入口，避免"两处各亮一半"。 -->
     <div class="da-wrap">
-      <!-- 左侧：8 类字典（元数据来自后端 GET /api/dicts，前端不写第二份清单） -->
-      <aside class="da-rail" aria-label="选项类型">
-        <button v-for="t in types" :key="t.key" class="da-rail-item"
-                :class="{ on: t.key === activeKey }" @click="selectType(t.key)">
-          <span class="da-rail-name">{{ t.label }}</span>
-          <span class="da-rail-n" :class="{ zero: !t.count }">{{ t.count == null ? '—' : t.count }}</span>
-        </button>
-      </aside>
-
       <section class="card da-main">
         <div class="da-head">
-          <div class="da-head-txt">
-            <h2>{{ cur.label || '—' }}</h2>
-            <p>{{ cur.hint }}</p>
-          </div>
+          <!-- 页内大标题在这一容器里被 Archive.vue 隐藏（身份归页签栏），
+               但「这一类是干什么的」这句说明不能丢 ⇒ 只在左侧留 hint，不重复类名。 -->
+          <p class="da-hint">{{ cur.hint }}</p>
           <div class="da-head-ops">
             <select v-if="isTagMode" v-model="tagType" class="input da-tagtype" aria-label="适用对象" @change="load">
               <option value="">全部适用对象</option>
@@ -56,7 +48,10 @@
 
         <Skeleton v-if="loading" />
         <div v-else-if="!rows.length" class="da-empty">
-          这一类还没有值。点右上角「新增{{ cur.label }}」建第一条。
+          <!-- 空态只在「真能新增」时指路；不能新增却说"点右上角新增"是假指路 -->
+          <template v-if="canCreate">这一类还没有值。点右上角「新增{{ cur.label }}」建第一条。</template>
+          <template v-else-if="cur.admin_write">这一类还没有值。只有老板与管理员能在这里新增。</template>
+          <template v-else>这一类还没有值。你的角色没有新增权限，需要老板或管理员来建。</template>
         </div>
         <div v-else class="table-wrap da-tablewrap">
           <table class="tbl">
@@ -207,8 +202,6 @@ const canCreate = computed(() => canDo('data', 'create') && !cur.value.admin_wri
 const canUpdate = computed(() => canDo('data', 'update'))
 const canDelete = computed(() => canDo('data', 'delete'))
 
-const totalRows = computed(() => types.value.reduce((s, t) => s + (Number(t.count) || 0), 0))
-
 function isNum (f) { return f.type === 'int' || f.type === 'money' || f.type === 'number' }
 function rowKey (r) { return String(r[pkName.value]) }
 function optionLabel (f, v) {
@@ -265,23 +258,9 @@ function onSearch () {
   searchTimer = setTimeout(load, 250)
 }
 
-function selectType (k) {
-  if (activeKey.value === k) return
-  activeKey.value = k
-  keyword.value = ''
-  includeInactive.value = false
-  tagType.value = ''
-  rows.value = []
-  /* 侧栏高亮跟着走：`entryMatches` 逐键比 `q`，不写回 URL 就会出现
-     「停在收入类别、侧栏还亮着账户管理」。replace 不新增历史记录。 */
-  if (String(route.query.type || '') !== k) {
-    router.replace({ path: route.path, query: { ...route.query, type: k } }).catch(() => {})
-  }
-  load()
-}
-
-/* 从侧栏在 8 个入口之间直接切换时，本页**不重建**（同一个 path），
-   只变 `?type=` ⇒ 必须 watch，否则点「结算期限」停在原地不动。 */
+/* S7（v985）：页内左栏已删 ⇒ 这里不再有 selectType，类型只能从侧栏那 8 个业务入口改。
+   切换入口时本页**不重建**（同一个 path），只变 `?type=` ⇒ 必须 watch，
+   否则点「结算期限」会停在原地不动。 */
 watch(() => route.query.type, (t) => {
   const k = String(t || '')
   if (!k || k === activeKey.value) return
@@ -400,27 +379,11 @@ onMounted(async () => {
 .page { display: flex; flex-direction: column; height: 100% }
 .da-actions { display: flex; align-items: center; gap: var(--sp-3) }
 .da-stat { color: var(--t2); font-size: var(--fs-sm) }
-.da-wrap { display: flex; gap: var(--sp-4); flex: 1 1 0; min-height: 0 }
-.da-rail {
-  width: 168px; flex: 0 0 168px; display: flex; flex-direction: column; gap: var(--sp-1);
-  padding: var(--sp-2); background: var(--bg2); border: 1px solid var(--bd);
-  border-radius: var(--radius-md); overflow: auto;
-}
-.da-rail-item {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
-  padding: var(--sp-2) var(--sp-3); border: 0; border-radius: var(--radius-sm);
-  background: transparent; color: var(--t2); font-family: inherit; font-size: var(--fs-sm);
-  text-align: left; cursor: pointer;
-}
-.da-rail-item:hover { background: var(--bg3); color: var(--t1) }
-.da-rail-item.on { background: rgba(var(--p-rgb), .12); color: var(--p-ink); font-weight: 600 }
-.da-rail-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.da-rail-n { color: var(--t3); font-size: var(--fs-sm); font-variant-numeric: tabular-nums }
-.da-rail-n.zero { opacity: .55 }
+.da-wrap { display: flex; flex-direction: column; gap: var(--sp-4); flex: 1 1 0; min-height: 0 }
 .da-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; padding: var(--sp-4); min-height: 0 }
+/* 左侧类型栏已删（类型从侧栏 8 个业务入口切）⇒ 头部只剩「这句说明 + 操作区」 */
 .da-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap }
-.da-head-txt h2 { margin: 0 0 var(--sp-1); font-size: var(--fs-md); color: var(--t1) }
-.da-head-txt p { margin: 0; max-width: 62ch; color: var(--t3); font-size: var(--fs-sm); line-height: var(--lh-relaxed) }
+.da-hint { margin: 0; max-width: 62ch; color: var(--t3); font-size: var(--fs-sm); line-height: var(--lh-relaxed) }
 .da-head-ops { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap }
 .da-search { position: relative }
 .da-search-ico { position: absolute; left: var(--sp-2); top: 50%; transform: translateY(-50%); color: var(--t3) }

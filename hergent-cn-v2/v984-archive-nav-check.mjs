@@ -54,8 +54,6 @@ await page.locator('body').getByText('会计科目', { exact: true }).first().cl
 await page.waitForTimeout(2500)
 assert('点「会计科目」URL 带 type=chart_of_accounts',
   page.url().includes('type=chart_of_accounts'), page.url().split('#')[1] || '')
-const h2 = await page.locator('h2').first().innerText().catch(() => '')
-assert('页面主区标题 = 会计科目', h2.includes('会计科目'), h2)
 
 /* ---------- 3. 高亮不串扰：只有「会计科目」亮 ---------- */
 await page.locator('nav').getByText('档案管理', { exact: true }).first().hover()
@@ -65,11 +63,16 @@ const litNames = lit.map(s => s.split('\n')[0].trim()).filter(Boolean)
 assert('8 个同页入口只亮当前一个', litNames.length <= 1 && (litNames.length === 0 || litNames[0].includes('会计科目')),
   JSON.stringify(litNames))
 
-/* ---------- 4. 左栏切换会写回 URL（侧栏高亮跟着走） ---------- */
-await page.locator('.da-rail-item', { hasText: '结算期限' }).first().click()
-await page.waitForTimeout(1200)
-assert('左栏切「结算期限」后 URL 同步 type=payment_terms',
-  page.url().includes('type=payment_terms'), page.url().split('#')[1] || '')
+/* ---------- 4. 页内不再有左栏（v985：类型只从侧栏切，不重复两套入口） ---------- */
+const railCount = await page.locator('.da-rail, .da-rail-item').count().catch(() => 0)
+assert('页内类型栏已去掉', railCount === 0, railCount)
+const h1 = await page.locator('h1').first().innerText().catch(() => '')
+assert('页面大标题 = 当前类目名（会计科目）', h1.includes('会计科目'), h1)
+
+/* ---------- 4b. 页签栏标题要能区分同类目的多个入口 ---------- */
+const tabTitles = await page.locator('.tab-title').allInnerTexts().catch(() => [])
+assert('页签栏显示类目名而不是统一的「单据选项」',
+  tabTitles.some(t => t.includes('会计科目')) && !tabTitles.includes('单据选项'), JSON.stringify(tabTitles))
 
 /* ---------- 5. 地址栏直接进（无 type）自动补上 ---------- */
 await go('/archive/dicts')
@@ -77,12 +80,13 @@ assert('裸地址进入后自动补 type（否则侧栏一个都不亮）', /typ
 
 /* ---------- 6. 标签维护入口 ---------- */
 await go('/archive/dicts?type=tags')
-const h2b = await page.locator('h2').first().innerText().catch(() => '')
-assert('标签维护页打开且标题业务化（不再是「标签字典」）', h2b.includes('标签') && !h2b.includes('字典'), h2b)
+const tabTitles2 = await page.locator('.tab-title').allInnerTexts().catch(() => [])
+assert('标签维护入口的页签名业务化（不再是「标签字典」）',
+  tabTitles2.some(t => t.includes('标签维护')) && !tabTitles2.some(t => t.includes('字典')), JSON.stringify(tabTitles2))
 
 /* ---------- 7. 页面标题 & 无英文缩写 ---------- */
-const h1 = await page.locator('h1').first().innerText().catch(() => '')
-assert('页面标题为「单据选项」', h1.trim() === '单据选项', h1)
+const h1b = await page.locator('h1').first().innerText().catch(() => '')
+assert('标签维护页大标题为「标签」', h1b.includes('标签'), h1b)
 
 /* ---------- 8. 零 4xx（既有：演示租户无 AI 副驾） ---------- */
 const realBad = bad.filter(u => !/\/api\/ai\/copilot/.test(u))

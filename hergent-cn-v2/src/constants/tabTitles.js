@@ -55,6 +55,12 @@ export const SUB_TITLES = {
     dashboard: '货损核算',
     fill: '货损填报'
   },
+  '/payroll': {
+    _default: 'dashboard',
+    dashboard: '工资仪表盘',
+    settings: '工资设置',
+    list: '工资列表'
+  },
   '/print': {
     _default: 'templates',
     templates: '打印模板',
@@ -125,6 +131,22 @@ export const SUB_TITLES = {
    ========================================================================= */
 
 export const QUERY_SUB_TITLES = {
+  /* v985：单据选项 8 个业务入口同 path 不同 `?type=` —— 不登记的话标签栏并排
+     出现 8 条「单据选项」，跟"我在改哪一类"完全脱钩（真机截图已复现 6 条同名）。
+     这里的名字必须与 `Shell.vue::NAV` 逐字一致（侧栏怎么叫，标签栏就怎么叫）。 */
+  '/archive/dicts': {
+    keys: ['type'],
+    map: {
+      accounts: '账户管理',
+      expense_categories: '费用类别',
+      income_categories: '收入类别',
+      adjustment_types: '调账类型',
+      payment_terms: '结算期限',
+      chart_of_accounts: '会计科目',
+      business_types: '业务类型',
+      tags: '标签维护'
+    }
+  },
   '/inventory/purchase': {
     keys: ['kind'],
     map: { order: '采购单', return: '采购退货单' }

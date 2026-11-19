@@ -61,7 +61,12 @@ console.log('\n[B] 一个页服务 8 类（前端不写第二份字典清单）'
 ok(/api\('\/api\/dicts'\)/.test(pageSrc), 'B1 类型清单来自 GET /api/dicts（元数据驱动）')
 ok(/cur\.value\.fields|cur\.fields/.test(pageSrc), 'B2 表格列按后端返回的 fields 渲染')
 ok(!/费.*类别.*:\s*\[\s*'/.test(pageSrc), 'B3 前端不内联字典类型数组（不在页里写死 8 类）')
-ok(/v-for="t in types"/.test(pageSrc), 'B4 左侧类型栏由后端元数据 v-for 渲染')
+/* v985：页内左侧类型栏已删 —— 类型切换只走侧栏那 8 个业务入口（档案管理弹层里已有分组）。
+   同一件事留两个入口，就会"两处各亮一半"。 */
+ok(!/da-rail/.test(pageSrc) && !/v-for="t in types"/.test(pageSrc),
+   'B4 页内不再有第二套类型栏（类型从侧栏 8 个业务入口切）')
+ok(/route\.query\.type/.test(pageSrc), 'B5 当前类型由 URL `?type=` 决定（与侧栏入口的 q.type 同源）')
+ok(/watch\(\(\) => route\.query\.type/.test(pageSrc), 'B6 切换入口时 watch 重新加载（同 path 不重建，不 watch 会停在原地）')
 
 console.log('\n[C] 删除有引用、停用可恢复')
 ok(/\/api\/dicts\//.test(pageSrc) && /method: 'DELETE'/.test(pageSrc), 'C1 页面走 DELETE /api/dicts/{type}/{id}')
