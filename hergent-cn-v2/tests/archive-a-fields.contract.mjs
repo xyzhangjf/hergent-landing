@@ -17,10 +17,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { readProductSrc } from './_product-src.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
-const VUE = path.join(ROOT, 'src/pages/ProductArchive.vue')
+/* v979：字段表（EDIT_FIELDS/FIELD_TAB/FIELD_CN）与模板输入框原本在同一文件里，
+   拆分后字段表与大部分输入框搬到 components/product/ProductEditModal.vue。
+   本组判的正是「五处一字不差地一致」，天然要跨文件读 ⇒ 用商品域拼接源码。 */
 const ALLOWLIST = path.resolve(ROOT, '../.workbuddy/stage11/product-allowlist.json')
 
 let pass = 0
@@ -110,7 +113,7 @@ function checkA(src, allow) {
 }
 
 console.log('══ W0/T1 A 类字段上页面契约（防静默回退）══')
-const src = fs.readFileSync(VUE, 'utf8')
+const src = readProductSrc()
 const allow = JSON.parse(fs.readFileSync(ALLOWLIST, 'utf8'))
 const r = checkA(src, allow)
 ok(r.ok, '静态判据：字段表／模板／Tab／中文名／后端白名单五处一致', r.reasons)
@@ -120,7 +123,10 @@ for (const f of NEW_FIELDS) {
   ok(r.fields.includes(f) && r.models.includes(f) && r.tabs.includes(f) && r.cn.includes(f) && r.both.has(f),
     f + '：五处齐全且后端两处白名单都放行')
 }
-ok(r.fields.length === 40, 'EDIT_FIELDS 共 40 条（31 + 9）', r.fields.length)
+/* 41 = 31 + 9（v855 A 类 9 列）+ 1（v983 S4 商品标签 tags）。
+   🔴 这个数字是"白名单条目数"的护栏：加字段必须同步改这里，
+      否则「前端加了输入框、契约没跟上」会在下一次静默漏检。 */
+ok(r.fields.length === 41, 'EDIT_FIELDS 共 41 条（31 + 9 + 商品标签 1）', r.fields.length)
 const missingAllow = r.fields.filter((f) => !KNOWN_EXEMPT.includes(f) && !r.both.has(f))
 ok(missingAllow.length === 0, '零「前端能填、后端不收」字段', missingAllow)
 

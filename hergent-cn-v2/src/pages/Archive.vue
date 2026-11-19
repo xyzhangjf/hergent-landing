@@ -17,6 +17,14 @@
       <CustomerArchive v-if="activeTab === 'customers'" />
       <BrandArchive v-if="activeTab === 'brands'" />
       <ProductArchive v-if="activeTab === 'products'" />
+      <!-- S1.2：单位档案（只读聚合，来自商品主档，不另建单位表） -->
+      <UnitArchive v-if="activeTab === 'units'" />
+      <!-- S2：基础字典（8 类参数化维护，字段与选项全部来自后端元数据） -->
+      <DictArchive v-if="activeTab === 'dicts'" />
+      <!-- S3：期初建账（7 项 + 平衡校验 + 锁定状态机） -->
+      <OpeningBalance v-if="activeTab === 'opening'" />
+      <!-- S5：自定义字段（定义维护；值在三类档案的编辑弹窗里填） -->
+      <CustomFields v-if="activeTab === 'fields'" />
       <WarehouseArchive v-if="activeTab === 'warehouses'" />
       <!-- v387（2026-10-06）批次 1.2：供应商档案 = 第 7 个页签 -->
       <SupplierArchive v-if="activeTab === 'suppliers'" />
@@ -32,6 +40,14 @@ import EmployeeArchive from './EmployeeArchive.vue'
 import CustomerArchive from './CustomerArchive.vue'
 import BrandArchive from './BrandArchive.vue'
 import ProductArchive from './ProductArchive.vue'
+// S1.2：单位档案（只读聚合视图，来自商品主档三档单位，不新建单位表）
+import UnitArchive from './UnitArchive.vue'
+// S2：基础字典（账户/费用/收入/调账/标签/结算期限/业务类型/科目 —— 一个页服务 8 类）
+import DictArchive from './DictArchive.vue'
+// S3：期初建账向导（opening_balances 表 + /api/opening/* 端点）
+import OpeningBalance from './OpeningBalance.vue'
+// S5：自定义字段定义页（值与定义共用 custom_fields / custom_field_values）
+import CustomFields from './CustomFields.vue'
 import WarehouseArchive from './WarehouseArchive.vue'
 // v387（2026-10-06）批次 1.2：供应商档案（`contacts.type='supplier'`）—— 第 7 个页签。
 //   它装的不是新数据：生产 tenant_1 早有 **38 家供应商**（舟谱导入进来的），
@@ -46,6 +62,11 @@ const router = useRouter()
 
 function tabFromPath(p) {
   if (p.endsWith('/products')) return 'products'
+  // S1.2：`/archive/units` 必须登记，否则刷新会静默落回「员工档案」页签（同 suppliers 的坑）
+  if (p.endsWith('/units')) return 'units'
+  if (p.endsWith('/dicts')) return 'dicts'
+  if (p.endsWith('/opening')) return 'opening'
+  if (p.endsWith('/fields')) return 'fields'
   if (p.endsWith('/brands')) return 'brands'
   if (p.endsWith('/warehouses')) return 'warehouses'
   // v387（2026-10-06）：`/archive/suppliers` 必须在这里登记，否则**刷新该 URL 会静默
@@ -83,6 +104,10 @@ const TABS = [
   { key: 'suppliers',  path: '/archive/suppliers',  label: '供应商档案' },
   { key: 'brands',     path: '/archive/brands',     label: '品牌档案' },
   { key: 'products',   path: '/archive/products',   label: '商品档案' },
+  { key: 'units',      path: '/archive/units',      label: '单位档案' },
+  { key: 'dicts',      path: '/archive/dicts',      label: '基础字典' },
+  { key: 'opening',    path: '/archive/opening',    label: '期初建账' },
+  { key: 'fields',     path: '/archive/fields',     label: '自定义字段' },
   { key: 'warehouses', path: '/archive/warehouses', label: '仓库档案' },
   // v311：渠道与价格并入本容器（侧栏不再单列）。它**必须**带门禁 —— 本容器比它宽：
   //   `/archive` 对 BIZ_ROLES（含 主管 / 业务员）开放，而价格只给 老板 / 管理员 / 会计。

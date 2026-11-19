@@ -97,10 +97,10 @@
                ⚠️ 这里**没有任何权限判据** —— 不可见的条目在 `navItems` 里就已经是 null 了
                （v291/v311 纪律：模板只负责排版本，判据只有 `canSee(path)` 一处）。 -->
           <template v-for="it in navItems" :key="it.key || it.path">
-            <router-link v-if="!it.groups" :to="it.path" class="sb-item"><Icon :name="it.icon" :size="16" /><span>{{ it.name }}</span></router-link>
+            <router-link v-if="!it.groups" :to="it.path" class="sb-item"><Icon :name="it.icon" :size="18" /><span>{{ it.name }}</span></router-link>
             <div v-else class="sb-area" :class="{open: openArea === it.key, pinned: pinnedArea === it.key, cur: areaCur(it)}"
                  @mouseenter="areaEnter(it.key, $event)" @mouseleave="areaLeave">
-              <button type="button" class="sb-item sb-area-btn" :aria-expanded="openArea === it.key" @click="areaToggle(it.key, $event)"><Icon :name="it.icon" :size="16" /><span>{{ it.name }}</span><Icon name="chevron-right" :size="14" class="sb-caret" /></button>
+              <button type="button" class="sb-item sb-area-btn" :aria-expanded="openArea === it.key" @click="areaToggle(it.key, $event)"><Icon :name="it.icon" :size="18" /><span>{{ it.name }}</span><Icon name="chevron-right" :size="14" class="sb-caret" /></button>
               <Teleport to="body">
                 <div v-if="openArea === it.key" class="sb-pop" :style="popStyle"
                      @mouseenter="areaKeep" @mouseleave="areaLeave">
@@ -762,7 +762,14 @@ const NAV = [
         { path: '/loss-accounting', tab: 'fill',      name: '货损填报', icon: 'edit' }
       ] },
       { label: '薪酬', items: [
-        { path: '/payroll', name: '算工资', icon: 'coins' }
+        /* v960：算工资拆成三入口（仪表盘/设置/列表），同 `/loss-accounting` 的 tab 模式。
+           三条都带 tab ⇒ 手机抽屉靠 EXPLODED_PATHS 摊平列出；URL 省略 tab 归一到 dashboard。 */
+        { path: '/payroll', tab: 'dashboard', name: '工资仪表盘', icon: 'coins' },
+        { path: '/payroll', tab: 'settings',  name: '工资设置',   icon: 'settings' },
+        { path: '/payroll', tab: 'list',      name: '工资列表',   icon: 'receipt' },
+        /* v965：提成页签（第 4 个）—— 提成单/货损系数/规则镜像。
+           与上面三条同 tab 模式；URL 省略 tab 归一到 dashboard。 */
+        { path: '/payroll', tab: 'commission', name: '提成', icon: 'trending-up' }
       ] }
     ]
   },
@@ -901,6 +908,8 @@ const NAV = [
     groups: [
       { label: '商品相关', items: [
         { path: '/archive/products',   name: '商品档案',   icon: 'package' },
+        // S1.2：单位档案 —— 只读聚合入口（从商品主档摊开三档单位），不新建单位表
+        { path: '/archive/units',      name: '单位档案',   icon: 'package' },
         { path: '/archive/brands',     name: '品牌档案',   icon: 'gift' },
         { path: '/archive/prices',     name: '渠道与价格', icon: 'coins' }
       ] },
@@ -936,6 +945,17 @@ const NAV = [
       ] },
       { label: '仓储相关', items: [
         { path: '/archive/warehouses', name: '仓库档案',   icon: 'toolbox' }
+      ] },
+      /* S2（2026-11-20）：资金相关 / 自定义 —— 对齐舟谱「档案管理」弹窗里的分组。
+         🔴 基础字典与会计科目都在这一组：它们是**单据下拉的取值源**，不是系统配置，
+            所以放「档案管理」而不是「系统 › 设置」（与舟谱的位置也一致）。 */
+      { label: '资金相关', items: [
+        { path: '/archive/dicts',      name: '基础字典', icon: 'list' },
+        { path: '/archive/opening',    name: '期初建账', icon: 'wizard' }
+      ] },
+      /* S5（2026-11-20）：自定义字段 —— 舟谱「自定义」那一列。 */
+      { label: '自定义', items: [
+        { path: '/archive/fields',     name: '自定义字段', icon: 'settings' }
       ] }
     ]
   },
@@ -1176,7 +1196,7 @@ const navItems = computed(() => NAV.map(resolveNavItem).filter(Boolean))
  *    ⇒ 现在抽屉会摊平列出这三条（都带 `tab`，`showInDrawer` 放行）；
  *      而 `summary` 那条**无 `tab`** ⇒ 被 `showInDrawer` 滤掉，仍由底部栏承担 —— 不重复。
  */
-const EXPLODED_PATHS = ['/inventory', '/archive', '/print', '/rebate', '/loss-accounting', '/forecast']
+const EXPLODED_PATHS = ['/inventory', '/archive', '/print', '/rebate', '/loss-accounting', '/forecast', '/payroll']
 
 /** 抽屉里是否显示某条目（唯一实现在此，模板与其他面不重复判）。 */
 function showInDrawer(x) {
@@ -1827,7 +1847,17 @@ function stopResize() {
    🔴 必须与下一行同批上线：原来 hover 的**唯一**可见变化就是"字从灰变黑"，
       默认字色一改黑，hover 就毫无反应 ⇒ 底色同时由 `--bg`(纯白) 换 `--bg2`。
       （原来 `--bg` 与侧栏底 `#fcfcfd` 只差 3/255，本来就看不见。） */
-.sb-item{display:flex;align-items:center;gap:var(--sp-h10);width:100%;padding:9px var(--sp-h10);border-radius:var(--radius-sm);color:var(--t1);text-decoration:none;font-size:var(--fs-base);line-height:var(--lh-normal);transition:all var(--dur-base)}
+/* v921（2026-11-15）：一级导航**放大一号**，与舟谱对齐。
+   实测依据（线上 1600×1000，注入 CSS A/B）：舟谱侧栏 14px / 项高 48px / 图标约 20px，
+   Hergent 原为 13px / 38.8px / 16px —— 三项同时偏小，整列比正文小一号、也更挤。
+   改后实测：项高 48.4px（舟谱 48），7 项总高 272→339px，导航视口 912px **不溢出**，
+   悬停弹层位置正常（top 102 / 高 197）。
+   🔴 高度仍**只靠 padding 撑**（v677 纪律：写死 height 会在字号变化时把文字挤出去）：
+      14px × 1.6 = 22.4 + 上下 13px × 2 ⇒ 48.4px。
+   🔴 字号**唯一源仍是这一行**：`.sb-area-btn` 只继承 font-family，别在那里补 font-size
+      （v676 的老坑：同一列出现两种行高）。
+   ⚠️ 移动端底部 `.mnav-item` 是另一套样式，不受本行影响。 */
+.sb-item{display:flex;align-items:center;gap:var(--sp-h10);width:100%;padding:13px var(--sp-h10);border-radius:var(--radius-sm);color:var(--t1);text-decoration:none;font-size:var(--fs-md);line-height:var(--lh-normal);transition:all var(--dur-base)}
 .sb-item:hover{background:var(--bg2);color:var(--t1)}
 .sb-item.router-link-active{background:var(--p-bg);color:var(--p-ink);font-weight:500}
 /* ⚠️ v390（2026-10-07）：原 `.sb-grp`（分组标题：经营 / 核算 / 配置）**已随分组一起删除**
@@ -1968,7 +1998,7 @@ function stopResize() {
    此前 .tb-pop 是 1120、.wx-pop 是 1121），否则在预报页这类带工具栏
    下拉的页面里，触发按钮会浮在模态之上、可点穿（实测 3/3 按钮遮挡）。
    仍低于系统级：空闲超时 9998 / toast 9999 / ErrorBoundary 99999。 */
-.md-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:1125}
+.md-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:var(--z-page-modal-overlay)}
 /* 🔴 v393（2026-10-07）：抽屉**必须自己滚** —— 这是挂入口时实测暴露的既有缺陷。
    原样式只有 `bottom:0`、**没有 `max-height` 也没有 `overflow`** ⇒ 内容高于视口时
    （桌面侧栏清干净后抽屉涨到 20 条 ≈ 1258px）整个盒子被向上顶，`top` 变成负值；
@@ -1979,7 +2009,7 @@ function stopResize() {
    ⚠️ 为什么是 `100vh - 96px` 而不是 `100vh`：留出上方一段，让用户仍能看出这是个
       **底部弹层**、并且点得到 `.md-overlay` 关掉它。`dvh` 那行是移动端浏览器
       地址栏收放导致 `vh` 偏大的兜底（不支持 `dvh` 的旧内核自动忽略第二行）。 */
-.md-sheet{position:fixed;left:0;right:0;bottom:0;max-height:calc(100vh - 96px);max-height:calc(100dvh - 96px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:var(--glass-bg-strong);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border-radius:var(--radius-lg) var(--radius-lg) 0 0;padding:var(--sp-2) 0 calc(var(--sp-3) + env(safe-area-inset-bottom));z-index:1130}
+.md-sheet{position:fixed;left:0;right:0;bottom:0;max-height:calc(100vh - 96px);max-height:calc(100dvh - 96px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:var(--glass-bg-strong);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border-radius:var(--radius-lg) var(--radius-lg) 0 0;padding:var(--sp-2) 0 calc(var(--sp-3) + env(safe-area-inset-bottom));z-index:var(--z-page-modal)}
 .md-grab{width:36px;height:4px;border-radius:var(--radius-hair);background:var(--bd);margin:var(--sp-h6) auto var(--sp-h10)}
 /* v393：抽屉一行 = 左「条目」+（可选）右「＋」。`.md-row` 让左边吃掉剩余宽度、
    右边固定不缩 —— 与桌面 `.sb-pop-row` 同一套版式（名字长短不一时「＋」仍然右对齐）。 */
@@ -2006,7 +2036,7 @@ function stopResize() {
 /* v136：全局模态层基准 1130（同 .md-sheet）。原 1000 低于预报页 .tb-pop（1120，v678 起 1101），
    于是「修改资料」打开时工具栏的导出/复制报单/品牌三个按钮浮在遮罩之上、可点穿。
    本元素非 Teleport（在 .shell 内），而 .shell 无 stacking context，改值即生效。 */
-.pf-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:1130;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.pf-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:var(--z-page-modal);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
 .pf-modal{width:380px;max-width:92vw;background:var(--bg);border-radius:var(--radius-lg);box-shadow:0 20px 60px rgba(0,0,0,.25);overflow:hidden}
 .pf-hd{padding:var(--sp-4) var(--sp-5);font-size:var(--fs-lg);font-weight:600;color:var(--t1);border-bottom:1px solid var(--border-subtle)}
 .pf-bd{padding:var(--sp-5) var(--sp-5);display:flex;flex-direction:column;gap:var(--sp-4)}

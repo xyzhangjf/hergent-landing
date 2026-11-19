@@ -42,7 +42,7 @@ except ImportError:
     def _generate_pinyin(text):
         return '', ''
 from db.queries.products import FACTORY_PRICE_GATE_KIND, factory_price_sql, product_create, product_update, product_list, product_grid_rows, product_get, barcode_conflicts_in_records, find_duplicate_barcodes, log_barcode_conflict, list_barcode_conflicts, resolve_barcode_conflict, product_fuzzy_match, product_set_alias, product_get_by_barcode, product_ensure_from_import, product_backfill_from_import, batch_set_factory_prices, factory_price_gate_enabled, product_factory_price, resolve_factory_price, factory_price_verdict, missing_factory_products, count_missing_factory_products, normalize_arrival_days, order_unit_master_sql, order_unit_sql, normalize_order_unit
-from db.queries.contacts import contact_create, contact_list, contact_get, contact_update
+from db.queries.contacts import contact_create, contact_list, contact_get, contact_update, license_expiring
 # v159 (2026-09-14): 价格渠道 —— 取价唯一实现（resolve_*）与字典/矩阵 helper。
 # 其它模块一律经此门面调用，**不得另造一份**。
 from db.queries.prices import (PRICE_SOURCES, CODE_SOURCES, CHANNEL_KINDS, DEFAULT_CHANNELS,
@@ -2677,6 +2677,7 @@ CREATE INDEX IF NOT EXISTS ix_fte_doc
             store_id INTEGER DEFAULT 0,
             store_name TEXT DEFAULT '',
             store_kind TEXT DEFAULT 'store',
+            source TEXT DEFAULT '',
             order_date TEXT DEFAULT (CURRENT_DATE),
             status TEXT DEFAULT 'draft',
             total_qty INTEGER DEFAULT 0,
@@ -2835,6 +2836,13 @@ CREATE INDEX IF NOT EXISTS ix_fte_doc
         _safe_migrate('v4_contacts_bank_account', "ALTER TABLE contacts ADD COLUMN bank_account TEXT DEFAULT ''")
         _safe_migrate('v4_contacts_supplier_category', "ALTER TABLE contacts ADD COLUMN supplier_category TEXT DEFAULT ''")
         _safe_migrate('v4_contacts_business_license', "ALTER TABLE contacts ADD COLUMN business_license TEXT DEFAULT ''")
+        # v856（2026-11-12）T15 证照到期预警：T15 依赖 T1 的档案字段，但 86 列里
+        #   只有证照「号」（business_license/food_license_no/license_name）没有「到期日」⇒
+        #   到期预警无从谈起。补两列：license_type（证照类型，自由文本）+ license_expiry
+        #   （到期日 'YYYY-MM-DD' 文本）。幂等：_safe_migrate 用 _migration_applied 记账，
+        #   重复启动不会重复 ALTER（重复 ALTER 会抛 duplicate column 打断启动）。
+        _safe_migrate('v856_contacts_license_type', "ALTER TABLE contacts ADD COLUMN license_type TEXT DEFAULT ''")
+        _safe_migrate('v856_contacts_license_expiry', "ALTER TABLE contacts ADD COLUMN license_expiry TEXT DEFAULT ''")
         _safe_migrate('v4_users_phone', "ALTER TABLE users ADD COLUMN phone TEXT DEFAULT ''")
         _safe_migrate('v4_users_employee_code', "ALTER TABLE users ADD COLUMN employee_code TEXT DEFAULT ''")
         _safe_migrate('v4_users_pinyin', "ALTER TABLE users ADD COLUMN pinyin TEXT DEFAULT ''")
@@ -2913,6 +2921,7 @@ CREATE INDEX IF NOT EXISTS ix_fte_doc
         _safe_migrate('v4_unit_archive_ratio', "ALTER TABLE unit_archive ADD COLUMN conversion_ratio REAL DEFAULT 0")
         _safe_migrate('v4_unit_archive_base', "ALTER TABLE unit_archive ADD COLUMN base_unit TEXT DEFAULT ''")
         _safe_migrate('v4_unit_archive_is_base', "ALTER TABLE unit_archive ADD COLUMN is_base_unit INTEGER DEFAULT 0")
+        _safe_migrate('v855_wh_reorder', "CREATE TABLE IF NOT EXISTS warehouse_reorder_points (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER DEFAULT 0, warehouse_id INTEGER DEFAULT 1, reorder_point REAL DEFAULT 0, safety_stock REAL DEFAULT 0, is_active INTEGER DEFAULT 1, UNIQUE(product_id,warehouse_id))")
         _safe_migrate('v4_products_image2', "ALTER TABLE products ADD COLUMN image_url2 TEXT DEFAULT ''")
         _safe_migrate('v4_products_image3', "ALTER TABLE products ADD COLUMN image_url3 TEXT DEFAULT ''")
         _safe_migrate('v4_role_permissions', """CREATE TABLE IF NOT EXISTS role_permissions (
@@ -3450,7 +3459,13 @@ def rollback_ai_operation(log_id):
             # Void receivables for this order
             db.execute("UPDATE receivables SET status='voided' WHERE ref_type='sale_order' AND ref_id=?", (ref_id,))
             # Mark order cancelled
-            db.execute("UPDATE sale_orders SET status='cancelled' WHERE id=?", (ref_id,))
+            # 阶段 1（第 3 项）：加写入守卫。函数开头虽已判「已取消/已作废则退出」，
+            # 但那与这条 UPDATE 之间隔着整段库存回滚 —— 并发下同一张单可能被回滚两次。
+            from db.queries.doc_state import set_doc_status as _set_st, IllegalTransition as _Illegal
+            try:
+                _set_st(db, 'sale_order', ref_id, 'cancelled')
+            except _Illegal:
+                return False, "这张单刚被别人改过状态，本次回滚未生效，请刷新后重试"
             db.commit()
             audit_log(f"[回滚]{user_name}", f"回滚：{action}", module, ref_id,
                      f"已取消订单 #{order['order_no']} (原审计ID:{log_id})")
@@ -3476,7 +3491,12 @@ def rollback_ai_operation(log_id):
 
             # Void payables
             db.execute("UPDATE receivables SET status='voided' WHERE ref_type='purchase_order' AND ref_id=?", (ref_id,))
-            db.execute("UPDATE purchase_orders SET status='cancelled' WHERE id=?", (ref_id,))
+            # 阶段 1（第 3 项）：同上，加写入守卫（理由见销售侧那条）。
+            from db.queries.doc_state import set_doc_status as _set_st, IllegalTransition as _Illegal
+            try:
+                _set_st(db, 'purchase_order', ref_id, 'cancelled')
+            except _Illegal:
+                return False, "这张单刚被别人改过状态，本次回滚未生效，请刷新后重试"
             db.commit()
             audit_log(f"[回滚]{user_name}", f"回滚：{action}", module, ref_id,
                      f"已取消采购单 #{order['order_no']} (原审计ID:{log_id})")
@@ -5338,7 +5358,13 @@ def generate_pick_list(order_ids):
         for oid in order_ids:
             pl = get_pick_list(oid)
             if pl: pick_lists.append(pl)
-            db.execute("UPDATE sale_orders SET status='picking' WHERE id=? AND status='draft'",(oid,))
+            from db.queries.doc_state import set_doc_status as _set_st, IllegalTransition as _Illegal
+            try:
+                _set_st(db, 'sale_order', oid, 'picking')
+            except _Illegal as _e:
+                # 原实现 rowcount=0 静默放过（拣货单照出、状态不动）——保持不打断批量打印，
+                # 但把原因记进日志，不再无声。
+                logging.getLogger("hergent").debug("拣货未改状态 %s: %s", oid, _e)
         db.commit()
         return pick_lists
 
@@ -6069,6 +6095,9 @@ def _pr_apply_effects(db, rid, sup, total, wh, po_id, items):
     #      ⇒ 不会出现「退货单落库了但采购单没标退货」的半截状态。
     #   🔴 v451 起「回写」只发生在**过账时**：草稿（`draft`）不退不改 —— 见 `purchase_return_post`。
     if po_id:
+        # doc-state-exempt: 退货回写「已退货」是附加标记、不是一次跃迁 ——
+        # 源单可能是 received/partial/confirmed/approved，套白名单会按来源把合法退货拦掉；
+        # 真正的状态校验由 `purchase_return_post` 的乐观锁负责（只放 draft → confirmed）。
         db.execute("UPDATE purchase_orders SET status='returned' WHERE id=?", (po_id,))
 
 
@@ -6229,6 +6258,9 @@ def purchase_return_create(purchase_order_id, items, reason="", operator_id="",
             if draft:
                 return {"id": rid, "total": total, "status": "draft", "order_no": _pr_no}
             _pr_apply_effects(db, rid, sup, total, wh, po_id, post_items)
+            # doc-state-exempt: 这一行改的是**刚 INSERT 的新行**（(new) → confirmed），
+            # 不存在「来源状态」可言；草稿路径走 draft，过账由 `purchase_return_post`
+            # 用条件 UPDATE 抢锁，那条才是需要守卫的跃迁。
             db.execute("UPDATE purchase_returns SET status='confirmed' WHERE id=?", (rid,))
             return {"id":rid,"total":total,"status":"confirmed","order_no":_pr_no}
     except ValueError as e:
@@ -8477,8 +8509,17 @@ def ship_packed(slip_id):
 	with get_db() as db:
 		slip = db.execute("SELECT * FROM packing_slips WHERE id=?", (slip_id,)).fetchone()
 		if not slip: return {"error": "包装单不存在"}
+		# 阶段 1（第 3 项）：原先是两条裸写 —— 只要装箱就能把**任何状态**的销售单
+		# 改成「已发货」，包括已签收、已作废。而且先改装箱单再改销售单，
+		# 一旦销售单该拦，装箱单已经被标成 shipped（半截状态）。
+		# 现在：先按白名单改销售单，成功了再标装箱单。
+		from db.queries.doc_state import set_doc_status as _set_st, IllegalTransition as _Illegal
+		_sid = slip["sale_order_id"]
+		try:
+		    _set_st(db, 'sale_order', _sid, 'delivered')
+		except _Illegal as _e:
+		    return {"error": "销售单不能装箱发货：%s" % _e}
 		db.execute("UPDATE packing_slips SET status='shipped' WHERE id=?", (slip_id,))
-		db.execute("UPDATE sale_orders SET status='delivered' WHERE id=?", (slip["sale_order_id"],))
 		db.commit()
 		return {"slip_id": slip_id, "status": "shipped"}
 
@@ -11369,6 +11410,9 @@ def milestone_invoice(mid, operator_id=''):
         so = sale_order_create(project["customer_id"], [
             {"product_id": svc_pid, "product_name": f"项目里程碑: {md['name']}", "quantity": 1, "unit_price": md["amount"]}
         ], note=f"项目#{md['project_id']} {project['name']} 里程碑开票")
+        # v856/T15²: 建单失败（信用超限等）时不要给里程碑打 invoiced/invoice_id=0 的假标记。
+        if so.get("error"):
+            return so
         db.execute("UPDATE proj_milestones SET status='invoiced', invoice_id=?, invoiced_at=datetime('now','localtime') WHERE id=?",
                   (so.get("order_id", 0), mid))
         # Update project billed_amount
@@ -11669,6 +11713,12 @@ def save_unit_conversion(product_id, from_unit, to_unit, ratio):
     with get_db() as db:
         uid = db.execute("INSERT INTO unit_conversions (product_id,from_unit,to_unit,ratio) VALUES (?,?,?,?)",(product_id,from_unit,to_unit,ratio)).lastrowid
         db.commit(); return uid
+
+# 🔴 W1（v855）：单位换算软删除（保留版本留痕：is_active=0 而非物理删）。
+def delete_unit_conversion(conv_id):
+    with get_db() as db:
+        db.execute("UPDATE unit_conversions SET is_active=0 WHERE id=?",(conv_id,))
+        db.commit(); return True
 
 # v31 migrations
 # v131d: 商品 6 列 + 客户 7 列 + 商品关系/类目/账期 七表
@@ -12235,6 +12285,35 @@ def get_product_barcodes(product_id):
     with get_db() as db:
         return [dict(r) for r in db.execute("SELECT * FROM product_barcodes WHERE product_id=?",(product_id,)).fetchall()]
 
+# 🔴 W1（v855 / 2026-11-12）：商品档案主数据子表 CRUD（纯新增，不碰既有逻辑）。
+def delete_product_barcode(barcode_id):
+    with get_db() as db:
+        db.execute("DELETE FROM product_barcodes WHERE id=?",(barcode_id,))
+        db.commit(); return True
+
+def get_product_suppliers(product_id):
+    with get_db() as db:
+        return [dict(r) for r in db.execute("SELECT ps.id,ps.product_id,ps.supplier_id,ps.supplier_sku,ps.supplier_price,c.name AS supplier_name FROM product_suppliers ps LEFT JOIN contacts c ON ps.supplier_id=c.id WHERE ps.product_id=?",(product_id,)).fetchall()]
+
+def add_product_supplier(product_id, supplier_id, supplier_sku="", supplier_price=0):
+    with get_db() as db:
+        sid = db.execute("INSERT INTO product_suppliers (product_id,supplier_id,supplier_sku,supplier_price) VALUES (?,?,?,?)",(product_id,supplier_id,supplier_sku,supplier_price)).lastrowid
+        db.commit(); return sid
+
+def delete_product_supplier(rec_id):
+    with get_db() as db:
+        db.execute("DELETE FROM product_suppliers WHERE id=?",(rec_id,))
+        db.commit(); return True
+
+def get_warehouse_reorder_points(product_id):
+    with get_db() as db:
+        return [dict(r) for r in db.execute("SELECT rp.*,w.name AS warehouse_name FROM warehouse_reorder_points rp LEFT JOIN warehouses w ON rp.warehouse_id=w.id WHERE rp.product_id=? AND rp.is_active=1",(product_id,)).fetchall()]
+
+def set_warehouse_reorder_point(product_id, warehouse_id, reorder_point=0, safety_stock=0):
+    with get_db() as db:
+        db.execute("INSERT INTO warehouse_reorder_points (product_id,warehouse_id,reorder_point,safety_stock,is_active) VALUES (?,?,?,?,1) ON CONFLICT(product_id,warehouse_id) DO UPDATE SET reorder_point=excluded.reorder_point, safety_stock=excluded.safety_stock, is_active=1",(product_id,warehouse_id,reorder_point,safety_stock))
+        db.commit(); return True
+
 def get_field_permissions(role):
     with get_db() as db:
         rows = db.execute("SELECT * FROM field_permissions WHERE role=? OR role='*'",(role,)).fetchall()
@@ -12349,6 +12428,98 @@ def save_account_opening(account_code, debit, credit):
         db.execute("INSERT INTO opening_balances (balance_type,contact_id,amount,ref_no) VALUES (?,?,?,?)",("account",0,debit,account_code+"_D"))
         if credit>0: db.execute("INSERT INTO opening_balances (balance_type,contact_id,amount,ref_no) VALUES (?,?,?,?)",("account",0,credit,account_code+"_C"))
         db.commit()
+
+# ---- v982：资金账户 CRUD（accounts 表）----------------------------------------
+# 本组四个函数此前**全部不存在** —— routers/finance.py 的 /api/accounts（GET/POST/PUT/DELETE
+#   + /accounts/export）自建立起一直 500（AttributeError: no attribute 'account_list'）。
+# 🔴 与 funds_db 的 account_* 是**两套不同的东西，不要互相转调**：
+#   · funds_db.account_*(tenant_id, ...) 操作 `fund_accounts` 表（新体系，按 tenant_id 分租户，
+#     资金单据走 /api/funds/*）；
+#   · 本组操作 `accounts` 表（旧体系，租户库内，**按账户名称**与 `cash_flow.account` 关联）。
+#   两表结构不同、签名不同，混用会把两套账户余额算串。
+def account_list(keyword="", show_inactive=False, limit=200, offset=0):
+    """账户列表 → `{"items": [...], "total": n}`。
+
+    🔴 参数名是 `show_inactive`（不是 include_inactive）：`/api/accounts/export` 用
+       **关键字**传 `show_inactive=True`，改名会让那个端点继续 500 —— 这一点只能靠
+       真机调用发现，静态语法检查抓不到。
+    """
+    with get_db() as db:
+        w, p = [], []
+        if keyword:
+            w.append("(name LIKE ? OR code LIKE ?)")
+            p += ["%%%s%%" % keyword, "%%%s%%" % keyword]
+        if not show_inactive:
+            w.append("is_active=1")
+        where = ("WHERE " + " AND ".join(w)) if w else ""
+        total = db.execute("SELECT COUNT(*) AS n FROM accounts " + where, p).fetchone()["n"]
+        rows = db.execute("SELECT * FROM accounts " + where
+                          + " ORDER BY sort_order,id LIMIT ? OFFSET ?",
+                          p + [int(limit), int(offset)]).fetchall()
+        return {"items": [dict(r) for r in rows], "total": total}
+
+def account_create(name, code="", acc_type="现金", opening_balance=0, status="正常", note="", icon=""):
+    """新建资金账户 → id。空名称返回 0；同名返回已有 id（幂等）。
+
+    🔴 不允许同名：`accounts` 被 `cash_flow.account` / 退款逻辑**按名称**关联
+       （见 rma_refund 里 `UPDATE accounts ... WHERE name=?`）。两个同名账户 ⇒
+       流水无法判定归属，余额会算到先建的那个上，且**看起来完全正常**。
+    """
+    name = (name or "").strip()
+    if not name:
+        return 0
+    with get_db() as db:
+        dup = db.execute("SELECT id FROM accounts WHERE name=?", (name,)).fetchone()
+        if dup:
+            return dup["id"]
+        cur = db.execute(
+            "INSERT INTO accounts (name,code,acc_type,opening_balance,current_balance,"
+            "status,is_active,note,icon,sort_order) VALUES (?,?,?,?,?,?,1,?,?,0)",
+            (name, code or "", acc_type or "现金",
+             float(opening_balance or 0), float(opening_balance or 0),
+             status or "正常", note or "", icon or ""))
+        db.commit()
+        return cur.lastrowid
+
+def account_update(aid, **kw):
+    """改账户资料 → True；账户不存在 → False。
+
+    **只接受白名单字段**：name 不在其中（改名会让历史 cash_flow 全部脱离该账户，
+    余额表立刻少一截且没有任何报错），is_active 也不在其中（停用走 delete）。
+    """
+    allowed = ("code", "acc_type", "opening_balance", "status", "note", "icon")
+    sets, vals = [], []
+    for k in allowed:
+        if k in kw and kw[k] is not None:
+            sets.append(k + "=?")
+            vals.append(kw[k])
+    with get_db() as db:
+        if not db.execute("SELECT id FROM accounts WHERE id=?", (aid,)).fetchone():
+            return False
+        if sets:
+            db.execute("UPDATE accounts SET " + ",".join(sets) + " WHERE id=?", vals + [aid])
+            db.commit()
+        return True
+
+def account_delete(aid):
+    """停用账户（软删）→ (ok, err)。
+
+    为什么不硬删：`cash_flow` 按账户名留痕，硬删会让历史流水的账户名变成孤儿，
+    对账时查不到"这笔钱从哪个账户出的"。有流水引用时直接拒绝并说明笔数。
+    """
+    with get_db() as db:
+        row = db.execute("SELECT name FROM accounts WHERE id=?", (aid,)).fetchone()
+        if not row:
+            return False, "账户不存在"
+        name = row["name"]
+        tbl = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "cash_flow" in tbl:
+            n = db.execute("SELECT COUNT(*) AS n FROM cash_flow WHERE account=?", (name,)).fetchone()["n"]
+            if n > 0:
+                return False, "该账户有 %d 笔资金流水，不能删除（可改为停用其他账户）" % n
+        db.execute("UPDATE accounts SET is_active=0 WHERE id=?", (aid,))
+        db.commit()
+        return True, ""
 
 # Last purchase/sale price tracking
 # get_last_prices → db/queries/ (working module)
@@ -12480,6 +12651,17 @@ def save_income_category(name, cat_type="customer", parent_id=0):
     with get_db() as db:
         iid = db.execute("INSERT INTO income_categories (name,type,parent_id) VALUES (?,?,?)",(name,cat_type,parent_id)).lastrowid
         db.commit(); return iid
+
+# v982：本函数此前**根本不存在** —— routers/finance.py 的 `GET /api/income-categories`
+#   调 `db.income_category_list("customer")` ⇒ AttributeError ⇒ 该端点自建立起一直 500，
+#   而 income_categories 表里其实有 3 行（返利收入/废品收入/利息收入）。
+#   与 expense_category_list 完全对称；不带参返回全量，理由同 v717b（费用类别那一处）：
+#   按 type 硬过滤会把 supplier/internal 的类别静默裁掉，前端下拉只剩空。
+def income_category_list(itype=''):
+    with get_db() as db:
+        if itype:
+            return [dict(r) for r in db.execute("SELECT * FROM income_categories WHERE type=? ORDER BY id",(itype,)).fetchall()]
+        return [dict(r) for r in db.execute("SELECT * FROM income_categories ORDER BY type,id").fetchall()]
 
 # Pricing settings
 def get_pricing_settings():
@@ -13369,9 +13551,13 @@ def check_hierarchy_credit(customer_id, total_amount):
         # Check own credit limit
         credit_limit = cust.get('credit_limit', 0) or 0
         if credit_limit > 0:
+            # v856/T15²: 口径收敛为**未结清白名单**（原来写 status!='paid' 会把
+            #   作废/红冲等任何未来新增状态也算成欠款 ⇒ 误拦截）。与 db/queries/sales.py
+            #   内联实现原口径一致，本次只是把两处合成一处。
             current_ar = db.execute(
                 "SELECT COALESCE(SUM(amount-paid_amount),0) FROM receivables "
-                "WHERE contact_id=? AND type='ar' AND status!='paid'",
+                "WHERE contact_id=? AND type='ar' "
+                "AND status IN ('unpaid','partial','overdue')",
                 (customer_id,)
             ).fetchone()[0] or 0
             if current_ar + total_amount > credit_limit:
@@ -13389,13 +13575,67 @@ def check_hierarchy_credit(customer_id, total_amount):
                     placeholders = ",".join("?" * len(all_ids))
                     total_ar = db.execute(
                         f"SELECT COALESCE(SUM(amount-paid_amount),0) FROM receivables "
-                        f"WHERE contact_id IN ({placeholders}) AND type='ar' AND status!='paid'",
+                        f"WHERE contact_id IN ({placeholders}) AND type='ar' "
+                        f"AND status IN ('unpaid','partial','overdue')",
                         all_ids
                     ).fetchone()[0] or 0
                     if total_ar + total_amount > plimit:
                         return False, f"总部信用额度不足（总限额¥{plimit:.0f}，已用¥{total_ar:.0f}）"
 
         return True, ""
+
+
+def credit_snapshot(customer_id):
+    """客户信用额度快照 —— 开单页展示「额度 / 已用 / 可用」。
+
+    🔴 口径必须与紧邻的 `check_hierarchy_credit` **逐字同源**（未结清白名单 +
+       集团共享额度），否则会出现「开单页显示可用 ¥500，点保存却提示超限」这种
+       自相矛盾 —— 比不显示更糟（老板会开始不信任何数字）。
+    · `limit = 0` ⇒ `available = None`（不限制）；前端要显示「不限制」而非「可用 ¥0」。
+    · `shared = True` 时额外给 `parent` 快照，最终可用取两层较小（与判定顺序一致）。
+    · 只读：不改任何数据，也不做拦截。
+    """
+    with get_db() as db:
+        row = db.execute("SELECT * FROM contacts WHERE id=?", (customer_id,)).fetchone()
+        if not row:
+            return {"customer_id": customer_id, "limit": 0, "used": 0,
+                    "available": None, "credit_days": 0, "shared": False}
+        cust = dict(row)
+        _OPEN_AR = "type='ar' AND status IN ('unpaid','partial','overdue')"
+        limit = float(cust.get('credit_limit') or 0)
+        used = float(db.execute(
+            "SELECT COALESCE(SUM(amount-paid_amount),0) FROM receivables "
+            "WHERE contact_id=? AND " + _OPEN_AR, (customer_id,)).fetchone()[0] or 0)
+        out = {
+            "customer_id": customer_id,
+            "name": cust.get('name') or '',
+            "limit": round(limit, 2),
+            "used": round(used, 2),
+            "available": (round(limit - used, 2) if limit > 0 else None),
+            "credit_days": int(cust.get('credit_days') or 0),
+            "settlement_method": cust.get('settlement_method') or '',
+            "shared": bool((cust.get('parent_id') or 0) and (cust.get('shared_credit_limit') or 0)),
+        }
+        if out["shared"]:
+            parent = db.execute("SELECT id,name,credit_limit FROM contacts WHERE id=?",
+                                (cust['parent_id'],)).fetchone()
+            if parent:
+                ids = _collect_descendant_ids(parent['id'], db)
+                ph = ",".join("?" * len(ids))
+                p_used = float(db.execute(
+                    "SELECT COALESCE(SUM(amount-paid_amount),0) FROM receivables "
+                    "WHERE contact_id IN (" + ph + ") AND " + _OPEN_AR, ids).fetchone()[0] or 0)
+                p_limit = float(parent['credit_limit'] or 0)
+                out["parent"] = {
+                    "id": parent['id'], "name": parent['name'],
+                    "limit": round(p_limit, 2), "used": round(p_used, 2),
+                    "available": (round(p_limit - p_used, 2) if p_limit > 0 else None),
+                }
+                _pa = out["parent"]["available"]
+                if _pa is not None:
+                    out["available"] = (_pa if out["available"] is None
+                                        else round(min(out["available"], _pa), 2))
+        return out
 
 
 
@@ -14719,6 +14959,48 @@ _safe_migrate("v161_products_extra_json", "ALTER TABLE products ADD COLUMN extra
 # v161: 列注册表补 `is_system`（1 = 系统列 = 不可删除）。主库为权威源，租户库由列级对账下发；
 # db/queries/forecast_columns.py::_ensure 另有一层按需自愈（同构 DDL），保证任何库首次请求即补齐。
 _safe_migrate("v161_custom_fields_is_system", "ALTER TABLE custom_fields ADD COLUMN is_system INTEGER DEFAULT 0")
+
+# ---- v983（2026-11-20 S3/S5）：期初锁定状态 + 自定义字段值 ----
+# 两张表都**只存在于租户库**（每个账套独立状态）⇒ 故意不加进 `_TENANT_TABLE_SYNC_SKIP`
+# （那是"主库专属、不下发"的排除集）；主库这份 DDL 是模板，启动期
+# `_ensure_tenant_module_tables()` 会把 `CREATE TABLE IF NOT EXISTS` 下发到每个 tenant_*.db。
+#
+# ① `opening_periods` —— 期初建账的**锁定状态机**（S3.3）。这是整条期初链里唯一
+#    「真的要从零建」的东西（`opening_balances` 表早就存在，见 §9.2 核查偏差）。
+#    单行表：id 恒为 1。`status` ∈ open / locked。
+#    为什么不用 settings 那种 key-value：期初锁定要带"谁锁的、什么时候锁的、上次谁解的、
+#    解锁原因"四项，塞进 KV 会把它们退化成四个裸字符串（且无事务约束）。
+_safe_migrate_script("v983_opening_periods", """
+    CREATE TABLE IF NOT EXISTS opening_periods (
+        id INTEGER PRIMARY KEY,
+        status TEXT NOT NULL DEFAULT 'open',
+        locked_at TEXT DEFAULT '',
+        locked_by TEXT DEFAULT '',
+        unlocked_at TEXT DEFAULT '',
+        unlocked_by TEXT DEFAULT '',
+        note TEXT DEFAULT ''
+    );
+""")
+
+# ② `custom_field_values` —— 自定义字段的**值**（S5.2）。
+#    为什么这次不再往实体表塞 JSON 列：`custom_fields` 是"三家租户各自定义的私字段"，
+#    定义可变、可删；若把值写进 `contacts.extra_json`，删字段后旧值仍在实体里，
+#    且不同模块（客户/商品/供应商）共用一个字段名时无法区分。
+#    独立值表 + UNIQUE(module, entity_id, field_id) 才能做到「删定义即删值、按字段筛选可走索引」。
+_safe_migrate_script("v983_custom_field_values", """
+    CREATE TABLE IF NOT EXISTS custom_field_values (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        module TEXT NOT NULL,
+        entity_id INTEGER NOT NULL,
+        field_id INTEGER NOT NULL,
+        value TEXT DEFAULT '',
+        updated_at TEXT DEFAULT '',
+        UNIQUE(module, entity_id, field_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_cfv_entity ON custom_field_values(module, entity_id);
+    CREATE INDEX IF NOT EXISTS idx_cfv_field ON custom_field_values(field_id);
+""")
+
 
 _safe_migrate("v27_brands_tier", "ALTER TABLE brands ADD COLUMN tier TEXT DEFAULT ''")
 _safe_migrate("v27_brands_description", "ALTER TABLE brands ADD COLUMN description TEXT DEFAULT ''")
@@ -16172,7 +16454,9 @@ def transfer_order_complete(tid, operator_id=""):
                 _move(it["product_id"], d["from_warehouse_id"], d["to_warehouse_id"], _qty_of_row(it))
         else:
             _move(d["product_id"], d["from_warehouse_id"], d["to_warehouse_id"], float(d["quantity"] or 0))
-        db.execute("UPDATE transfer_orders SET status='completed', operator_id=? WHERE id=?", (operator_id, tid))
+        from db.queries.doc_state import set_doc_status as _set_st
+        _set_st(db, 'transfer_order', tid, 'completed', operator_id=operator_id,
+                extra_set=[('operator_id=?', [operator_id])])
     return {"success": True}
 
 def return_order_list(status="returned", limit=200, offset=0):
@@ -16417,7 +16701,14 @@ def doc_state_set(ref_type, ref_id, workflow_id, new_state, current_step=0, tota
     c.execute("SELECT current_state FROM document_states WHERE ref_type=? AND ref_id=?", (ref_type,ref_id))
     row = c.fetchone(); old_state = row['current_state'] if row else 'draft'
     if old_state != new_state and new_state not in VALID_STATES.get(old_state,[]):
-        db.close(); return {"error": f"Invalid state transition: {old_state} -> {new_state}"}
+        db.close()
+        # 阶段 1（第 3 项）：英文 `Invalid state transition` 换成中文。
+        # ⚠️ 这里只管 `document_states` 这张**工作流影子表**（生产 0 行）；
+        #    **业务表**（sale_orders.status 等）的跃迁唯一源是
+        #    `db/queries/doc_state.py`，两者不共用词表，不要在此处扩写业务状态。
+        _next = "、".join(VALID_STATES.get(old_state, [])) or "（终态，不能再变）"
+        return {"error": "审批流状态不能从「%s」直接变成「%s」；当前只能变成：%s"
+                         % (old_state, new_state, _next)}
     sub_at = f"datetime('now','localtime')" if new_state == 'submitted' else f"COALESCE((SELECT submitted_at FROM document_states WHERE ref_type='{ref_type}' AND ref_id={ref_id}),datetime('now','localtime'))"
     c.execute(f"INSERT OR REPLACE INTO document_states(ref_type,ref_id,workflow_id,current_state,current_step,total_steps,submitted_at,updated_at) VALUES(?,?,?,?,?,?,{sub_at},datetime('now','localtime'))", (ref_type,ref_id,workflow_id,new_state,current_step,total_steps))
     db.commit(); db.close(); return {"success":True,"old_state":old_state,"new_state":new_state}
@@ -18071,7 +18362,13 @@ def rma_authorize(rma_id, approved=True, auth_by="", auth_note=""):
             (new_status, auth_by, auth_note, ra["id"]))
         # If rejected, update return order status
         if not approved:
-            db.execute("UPDATE return_orders SET status='rejected' WHERE id=?", (rma_id,))
+            # 阶段 1（第 3 项）：原先裸写 —— 已确认/已退款的退货单也能被"驳回"回 rejected，
+            # 状态与事实（库存已回增、钱已退）直接脱节。白名单只放 draft → rejected。
+            from db.queries.doc_state import set_doc_status as _set_st, IllegalTransition as _Illegal
+            try:
+                _set_st(db, 'return_order', rma_id, 'rejected')
+            except _Illegal as _e:
+                raise ValueError("不能驳回（只有草稿可以）：%s" % _e)
         db.commit()
     return {"rma_id": rma_id, "auth_status": new_status}
 
@@ -18119,7 +18416,14 @@ def return_disposition_create(rma_id, items):
                 pass  # Inventory already reduced during return
             # For quarantine/supplier return/rework: record only
             results.append({"disposition_id": did, "disposition": disp, "quantity": qty})
-        db.execute("UPDATE return_orders SET status='dispositioned' WHERE id=?", (rma_id,))
+        # 阶段 1（第 3 项）：原先裸写 —— 已退款（refunded）的退货单还能再"处置"一次，
+        # 其中 restock 会**再次回增库存**（上面的幂等只挡同 disposition 的重复，
+        # 挡不住「先退款、再处置」这种顺序）。守卫按白名单只放 confirmed → dispositioned。
+        from db.queries.doc_state import set_doc_status as _set_st, IllegalTransition as _Illegal
+        try:
+            _set_st(db, 'return_order', rma_id, 'dispositioned')
+        except _Illegal as _e:
+            raise ValueError("不能执行处置：%s" % _e)
     return {"rma_id": rma_id, "dispositions": len(results), "details": results}
 
 def rma_refund_create(rma_id, amount=0, method="原路退回", idempotency_key=None):
@@ -18186,7 +18490,14 @@ def rma_refund_create(rma_id, amount=0, method="原路退回", idempotency_key=N
                 (account, 'expense', amount, bal_after,
                  ro["contact_id"], 'rma_refund', rma_id, '退货退款', f"RMA#{rma_id} {method}"))
 
-        db.execute("UPDATE return_orders SET status='refunded' WHERE id=?", (rma_id,))
+        # 阶段 1（第 3 项）：原先裸写 —— 已退款（refunded）的单能被**再退一次**：
+        # 幂等键只挡「同一个 key 重放」，换个 key 或前端重试就会写出第二笔退款 +
+        # 第二条 cash_flow（资金账直接多出一笔）。守卫只放 confirmed / dispositioned → refunded。
+        from db.queries.doc_state import set_doc_status as _set_st, IllegalTransition as _Illegal
+        try:
+            _set_st(db, 'return_order', rma_id, 'refunded')
+        except _Illegal as _e:
+            raise ValueError("不能退款（已退款的不重复退）：%s" % _e)
         db.commit()
     if idempotency_key:
         idempotency_put(idempotency_key, 'rma_refund', rid, '')
@@ -19889,7 +20200,84 @@ def _period_copy_products(db, src_pid, dst_pid):
     _after = db.execute(
         "SELECT COUNT(*) FROM forecast_import_products WHERE period_id=?", (dst_pid,)
     ).fetchone()[0]
-    return {"added": int(_after - _before), "src_count": int(_src_n or 0)}
+
+    # ── v908（2026-11-15）：补入「源清单定格之后新建的在售商品」──────────────────
+    # 🔴 为什么必须有这一步：清单是**快照**，商品档案是**随时**建的，两者之间有一个缝。
+    #   生产实测（11-14 那批新希望）：期次47 10:04:21 关闭 → 10:35:36 清单最后一次导入
+    #   → 23:14:52/53 用户建了 2 个新品档案 → 11-15 00:02:29 期次48 自动复制上一期清单
+    #   ⇒ 这两个「比清单晚建 12 小时」的商品**每一期都进不来**，用户当天就发现少 2 个。
+    #   缝的长度 = 期次关闭到次日自动建期次，实测 ≈14 小时。
+    #
+    # 🔴 窗口判据 = (源清单 MAX(imported_at), 源期次 order_end **当天**]，两端都不能省：
+    #   · 下界取「清单最后导入」：早于它的商品，要么已在清单里，要么是那会儿就**有意剔除**的
+    #     （不能因为"档案存在"就硬塞回来，否则删过的商品每期还魂）。
+    #   · 上界取「源期次截止日」而**不是 now**：复制一个三个月前的旧期次时，
+    #     若用 now 会把这三个月的全部新品一股脑带进来 —— 那才是真正会把清单搞炸的场景。
+    #     用 order_end 时，旧期次的窗口天然收窄成一条缝（last_ts 本来就贴着 order_end）。
+    #   另加两道闸：只带 `is_active=1 AND status='active'`（停用/草稿不算），
+    #   且只带**源清单里出现过的品牌**（避免把别的品类的杂项带进这张表）。
+    #
+    # ⚠️ fail-open：补入失败**不阻断复制**（清单主体已经进去了，用户还能手工补），
+    #    但必须留痕 —— 否则「又漏了」会变成第三次没有线索的静默失效。
+    _added_new, _new_names = 0, []
+    try:
+        _src_last = db.execute(
+            "SELECT MAX(imported_at) FROM forecast_import_products WHERE period_id=?",
+            (src_pid,)
+        ).fetchone()[0] or ""
+        _oe_row = db.execute(
+            "SELECT order_end FROM forecast_periods WHERE id=?", (src_pid,)
+        ).fetchone()
+        _oe = str((_oe_row[0] if _oe_row else "") or "").strip()[:10]
+        if str(_src_last).strip() and _oe:
+            _cand = db.execute(
+                "SELECT p.id, p.name, p.barcode FROM products p "
+                "WHERE p.is_active=1 AND p.status='active' "
+                "  AND p.created_at > ? "
+                "  AND date(p.created_at) <= date(?) "
+                "  AND p.id NOT IN (SELECT product_id FROM forecast_import_products WHERE period_id=?) "
+                "  AND p.brand IN (SELECT DISTINCT pp.brand FROM forecast_import_products i "
+                "                  JOIN products pp ON pp.id=i.product_id "
+                "                  WHERE i.period_id=? AND COALESCE(pp.brand,'')<>'') "
+                "ORDER BY p.created_at, p.id",
+                (str(_src_last), _oe, dst_pid, src_pid)
+            ).fetchall()
+            if _cand:
+                _sbase = db.execute(
+                    "SELECT COALESCE(MAX(sort_no),0) FROM forecast_import_products WHERE period_id=?",
+                    (dst_pid,)
+                ).fetchone()[0] or 0
+                _od = db.execute(
+                    "SELECT MAX(order_date) FROM forecast_import_products WHERE period_id=?",
+                    (dst_pid,)
+                ).fetchone()[0] or ""
+                _now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                for _i, _p in enumerate(_cand, 1):
+                    _pid_new, _pname_new, _pbc_new = int(_p[0]), _p[1], (_p[2] or "")
+                    db.execute(
+                        "INSERT OR IGNORE INTO forecast_import_products "
+                        "(period_id, order_date, product_id, product_name, barcode, action, "
+                        " imported_at, imported_by, source_file, origin, sort_no) "
+                        "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                        (dst_pid, _od, _pid_new, _pname_new, _pbc_new, "add",
+                         _now, "系统(自动补新品)", "v908 新品补入", "seeded-new",
+                         int(_sbase) + 10 * _i)
+                    )
+                    if db.execute("SELECT changes()").fetchone()[0]:
+                        _added_new += 1
+                        if len(_new_names) < 20:
+                            _new_names.append(_pname_new)
+        if _added_new:
+            logging.getLogger("hergent").info(
+                "[period-seed] 源期次#%s → 目标期次#%s：另补入清单定格后新建的商品 %d 个：%s",
+                src_pid, dst_pid, _added_new, "、".join(_new_names))
+    except Exception as _ex:
+        logging.getLogger("hergent").warning(
+            "[period-seed] 源期次#%s → 目标期次#%s：补入新建商品失败（已跳过，清单主体已复制）: %s",
+            src_pid, dst_pid, _ex)
+
+    return {"added": int(_after - _before), "src_count": int(_src_n or 0),
+            "added_new": int(_added_new), "new_names": _new_names}
 
 
 def forecast_period_copy(src_pid, name, order_start, order_end, arrival):
@@ -19926,6 +20314,8 @@ def forecast_period_copy(src_pid, name, order_start, order_end, arrival):
         _npid = _cur.lastrowid
         _res = _period_copy_products(db, src_pid, _npid)
         return {"id": _npid, "name": name, "copied": _res["added"],
+                "copied_new": int(_res.get("added_new") or 0),
+                "new_names": _res.get("new_names") or [],
                 "src_id": int(src_pid), "src_name": _src.get("name") or "",
                 "src_status": _src.get("status") or "open"}
 
@@ -19968,10 +20358,15 @@ def forecast_period_seed(target_pid, src_pid):
         #   ⇒ 从 `added`/`skipped` 根本分辨不出来。v273 的自动沿用正是踩在这里：
         #     生产 09-26 建 #19 时沿用了一个空期次，打印「0 个商品」、零告警，
         #     直到用户打开报单页发现全白。详见 forecast-order-domain.md §沿用上一期。
+        # v908：`added` 只算「从源清单搬过来的」，`added_new` 是「另补入的新建商品」，
+        #   两者**分开报**：混在一起的话，用户看到 copied=45 会以为源清单有 45 个。
+        #   `after` 必须两者都加（它表示目标期次最终行数，少加会让前端显示出少了的行数）。
         return {"added": _res["added"], "skipped": max(0, _res["src_count"] - _res["added"]),
+                "added_new": int(_res.get("added_new") or 0),
+                "new_names": _res.get("new_names") or [],
                 "src_count": int(_res["src_count"] or 0),
                 "before": int(_before or 0),
-                "after": int(_before or 0) + _res["added"],
+                "after": int(_before or 0) + _res["added"] + int(_res.get("added_new") or 0),
                 "target_id": int(_t["id"]), "target_name": _t.get("name") or "",
                 "src_id": int(_s["id"]), "src_name": _s.get("name") or ""}
 
@@ -20006,9 +20401,10 @@ def forecast_period_scope_sql(alias=""):
 
 # 不带别名（用于 `forecast_submissions` 单表上下文）
 FORECAST_PERIOD_SCOPE_SQL = forecast_period_scope_sql()
-# 带角色前缀：本期『导入』数据的作用域 —— 幂等清理与内容指纹共用（见各自注释）。
-# v741：『主管调整』（减单负数行）与导入行同域，必须一起清、一起进指纹。
-FORECAST_IMPORT_SCOPE_SQL = "role IN ('导入','主管调整') AND " + FORECAST_PERIOD_SCOPE_SQL
+# ⚠️ v817（2026-11-08）：`FORECAST_IMPORT_SCOPE_SQL` 曾同时在此处与下方 v213-B1 段落
+#   各定义一次 —— Python 后定义覆盖先定义，于是「改上面这行」等于没改（本次 P1 修复差点
+#   踩到：只改这里，静态守卫照样全绿）。已删除此处这份，**唯一定义**见下方 v213-B1 段落。
+#   不要在此重新定义。
 
 
 # v215（2026-09-20）：**本期清单**的商品 id 集合 —— 报单侧的唯一判据来源。
@@ -21164,9 +21560,18 @@ def undo_advice(advice_id):
             oid = int(d["result_entity_id"])
             po = db.execute("SELECT status FROM purchase_orders WHERE id=?", (oid,)).fetchone()
             if po and po["status"] in ("draft", "pending_approval"):
-                db.execute("UPDATE purchase_orders SET status='cancelled' WHERE id=?", (oid,))
+                # 阶段 1（第 3 项）：加写入守卫（上面的 Python 判断与这条 UPDATE 之间
+                # 可能被并发改状态；撤销要撤得干净，不能撤一半）。
+                from db.queries.doc_state import set_doc_status as _set_st, IllegalTransition as _Illegal
+                try:
+                    _set_st(db, 'purchase_order', oid, 'cancelled')
+                except _Illegal:
+                    return {"success": False, "detail": "采购单刚被别人改过状态，本次撤销未生效，请刷新后重试"}
             elif po:
-                return {"success": False, "detail": f"采购单已处于 {po['status']} 状态, 无法撤销"}
+                from db.queries.doc_state import status_label as _slab
+                return {"success": False,
+                        "detail": "采购单当前是「%s」，无法撤销"
+                                  % _slab('purchase_order', po['status'])}
         db.execute(
             "UPDATE ai_advice_log SET status='undone', modified_by_user='__undo__' WHERE id=?",
             (advice_id,)
@@ -21342,6 +21747,7 @@ def _ensure_forecast_tables(db):
             store_id INTEGER DEFAULT 0,
             store_name TEXT DEFAULT '',
             store_kind TEXT DEFAULT 'store',
+            source TEXT DEFAULT '',
             order_date TEXT DEFAULT (CURRENT_DATE),
             status TEXT DEFAULT 'pending',
             total_qty INTEGER DEFAULT 0,
@@ -21373,8 +21779,21 @@ def _ensure_forecast_tables(db):
     #   （改类型要动所有读端，风险远大于收益）。
     #   SQLite 的 `ADD COLUMN ... DEFAULT 'store'` 会让存量行**读到** 'store'（不重写表），
     #   故历史上全部报单（都是门店）自动归位，无需回填脚本。
+    #
+    # v816（2026-11-08）：`source` —— **录入渠道**从 `role` 里拆出来的独立列。
+    #   🔴 为什么必须拆：`role` 这一列一直在装两样东西 —— 「人是谁」（sales/guide/boss…）
+    #      和「在哪儿录的」（`导入`=电脑端汇总表保存、`主管调整`=电脑端减单）。
+    #      后果一：小程序汇总总表同一列里一半英文一半中文（v815 只能在显示层兜住）；
+    #      后果二：凡是要问「这条是员工自报还是电脑代录」的地方，都得写 `role != '导入'`，
+    #      而这句判据**同时**把「谁是 sales」这类身份问题也一起框进去了 —— 两件事从此分不开。
+    #   ⚠️ 取值只有三个 + 空串：'mini'（小程序本人提交）/ 'web'（电脑端汇总表保存）/
+    #      'web_adjust'（电脑端主管减单）/ ''（v816 之前的历史行，未回填）。**不可写身份值。**
+    #   ⚠️ `DEFAULT ''` 而非 `DEFAULT 'mini'`：带默认值会让 260 条 `role='导入'` 的历史行
+    #      **全部读成 'mini'**，渠道判据当场全错且毫无报错（`store_kind` 能靠默认值白拿，
+    #      是因为它的默认值与历史真相一致；这里不一致，回填必须显式做）。
+    #      回填与验收见 `tools/v816-forecast-source-migrate.py`；期 1 只写不读，读点仍走 `role`。
     for _col, _ddl in (("updated_by", "TEXT DEFAULT ''"), ("updated_at", "TEXT DEFAULT ''"),
-                       ("store_kind", "TEXT DEFAULT 'store'")):
+                       ("store_kind", "TEXT DEFAULT 'store'"), ("source", "TEXT DEFAULT ''")):
         try:
             db.execute("ALTER TABLE forecast_submissions ADD COLUMN %s %s" % (_col, _ddl))
         except Exception:
@@ -21546,14 +21965,49 @@ def _norm_store_kind(v):
     return "warehouse" if str(v or "").strip().lower() == "warehouse" else "store"
 
 
-def forecast_submission_create(user, role, store, items, note="", order_date="", period_id=0, db_conn=None):
+SUB_SOURCE_VALUES = ("mini", "web", "web_adjust")
+
+
+def _norm_sub_source(role, source=""):
+    """v816：把「录入渠道」从 `role` 里拆出来 —— 唯一判定点。
+
+    返回 `'mini'` / `'web'` / `'web_adjust'` / `''`（无法判定）。
+
+    为什么集中成一个函数：`role` 里的两个哨兵值（`导入` / `主管调整`）目前由
+    **四个写入点**（save-matrix 正数行、save-matrix 减单行、Excel 交叉表导入、
+    小程序提交）各自传字符串。判据一旦在四处手抄，迟早分叉成「一处认 `导入`、
+    另一处认 `导入 `（带空格）」这种静默失效 —— 与 `forecast_period_scope_sql`
+    收敛前的老毛病同型。故渠道只在这里判。
+
+    `source` 显式传入时**原样采信**（期 2/3 里调用方可以直说渠道，不必再靠 role 反推）；
+    非法值/空值则回退到按 `role` 反推 —— 反推是**期 1 的兼容桥**，
+    期 3 停写 `role='导入'` 之后，反推只剩「真实角色 ⇒ mini」这一条还有用。
+    """
+    s = str(source or "").strip().lower()
+    if s in SUB_SOURCE_VALUES:
+        return s
+    r = str(role or "").strip()
+    if r == "导入":
+        return "web"
+    if r == "主管调整":
+        return "web_adjust"
+    if not r:
+        return ""
+    return "mini"
+
+
+def forecast_submission_create(user, role, store, items, note="", order_date="", period_id=0, db_conn=None,
+                               source=""):
     """创建一条预报提交（含明细）。items: [{product_id, product_name, spec, unit, quantity, price, barcode?}]
     order_date 可选：指定报单归属日期（Excel 导入周期对齐用），默认今天。
     period_id 可选：报单归属期次（accuracy 命中率关联键；小程序/矩阵保存按解析期次落库）。
     store 可选带 `kind`（'store' | 'warehouse'，v294）—— 决定 `store_id` 落在哪个 id 空间；
     缺省 'store'（Excel 导入 / Web 矩阵等全部既有调用方零改动）。
     db_conn 可选：传入外部事务连接时复用（由调用方统一 commit/rollback，实现原子保存），
-    否则自行开启独立事务（保持原行为）。"""
+    否则自行开启独立事务（保持原行为）。
+    source 可选（v816）：**录入渠道** 'mini' / 'web' / 'web_adjust'。不传则按 `role` 反推
+    （`导入`→web、`主管调整`→web_adjust、其余→mini），故**全部既有调用方零改动**即自动正确；
+    传了则以传入值为准（期 3 里 Web 侧可以直说渠道，不必再借 `role` 当暗号）。"""
     uid = int(user.get("id") or 0)
     store_id = int(store.get("id") or 0) if isinstance(store, dict) else int(store or 0)
     store_name = store.get("name", "") if isinstance(store, dict) else str(store or "")
@@ -21566,10 +22020,14 @@ def forecast_submission_create(user, role, store, items, note="", order_date="",
 
     def _insert(db):
         _ensure_forecast_tables(db)
+        # v816：`source` 由 `role` 反推（期 1 兼容桥，见 `_norm_sub_source`）。
+        # 🔴 `role` 本期的值**一个字没动** —— 期 1 只写不读，所有读点仍按 `role` 走，
+        #    口径零变化。期 2 才把读点切到 `source`，两期分开上线，任何一期出问题都能单独回滚。
+        src = _norm_sub_source(role, source)
         cur = db.execute(
-            "INSERT INTO forecast_submissions (user_id, role, store_id, store_name, store_kind, order_date, status, total_qty, total_amount, note, period_id) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-            (uid, role, store_id, store_name, store_kind, od, "pending", total_qty, total_amount, note, pid),
+            "INSERT INTO forecast_submissions (user_id, role, store_id, store_name, store_kind, source, order_date, status, total_qty, total_amount, note, period_id) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            (uid, role, store_id, store_name, store_kind, src, od, "pending", total_qty, total_amount, note, pid),
         )
         sid = cur.lastrowid
         for it in items:
@@ -21613,6 +22071,10 @@ def forecast_submission_replace(sid, user, role, store, items, note="", order_da
          **继承「已撤回」** ⇒ 不计入本期汇总，而用户看到的是「提交成功」（典型静默失效）。
       ② **`user_id` / `role` 有意不动** —— 保持「首报人」归属稳定。若改成"最后提交人"，
          两人先后改同一门店时，历史单的归属会反复易主；「最后改的人是谁」改由 `updated_by` 承载。
+         ⚠️ v816：不动的是 `user_id` / `role`，**`source`（录入渠道）必须跟着改** ——
+         渠道回答的是「这一次的内容是从哪儿写进去的」，不是归属。主管先导入一版、
+         员工随后在小程序改，这一行的渠道就该从 `'web'` 变成 `'mini'`（见下方 UPDATE）；
+         否则期 2 把读点切到 `source` 后，「本人报的单」这条判据会继续按旧渠道判错。
       ③ 单事务内 UPDATE 主行 + 重建明细 —— 与 v158「要么完整覆盖、要么原样不动」同一纪律，
          绝不出现「主行已改、明细没换」或反过来。
     """
@@ -21638,9 +22100,10 @@ def forecast_submission_replace(sid, user, role, store, items, note="", order_da
         _ensure_forecast_tables(db)
         cur = db.execute(
             "UPDATE forecast_submissions SET store_id=?, store_name=?, store_kind=?, order_date=?, status='pending', "
-            "total_qty=?, total_amount=?, note=?, period_id=?, updated_by=?, "
+            "total_qty=?, total_amount=?, note=?, period_id=?, updated_by=?, source=?, "
             "updated_at=datetime('now','localtime') WHERE id=?",
-            (store_id, store_name, store_kind, od, total_qty, total_amount, note, pid, by, sid),
+            (store_id, store_name, store_kind, od, total_qty, total_amount, note, pid, by,
+             _norm_sub_source(role), sid),
         )
         hit = bool(cur and cur.rowcount > 0)
         if hit:
@@ -21779,15 +22242,9 @@ def forecast_submission_list(user_id, order_date="", limit=50, store_ids=None,
         前 50 条若恰好全是空单，后过滤就得到「空列表」—— 而真单在第 51 条之后。
         这是本项目反复栽的「先取后滤」坑。
     ⚠️ 与催单口径的关系（已用生产数据验过，**不要顺手改那边**）：`scheduler._forecast_reminder_state`
-       的「已报」判据是 `role!='导入'`，而占位单全是 `role='导入'` ⇒ 天然被排除
+       的「已报」判据是 `source='mini'`（v818 起；原为 `role!='导入'`），
+       而占位单全是 `source='web'` ⇒ 天然被排除
        （实测期次 #23 的差集为空）。本条过滤只管「列表」，不碰「已报/未报」语义。
-
-    v771（2026-11-05）：逐条新增 `arrival_date`（到货日期），取自 `forecast_periods` 同列。
-    ⚠️ 小程序旧版忽略该键亦无副作用；空值归一为 ''，**不参与**任何判据/排序/过滤。
-
-    v803（2026-11-07）：同一批查询顺带新增 `period_name`（期次名称，历史原名原样）。
-    ⚠️ 与 arrival_date 同规则：只新增键、不改既有键；查不到/空值一律 ''，
-       小程序据此回落到原来的「报单／到货」两处日期显示，老版本零影响。
     """
     with get_db() as db:
         _ensure_forecast_tables(db)
@@ -21871,28 +22328,9 @@ def forecast_submission_list(user_id, order_date="", limit=50, store_ids=None,
             _p = int(d.get("period_id") or 0)
             if _p > 0 and _p not in _pids:
                 _pids.append(_p)
-        _pw = {}
-        if _pids:
-            _ph = ",".join(["?"] * len(_pids))
-            for _p in db.execute(
-                "SELECT id, status, order_end FROM forecast_periods WHERE id IN (%s)" % _ph, _pids
-            ).fetchall():
-                _st = (_p["status"] or "open")
-                _oe = (_p["order_end"] or "").strip()
-                # 与 forecast_period_writable 同一口径：open 且未过报单截止日
-                _pw[int(_p["id"])] = (_st == "open" and (not _oe or _oe >= _today))
-        # v771（2026-11-05）：「我的预报提交」要在报单日期旁显示**到货日期**。
-        #   🔴 必须由服务端补：records 来自 `forecast_submissions`（只有 period_id/order_date），
-        #      小程序能调的另一个期次接口 `/open-periods` 只返回 status='open' 的期次 ⇒
-        #      已关闭期次（生产 24 期里 23 期是 closed）全部取不到，前端自己按 period_id
-        #      拼会大面积空白。故在此**批量**补齐，与填报页 `period.arrival_date` 同列同源。
-        #   🔴 用 `SELECT *` 后按列名取值，绝不在 SQL 里硬写新列：不同租户的期次表列数
-        #      不一致（v765c 的 `order_end_date` 缺列教训），硬引用会让整个列表接口 500。
-        #   🔴 只**新增**键、不动既有键；查不到/空值一律 ''，失败方向＝不展示（不影响原功能）。
-        #   v803（2026-11-07）：同一批查询顺带补 `period_name` —— 「我的预报提交」要
-        #      显示期次名称（名称自带「报单日 · 到货日」，替代两处裸日期）。
-        #      ⚠️ 不新开 SQL、不硬写列：与 arrival_date 共用 `SELECT *` 的结果，
-        #         历史原名原样返回（不改名、不格式化）；查不到一律 '' ⇒ 前端回落旧显示。
+        # v771 / v803（2026-11-07 上线）：一次批量查补「到货日期 + 期次名称」。
+        #   与下面 _pw 同理不做 N+1（列表上限 50 条）；只**新增**键，不动既有键。
+        #   期次查不到 / 字段为空 / 查询异常 ⇒ 回落 ''，前端自动显示原来的两处日期。
         _parr = {}
         _pname = {}
         if _pids:
@@ -21908,12 +22346,18 @@ def forecast_submission_list(user_id, order_date="", limit=50, store_ids=None,
             except Exception:
                 _parr = {}
                 _pname = {}
+        _pw = {}
+        if _pids:
+            _ph = ",".join(["?"] * len(_pids))
+            for _p in db.execute(
+                "SELECT id, status, order_end FROM forecast_periods WHERE id IN (%s)" % _ph, _pids
+            ).fetchall():
+                _st = (_p["status"] or "open")
+                _oe = (_p["order_end"] or "").strip()
+                # 与 forecast_period_writable 同一口径：open 且未过报单截止日
+                _pw[int(_p["id"])] = (_st == "open" and (not _oe or _oe >= _today))
         for d in result:
             _pid = int(d.get("period_id") or 0)
-            # v771：period_id<=0 的历史行 / 期次已被删 ⇒ ''，前端整段不渲染
-            d["arrival_date"] = _parr.get(_pid, "")
-            # v803：期次名称同源补齐；'' ⇒ 前端显示原来的「报单／到货」两处日期
-            d["period_name"] = _pname.get(_pid, "")
             if _pid <= 0:
                 _writable = True                      # 未归属期次：与 forecast_period_writable(pid<=0) 同口径
             else:
@@ -21923,29 +22367,10 @@ def forecast_submission_list(user_id, order_date="", limit=50, store_ids=None,
             except (TypeError, ValueError):
                 _owner = False
             d["can_delete"] = bool(_owner and _writable)
-            # v758（2026-11-04 已撤回单「继续修改」入口）：把「本单所在期次是否仍可写」
-            #   **逐条**暴露给前端 —— 它是那个入口的显示条件。
-            #   为什么不另算一遍：`_writable` 已在上面按 `forecast_period_writable`
-            #   同口径批量算出（open 且未过截止日）。前端自己判必然与它分叉，
-            #   分叉的后果就是「按钮亮着、点了报错」（v259 can_delete / v755 can_recall 同族）。
-            d["period_writable"] = bool(_writable)
-            # v755：逐条补 `can_recall` —— 撤回按钮的归属闸门，与 `forecast_submission_recall`
-            #   判据**逐条同源**：pending 且（本人 或 管理员/老板/督导）且 期次仍可写。
-            #   为什么必须由服务端给（2026-11-04 员工报障）：
-            #     本列表范围含「我负责门店报过的」单（v224）⇒ 员工会看到**老板/督导导入或代改**
-            #     的 pending 单。小程序此前只按 `status==='pending'` 亮撤回按钮 ⇒ 员工点了列表里
-            #     别人的单，被后端「仅本人或管理员可撤回」挡回，而他坚信点的是自己的单。
-            #   ⇒ 与 `can_delete` 同族：入口是否出现由服务端算，前端不许自己判。
-            #   ⚠️ 期次可写这道闸不能省：撤回路由层另有 forecast_period_writable 硬锁，
-            #      不带就会在「期次已截止」时再造一个「点了就报错」的假入口。
-            # v757：判据收敛到 `forecast_recall_allowed`（与写入口同一函数）。
-            #   较 v755 多一条通路：「该单的 (store_id, store_kind) ∈ 我的报单范围」。
-            #   为什么（2026-11-04 导购马耀秀报障）：她报进的是主管的导入行，
-            #   `user_id` 恒为老板 ⇒ 「本人」永不成立 ⇒ 按钮永远不出现。详见该函数 docstring。
-            d["can_recall"] = bool(
-                _writable and d.get("status") == "pending"
-                and forecast_recall_allowed(d, user_id=user_id, role=role, store_scopes=pairs)
-            )
+            # v771：period_id<=0 的历史行 / 期次已被删 ⇒ ''，前端整段不渲染
+            d["arrival_date"] = _parr.get(_pid, "")
+            # v803：期次名称同源补齐；'' ⇒ 前端显示原来的「报单／到货」两处日期
+            d["period_name"] = _pname.get(_pid, "")
         return result
 
 
@@ -21985,14 +22410,25 @@ def _forecast_product_cached(pid, forecast_days=7):
 #    两处各写一份 = 「同一规则两处实现」⇒ 迟早分叉（指纹说「没变」而保存删了别的行，
 #    或反过来）。所以**只允许从这里取**，不要在调用方手抄。
 #    它由 `forecast_period_scope_sql()`（上方唯一实现）拼出 —— 连归属口径也只有一个来源。
-# ⚠️ 本条件在 period_id=0 时会**退化**成 `role='导入' AND period_id=0`（不带日期限定）——
+# ⚠️ 本条件在 period_id=0 时会**退化**成 `source='web' AND period_id=0`（不带日期限定）——
 #    见 forecast_matrix_rev 的 Z3 说明。指纹忠实镜像该退化（两边同时生效）；
 #    是否收窄属**口径决定**，留用户拍板，改动时**只动这一处**。
-# 🔴 v741（2026-11-03）：作用域从「只看导入」扩到「导入 + 主管调整」。
-#   主管减单（合计被压到低于门店自报量）落成一条 `role='主管调整'` 的负数明细，
-#   它**必须和导入行同生同灭** —— 否则下次保存只删导入行 ⇒ 调整行累积叠加，
-#   越改越离谱（同一个「先删后建」幂等口径，见 save_matrix）。
-FORECAST_IMPORT_SCOPE_SQL = "role IN ('导入','主管调整') AND " + forecast_period_scope_sql()
+#
+# 🔴 v817（2026-11-08）P1 修复：**写进去的角色，清理范围必须装得下。**
+#    电脑端交叉表把某个客户列合计**下调**时，除「导入」行外还会另写一条 `role='主管调整'`
+#    的负数单（routers/forecast_submissions.py::save_matrix，v741 起就在线）。
+#    而本常量原先只认 `role='导入'` —— 即「写入两个值、只清理一个值」：
+#      ① 每次保存都会**再叠一条**负数单，旧负数单永不删除 ⇒ 合计越存越小且不可逆；
+#      ② 内容指纹看不见这类行 ⇒ 「刚被别人改过」校验对减单形同不存在。
+#    （生产库至今 `主管调整` = 0 条，故尚未爆发；属「等着被触发」的 P1。）
+#    清理域与写入点必须同进同出 —— 静态守卫 G1（tools/v816-forecast-source-verify.py）
+#    会扫源码里的写入字面量，只要有一个不在本常量里就报红。
+#
+# 🔴 v818（2026-11-08）期 2：本常量已从 `role` 字面量切到 `source` —— **等价重构**，
+#    生产库实测「旧判据 vs 新判据」行集合**差异 0 行**（tools/v818-source-equivalence.py）。
+#    `role` 仍在写、仍有值（期 3 才停写），但**读点已全部切到 source** ⇒ 期 3 停写时
+#    本常量无需再改。不要再把判据写回 `role`，否则期 3 会静默漏掉新数据。
+FORECAST_IMPORT_SCOPE_SQL = "source IN ('web','web_adjust') AND " + forecast_period_scope_sql()
 
 
 def forecast_import_scope_params(period_id, start_date, end_date):
@@ -22047,9 +22483,10 @@ def forecast_matrix_rev(period_id=0, start_date="", end_date="", db_conn=None):
        ⇒ 宁可放行，也不能因为一次查询失败把用户挡在门外。失败会打 warning。
 
     ⚠️ **period_id=0 的退化（Z3 特征化）**：`FORECAST_IMPORT_SCOPE_SQL` 在 pid=0 时等价于
-       `role='导入' AND period_id=0`（**不带日期限定**）⇒ 指纹会把**全库所有 period_id=0 的
-       导入行**都算进来（包括窗口外日期的）。这不是指纹的取舍，而是它**忠实镜像**了清理口径
-       —— 保存侧同样会把这些行一并清掉重建。是否收窄属口径决定，见常量处注释。
+       `source IN ('web','web_adjust') AND period_id=0`（**不带日期限定**）⇒ 指纹会把**全库所有
+       period_id=0 的导入/减单行**都算进来（包括窗口外日期的）。这不是指纹的取舍，而是它
+       **忠实镜像**了清理口径 —— 保存侧同样会把这些行一并清掉重建。是否收窄属口径决定，
+       见常量处注释。
 
     db_conn：传入外部连接（save_matrix 的**事务连接**）时复用。在事务内必须走这条 ——
        另开一条连接读同一个 SQLite 文件会与外层写事务互锁。
@@ -22257,10 +22694,27 @@ def forecast_submission_summary(order_date="", start_date="", end_date="", perio
         #   ⚠️ 读端与写端同源：`products_grid`（routers/data.py）下发的也是同一个 `order_unit`，
         #     前端 `Forecast.vue::perCase` 的换算基准就是本列 —— 改一处必须改另一处。
         _master_unit = order_unit_master_sql("i")
+        # v865（2026-11-13）：**数量**也要换算到「报单单位」—— v233 只统一了「单位名」，
+        #   数量仍按明细原单位直加 ⇒ 同商品「按组报 8 + 按杯冲减 -8」算成 **0**
+        #   （真实 40 杯 = 6.667 组）。用户报障现场：简爱酸奶滑滑 pid=1226 期次 45。
+        #   折算式：qty_target = qty * f(明细单位) / f(报单单位)，
+        #   其中 f(u) = 1 个该单位折合多少**小单位**（小=1、中=medium_ratio、大=large_ratio）。
+        #   ⚠️ 换算比取不到（无档案 / ratio=0 / 单位名不认识）⇒ f=1 ⇒ 逐字回到旧行为（原样相加）。
+        #      **绝不**因为「查不到」把数量改掉 —— 宁可少算也不能凭空改量。
+        #   ⚠️ f() 里的 `p` 是下方查询的 `LEFT JOIN products p`；与 `_master_unit` 用同一批
+        #      products 列（medium_unit/medium_ratio/large_unit/large_ratio），单位与数量不会分叉。
+        def _f_unit(u):
+            return ("(CASE WHEN TRIM(COALESCE(" + u + ",''))='' THEN 1.0 "
+                    "WHEN TRIM(" + u + ")=TRIM(COALESCE(p.medium_unit,'')) "
+                    "AND COALESCE(p.medium_ratio,0)>0 THEN p.medium_ratio*1.0 "
+                    "WHEN TRIM(" + u + ")=TRIM(COALESCE(p.large_unit,'')) "
+                    "AND COALESCE(p.large_ratio,0)>0 THEN p.large_ratio*1.0 "
+                    "ELSE 1.0 END)")
+        _qty_conv = "i.quantity * " + _f_unit("i.unit") + " / " + _f_unit(_master_unit)
         rows = db.execute(
             "SELECT i.product_id, " + _master_name + " AS product_name, "
             + _master_spec + " AS spec, " + _master_unit + " AS unit, "
-            "SUM(i.quantity) AS total_qty, SUM(i.amount) AS total_amount, COUNT(DISTINCT s.user_id) AS people, "
+            "SUM(" + _qty_conv + ") AS total_qty, SUM(i.amount) AS total_amount, COUNT(DISTINCT s.user_id) AS people, "
             # v574：「多少**店**报」—— 老板是一人替十几家门店填单（实测 tenant_1 期次 34：
             #   单据 3 张 / store_id 2 个，但 user_id 只有 1 个），所以 `people`（账号数）
             #   恒定显示 1，对该场景毫无信息量。门店数才是他要的口径。
@@ -22287,6 +22741,7 @@ def forecast_submission_summary(order_date="", start_date="", end_date="", perio
             "(SELECT expiry_days FROM products WHERE id=i.product_id) AS expiry_days, "
             + final_qty_expr +
             " FROM forecast_submission_items i JOIN forecast_submissions s ON i.submission_id=s.id "
+            " LEFT JOIN products p ON p.id=i.product_id "
             + decision_join +
             " WHERE " + date_cond + " AND s.status NOT IN ('rejected','recalled') AND i.product_name != '__列占位__' "
             "GROUP BY i.product_id, " + _master_name + ", " + _master_spec + ", " + _master_unit +
@@ -22295,11 +22750,15 @@ def forecast_submission_summary(order_date="", start_date="", end_date="", perio
         ).fetchall()
         # 明细同样按主档口径输出，保证与 rows 的分组键一致（否则 sources 匹配不上会丢来源明细）
         detail = db.execute(
-            "SELECT s.id AS submission_id, s.role, s.store_name, s.store_id, "
+            "SELECT s.id AS submission_id, s.role, s.source, s.store_name, s.store_id, "
             "COALESCE(s.store_kind,'store') AS store_kind, s.user_id, "
             "i.product_id, " + _master_name + " AS product_name, "
-            + _master_spec + " AS spec, " + _master_unit + " AS unit, i.quantity "
+            + _master_spec + " AS spec, " + _master_unit + " AS unit, "
+            # v865：`quantity` 已折到上面的 `unit`（报单单位）；`src_unit`/`src_qty` 是
+            #   明细原样，只给「这一笔是按什么单位报的」追溯用，**不参与任何求和**。
+            + _qty_conv + " AS quantity, i.unit AS src_unit, i.quantity AS src_qty "
             "FROM forecast_submissions s JOIN forecast_submission_items i ON i.submission_id=s.id "
+            "LEFT JOIN products p ON p.id=i.product_id "
             "WHERE " + date_cond + " AND s.status NOT IN ('rejected','recalled') ORDER BY s.id, i.product_id",
             date_params,
         ).fetchall()
@@ -22329,6 +22788,60 @@ def forecast_submission_summary(order_date="", start_date="", end_date="", perio
         # 未列入顺序的新客户排在其后（保持原相对顺序），见 db/queries/forecast_unit_order.py。
         # fail-safe：取不到配置 / 读库失败 ⇒ 原样返回（排序坏掉不该让汇总表打不开）。
         all_units = apply_unit_order(all_units)
+        # 🔴 v857（2026-11-13 修订）：「仅内部员工报单」开关的隐藏依据 = **外部客户列**。
+        #   🔴 口径（用户拍板）：用「档案-员工档案」里的**账号**维度区分内外部，而不是报单列名。
+        #      · 内部 = users 账号 role != 'distributor'（sales/guide/supervisor/accountant/boss/admin），
+        #               或该列报单行里出现过内部角色（sales/guide/boss/主管调整）；
+        #      · 外部 = 其余（distributor 账号；或只有「导入」行、无任何内部角色行）。
+        #   ⚠️ 为什么不能只看报单行 role：黄家伟/胡奎奎 是外部客户（users.role='distributor'），
+        #      但他们的报单全是老板「导入」（role=导入）⇒ 只看报单行会把它们误判成内部（bug #1）。
+        #   ⚠️ 为什么不能按列名匹配员工名：导购负责的门店（吾悦/东津/民发…）没有员工账号，
+        #      但报单行有 guide（导购代报）⇒ 必须算内部，否则「导购负责的门店被当成外部客户」。
+        #   🔴 users 是主库全局表 ⇒ 必须按租户收口（user_tenants），否则跨租户同名账号会串号。
+        #   🔴 fail-safe：查 users 失败 ⇒ 降级为空（开关可用但不隐藏任何列，绝不让汇总表 500）。
+        external_units = []
+        try:
+            # ① 账号名集合（主库 users；按租户收口）：员工账号 vs distributor（外部）账号
+            _emp_names = set()
+            _dist_names = set()
+            from core import _master_db
+            _mc = _master_db()
+            try:
+                _where = "COALESCE(is_active,1)=1"
+                _uparams = []
+                _tid = get_tenant_context()
+                if _tid:
+                    _where += " AND id IN (SELECT user_id FROM user_tenants WHERE tenant_id=?)"
+                    _uparams.append(int(_tid))
+                for _u in _mc.execute(
+                    "SELECT display_name, role FROM users WHERE " + _where, _uparams
+                ).fetchall():
+                    _n = (_u["display_name"] or "").strip()
+                    if not _n:
+                        continue
+                    if ((_u["role"] or "") == "distributor"):
+                        _dist_names.add(_n)
+                    else:
+                        _emp_names.add(_n)
+            finally:
+                _mc.close()
+            # ② 报单行出现过**内部角色**的列（导入/分销商 不算内部角色）
+            _internal_roles = ("sales", "guide", "boss", "supervisor", "accountant", "admin", "主管调整", "财务文员")
+            _ph = ",".join(["?"] * len(_internal_roles))
+            _inner_by_role = set(
+                _r[0] for _r in db.execute(
+                    "SELECT DISTINCT store_name FROM forecast_submissions "
+                    "WHERE status NOT IN ('rejected','recalled') AND role IN (" + _ph + ")",
+                    list(_internal_roles),
+                ).fetchall() if _r[0]
+            )
+            # ③ 外部 = distributor 账号列（优先级最高：即使被员工/导购代报过也算外部）
+            #        ∪ (既非员工账号、也无任何内部角色行的列)
+            external_units = [u for u in all_units
+                              if (u in _dist_names) or (u not in _emp_names and u not in _inner_by_role)]
+        except Exception as _e:
+            logging.getLogger("hergent").warning("[summary] 外部客户列计算失败（降级为空=不隐藏）: %s", _e)
+            external_units = []
         # 租户库无 users 表（在主库）——人名在 controller 层补，这里先用 user_id
         # 分组键含 product_name/spec：未匹配主档的商品 product_id=0，仅用 (product_id, unit) 会让不同商品坍缩进同一桶
         by_product = {}
@@ -22341,6 +22854,12 @@ def forecast_submission_summary(order_date="", start_date="", end_date="", perio
                 # v294：来源明细带**类型轴** —— 前端要能分辨这一行来自「门店 5」还是
                 # 「本人仓 5」（两者 id 会撞号；不带类型则两个来源在界面上长得一样）。
                 "store_kind": d["store_kind"],
+                # v818（期 2）：来源明细**同时带渠道与身份** ——
+                #   `source`（mini/web/web_adjust）= 在哪儿录的，前端/小程序按它显示来源；
+                #   `role`   = 谁的身份（期 3 起电脑录入行会留空）。
+                # 两个都下发是**有意的**：旧版前端（尚未发版的小程序）仍读 `role`，
+                # 新版读 `source`；只下发一个会让其中一端在过渡期显示空白。
+                "source": d["source"],
             })
         # v163：户头分布明细 —— 同一商品被多个户头下单时，上面那个 `ordering_entity` 只能取一个，
         # 这里给出**完整分布** [{entity, qty}]，供前端对多主体商品显示多个徽标（不丢信息）。
@@ -22388,6 +22907,23 @@ def forecast_submission_summary(order_date="", start_date="", end_date="", perio
         result_rows = []
         for r in rows:
             d = dict(r)
+            # 🔴 v866（2026-11-13，用户报障）：「主管把整条报错单删掉」后，汇总仍带金额。
+            #   现场：期次 45 民发 简爱酸奶滑滑(1226) = +8 组(118.56) + (−8 杯)
+            #   ⇒ 净量 6.667 组、金额 0（看似对，其实数量没冲平）；另有 6 处
+            #   「净量 0 却残 135.20 / 80.56 / 50.70 元」（美联檀溪 1443/1252/1253、
+            #   周运潘 1252/1253、期46 民发 1443）—— 都是负数调整行单价为 0 或量纲不符，
+            #   `SUM(i.amount)` 逐行相加就留下了残额。
+            #   口径（用户原话）：「数量是 0 就代表不应该还有订单金额」—— 净量 0 = 不发货
+            #   = 不产生金额。故此处强制归零，且 total_qty 也归一（避免 1e-16 级的浮点尾巴
+            #   在页面上显示成 0.0000000000001，并让前端均价除法拿到干净的 0）。
+            #   ⚠️ 容差 1e-6：折算走的是浮点乘除（如 40/6=6.666…），不能用 == 0 判。
+            try:
+                _tq = float(d.get("total_qty") or 0)
+            except (TypeError, ValueError):
+                _tq = 0.0
+            if abs(_tq) < 1e-6:
+                d["total_qty"] = 0.0
+                d["total_amount"] = 0.0
             # W1: 标记该 SKU 本周期是否已定稿（直接来自 decisions，避免前端二次拼装）
             d["final_qty"] = d.get("final_qty")
             d["forecast_decided"] = d.get("final_qty") is not None
@@ -22512,7 +23048,8 @@ def forecast_submission_summary(order_date="", start_date="", end_date="", perio
             # 首次请求走 _ensure_forecast_tables 才建）。失败时行底退化回旧口径而已。
             logging.getLogger("hergent").warning("[summary] 导入登记查询失败（忽略）: %s", e)
         return {"date": order_date, "rows": result_rows, "all_units": all_units,
-                "confirmed": confirmed, "imported_products": imported_products}
+                "confirmed": confirmed, "imported_products": imported_products,
+                "external_units": external_units}
 
 
 # 2026-09-07 下线：forecast_submission_pending / _approve / _reject 三个函数已删除。
@@ -22521,14 +23058,8 @@ def forecast_submission_summary(order_date="", start_date="", end_date="", perio
 # 本期汇总审核/定稿走 Web 端 /api/forecast-audit/audit-period（期次维度）。
 # 撤回（recall）保留：报单人撤回自己的预报单，业务上成立。
 
-def forecast_submission_recall(submission_id, user_id=0, role="", store_scopes=None):
-    """员工撤回待审批预报单（仅 pending 可撤回）。
-
-    许可判据 = `forecast_recall_allowed()`（唯一实现，与列表 `can_recall` 同源）：
-      本人 ／ 管理员元组 ／ **该单在我的报单范围**（v757 新增）。
-    `store_scopes` 由路由层用 `report_subject_stores` 解析后传入 —— 与提交越权
-    校验**同一个函数**，两处同源。
-    """
+def forecast_submission_recall(submission_id, user_id=0, role=""):
+    """员工撤回本人待审批预报单（仅 pending 可撤回）。管理员/老板/督导可撤回任意 pending。"""
     with get_db_tx() as db:
         _ensure_forecast_tables(db)
         row = db.execute("SELECT * FROM forecast_submissions WHERE id=?", (submission_id,)).fetchone()
@@ -22536,7 +23067,7 @@ def forecast_submission_recall(submission_id, user_id=0, role="", store_scopes=N
             return {"success": False, "detail": "预报单不存在"}
         if row["status"] != "pending":
             return {"success": False, "detail": f"仅待审批(pending)可撤回，当前 {row['status']}"}
-        if not forecast_recall_allowed(row, user_id=user_id, role=role, store_scopes=store_scopes):
+        if int(row["user_id"]) != int(user_id) and role not in ("admin", "boss", "supervisor"):
             return {"success": False, "detail": "仅本人或管理员可撤回"}
         db.execute(
             "UPDATE forecast_submissions SET status='recalled', note=COALESCE(note,'') || ' | 已撤回' WHERE id=?",

@@ -15,7 +15,7 @@ import erp_db as db
 import perm_guard   # v475：角色权限的删除守卫 + 变更审计（独立模块，勿并回 erp_db）
 from erp_db import execute_advice, undo_advice, get_trust_level, set_trust_level
 from http_json import json_body as _json_body
-from core import _hpw, _init_users, _master_db, _get_user, _auth, _check_perm, _auth_perm, _admin, _extract_token, register_exception_handler, error_envelope, _doc_owner_ok, _platform_admin, MODULE_LABEL
+from core import _hpw, _init_users, _master_db, _get_user, _auth, _check_perm, _auth_perm, _admin, _extract_token, register_exception_handler, error_envelope, _doc_owner_ok, _platform_admin, is_platform_admin_user, MODULE_LABEL
 
 # Structured logging
 _request_id_var = ContextVar('request_id', default='-')
@@ -356,6 +356,21 @@ _PATH_MODULE_MAP = {
     #      复用会同时被 `stock` 吞并（本表「首个 startswith 命中即停」），且语义混淆。
     #   默认只给 boss（`_DEFAULT_PERMS`），其余角色未登记 ⇒ 本前缀一律 403 MODULE_DENIED。
     "/api/psi": "inventory",
+    # v848（2026-11-11 P0）：多级可配审批流 `routers/approvals.py`（prefix=/api/approvals，
+    #   6 个端点）**从未在本表登记** ⇒ 中间件 fail-closed 恒 403 MODULE_NOT_CONFIGURED。
+    #   用户实报：进销存 ›「待我审核」打开提示「权限不足：路径未配置访问模块
+    #   （/api/approvals/pending）」、「审批链配置」同报（/api/approvals/flows）；
+    #   采购/销售单详情里的 提交审核 / 通过 / 驳回 三个按钮其实也一直是坏的。
+    #   🔴 归 `inventory` 而不是 `data`：① 两个页面都挂在 `/inventory` 下，pages.js
+    #      `/inventory/flow-config` 与父行均写 `module: 'inventory'`；② 后端 doc_type
+    #      只有 purchase / sale / transfer / return 四类进销存单据；③ 归 `data` 会把
+    #      审批接口连带开给所有持「档案管理」的角色（销售/司机/分销商），是越权。
+    #   ⚠️ 别指望被下面那四条 `/api/approval-*` → `data` 兜住：`approvals` 与
+    #      `approval-` 在第 12 个字符就分叉（s ≠ -），两向 startswith 都是 False。
+    #      `/api/archive-approvals` 同理（压根不以 /api/approv 开头）。
+    #   ✅ 已对本表全部 311 个既有键做正反两向 startswith 核验：新增键既不吞别人，
+    #      也不被别人吞 ⇒ 落在本位置安全，既有 311 条裁决结果逐条不变。
+    "/api/approvals": "inventory",
     # v469（2026-10-11）：资金管理 —— `routers/funds.py`（`APIRouter(prefix="/api/funds")`，19 端点）。
     #   🔴 不登记 = **假配置**：护栏硬断言「凡是能勾的模块都有接口映射」直接转红，
     #      且运行时这些接口会被 fail-closed 判成未配置（403）⇒「入口看得见、取数 403」。
@@ -363,6 +378,31 @@ _PATH_MODULE_MAP = {
     #      `/api/funds` 既不嵌套别人、也不被任何人吞并 ⇒ 落在本表任何位置都安全。
     "/api/funds": "funds",
     "/api/dashboard": "dashboard", "/api/products": "data", "/api/contacts": "data",
+    # v983（2026-11-20 S2）：基础字典维护（routers/dicts.py，prefix=/api）。
+    #   归 `data` —— 它就是「档案管理」下的一个页签，与商品/客户档案同模块。
+    #   ⚠️ 与 `/api/dicts` 无嵌套冲突：全表没有别的 /api/dict* 前缀。
+    "/api/dicts": "data",
+    # v983（2026-11-20 S3）：期初建账（`/api/opening/overview|entries|check|lock|unlock`）。
+    #   🔴 **键必须带末尾斜杠**：写成 `/api/opening` 会把 `/api/opening-balances`
+    #      （旧端点，归 accounts）一起吞成 data ⇒ 会计角色原本能用、改完变 403。
+    #   带斜杠后两者在第 12 个字符分叉（`/` ≠ `-`），互不影响。
+    "/api/opening/": "data",
+    # v983（2026-11-20 S5）：自定义字段的值 + 字段元数据目录。
+    #   `/api/custom-fields`（定义读写）早就在表里归 data（第 622 行），这里补两个新前缀。
+    "/api/custom-field-values": "data",
+    "/api/fields": "data",
+    # v980：客户敏感字段变更审批。归 `data` —— 与客户档案同域（能改档案的人才该看到
+    #   「我提交的额度申请批了没」）。⚠️ 端点内部再分权：列表非 admin 只看自己提的，
+    #   通过/驳回走 `_admin`（见 routers/contact_approval.py）。
+    #   ⚠️ 与 `/api/contacts` 无嵌套：第 12 个字符分叉（`-` ≠ `s`）。
+    "/api/contact-approvals": "data",
+    # v980（2026-11-19）：**同一颗地雷第 5 次** —— `routers/commitments.py`（v303
+    #   上线的「厂家承诺台账」，前端挂在 `Rebate.vue` 的页签里、`modules.js` 有 7 处调用）
+    #   从未登记 ⇒ 恒 403 MODULE_NOT_CONFIGURED。实测 2026-11-19：
+    #   `GET /api/commitments` = 403「路径未配置访问模块」。
+    #   归 `sales`：前端 `/rebate` 页的 module 就是 `sales`，承诺是业务员在外口头答应的事，
+    #   看得到页面的人就该能登记/兑现它 —— 归 `data` 会把「有档案权限就能改承诺」放给司机/分销商。
+    "/api/commitments": "sales",
     "/api/inventory": "stock", "/api/sale-orders": "sales", "/api/purchase-orders": "buying",
     # v465c（2026-10-11 仓配管理 P0）：补 `/api/expiry` → `stock` 映射。
     #   🔴 这是一处**历史遗留的静默 403**：`routers/inventory.py` 的临期预警端点
@@ -662,6 +702,15 @@ _PATH_MODULE_MAP = {
     "/api/visit-routes": "crm",
     "/api/volume-discounts": "sales",
     "/api/warehouses": "stock",
+    # v980（2026-11-19）：**第 4 次踩同一颗雷** —— `routers/purchase.py` 的
+    #   `GET/POST /api/warehouse-reorder-points`（商品档案 › 主数据子表 › 按仓补货点）
+    #   从未登记 ⇒ 中间件 fail-closed，**连 boss 都恒 403 MODULE_NOT_CONFIGURED**。
+    #   表现：子表永远空白，且前端 `catch` 吞掉异常 ⇒ 看起来只是「这个商品没配补货点」。
+    #   归 `stock`：与 `/api/warehouses`、`/api/unit-conversions` 同域（都是仓库维度），
+    #   不扩大任何角色的权限。
+    #   ✅ 已对全表做正反两向 startswith 核验：新键既不被别人抢走，也不拦截别人
+    #      （`/api/wh` 在第 6 字符分叉：`a`≠`h`；`/api/warehouses` 在第 15 字符分叉：`-`≠`s`）。
+    "/api/warehouse-reorder-points": "stock",
     "/api/zhoupu-forms": "data",
     # --- P0-2.1: map the 166 previously-UNMAPPED routes (MODULE_NOT_CONFIGURED=403
     # for everyone incl. boss). Each maps to a module the owner (boss) already
@@ -675,6 +724,14 @@ _PATH_MODULE_MAP = {
     "/api/catalog-health": "stock",
     "/api/cockpit": "reports",
     "/api/config": "hr",
+    # v980：`server.py` 的 `/api/monitor/health`、`/api/monitor/test-alert`（运维探活/告警）
+    #   未登记 ⇒ 403。归 `hr`（boss-only）；前端无调用（运维用 curl/探针），但仍要登记，
+    #   否则探针永远拿不到真实健康态，只看到 403。
+    "/api/monitor": "hr",
+    # v980：`routers/openapi.py`（v637 开放API 控制台，自助签发租户 API 令牌）同样未登记。
+    #   归 `hr`（＝只有 boss 持有）：这是**凭证签发**入口，签出去的令牌能直读本租户数据，
+    #   属 admin-only。⚠️ 别归 `data`：档案权限的角色一大片，等于把「自己给自己发令牌」开出去。
+    "/api/openapi": "hr",
     "/api/cost-adjustments": "accounts",
     "/api/credit": "accounts",
     "/api/currencies": "accounts",
@@ -1115,6 +1172,7 @@ from routers.loss_workflow import router as loss_workflow_router
 # RBAC 走前缀 `/api/loss` → stock 模块（见 _PATH_MODULE_MAP），**无需新增登记**。
 from routers.loss_accounting import router as loss_accounting_router
 from routers.payroll_workflow import router as payroll_workflow_router
+from routers.payroll_module import router as payroll_module_router
 from routers.workflow_registry import router as workflow_registry_router
 from routers.chat_attachment import router as chat_attachment_router
 from routers.ai_skills import router as ai_skills_router
@@ -1202,6 +1260,22 @@ from routers.forecast_config import router as forecast_config_router
 from routers.product_targets import router as product_targets_router
 # v159 (2026-09-14): 价格渠道字典 —— 渠道是**数据**不是代码，客户自行配置
 from routers.price_channels import router as price_channels_router
+# v979：客户地图点位 + 地理编码（阶段三 3.4）。
+from routers.contact_map import router as contact_map_router
+# v980（阶段四）：客户敏感字段变更审批（信用额度/账期/结算方式）。
+from routers.contact_approval import router as contact_approval_router
+# v983（2026-11-20 S2）：参数化基础字典维护（账户/费用类别/收入类别/调账类型/标签/
+#   结算期限/业务类型/会计科目）。8 张表早已存在，这里只是给它们一个能维护的入口。
+from routers.dicts import router as dicts_router
+# v983（2026-11-20 S3）：期初建账 7 项 + 平衡校验 + 锁定状态机。
+#   ⚠️ 前缀是 `/api/opening`（子路由全部落在 `/api/opening/...`），与旧端点
+#      `/api/opening-balances`（routers/purchase.py，归 accounts）**不冲突**：
+#      `_PATH_MODULE_MAP` 的键写成带斜杠的 `/api/opening/`，两者第 12 字符分叉
+#      （`-` ≠ `/`）。
+from routers.opening import router as opening_router
+# v983（2026-11-20 S5）：自定义字段 —— 定义的改/删 + 值读写（定义与值同源一张表，
+#   引擎在 platform.py 早就有，这里补缺的两块）。
+from routers.fields import router as fields_router
 from routers.weather import router as weather_router
 from routers.admin_backup import router as admin_backup_router
 from routers.ai_observability import router as ai_observability_router
@@ -1219,6 +1293,7 @@ app.include_router(reconciliation_router)
 app.include_router(loss_workflow_router)
 app.include_router(loss_accounting_router)
 app.include_router(payroll_workflow_router)
+app.include_router(payroll_module_router)
 app.include_router(workflow_registry_router)
 app.include_router(chat_attachment_router)
 app.include_router(ai_skills_router)
@@ -1238,6 +1313,11 @@ app.include_router(forecast_submissions_router)
 app.include_router(forecast_config_router)
 app.include_router(product_targets_router)
 app.include_router(price_channels_router)
+app.include_router(contact_map_router)   # v979 /api/contacts/map/*（客户分布地图）
+app.include_router(contact_approval_router)   # v980 /api/contact-approvals/*（敏感字段审批）
+app.include_router(dicts_router)   # v983 /api/dicts/*（基础字典维护，S2）
+app.include_router(opening_router)   # v983 /api/opening/*（期初建账 7 项 + 锁定，S3）
+app.include_router(fields_router)   # v983 自定义字段（定义改删 + 值读写，S5）
 app.include_router(collections_router)
 app.include_router(commitments_router)
 app.include_router(rebate_settlement_router)
@@ -2341,6 +2421,12 @@ def _viz_expiry():
 async def ai_chat(request: Request):
     """AI团队统一对话入口 — 本地CRUD → Hermes工具 → AI对话 三级递进"""
     u = _auth(request)
+    # v945：把触发本次 AI 操作的真人注入上下文，供留痕写入「AI（真人姓名）」
+    try:
+        from ai_engine import set_ai_owner
+        set_ai_owner(u.get("id"))
+    except Exception:
+        pass
     data = await request.json()
     text = data.get("text", "").strip()
     role = data.get("role", "dami")
@@ -3297,12 +3383,31 @@ def dashboard_range(request: Request, start: str="", end: str=""):
 def dashboard_full(request: Request): _auth(request); return db.get_dashboard_full()
 
 # === v25: 系统配置 ===
+# 🔴 v981 隔离修复：`/api/config` 读写的是**主库 `system_config`**（在
+#    `_TENANT_MASTER_PREFIXES` 里 ⇒ `set_tenant_context(None)`），也就是**全平台共用一份**。
+#    修前两个端点都只判 `_auth` ⇒ 任何登录用户（每个自注册用户角色都是 boss）
+#    都能改写全平台配置：把 `ai_mode` 关掉是全平台生效，把 `wecom_webhook_url`
+#    换成自己的地址则等于把平台通知导走。演示租户因 `tenants.readonly=1` 碰巧被拦，
+#    但**第二个真实客户不会被拦** —— 这类「靠别人恰好只读才没出事」的口子必须按平台管理员收口。
+#    判定用既有 `_platform_admin`（`platform_admins` 名单表，fail-closed），
+#    与「发邀请码 / 一键开通客户」同一口径 —— 不碰 RBAC 角色体系。
+_PLATFORM_ONLY_CONFIG_KEYS = ('wecom_webhook_url',)   # 群机器人地址＝凭据
+
 @app.get("/api/config")
-def get_config(request: Request): _auth(request); return db.get_all_config()
+def get_config(request: Request):
+    u = _auth(request)
+    cfg = db.get_all_config()
+    # 非平台管理员：把凭据类键**抹成空串**（不是删键 —— 缺键会让老设置页渲染 undefined，
+    # 而空串是既有的合法状态「未配置」）。平台管理员照常拿到真值。
+    if not is_platform_admin_user(u):
+        for k in _PLATFORM_ONLY_CONFIG_KEYS:
+            if k in cfg:
+                cfg[k] = ''
+    return cfg
 
 @app.post("/api/config")
 async def save_config(request: Request):
-    u = _auth(request); d = await request.json()
+    u = _platform_admin(request); d = await request.json()
     for k,v in d.items(): db.set_config(k,v)
     db.audit_log(u.get('display_name') or u.get('username',''),"更新了系统配置","settings")
     return {"success":True}
@@ -4737,11 +4842,12 @@ async def ai_execute_order_action(request: Request):
         raise HTTPException(404, "订单不存在")
     order = o.get("order", {})
     st = order.get("status", "")
-    # v416 (P0-1): 与 sale_order_deliver 闸门对齐 —— draft 或 confirmed 均可发货
-    if action == "deliver" and st not in ("draft", "confirmed"):
-        raise HTTPException(400, f"仅草稿或已确认订单可发货, 当前状态 {st}")
-    if action == "cancel" and st not in ("draft", "confirmed", "pending_approval"):
-        raise HTTPException(400, f"当前状态 {st} 不可取消")
+    # 阶段 1（第 3 项）：deliver / cancel 的闸门**只留在 db 层**。
+    # 🔴 原先这里各写一份 `status IN (...)`，与 db 层并不是同一套：
+    #    · deliver 只认 draft/confirmed，而 `sale_order_deliver` 已认 picking/approved
+    #      ⇒ 拣货中的单在路由层就被拦死，db 层根本没机会执行；
+    #    · cancel 的集合散落两处，改一处忘一处就会分叉。
+    # 现在统一由 `doc_state` 判定，路由层不再复述状态机。
     # 执行
     if action == "deliver":
         from db.queries.sales import sale_order_deliver
@@ -4750,14 +4856,37 @@ async def ai_execute_order_action(request: Request):
         from db.queries.sales import sale_order_cancel
         r = sale_order_cancel(oid, str(u.get("id", "")))
     elif action == "approve":
+        # 阶段 1（第 3 项）：**原先裸写 `SET status='confirmed' WHERE id=?`** ——
+        # AI 可以把一张已签收（signed）甚至已作废（cancelled）的单改成「已确认」，
+        # 库存不动、AR 不动，只把状态改了，且零报错。现在走白名单 + 中文原因。
+        from db.queries.doc_state import check_transition, set_doc_status, IllegalTransition
+        try:
+            check_transition('sale_order', st, 'confirmed')
+        except IllegalTransition as e:
+            raise HTTPException(400, str(e))
+        # v859（T5-a）：写入收口到单一源 —— 校验 + 乐观锁 + doc_versions 留痕一次到位。
         with get_db() as db:
-            db.execute("UPDATE sale_orders SET status='confirmed' WHERE id=?", (oid,))
-            db.commit()
+            try:
+                set_doc_status(db, 'sale_order', oid, 'confirmed',
+                               operator_id=str(u.get("id", "")))
+                db.commit()
+            except IllegalTransition as e:
+                raise HTTPException(409, "这张单刚被别人改过状态，本次确认未生效：%s" % e)
         r = {"success": True, "status": "confirmed"}
     elif action == "reject":
+        from db.queries.doc_state import check_transition, set_doc_status, IllegalTransition
+        try:
+            check_transition('sale_order', st, 'rejected')
+        except IllegalTransition as e:
+            raise HTTPException(400, str(e))
+        # v859（T5-a）：同上，收口到单一写入口（含留痕）。
         with get_db() as db:
-            db.execute("UPDATE sale_orders SET status='rejected' WHERE id=?", (oid,))
-            db.commit()
+            try:
+                set_doc_status(db, 'sale_order', oid, 'rejected',
+                               operator_id=str(u.get("id", "")))
+                db.commit()
+            except IllegalTransition as e:
+                raise HTTPException(409, "这张单刚被别人改过状态，本次驳回未生效：%s" % e)
         r = {"success": True, "status": "rejected"}
     if "error" in r:
         raise HTTPException(400, r["error"])
@@ -5770,6 +5899,98 @@ def attachments_delete(aid: int, request: Request):
     _auth(request)
     db.attachment_delete(aid)
     return {"success": True}
+
+# === v975: 客户档案附件（营业执照 / 食品经营许可证 / 门店照片）===
+# 🔴 为什么另开一组而不是复用通用 `/api/attachments/{ref_type}/{ref_id}`：
+#    通用那套**只校验登录**，知道 ref_id 就能读别人客户的证照（上面有法人姓名、
+#    门店地址、许可证号）。员工档案 v706 已因此专门做了一套带归属校验的端点，
+#    客户证照属同一类 PII，同一口径。
+# 🔴 为什么读「附件是否真属于该客户」时全回 404 而不是 403：403 等于告诉对方
+#    「这个 aid 存在，只是不属于你」，仍然泄漏了 aid 的存在性。
+CONTACT_ATTACH_REF = "contact"
+CONTACT_ATTACH_MAX_MB = 10
+
+
+def _contact_attach_guard(cid, aid):
+    """客户附件「下载 / 删除」共用护栏：客户存在 + 附件存在 + 附件真属于该客户。"""
+    if not db.contact_get(cid):
+        raise HTTPException(404, "客户不存在")
+    att = db.attachment_get_one(aid)
+    if not att:
+        raise HTTPException(404, "附件不存在")
+    if (str(att.get("ref_type") or "") != CONTACT_ATTACH_REF
+            or int(att.get("ref_id") or 0) != int(cid)):
+        raise HTTPException(404, "附件不存在")
+    return att
+
+
+@app.get("/api/contacts/{cid}/attachments")
+def contact_attachments_list(cid: int, request: Request):
+    """某客户的附件列表。"""
+    _auth(request)
+    if not db.contact_get(cid):
+        raise HTTPException(404, "客户不存在")
+    items = db.get_attachments(CONTACT_ATTACH_REF, cid) or []
+    return {"success": True, "items": items, "count": len(items),
+            "max_mb": CONTACT_ATTACH_MAX_MB}
+
+
+@app.post("/api/contacts/{cid}/attachments")
+async def contact_attachment_upload(cid: int, request: Request):
+    """上传一个附件到该客户档案。
+
+    🔴 内容校验走 `upload_security.validate_attachment_upload`（**按文件头嗅探**，
+       不信扩展名）⇒ 把 `.exe` 改名 `.jpg` 会被拒。
+    """
+    u = _auth(request)
+    import base64
+    from upload_security import validate_attachment_upload
+    if not db.contact_get(cid):
+        raise HTTPException(404, "客户不存在")
+    body = await _json_body(request)
+    fn = str(body.get("filename") or "").strip()
+    if not fn:
+        raise HTTPException(400, "文件名不能为空")
+    try:
+        data = validate_attachment_upload(fn, body.get("data_b64") or "")
+    except HTTPException:
+        raise                      # 它已带对用户可读的原因（大小 / 类型）
+    except Exception as e:         # noqa: BLE001
+        raise HTTPException(400, f"附件校验失败：{e}")
+    try:
+        aid = db.attachment_create(CONTACT_ATTACH_REF, cid, fn,
+                                   base64.b64encode(data).decode(),
+                                   str(u.get("id") or ""))
+    except ValueError as e:        # 扩展名 / 大小不合格 ⇒ 400，别变 500
+        raise HTTPException(400, str(e))
+    return {"success": True, "id": aid}
+
+
+@app.get("/api/contacts/{cid}/attachments/{aid}/download")
+def contact_attachment_download(cid: int, aid: int, request: Request):
+    """下载附件。**先过归属护栏**，再按 `file_path` 定位文件。"""
+    _auth(request)
+    import os
+    from fastapi.responses import FileResponse, Response
+    att = _contact_attach_guard(cid, aid)
+    # 不信库里的字符串：`file_path` 若被塞 `../../etc/passwd`，直接 join 能读到库外文件。
+    root = os.path.realpath(os.path.join(os.path.dirname(__file__), "static"))
+    fpath = os.path.realpath(os.path.join(root, str(att.get("file_path") or "").lstrip("/")))
+    if not fpath.startswith(root + os.sep):
+        raise HTTPException(404, "附件不存在")
+    if os.path.isfile(fpath):
+        return FileResponse(fpath, filename=att.get("filename") or "file")
+    return Response(content=b"", status_code=404)
+
+
+@app.delete("/api/contacts/{cid}/attachments/{aid}")
+def contact_attachment_delete(cid: int, aid: int, request: Request):
+    """删除附件行（盘上文件由 `attachment_delete` 判断是否还有别的行引用后再删）。"""
+    _auth(request)
+    _contact_attach_guard(cid, aid)
+    db.attachment_delete(aid)
+    return {"success": True}
+
 
 @app.post("/api/csp-report")
 async def csp_report(request: Request):

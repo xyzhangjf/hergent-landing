@@ -143,6 +143,11 @@
         <label class="sup-f"><span>税号</span>
           <input v-model="form.tax_id" class="input" placeholder="开票用，一般同执照号"></label>
       </div>
+
+      <!-- v983（S5）：供应商自定义字段（只在编辑已有供应商时出现） -->
+      <CustomFieldsPanel v-if="editTarget" module="suppliers"
+                         :entity-id="editTarget.id" title="供应商自定义字段" />
+
       <template #footer>
         <span v-if="closeHint" class="sup-hint" role="alert">有未保存的改动 —— 再点一次就关闭，不会保存</span>
         <button class="btn btn-ghost" @click="onCancel">{{ cancelLabel }}</button>
@@ -171,6 +176,8 @@
 import Skeleton from '../components/Skeleton.vue'
 import Modal from '../components/Modal.vue'
 import LicenseExpiryAlert from '../components/LicenseExpiryAlert.vue'
+// v983（S5）：自定义字段面板（客户/商品/供应商三类共用）
+import CustomFieldsPanel from '../components/CustomFieldsPanel.vue'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { api } from '../api/client'
 import { toast, canDo } from '../store'

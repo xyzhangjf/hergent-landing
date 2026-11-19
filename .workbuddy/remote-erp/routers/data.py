@@ -3,14 +3,25 @@ Data routes — Products, Contacts, Inventory, Global Search
 """
 
 from fastapi import APIRouter, Request, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, ConfigDict, ValidationError
 from typing import Any
 import logging
 import time
+import re          # v804：条码格式校验（新增 / 编辑共用一份口径）
 
-from core import _auth, pydantic_error_detail
+from core import _auth, _check_perm, pydantic_error_detail
 import erp_db as db
-from db.queries.products import get_unit_prices, set_unit_prices, per_case
+# v980（阶段四）：客户敏感字段变更审批闸。同包 router 间 import 已有先例
+#   （`routers/psi.py` → purchase/sales），对方不 import 本文件 ⇒ 无环。
+from routers.contact_approval import split_sensitive
+# v978：标签字典端点要直接读 `tag_definitions` + 统计真实使用数（两次查询同一连接）。
+#   刻意**不经** `erp_db` 中转（同下方 v371/v316 的既有约定：erp_db.py 是并行会话在途文件）。
+#   ⚠️ 绑成 `_get_db` 而不是 `get_db`：本文件里 `db` 是 `erp_db` 模块的别名，
+#      若在函数内写 `with get_db() as db:` 会把这层遮蔽掉（自己把自己盖住）。
+from db.connection import get_db as _get_db
+from db.queries.products import get_unit_prices, set_unit_prices, per_case, \
+    normalize_order_rule
 # v617：按品牌批量设置到货周期（见 db/queries/products.py 同名段落）。
 #   刻意**不经** `erp_db` 命名空间中转 —— `erp_db.py` 是并行会话的在途文件，本轮不碰它。
 from db.queries.products import arrival_brand_stats as _arrival_brand_stats, \
@@ -26,6 +37,16 @@ from db.queries.contacts import (
     contact_count as _contact_count,
     contact_options as _contact_options,
     normalize_ctype,
+    # v976（2026-11-18）客户删除：体检 + 真删。**刻意不经 erp_db 中转** ——
+    #   erp_db.py 是并行会话的在途文件，本轮不碰它（同上方 v371/v316 的既有约定）。
+    contact_delete_plan as _contact_delete_plan,
+    contact_delete as _contact_delete,
+    # v977（2026-11-18）片区树 + 批量改（同样不经 erp_db 中转）。
+    contact_region_tree as _contact_region_tree,
+    contact_batch_update as _contact_batch_update,
+    # v978（2026-11-18）客户标签 + 所属连锁（同样不经 erp_db 中转）。
+    contact_children as _contact_children,
+    contact_set_parent as _contact_set_parent,
 )
 
 router = APIRouter(prefix="/api", tags=["data"])
@@ -36,6 +57,22 @@ router = APIRouter(prefix="/api", tags=["data"])
 # 这类**规模性问题**（行数一多就线性劣化），而不是偶发抖动，几乎不会误报。
 SLOW_WRITE_SEC = 3.0
 _log = logging.getLogger("hergent")
+
+# v804：条码格式。同一份口径也在前端 `ProductArchive.vue`（BARCODE_RE）——
+#   生产只读实测（2026-11-07，tenant_1.db）：非空条码最长 15 位，
+#   仅 1 条测试档案含下划线（H4TESTBC_134513）⇒ 放行数字 / 字母 / - / _，最多 32 位。
+#   空格、中文、全角符号一律拒 —— 文员从 Excel 复制粘贴最常见的错就是带空格或多一位。
+_BARCODE_RE = re.compile(r"[0-9A-Za-z_-]{0,32}\Z")
+
+
+def _clean_barcode(v, label="条码"):
+    """归一化并校验条码；不合法直接 400（不能静默截断，否则用户以为改成功了）。
+    v805：小 / 中 / 大三档条码共用；label 只用于让报错说清是「哪一栏」填错了。"""
+    bc = str(v or "").strip()
+    if not _BARCODE_RE.fullmatch(bc):
+        raise HTTPException(400, "%s只能填数字、字母、- 或 _，最多 32 位，且不能带空格" % label)
+    return bc
+
 # 注：`contacts.type` 的归一化规则（`CTYPE_ALIASES` / `normalize_ctype`）**不在这里** ——
 # v316 已下沉到 `db/queries/contacts.py`，因为导入管线也要用同一条规则。
 # 抄两份的后果见那边的注释（类型填「员工」会造出列表看不见的伪客户）。
@@ -79,12 +116,24 @@ class Val2(_Base):
 
 # ---- Products ----
 @router.get("/products")
-def list_products(request: Request, keyword: str = "", brand:  str = "", category: str = "", include_inactive: int = 0, limit: int = 20, offset: int = 0):
+def list_products(request: Request, keyword: str = "", brand:  str = "", category: str = "", include_inactive: int = 0, limit: int = 20, offset: int = 0, tag: str = ""):
     _auth(request)
     # include_inactive: 档案页「含停用」筛选；仅当显式传 1 时返回停用商品。
     # 先用大 limit 拉全量匹配集合（db 默认 200 会在分页前截断，导致翻页丢失），
     # 再由路由按前端分页参数切片并给出正确的 total。
     all_items = db.product_list(keyword, brand, category, include_inactive == 1, 100000, 0)
+    # v983（S4）：按商品标签筛。
+    #   🔴 为什么在这里过滤而不是加进 `product_list` 的 SQL：`products.tags` 是
+    #      「逗号分隔的名字文本」（与 `contacts.tags` 同构，见 platform.py 标签改名那段），
+    #      不是关联表。放进查询层要动 `db/queries/products.py`（并行会话在途文件），
+    #      而这里拿到的已经是**全量**匹配集合（100000），内存过滤不会漏行，
+    #      total 也照样对 —— 与「服务端分页」不冲突（切片在过滤之后做）。
+    #   匹配口径与标签改名同步那条 `(',' || REPLACE(tags,' ','') || ',') LIKE '%,名,%'` 一致：
+    #   两端补逗号 + 去空格，避免「外套」误命中「外套大码」。
+    if tag:
+        _needle = "," + str(tag).replace(" ", "") + ","
+        all_items = [p for p in all_items
+                     if _needle in ("," + str(p.get("tags") or "").replace(" ", "") + ",")]
     total = len(all_items)
     return {"items": all_items[offset : offset + limit], "total": total}
 
@@ -937,6 +986,13 @@ async def create_product(request: Request):
     # ⇒ 少传 / 传空会抛 TypeError ⇒ 500。这是入参问题 ⇒ 400。
     if not str(d.get("name") or "").strip():
         raise HTTPException(400, "商品名称（name）不能为空")
+    if "barcode" in d:
+        d["barcode"] = _clean_barcode(d["barcode"])   # v804：建档也过同一份格式闸
+    # v805：中 / 大单位条码输入框在「包装单位」页签，从 Excel 粘贴同样会带空格或多一位。
+    #       生产只读实测：两列非空值共 119 条、最长 13 位、全部符合本格式 ⇒ 加闸不误伤存量。
+    for _bk, _bl in (("medium_barcode", "中单位条码"), ("large_barcode", "大单位条码")):
+        if _bk in d:
+            d[_bk] = _clean_barcode(d[_bk], _bl)
     uname = u.get('display_name') or u.get('username', '')
     return {"success": True, "id": db.product_create(_user=uname, **d)}
 
@@ -945,6 +1001,45 @@ async def create_product(request: Request):
 async def update_product(pid: int, request: Request):
     u = _auth(request)
     body = await request.json()
+    # ===================== v804：条码纠错（商品档案可改条码） =====================
+    #   老板原话：「用户可能会输错条码，所以需要支持条码可修改」。
+    #   🔴 三条生产实测事实（2026-11-07，tenant_1.db 只读探针）：
+    #     ① `PRAGMA index_list(products)` 里 idx_products_barcode 的 unique=0 ⇒
+    #        v89 唯一索引迁移当年被 _safe_migrate 静默跳过，**条码并非唯一约束**；
+    #     ② 生产有 24 组重复条码（多规格共码 / 赠品占位码 / 两个户头），是**合法业务**；
+    #     ③ 同名 + 同规格 + 同品牌 + 都在售的共码 = 0 组 ⇒ 只拦这种「真重复建档」不会误伤。
+    #   ⇒ 不按「条码必须唯一」硬拦；只拦格式与真重复，合法共码放行但回执带提示。
+    # v805：中 / 大单位条码与主条码共用格式闸（前端 v805 已把这两栏补进可编辑字段清单）。
+    for _bk, _bl in (("medium_barcode", "中单位条码"), ("large_barcode", "大单位条码")):
+        if _bk in body:
+            body[_bk] = _clean_barcode(body[_bk], _bl)
+    _bc_old, _bc_warn, _bc_name = "", "", ""
+    if "barcode" in body:
+        _bc = body["barcode"] = _clean_barcode(body.get("barcode"))
+        with db.get_db() as _c:
+            _bc_row = _c.execute("SELECT barcode, name, spec, brand FROM products WHERE id=?",
+                                 (pid,)).fetchone()
+            _others = _c.execute(
+                "SELECT id, name, spec, brand FROM products WHERE barcode=? AND id<>? AND is_active=1",
+                (_bc, pid)).fetchall() if _bc else []
+        if _bc_row is None:
+            raise HTTPException(404, "商品不存在")
+        _bc_old = str(_bc_row["barcode"] or "").strip()
+        _bc_name = str(_bc_row["name"] or "").strip()
+        _cur_spec = str(_bc_row["spec"] or "").strip()
+        _cur_brand = str(_bc_row["brand"] or "").strip()
+        _true_dup = [r for r in _others
+                     if str(r["name"] or "").strip() == _bc_name
+                     and str(r["spec"] or "").strip() == _cur_spec
+                     and str(r["brand"] or "").strip() == _cur_brand]
+        if _true_dup:
+            raise HTTPException(
+                400,
+                "条码「%s」已被同名同规格的商品「%s」使用 —— 这通常是重复建档；"
+                "请先在商品档案里核对这两条，别把两个商品并成一个码" % (_bc, _bc_name))
+        if _others:
+            _bc_warn = ("已有 %d 个商品使用条码 %s（多规格共码属正常）；"
+                        "保存后扫码 / 舟谱导入会按建档顺序匹配其中一条，请确认" % (len(_others), _bc))
     # v233：报单单位（「商品档案」页可改）—— **非法值在路由层拒掉并说清**，不靠查询层静默忽略
     #   （静默忽略 = 「改了没反应、也不报错」，本项目最难查的一类缺陷）。
     #   上界 8 必须与 `db/queries/products.py::_ORDER_UNIT_MAX` 同值。
@@ -1049,7 +1144,25 @@ async def update_product(pid: int, request: Request):
         except Exception:
             pass
     db.product_update(pid, _user=(u.get('display_name') or u.get('username', '')), **body)
-    return {"success": True}
+    # v804：条码改了 ⇒ 把「条码→报单单位」人工映射一起搬过去。
+    #   `forecast_barcode_units` 是唯一按**条码字符串**存业务配置的表（生产 115 行）；
+    #   不搬 = 改正条码后报单单位回落默认档，旧码还残留一条永远用不上的配置。
+    #   新码已有配置时不覆盖（尊重先到的人工设定），只删旧码；清空条码则保留旧映射（改回来还能用）。
+    if "barcode" in body and body["barcode"] and _bc_old and _bc_old != body["barcode"]:
+        try:
+            with db.get_db() as _c2:
+                _c2.execute(
+                    "INSERT OR IGNORE INTO forecast_barcode_units(barcode, unit, product_name, updated_at) "
+                    "SELECT ?, unit, ?, datetime('now','localtime') FROM forecast_barcode_units WHERE barcode=?",
+                    (body["barcode"], _bc_name, _bc_old))
+                _c2.execute("DELETE FROM forecast_barcode_units WHERE barcode=?", (_bc_old,))
+                _c2.commit()      # get_db() 退出时是 rollback ⇒ 不显式 commit 会白做
+        except Exception:
+            pass                 # 老租户库可能还没建这张表；兼容读取层不能挡住主档保存
+    _ret = {"success": True}
+    if _bc_warn:
+        _ret["barcode_warning"] = _bc_warn
+    return _ret
 
 
 # ==================== v617：按品牌批量设置到货周期 ====================
@@ -1287,6 +1400,21 @@ async def bulk_upsert_products(request: Request):
                 row = conn.execute("SELECT id FROM products WHERE barcode=? AND is_active=1 LIMIT 1", (barcode,)).fetchone()
                 if row:
                     pid_ = row["id"]
+            # v864（2026-11-13）：补「厂家编码」这一路认回。
+            #   🔴 为什么必须有：厂家下单表（新希望等）导出的 8 位 `product_code` 才是同一商品的
+            #      稳定身份，而表里的 13 位条码常与档案差末位（换包装）⇒ 只按 barcode→name 认，
+            #      整个商品会被**再建一条**。实测生产 tenant_1：45 行粘出 8 条重复档，
+            #      新档没数量 ⇒ 不进本期清单 ⇒ 用户看到「45 个品保存后只剩 41 个」。
+            #   ⚠️ 顺序仍是 barcode 优先：barcode 是扫码/发货的身份字段，命中即认定；
+            #      product_code 只在前两路都空时才兜底，不改变既有行的归宿。
+            _product_code = str(r.get("product_code") or "").strip()
+            if pid_ is None and _product_code:
+                row = conn.execute(
+                    "SELECT id FROM products WHERE product_code=? AND is_active=1 LIMIT 1",
+                    (_product_code,),
+                ).fetchone()
+                if row:
+                    pid_ = row["id"]
             if pid_ is None and name:
                 row = conn.execute("SELECT id FROM products WHERE name=? AND is_active=1 LIMIT 1", (name,)).fetchone()
                 if row:
@@ -1338,6 +1466,29 @@ async def bulk_upsert_products(request: Request):
                 _ou = db.normalize_order_unit(r.get("order_unit"))
                 if _ou is not None:
                     fields["order_unit"] = _ou
+            # v860（2026-11-13）：永辉编码 / 下单日 两列从「只读」放开为**可粘贴回写**，
+            #   与 arrival_lead_days 走同一条「显式提供才写」纪律（见上）。
+            #   ⚠️ `yonghui_code` 与 `product_code` 是**两套编码**（v670）：前者是永辉门店/分销
+            #      系统认的，后者是厂家下单系统认的。写错字段 = 两种编码在同一列互相覆盖，
+            #      下游对账全乱 —— 这也是前端 HEADER_KEYS 里「永辉代码」原来映射错的那处。
+            if r.get("yonghui_code") is not None:
+                fields["yonghui_code"] = str(r.get("yonghui_code") or "").strip()[:64]
+            #   下单日存的是**紧凑串**（`d` / `w:1,3,5` / `p:odd` / `m:3,7`），语义见
+            #   `db/queries/products.py::normalize_order_rule`。前端（orderDays.orderRuleFromText）
+            #   已把「单号 / 周一三五 / 每月3、7、11号」翻成紧凑串，这里只做**结构校验**；
+            #   认不出就整列不写（宁可不写，不写脏）。
+            if r.get("order_days") is not None:
+                _od = normalize_order_rule(r.get("order_days"))
+                if _od is not None:
+                    fields["order_days"] = _od
+            # v864b：认回的行若带的是「截断简称」（档案名以它开头，如 `…100g*3` vs
+            #   `…100g*3杯*12组`），**不回写 name** —— 否则档案里能看出包装规格的完整名
+            #   会被一次粘贴永久截短。手改名（不是前缀关系）仍然照写。
+            if pid_ and name:
+                _cur = conn.execute("SELECT name FROM products WHERE id=?", (pid_,)).fetchone()
+                _cn = (_cur["name"] if _cur else "") or ""
+                if _cn and _cn != name and _cn.startswith(name):
+                    fields.pop("name", None)
             if pid_:
                 sets = ", ".join(f"{k}=?" for k in fields)
                 conn.execute(f"UPDATE products SET {sets} WHERE id=?", list(fields.values()) + [pid_])
@@ -1501,6 +1652,64 @@ async def products_extra_values(request: Request):
     return {"ok": True, **res}
 
 
+@router.post("/products/last-prices-batch")
+async def products_last_prices_batch(request: Request):
+    """S1.1：商品档案列表「上次售价 / 上次采购价」两列的批量数据源。
+
+    🔴 口径与 `db.queries.sales::get_last_prices`（单品接口 `/api/last-prices/{id}`）
+       **逐字同构**：按 `sale_orders.id / purchase_orders.id` 倒序取最近一笔的
+       `order_items.unit_price` + 单据日期。逐商品查询而不是自造聚合 SQL，就是为了
+       不产生「列表显示的上次价 ≠ 点进去看到的上次价」两套口径。
+
+    🔴 价格不舍入（memory 铁律）：返回原始 unit_price，格式化只在前端 money() 做。
+
+    🔴 采购价隔离（进货价属商业秘密）：无 `data` 模块权限的角色（如司机 driver、
+       外部客户）只拿售价，采购价与日期抹空 —— 后端抹，不只靠前端藏列。
+    """
+    u = _auth(request)
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(400, "请求体格式错误")
+    ids_raw = (body or {}).get("ids") or []
+    if not isinstance(ids_raw, list):
+        raise HTTPException(400, "ids 必须是商品 id 数组")
+    ids = []
+    for x in ids_raw[:500]:                      # 上限防滥用；档案页一页远小于此
+        try:
+            iv = int(x)
+        except (TypeError, ValueError):
+            continue
+        if iv > 0:
+            ids.append(iv)
+    can_see_purchase = _check_perm(u, "data", "read")
+    out = {}
+    if not ids:
+        return {"items": out}
+    with _get_db() as conn:
+        for pid in ids:
+            try:
+                sale = conn.execute(
+                    "SELECT soi.unit_price,so.order_date FROM sale_order_items soi "
+                    "JOIN sale_orders so ON soi.order_id=so.id "
+                    "WHERE soi.product_id=? ORDER BY so.id DESC LIMIT 1", (pid,)).fetchone()
+                purchase = conn.execute(
+                    "SELECT poi.unit_price,po.order_date FROM purchase_order_items poi "
+                    "JOIN purchase_orders po ON poi.order_id=po.id "
+                    "WHERE poi.product_id=? ORDER BY po.id DESC LIMIT 1", (pid,)).fetchone()
+            except Exception:
+                # 老库可能缺某张单据表：该商品返回空，不让整批 500
+                sale = purchase = None
+            out[str(pid)] = {
+                "last_sale_price": sale[0] if sale else 0,
+                "last_sale_date": sale[1] if sale else "",
+                "last_purchase_price": (purchase[0] if purchase else 0) if can_see_purchase else 0,
+                "last_purchase_date": (purchase[1] if purchase else "") if can_see_purchase else "",
+                "can_see_purchase": 1 if can_see_purchase else 0,
+            }
+    return {"items": out}
+
+
 @router.get("/products/{pid}/changes")
 def product_changes(pid: int, request: Request):
     _auth(request)
@@ -1542,7 +1751,11 @@ async def put_product_unit_prices(pid: int, request: Request):
 # ---- Contacts ----
 @router.get("/contacts")
 def list_contacts(request: Request, keyword: str = "", type: str = "", channel: str = "",
-                  limit: int = 20, offset: int = 0):
+                  include_inactive: bool = False, limit: int = 20, offset: int = 0,
+                  region: str = "", region_blank: bool = False,
+                  level: str = "", level_blank: bool = False,
+                  assigned_salesperson: str = "", created: str = "", status: str = "",
+                  tag: str = "", parent_id: str = "", chain_only: bool = False):
     _auth(request)
     # v316：修两处「静默只给 200 条」的缺陷。
     #   旧实现 `items = db.contact_list(keyword, type)` 把 limit/offset **丢掉了**
@@ -1552,9 +1765,150 @@ def list_contacts(request: Request, keyword: str = "", type: str = "", channel: 
     #   现在：行走真分页、总数走 DB COUNT。兼容性：旧调用方（`/contacts?limit=200`）
     #   拿到的行数与改动前一致，只有「原本取不到的第 201 行起」变得可取 → 只会更全。
     #   `channel`（v316 新增，默认空 = 不筛）也是可选参数 ⇒ 旧调用方零影响。
-    total = _contact_count(keyword, type, channel=channel)
-    items = db.contact_list(keyword, type, limit=limit, offset=offset, channel=channel)
+    # v976（2026-11-18）：`include_inactive` —— 停用后的客户要**看得回来**。
+    #   🔴 这参数不是可选的"锦上添花"：`_contact_where` 默认就带 `c.is_active=1`，
+    #      不开口子的话「停用」= **客户从 702 条里凭空消失**，老板第一反应是数据丢了。
+    #      前端列表页给一个「显示已停用」开关，勾上时传 `include_inactive=1`。
+    #   ⚠️ total 与 items 必须**用同一个 include_inactive**：两处不一致就会变成
+    #      「只翻到 12 行、却显示共 702 条」那种自相矛盾的界面（v316 已为同类问题付过代价）。
+    # v977（2026-11-18）：片区树 + 深筛。新增 7 个维度**打包成一个 dict** 传给
+    #   count / list 两处（同一份），杜绝"加了筛选忘了计数"：
+    #   region / region_blank（片区树的「未分配」节点）/ level / level_blank /
+    #   assigned_salesperson / created（today|yesterday|d7|d30）/ status（active|inactive|all）。
+    flt = dict(region=region, region_blank=bool(region_blank),
+               level=level, level_blank=bool(level_blank),
+               assigned_salesperson=assigned_salesperson,
+               created=created, status=status,
+               # v978：标签（整串精确匹配）与所属连锁（parent_id 用 str 接，
+               #   因为「0」是有意义的值=只看总部/独立店，用 int 默认值 0 就分不清"没传"）
+               tag=tag, parent_id=parent_id, chain_only=bool(chain_only))
+    total = _contact_count(keyword, type, include_inactive=include_inactive,
+                           channel=channel, **flt)
+    items = db.contact_list(keyword, type, include_inactive=include_inactive,
+                            limit=limit, offset=offset, channel=channel, **flt)
     return {"items": items, "total": total}
+
+
+@router.get("/contacts/region-tree")
+def contact_region_tree(request: Request, type: str = "customer", status: str = ""):
+    """片区树（v977）：左侧「全部 / 各片区 / 未分配片区」+ 每格客户数。
+
+    🔴 注册位置必须在 `GET /contacts/{cid}` **之前**（同 `contact_options` 的注释）：
+       FastAPI 按注册顺序匹配路径，排在后面会被 `/contacts/{cid}` 先捕获 →
+       cid:int 解析 "region-tree" 失败 → **422**（看起来像"参数错"的假报错）。
+    """
+    _auth(request)
+    return _contact_region_tree(type or 'customer', status=status)
+
+
+@router.get("/contacts/tag-options")
+def contact_tag_options(request: Request, type: str = "customer"):
+    """客户标签字典 + 每个标签的真实使用数（v978）。
+
+    为什么把「字典」和「用了几家」放一起返回：老板在标签管理里最想知道的
+    不是"我定义过哪些标签"，而是**"哪些标签其实一个客户都没打"** ——
+    那些是他当初建了没用上的，删掉不影响任何人。
+
+    🔴 计数按**整串精确包含**算（`','||tags||',' LIKE '%,X,%'`），
+       不用 `LIKE '%X%'`：否则「冰柜」这个标签会把打了「冰柜维修」的客户也算进去，
+       界面上显示"冰柜 3 家"，点进去只筛出 1 家。
+    """
+    _auth(request)
+    ct = normalize_ctype(type or 'customer') or 'customer'
+    with _get_db() as conn:
+        defs = [dict(r) for r in conn.execute(
+            "SELECT id, name, color, sort_order FROM tag_definitions "
+            "WHERE tag_type='contact' AND is_active=1 ORDER BY sort_order, name").fetchall()]
+        for t in defs:
+            t['count'] = conn.execute(
+                "SELECT COUNT(*) FROM contacts c WHERE c.type IN (?,'both') AND c.is_active=1 "
+                "AND (',' || REPLACE(COALESCE(c.tags,''),' ','') || ',') LIKE ?",
+                (ct, '%,' + str(t['name']).replace(' ', '') + ',%')).fetchone()[0]
+        # 库里已用、但字典里没有的标签（Excel 导入带入的历史值）。
+        # 🔴 必须返回：只回字典的话，这些"野标签"在筛选下拉里看不见，
+        #   而按它们筛是有结果的 —— 老板会以为筛选坏了。
+        known = {str(t['name']).replace(' ', '') for t in defs}
+        used = {}
+        for r in conn.execute(
+                "SELECT tags FROM contacts WHERE type IN (?,'both') AND is_active=1 "
+                "AND TRIM(COALESCE(tags,''))<>''", (ct,)).fetchall():
+            for x in str(r['tags'] or '').split(','):
+                k = x.strip().replace(' ', '')
+                if k:
+                    used[k] = used.get(k, 0) + 1
+        loose = [{'id': 0, 'name': k, 'color': '', 'count': v, 'loose': True}
+                 for k, v in sorted(used.items(), key=lambda x: -x[1]) if k not in known]
+    return {'items': defs, 'loose': loose,
+            'total': sum(t['count'] for t in defs) + sum(x['count'] for x in loose)}
+
+
+@router.post("/contacts/batch-update")
+async def contacts_batch_update(request: Request):
+    """批量改片区 / 业务员 / 线路 / 等级 / 启停（v977）。
+
+    body: {"ids": [1,2,3], "patch": {"region": "樊城"}}
+    逐条走 `contact_update` ⇒ **每个客户各写一行修改记录**（不是一条批量 UPDATE）。
+    v978：`patch` 里带 `parent_id` 时**不走** `contact_update`，改走
+      `contact_set_parent`（要校验成环）。见 `contacts.contact_batch_update`。
+    """
+    u = _auth(request)
+    d = await _json_body(request)
+    ids = d.get("ids")
+    patch = d.get("patch")
+    if not isinstance(ids, list):
+        raise HTTPException(400, "ids 必须是数组")
+    if not isinstance(patch, dict) or not patch:
+        raise HTTPException(400, "patch 不能为空")
+    uname = u.get('display_name') or u.get('username', '')
+    r = _contact_batch_update(ids, patch, _user=uname)
+    if not r.get("success") and not r.get("updated"):
+        # 🔴 把**第一条失败原因**带上：`contact_batch_update` 的失败是逐条的
+        #   （「客户不存在」/「不能挂到自己的下级门店下面」…），只回一句
+        #   「批量修改失败」等于让老板对着屏幕猜。前端 toast 读的就是这个 message。
+        first = ''
+        for f in (r.get("failed") or []):
+            first = str(f.get("error") or '').strip()
+            if first:
+                break
+        raise HTTPException(400, first or r.get("message") or "批量修改失败")
+    return r
+
+
+@router.get("/contacts/{cid}/children")
+def contact_children_endpoint(cid: int, request: Request):
+    """某客户的下级门店（v978）。
+
+    ⚠️ 与 `server.py` 里同路径的旧端点**并存**。本文件的路由经 `include_router`
+       先注册，FastAPI 按注册顺序匹配 ⇒ **这一个先生效**，旧的那个不再被命中。
+       刻意不删旧的：server.py 是并行会话的在途文件，删一行可能撞车。
+    """
+    _auth(request)
+    return {"items": _contact_children(cid)}
+
+
+@router.put("/contacts/{cid}/parent")
+async def contact_set_parent_endpoint(cid: int, request: Request):
+    """设置「所属连锁 / 上级客户」（v978）。body: {"parent_id": 2995}，0 = 解除。
+
+    校验全在 `contacts.contact_set_parent` 里（防成环 / 防挂到非客户 / 留痕）。
+    这里只负责把 dict 结果翻成 HTTP：校验不过 = 400 + 一句人话。
+    """
+    u = _auth(request)
+    d = await _json_body(request)
+    if "parent_id" not in d:
+        raise HTTPException(400, "缺少 parent_id（解除传 0）")
+    uname = u.get('display_name') or u.get('username', '')
+    r = _contact_set_parent(cid, d.get("parent_id") or 0, _user=uname)
+    if not r.get("success"):
+        # 用 JSONResponse 而不是 HTTPException：后者会把 detail 摊平成字符串，
+        #   前端就读不到 `success` 字段（v976 已为这个形态付过代价）。
+        # 🔴 必须写 `status_code=..., content=...` 具名参数：
+        #   `JSONResponse(400, {...})` 的第一个位置参数是 **content**，
+        #   把 400 当 content、把 dict 当 status_code ⇒ 直接抛异常 → 500。
+        #   （v976 的删除 409 用的是具名写法，这里是照抄时抄成了位置）
+        return JSONResponse(status_code=400, content={
+            'success': False, 'message': r.get("message") or "设置失败"})
+    return r
 
 
 @router.post("/contacts")
@@ -1607,11 +1961,49 @@ def contact_options(request: Request, type: str = "customer"):
     return {"options": _contact_options(type)}
 
 
+@router.get("/contacts/license-expiring")
+def contacts_license_expiring(request: Request, days: int = 30, type: str = ""):
+    """v856（2026-11-12）T15 证照到期预警：已过期 / N 天内到期清单。
+
+    🔴 注册位置必须在 `GET /contacts/{cid}` **之前**（同 contact_options 的注释）：
+       FastAPI 按注册顺序匹配，排在后面会被 `/contacts/{cid}` 先捕获 →
+       cid:int 解析 "license-expiring" 失败 → 422（看起来像"参数错"的假报错）。
+    `days` 默认 30；`type` 留空 = 客户+供应商都查。
+    """
+    _auth(request)
+    return {"items": db.license_expiring(days=days, contact_type=type)}
+
+
 @router.put("/contacts/{cid}")
 async def update_contact(cid: int, request: Request):
+    """改客户档案。
+
+    v980（阶段四）**敏感字段审批闸**：`credit_limit`（信用额度）/ `credit_days`（账期）/
+    `settlement_method`（结算方式）三列，非 boss/admin 改了**不直接生效**，而是落一条
+    待审请求，由老板在「客户档案 › 待审批」里通过/驳回。
+
+    🔴 为什么拦在**路由层**而不是 `contact_update` 里：判定要看 `user['role']`，
+       而 `contact_update` 只拿到人名文本（`_user`）。把 role 传进去要在 40 处调用点
+       都改一遍，且导入管线/批量更新也会被误拦（那些走的不是这个端点）。
+    🔴 边界（已知且刻意）：**新建客户（`contact_create`）不拦**。新建时客户还没建出来，
+       拦下来要做"先批额度再建客户"的反向流程，比风险更麻烦。销售仍可在新建时设额度 ——
+       这条写进文档，别假装它不存在。
+    """
     u = _auth(request)
     d = await _json_body(request); _v(Val2, d)
-    db.contact_update(cid, _user=(u.get('display_name') or u.get('username', '')), **d)
+    who = (u.get('display_name') or u.get('username', ''))
+    if u.get('role') not in ('admin', 'boss'):
+        d, pending = split_sensitive(cid, d, u)
+        if d:
+            db.contact_update(cid, _user=who, **d)
+        if pending:
+            labels = '、'.join(x['label'] for x in pending)
+            return {
+                "success": True, "pending": pending,
+                "message": f"其余内容已保存。{labels} 的变更已提交老板审批，**当前值保持不变**。",
+            }
+        return {"success": True}
+    db.contact_update(cid, _user=who, **d)
     return {"success": True}
 
 
@@ -1623,14 +2015,23 @@ def contact_changes(cid: int, request: Request):
 
 @router.get("/contacts/{cid}/summary")
 def contact_summary(cid: int):
-    return db.get_customer_summary(cid) or HTTPException(404)
+    # v976：`return x or HTTPException(404)` 是**假 404** —— 查不到时返回的是
+    #   **异常对象的序列化结果**（body `{"status_code":404,...}`）而 HTTP 状态仍是 200
+    #   ⇒ 前端拿 `res.ok` 判"存在"，任何"删了没有 / 还在不在"的校验都会被骗过去。
+    #   必须 `raise`。本处与下面 `get_contact` 同一形态，一并修。
+    r = db.get_customer_summary(cid)
+    if not r:
+        raise HTTPException(404)
+    return r
 
 
 @router.get("/contacts/{cid}")
 def get_contact(cid: int, request: Request):
     _auth(request)
     c = db.contact_get(cid)
-    return c or HTTPException(404)
+    if not c:
+        raise HTTPException(404)
+    return c
 
 
 @router.get("/contacts/{cid}/full")
@@ -1640,6 +2041,56 @@ def contact_full(cid: int, request: Request):
     r = db.get_customer_360(cid)
     if not r:
         raise HTTPException(404)
+    return r
+
+
+# ---- 客户删除 / 停用（v976，2026-11-18） -------------------------------------
+# 路径选择说明：放在 `/contacts/{cid}` 一族里，module 映射 = `data`、动作按方法推导
+#   （GET ⇒ read、DELETE ⇒ delete），与前端 `canDo('data','delete')` 同一套判据。
+#
+# 🔴 为什么不复用既有的 `GET /api/contacts/{cid}/can-delete`
+#   （`erp_db.check_can_delete_contact`）：那个只查 3 张表（sale_orders /
+#   purchase_orders / cash_flow）。生产实测有 `customer_prices` 8024 行、
+#   `expense_orders` 1529 行、`receivables` 182 行同样指向客户 ——
+#   只按那 3 张表判，**会把"有 15 张费用单的客户"判成可删**，
+#   删完这些单据就变成孤儿（金额对不上、查不出是谁的）。
+#   新体检走「白名单取反」（除附属数据外一律阻断），见 `contact_delete_plan`。
+@router.get("/contacts/{cid}/delete-check")
+def contact_delete_check(cid: int, request: Request):
+    """删前体检：能不能删、被什么挡住、会连带清掉什么。"""
+    _auth(request)
+    plan = _contact_delete_plan(cid)
+    if not plan.get('ok'):
+        raise HTTPException(404, plan.get('reason') or '客户不存在')
+    return plan
+
+
+@router.delete("/contacts/{cid}")
+def delete_contact(cid: int, request: Request):
+    """真删一个**零业务引用**的客户。
+
+    有单据时返回 **409**（不是 400/500）并带 `blockers`：
+    前端据此显示「该客户还有 3 张销售单、1 条应收，不能删除，建议改用停用」。
+    """
+    u = _auth(request)
+    r = _contact_delete(cid, _user=(u.get('display_name') or u.get('username', '')))
+    if not r.get('ok'):
+        if r.get('reason') == '客户不存在':
+            raise HTTPException(404, '客户不存在')
+        # 🔴 必须返回 JSONResponse、**不能** `raise HTTPException(409, detail={...})`：
+        #   HTTPException 的 handler 会把 `detail` 用 `str()` 摊平
+        #   ⇒ 前端拿到的是 `"{'message': ..., 'blockers': [...]}"` 这个**字符串**，
+        #   而不是能读 `blockers` 的结构（实测已踩一次）。
+        #   带 `success` 键可让错误包装中间件原样放行（它只重写没有 success 的体）。
+        return JSONResponse(status_code=409, content={
+            'ok': False, 'success': False,
+            'message': r.get('reason') or '不能删除',
+            'detail': r.get('reason') or '不能删除',
+            'blockers': r.get('blockers') or [],
+            'code': 409, 'error_code': 'CONTACT_HAS_DOCS',
+        })
+    db.audit_log(u.get('display_name') or u.get('username', ''),
+                 '删除客户「%s」' % (r.get('name') or cid), 'contacts')
     return r
 
 

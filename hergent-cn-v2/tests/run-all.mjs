@@ -1212,6 +1212,112 @@ if (has('skip-sfc')) {
   results.push({ name: '状态收口与退单审批', ok: r.code === 0, code: r.code })
 }
 
+/* v948 编辑格子「显示用户敲的字」：用户连报两次（v947 报单格 6→60、v589 早年的 10→107），
+   随后要求"全站扫描，同类一并修"。守卫钉三条：不凭空造值 / 编辑期原串缓冲 / 表格数字格聚焦全选，
+   并带负样本自证（判据不是恒真）。 */
+{
+  console.log('\n── 编辑格子打字纪律（不造值 / 原串缓冲 / 聚焦全选）──')
+  const r = run('grid-edit-typing.guard.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '编辑格子打字纪律', ok: r.code === 0, code: r.code })
+}
+
+/* 文案冗余清理：用户要「全站逐页查冗余文案」，看到清单拍板 A 档，后追加「B 和 C 都做了」。
+   守卫钉四组：R「同一信息不说两遍」、K「英文黑话展开成中文」、B「过长/暴露公式实现」、
+   C「空态/页脚免责套话」，带坏样本自证。 */
+{
+  console.log('\n── 冗余文案清理（去重 / 去黑话 / 收公式 / 空态）──')
+  const r = run('copy-redundancy.guard.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '冗余文案清理', ok: r.code === 0, code: r.code })
+}
+
+/* v979 客户地图点位（阶段三 3.4）：钉四条会"静默失效"的约定 ——
+   ① key 不进前端源码；② 点位接口复用列表的 `_contact_where`（否则列表 3 行、地图 200 点）；
+   ③ DDL 不许在读事务里（`get_db()` 是 rollback）；④ 建表状态必须按租户库记。 */
+{
+  console.log('\n── 客户地图点位（key 不进源码 / 筛选同源 / 建表纪律）──')
+  const r = run('contact-map.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '客户地图点位', ok: r.code === 0, code: r.code })
+}
+
+/* v980（阶段四）客户敏感字段审批闸：钉四条"看起来做了、其实没生效"的约定 ——
+   ① 待审期间库里必须是旧值（先写库就变事后追认）；② 通过必须走 contact_update；
+   ③ 前端要把被挂起的格子退回旧值；④ 建表纪律同 v979。 */
+{
+  console.log('\n── 客户敏感字段审批闸（不生效就要能判红）──')
+  const r = run('contact-approval.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '客户敏感字段审批闸', ok: r.code === 0, code: r.code })
+}
+
+/* v981 多租户数据隔离：钉住「读主库/全局数据，却只用 _auth 或 _admin 守着」这一类。
+   实测抓到三条真泄漏（全平台员工名下拉 / 全平台主库可被任意租户 boss 下载 /
+   AI 记忆全局单例可被任意登录用户读与清空）。_admin 判的是"本租户管理员"，
+   而每个自注册用户角色都是 boss ⇒ 每多一个客户就多一个能过闸的人。 */
+{
+  console.log('\n── 多租户数据隔离（读主库就必须平台管理员）──')
+  const r = run('tenant-isolation.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '多租户数据隔离', ok: r.code === 0, code: r.code })
+}
+
+/* S1.1 上次售价/上次采购价派生列：钉住「派生展示不落 products 表 / 口径与单品接口同源 /
+   价格不舍入 / 采购价后端按权限抹空 / 列表与轨迹同源 / 新接口登记路由模块」。 */
+{
+  console.log('\n── 上次售价/上次采购价派生列（S1.1）──')
+  const r = run('product-last-prices.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '上次售价/上次采购价派生列', ok: r.code === 0, code: r.code })
+}
+
+/* S1.2/S1.3 档案管理两个只读入口：钉住「新页签四处登记一致（否则假入口/假封锁）/
+   只读不造第二份单位表 / 信用查看不伪造已用授信、不改额度（仍走 v980）」。 */
+{
+  console.log('\n── 档案管理只读入口（S1.2 单位档案 / S1.3 信用管控）──')
+  const r = run('archive-entry-s1.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '档案管理只读入口', ok: r.code === 0, code: r.code })
+}
+
+/* S2 基础字典：8 类参数化维护页 —— 钉住「一个页服务 8 类 / 删前查引用 / 停用可恢复 /
+   /api/dicts 已登记模块（不登记连 boss 都 403）」。 */
+{
+  console.log('\n── 基础字典维护（S2）──')
+  const r = run('archive-dicts.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '基础字典维护', ok: r.code === 0, code: r.code })
+}
+
+/* S3 期初建账：7 项 + 平衡校验 + 锁定状态机 —— 钉住「锁了不能写 / 解锁留痕 /
+   不平不许锁 / 库存期初不覆盖在跑库存 / 读接口不建表」。 */
+{
+  console.log('\n── 期初建账与锁定（S3）──')
+  const r = run('opening-balance.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '期初建账与锁定', ok: r.code === 0, code: r.code })
+}
+
+/* S4/S5 商品标签 + 自定义字段 —— 钉住「一套标签字典 / tags 进白名单与 diff /
+   筛选走服务端 / 自定义字段不碰系统字段 / 删定义即删值」。 */
+{
+  console.log('\n── 商品标签 + 自定义字段（S4/S5）──')
+  const r = run('archive-tags-fields.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '商品标签+自定义字段', ok: r.code === 0, code: r.code })
+}
+
 // ── 汇总 ────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('\n' + '='.repeat(66))

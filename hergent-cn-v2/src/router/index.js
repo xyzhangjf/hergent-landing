@@ -34,6 +34,7 @@ const ConnectCenter = () => import('../pages/ConnectCenter.vue')
 const LossWorkflow = () => import('../pages/LossWorkflow.vue')
 const LossAccounting = () => import('../pages/LossAccounting.vue')
 const PayrollWorkflow = () => import('../pages/PayrollWorkflow.vue')
+const PayrollModule = () => import('../pages/PayrollModule.vue')
 const DataFill = () => import('../pages/DataFill.vue')
 // v269 (2026-09-25)：舟谱单据导入（销售结算表 / 调拨订单表 → 提货单）
 const ZhoupuImport = () => import('../pages/ZhoupuImport.vue')
@@ -243,6 +244,10 @@ export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     { path: '/login', component: Login },
+    /* 舟谱客户档案页 UI 复刻（独立演示页，静态数据）：挂顶层、不经 Shell，
+       自带舟谱式顶栏 + 左侧主导航，避免与 Hergent 外壳出现两套顶栏。
+       不登记 pages.js ⇒ 不进侧栏 / 命令面板 / 角色门禁，仅要求登录。 */
+    { path: '/demo/zhoupu-customer', component: () => import('../pages/ZhoupuCustomerArchive.vue'), meta: { title: '客户档案（舟谱复刻）' } },
     {
       path: '/',
       component: Shell,
@@ -270,7 +275,7 @@ export const router = createRouter({
         // 货损核算（月度·期间流水口径）—— 与上面的 /loss（配方驱动的批次效期预测）
         // 是两个模块：前者算"这个月实际损了多少、率是多少"，后者算"我的货里有多少快坏了"。
         { path: 'loss-accounting', component: LossAccounting, meta: { title: '货损核算' } },
-        { path: 'payroll', component: PayrollWorkflow, meta: { title: '算工资工作流' } },
+        { path: 'payroll', component: PayrollModule, meta: { title: '算工资' } },
         { path: 'data-fill', component: DataFill, meta: { title: '库存效期补录' } },
         /* v291（2026-09-27）：本页的角色白名单已从 `meta.roles` **迁进页面注册表**
            （`constants/pages.js` 的 `/zhoupu-import` 行，名单仍是 `ZHOUPU_IMPORT_ROLES`）。
@@ -295,6 +300,8 @@ export const router = createRouter({
             { path: 'customers', component: Archive, meta: { title: '档案管理' } },
             { path: 'brands', component: Archive, meta: { title: '档案管理' } },
             { path: 'products', component: Archive, meta: { title: '档案管理' } },
+            // S1.2（阶段四）：单位档案 —— 继承父级 /archive 可见性（module:data + BIZ_ROLES）。
+            { path: 'units', component: Archive, meta: { title: '档案管理' } },
             // v294：仓库档案 —— 员工「个人仓」与报单模板「源仓/目标仓」的上游主档。
             // 继承父级 `/archive` 的可见性规则（module:null + BIZ_ROLES），无需单独登记。
             { path: 'warehouses', component: Archive, meta: { title: '档案管理' } },
@@ -305,6 +312,13 @@ export const router = createRouter({
             //   `pages.js` 里另有一条同名精确登记行（那是 `canSee` 的**唯一真源**，
             //   这里只负责路由可达 —— 两处都写是刻意的，缺任一处就是"假入口"或"假封锁"）。
             { path: 'suppliers', component: Archive, meta: { title: '档案管理' } },
+            // S2（2026-11-20）：基础字典（8 类参数化维护页）。与 suppliers 同构 ——
+            //   必须在这里登记，否则刷新 `/archive/dicts` 会静默落回「员工档案」页签。
+            { path: 'dicts', component: Archive, meta: { title: '档案管理' } },
+            // S3（2026-11-20）：期初建账（7 步向导 + 锁定）。同样必须在这里登记。
+            { path: 'opening', component: Archive, meta: { title: '档案管理' } },
+            // S5（2026-11-20）：自定义字段定义页。
+            { path: 'fields', component: Archive, meta: { title: '档案管理' } },
             // v311（2026-09-28）：渠道与价格并入本容器当第 6 个页签。
             // 🔴 它是**唯一一个不继承父级门槛**的子路由：`/archive` 是 BIZ_ROLES（含主管/业务员），
             //    而价格只给老板/管理员/会计 ⇒ 必须在 `pages.js` 里给 `/archive/prices` 单独登记

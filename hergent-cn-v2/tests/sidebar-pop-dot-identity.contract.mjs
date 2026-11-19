@@ -4,8 +4,8 @@
  * 预期：圆点只在该功能对应的入口后；未打开的不显示；多开时各入口互不影响。
  *
  * 根因：旧 `isTabOpen(x.path)` 只比 path，而本区 7 条全是 `/forecast`、靠 `?tab=` 区分。
- * 全站同形共 8 组（/forecast、/rebate、/connect、/settings、/print、
- * /loss-accounting、/inventory/purchase、/inventory/sale）—— 不是「预报页特有」。
+ * 全站同形共 9 组（/forecast、/rebate、/connect、/settings、/print、
+ * /loss-accounting、/inventory/purchase、/inventory/sale、/payroll）—— 不是「预报页特有」。
  *
  * 🔴 本契约做**行为级**验证：从 Shell.vue 抽出真实的 locOf / entryKey / entryMatches /
  *    isTabOpen / isCur / recentFor / pushRecent / badgeOf，配上**真实的** NAV 表、
@@ -203,7 +203,7 @@ const samePath = [...groups.entries()].filter(([, v]) => v.length > 1)
      共 2 组），身份本来就相同 ⇒ 两个入口一起亮是正确行为，不是串扰。 */
 const varying = samePath.filter(([, xs]) => new Set(xs.map((x) => F.entryKey(x))).size > 1)
 const identical = samePath.filter(([, xs]) => new Set(xs.map((x) => F.entryKey(x))).size === 1)
-ok(varying.length === 8, '同 path 且需按身份区分的组共 8 组（不是预报页特有）', '实际 ' + varying.length)
+ok(varying.length === 9, '同 path 且需按身份区分的组共 9 组（含 v960 算工资三入口）', '实际 ' + varying.length)
 for (const [p, xs] of varying) {
   const keys = xs.map((x) => F.entryKey(x))
   ok(new Set(keys).size === xs.length, `  ${p} 的 ${xs.length} 条身份两两可分`, keys.join(' , '))
@@ -215,7 +215,11 @@ for (const [p, xs] of identical) {
 /* 🔴 v855（W0/T16）：基线 165 → **163**。§4.5 决议 5 下线「个性化报表」
    「库存上报分析」两个数据报表入口（全站侧栏口径；五模块页面口径是 109 → 107）。
    这不是放宽断言：数字仍写死，只按已拍板的下线动作同步一次。 */
-ok(all.length === 163, '弹窗入口总数 163（v855 下线 2 个空态入口后）', '实际 ' + all.length)
+/* 165 = 163（v855 下线 2 个）+ v960 算工资 1 拆 3 净增 2。
+   166 = +v965 提成页签（第 4 个 payroll 入口，前序会话新增时未同步本数字）。
+   167 = +S1.2 单位档案（阶段四，档案管理商品相关组新增只读入口）。
+   170 = +S2 基础字典 / +S3 期初建账（档案管理·资金相关组）/ +S5 自定义字段（自定义组）。 */
+ok(all.length === 170, '弹窗入口总数 170（167 + 基础字典 + 期初建账 + 自定义字段）', '实际 ' + all.length)
 
 /* ③ 行为场景：打开 / 关闭 / 多开 */
 const dots = () => all.filter((x) => F.isTabOpen(x)).map((x) => x.area + ' › ' + x.name)
@@ -233,7 +237,7 @@ const label = (x) => x.area + ' › ' + x.name
 
 console.log('\n③ 本期预报复现路径')
 reset()
-ok(dots().length === 0, '什么都没打开 ⇒ 163 个入口一个圆点都没有')
+ok(dots().length === 0, '什么都没打开 ⇒ 170 个入口一个圆点都没有')
 open('/forecast', {})
 eq(dots(), [label(find('/forecast', ''))], '打开「本期预报」⇒ 全站只有这一条亮')
 // 旧版判据对照：同样的状态，旧的「只比 path」实现会把整组点亮

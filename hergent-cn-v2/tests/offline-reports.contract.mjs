@@ -10,7 +10,7 @@
  *   ③ NAV 不再挂入口
  *   ④ 路由守卫按 bizCaliber 的名单拦深链，且名单只有一份
  * 另外必须保住：其余 4 个诚实空态一字不变、报表设计器仍过滤 personal、
- * 报表区 38→36、全站侧栏 165→163（v849 契约另有 163 总数断言）。
+ * 报表区 38→36、全站侧栏下线后 165→163，v960 算工资由 1 拆 3 净增 2 ⇒ 165（v849 契约另有 165 总数断言）。
  *
  * 用法：node tests/offline-reports.contract.mjs
  */
@@ -128,9 +128,10 @@ const listHits = otherSrc.filter((p) => {
 ok(listHits.length === 0, '其它源码不另写下线名单', listHits.map((p) => path.relative(ROOT, p)))
 ok(/isOfflineReport|offlineReportName/.test(router), 'router 消费的是配置源判据而非硬编码 path')
 
-console.log('\n── 入口数量（全站 165→163、报表区 38→36）──')
+/* v983：170 = 165 + 基础字典 + 期初建账 + 自定义字段（档案管理新增三个页签）。 */
+console.log('\n── 入口数量（全站 170、报表区 38→36）──')
 const { all } = loadNav(shell)
-ok(all.length === 163, '全站侧栏入口 163', all.length)
+ok(all.length === 170, '全站侧栏入口 170（165 + v983 档案管理新增三页签）', all.length)
 const reportArea = all.filter((x) => x.area === '数据报表')
 ok(reportArea.length === 36, '数据报表区入口 36', reportArea.length)
 ok(chk.rp.length === 27, 'REPORT_PAGES 27 条（原 29 − 2）', chk.rp.length)

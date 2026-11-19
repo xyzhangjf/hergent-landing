@@ -518,6 +518,9 @@ export const PAGE_RULES = {
   '/archive/customers':  { title: '客户档案', module: 'crm',   roles: BIZ_ROLES, cat: 'biz' },
   '/archive/brands':     { title: '品牌档案', module: 'data',  roles: BIZ_ROLES, cat: 'biz' },
   '/archive/products':   { title: '商品档案', module: 'data',  roles: BIZ_ROLES, cat: 'biz' },
+  // S1.2（阶段四）：单位档案 —— 只读聚合入口（从 products 主档摊开三档单位与换算比，
+  //   不新建单位表）。与商品档案同模块同 role：它就是商品主档的一个查看视角。
+  '/archive/units':      { title: '单位档案', module: 'data',  roles: BIZ_ROLES, cat: 'biz' },
   '/archive/warehouses': { title: '仓库档案', module: 'stock', roles: BIZ_ROLES, cat: 'biz' },
   // v387（2026-10-06）批次 1.2：新增「供应商档案」页签（档案管理第 7 个页签）。
   //   轴的选择理由：与**同容器的兄弟页签**同轴（品牌 / 商品都用 `module:'data'` + `BIZ_ROLES`），
@@ -532,6 +535,16 @@ export const PAGE_RULES = {
   //      供应商页，改这一行的 roles 即可（一行改动，无需动后端）。
   //   `title` 用页签自己的名字（不是「档案管理」）—— 它是守卫那句「你没有访问「xxx」的权限」的文案。
   '/archive/suppliers':  { title: '供应商档案', module: 'data', roles: BIZ_ROLES, cat: 'biz' },
+  // S2（2026-11-20）：基础字典 —— 账户 / 费用类别 / 收入类别 / 调账类型 / 标签 /
+  //   结算期限 / 业务类型 / 会计科目，**一个页服务 8 类**（后端 /api/dicts 参数化）。
+  //   同 `data` 模块：它就是「档案管理」下的一个页签，与商品/客户档案同域。
+  '/archive/dicts':      { title: '基础字典', module: 'data', roles: BIZ_ROLES, cat: 'biz' },
+  // S3（2026-11-20）：期初建账 —— 7 项期初 + 平衡校验 + 锁定状态机。
+  //   同 `data` 模块：它是「档案管理 › 资金相关」下的一步，不是日常资金单据。
+  '/archive/opening':    { title: '期初建账', module: 'data', roles: BIZ_ROLES, cat: 'biz' },
+  // S5（2026-11-20）：自定义字段 —— 给客户/商品/供应商加自家维度。
+  //   定义只有老板/管理员能改（后端再判一次），页面本身按 data 模块放行查看。
+  '/archive/fields':     { title: '自定义字段', module: 'data', roles: BIZ_ROLES, cat: 'biz' },
 
   // 算工资：**只挂 module、不挂 roles** —— 这是 2026-09-19 拆出 `payroll` 窄模块时的明确契约：
   //   「会计能不能算工资按客户差异，由各租户在权限页自行授予」（见后端 `_DEFAULT_PERMS` 注释）。
