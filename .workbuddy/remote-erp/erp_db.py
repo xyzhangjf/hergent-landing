@@ -105,6 +105,12 @@ from db.queries.sales import (sale_order_create, sale_order_deliver, sale_order_
     # v441（2026-10-10）销售退货可退预览 —— 纯只读派生计算，不建表、不改任何既有函数；
     #   补进来只是让 `/api/psi/sale-orders/{oid}/return-preview` 拿得到它（漏补 = AttributeError → 500）。
     sale_order_return_preview,
+    # v994（2026-11-24）销售详情「货款 / 上下一条」两个只读派生视图 —— 补进来让
+    #   `/api/psi/sale-orders/{oid}/payments`、`/neighbors` 拿得到（漏补 = AttributeError → 500）。
+    sale_order_payments, sale_order_neighbors,
+    # v995（2026-11-24）销售退货单详情（只读派生）—— 让 `/api/psi/sale-return-orders/{id}` 拿得到
+    #   （漏补 = AttributeError → 500）。
+    sale_return_get,
     # v500（2026-10-15）销售退货「审核过账」—— 与本文件 `purchase_return_post` 是
     #   **同一套状态机**的两端（采购侧在 erp_db、销售侧在 db.queries.sales，只因
     #   历史落点如此）。补进来让 `GET/POST /api/psi/sale-return-orders` 拿得到
@@ -1555,6 +1561,13 @@ def _ensure_tenant_module_tables():
                     # 会走文本序（'9' > '80'），与「分数」语义相反。默认 0 表示"未打分"，
                     # 前端必须靠 `perf_level` 是否为空区分「0 分」与「未评」，不能只看 0。
                     ("hr_employees.perf_score", "ALTER TABLE hr_employees ADD COLUMN perf_score REAL DEFAULT 0"),
+                    # v999（P2 批量快捷标签）：调拨单标记字段 —— 与主库 `v999_to_mark`
+                    #   **成对**（口径同 v403/v449/v686 那几段：这里是「当次启动就生效」的那一路；
+                    #   只靠启动期列对账会留一个「租户库还没有这列」的窗口，窗口内批量标记
+                    #   会 `no such column` ⇒ 500）。
+                    #   🔴 列名与主库逐字相同；mark 存短中文标签（如「加急」「缺货」），
+                    #      空串=无标记。历史单调拨 5 张不回填，如实显示无标。
+                    ("transfer_orders.mark", "ALTER TABLE transfer_orders ADD COLUMN mark TEXT DEFAULT ''"),
                 ):
                     try:
                         tdb.execute(_ddl)
@@ -2921,6 +2934,38 @@ CREATE INDEX IF NOT EXISTS ix_fte_doc
         _safe_migrate('v4_unit_archive_ratio', "ALTER TABLE unit_archive ADD COLUMN conversion_ratio REAL DEFAULT 0")
         _safe_migrate('v4_unit_archive_base', "ALTER TABLE unit_archive ADD COLUMN base_unit TEXT DEFAULT ''")
         _safe_migrate('v4_unit_archive_is_base', "ALTER TABLE unit_archive ADD COLUMN is_base_unit INTEGER DEFAULT 0")
+        # ══ v986（2026-11-22）单位档案接进「单据选项」框架前，先补齐表与关键列 ══════
+        # 🔴 为什么必须补：`unit_archive` 在本仓**没有建表语句**（全靠上面 5 条 ALTER），
+        #    说明它是更早的 DDL/手工建的，真实结构不可知；而 `is_active` 列**从来没被迁移过**。
+        #    dicts.py 第 9 类按 `WHERE is_active=1` 过滤 ⇒ 列不存在就是 500；
+        #    列存在但为 NULL ⇒ 新建的单位一保存就"消失"（查不出来），且界面上毫无报错。
+        # 两条都幂等：表已存在时 CREATE 跳过、列已存在时 ALTER 记 ok（_is_idempotent_migration_error）。
+        # 列清单必须与**生产实际表结构逐列对齐**（2026-11-22 只读 PRAGMA 实测 10 列）：
+        # id / name / description / is_active / is_base_unit / decimals / unit_type /
+        # sort_order / conversion_ratio / base_unit。
+        # 🔴 漏列只会伤**新租户**：老库早就有列、CREATE 被跳过所以看不出问题，
+        #    而新库从头建 ⇒ 缺 `decimals`，将来任何读它的算/报表在该租户直接崩。
+        _safe_migrate('v986_unit_archive_create', """CREATE TABLE IF NOT EXISTS unit_archive (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT DEFAULT '',
+            description TEXT DEFAULT '',
+            unit_type TEXT DEFAULT '计数',
+            sort_order INTEGER DEFAULT 0,
+            conversion_ratio REAL DEFAULT 0,
+            base_unit TEXT DEFAULT '',
+            is_base_unit INTEGER DEFAULT 0,
+            is_active INTEGER DEFAULT 1,
+            decimals INTEGER DEFAULT 0
+        )""")
+        # 生产实表有 `decimals`（当前全仓代码无引用，属历史列）。补齐只为让新租户与生产同构。
+        _safe_migrate('v986_unit_archive_decimals',
+                      "ALTER TABLE unit_archive ADD COLUMN decimals INTEGER DEFAULT 0")
+        # 老表（无 is_active）走这条；DEFAULT 1 ⇒ 历史行一律视为启用，不会被当成停用藏起来。
+        _safe_migrate('v986_unit_archive_active', "ALTER TABLE unit_archive ADD COLUMN is_active INTEGER DEFAULT 1")
+        # 兜第三种历史状态：列在，但当年是手写 DDL 加的、没给默认值 ⇒ 老行 is_active 为 NULL，
+        # 会被 `WHERE is_active=1` 静默过滤掉（＝单位档案看起来是空的，但库里其实有数据）。
+        _safe_migrate('v986_unit_archive_active_fill',
+                      "UPDATE unit_archive SET is_active=1 WHERE is_active IS NULL")
         _safe_migrate('v855_wh_reorder', "CREATE TABLE IF NOT EXISTS warehouse_reorder_points (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER DEFAULT 0, warehouse_id INTEGER DEFAULT 1, reorder_point REAL DEFAULT 0, safety_stock REAL DEFAULT 0, is_active INTEGER DEFAULT 1, UNIQUE(product_id,warehouse_id))")
         _safe_migrate('v4_products_image2', "ALTER TABLE products ADD COLUMN image_url2 TEXT DEFAULT ''")
         _safe_migrate('v4_products_image3', "ALTER TABLE products ADD COLUMN image_url3 TEXT DEFAULT ''")
@@ -3625,8 +3670,10 @@ def report_trend(days=7):
 def report_sales_summary(date_from='', date_to='', salesperson=''):
     with get_db() as db:
         where,params = ["so.status!='cancelled'"],[]
-        if date_from: where.append("so.order_date>=?"); params.append(date_from)
-        if date_to: where.append("so.order_date<=?"); params.append(date_to)
+        if date_from: where.append("date(so.order_date)>=?"); params.append(date_from)
+        # v1007（阶段 0-3）：上界**必须** `date()`。`sale_orders.order_date` 生产 22,506 行
+        #   **全部带时分秒**（19 位），`order_date<='2026-11-25'` 会把当天整天漏掉，且零报错。
+        if date_to: where.append("date(so.order_date)<=?"); params.append(date_to)
         if salesperson: where.append("so.operator_id=?"); params.append(salesperson)
         w = " WHERE "+" AND ".join(where) if where else ""
         r = db.execute(f"""
@@ -3773,11 +3820,16 @@ def get_statement(contact_id, year_month=''):
     y,m = int(year_month[:4]), int(year_month[5:7])
     end = year_month + "-" + str(calendar.monthrange(y,m)[1])
     with get_db() as db:
-        orders = [dict(r) for r in db.execute("SELECT * FROM sale_orders WHERE customer_id=? AND order_date>=? AND order_date<=? ORDER BY order_date",
+        # v1007（阶段 0-3）：三个日期条件全部 `date()` 包裹。
+        #   `sale_orders.order_date` / `cash_flow.created_at` 生产实测都带时分秒（19 位），
+        #   `<= 月末那天` 的裸比较会把**当月最后一天**整天漏掉 ⇒ 对账单少一行、期末应收算错。
+        #   ⚠️ 期初那条 `created_at < start` **保持原样**：它的语义是「本期开始之前」，
+        #      用 10 位的 start 做上界恰好把 start 当天整天留给本期，是对的。
+        orders = [dict(r) for r in db.execute("SELECT * FROM sale_orders WHERE customer_id=? AND date(order_date)>=? AND date(order_date)<=? ORDER BY order_date",
                                                (contact_id,start,end)).fetchall()]
-        payments = [dict(r) for r in db.execute("SELECT * FROM cash_flow WHERE contact_id=? AND created_at>=? AND created_at<=? ORDER BY created_at",
+        payments = [dict(r) for r in db.execute("SELECT * FROM cash_flow WHERE contact_id=? AND date(created_at)>=? AND date(created_at)<=? ORDER BY created_at",
                                                  (contact_id,start,end)).fetchall()]
-        opening_ar = db.execute("SELECT COALESCE(SUM(amount-paid_amount),0) FROM receivables WHERE contact_id=? AND type='ar' AND created_at<?",(contact_id,start)).fetchone()[0]
+        opening_ar = db.execute("SELECT COALESCE(SUM(amount-paid_amount),0) FROM receivables WHERE contact_id=? AND type='ar' AND created_at<?",(contact_id,start)).fetchone()[0]  # date-ok: 期初 = 本期开始之前，10 位 start 做上界恰好把当天整天留给本期
         total_sales = sum(o['total_amount'] for o in orders)
         total_received = sum(p['amount'] for p in payments if p['type']=='income')
         closing_ar = opening_ar + total_sales - total_received
@@ -5891,7 +5943,8 @@ def get_contracts():
     with get_db() as db:
         contracts = [dict(r) for r in db.execute("SELECT ct.*,c.name as contact_name FROM contracts ct JOIN contacts c ON ct.contact_id=c.id ORDER BY ct.id DESC").fetchall()]
         for ct in contracts:
-            actual = db.execute("SELECT COALESCE(SUM(total_amount),0) FROM sale_orders WHERE customer_id=? AND order_date>=? AND order_date<=? AND status IN ('delivered','signed')",(ct['contact_id'],ct['start_date'],ct['end_date'])).fetchone()[0]
+            # v1007（阶段 0-3）：上界 `date()` —— 合同止日当天的单不能漏（`<= '月末'` 裸比较会漏）。
+            actual = db.execute("SELECT COALESCE(SUM(total_amount),0) FROM sale_orders WHERE customer_id=? AND date(order_date)>=? AND date(order_date)<=? AND status IN ('delivered','signed')",(ct['contact_id'],ct['start_date'],ct['end_date'])).fetchone()[0]
             ct['actual']=actual; ct['progress_pct']=round(actual/ct['target_amount']*100,1) if ct['target_amount']>0 else 0
         return contracts
 
@@ -15064,6 +15117,12 @@ _safe_migrate("v88_transfer_from_dept",
 _safe_migrate("v88_transfer_driver",
     "ALTER TABLE vehicle_sales ADD COLUMN transfer_driver TEXT DEFAULT ''")
 
+# v999（P2 批量快捷标签）：调拨单标记字段 —— 与 `_ensure_tenant_module_tables`
+#   里的 `transfer_orders.mark` **成对**（少一处就变成「主库有、租户库没有」的偏科，
+#   只在非默认租户上暴露）。这里只落主库（启动时无租户上下文，见该文件顶部铁律）。
+_safe_migrate("v999_to_mark",
+    "ALTER TABLE transfer_orders ADD COLUMN mark TEXT DEFAULT ''")
+
 _safe_migrate("v30_sale_orders_tax_amount",
     "ALTER TABLE sale_orders ADD COLUMN tax_amount REAL DEFAULT 0")
 
@@ -16255,7 +16314,13 @@ def transfer_order_create(product_id, product_name, from_wh, to_wh, quantity, op
 #      与 `tools/v449-listfix-harness.py:93` 的**位置传参** `("", 1, 1)`，不可把新参数插到 limit/offset 前。
 _TRANSFER_ORDER_SQL = {
     'id':           'to_.id',
-    'order_no':     'to_.order_no',
+    # ⚠️ v997：`product_name` / `quantity` 两个键**保留但不要再用**。
+    #   🔴 生产实证（tenant_1 + tenant_10 共 5 张单，2026-11-24）：
+    #      `transfer_orders.product_name` 全为**空串**、`quantity` 全为 **0** ——
+    #      这两列是 v107「一单一商品」时代的遗留字段，多行明细化以后
+    #      **没有任何写入路径**（`psi_create_transfer_order` 建单时 quantity 直接传 0）。
+    #   ⇒ 按它们排序 = 点了表头纹丝不动（全是同值），且前端「商品 / 数量」两列跟着空。
+    #      前端 `SORT_KEY` 已同步移除这两列的排序入口（宁可不可点，也不给假响应）。
     'product_name': 'to_.product_name',
     'quantity':     'to_.quantity',
     'status':       'to_.status',
@@ -16263,6 +16328,77 @@ _TRANSFER_ORDER_SQL = {
     'from_wh_name': 'w1.name',
     'to_wh_name':   'w2.name',
 }
+
+# ── v997（P2）：调拨明细的「大 / 中 / 小」分档聚合 ────────────────────────────
+# 🔴 口径来自舟谱真样板（docs/design-review/2026-11-23-进销存对齐舟谱/evidence/
+#    v995-15-调拨订单-列表-真样板.png）：其「订单数量」列显示 `2大` / `402中775小` /
+#    `12小` —— 把明细**按所填单位归到大、中、小三档分别累加**，不折算、不进位。
+# 🔴 为什么**不用**「折小单位合计」（P2 原计划的写法，已作废）：
+#    折算依赖换算比，而历史单 `unit` 为空、`base_qty` 为 0（生产那唯一 1 张即是）
+#    ⇒ 折不出来只能按 0 计，会把「24 盒 + 2 箱」显示成 24 这种**假精确**；
+#    分档求和不需要任何换算比，精度零损失，且与舟谱逐字可比。
+# 🔴 归档顺序必须 大 → 中 → 小 且后者排除前者：某商品三档单位可能同名（如都叫「箱」），
+#    不互斥会把同一行重复计进两档。
+# 🔴 `none` 档 = 单位为空的**历史/脏数据**（无法归到任何一档）。单独返回、单独展示，
+#    **绝不混进大中小任何一档** —— 混进去就是给老板一个看起来对、其实口径混淆的数。
+_T_LARGE = "(COALESCE(p.large_unit,'')<>'' AND ti.unit=p.large_unit)"
+_T_MED   = "(NOT " + _T_LARGE + " AND COALESCE(p.medium_unit,'')<>'' AND ti.unit=p.medium_unit)"
+_T_SMALL = ("(NOT " + _T_LARGE + " AND NOT " + _T_MED +
+            " AND COALESCE(p.unit,'')<>'' AND ti.unit=p.unit)")
+_T_NONE  = "(NOT " + _T_LARGE + " AND NOT " + _T_MED + " AND NOT " + _T_SMALL + ")"
+
+# 逐单聚合子查询（列表与合计**共用这一份**，避免两处口径漂移）。
+# `LEFT JOIN` 保证「没有明细的单」也出现在列表里（否则草稿单会凭空消失）。
+_TRANSFER_TIER_JOIN = (
+    " LEFT JOIN ("
+    "   SELECT ti.transfer_id,"
+    "          COUNT(*) AS line_count,"
+    "          SUM(CASE WHEN " + _T_LARGE + " THEN ti.quantity ELSE 0 END) AS qty_large,"
+    "          SUM(CASE WHEN " + _T_MED   + " THEN ti.quantity ELSE 0 END) AS qty_medium,"
+    "          SUM(CASE WHEN " + _T_SMALL + " THEN ti.quantity ELSE 0 END) AS qty_small,"
+    "          SUM(CASE WHEN " + _T_NONE  + " THEN ti.quantity ELSE 0 END) AS qty_none,"
+    # 单位名：给前端 title 用。`kinds_*` > 1 表示同一单里该档有多种单位名
+    # （如「箱」和「件」混着）⇒ 前端**只显示 大/中/小**，不拿其中一个冒充全体。
+    "          MAX(CASE WHEN " + _T_LARGE + " THEN p.large_unit  END) AS unit_large,"
+    "          MAX(CASE WHEN " + _T_MED   + " THEN p.medium_unit END) AS unit_medium,"
+    "          MAX(CASE WHEN " + _T_SMALL + " THEN p.unit        END) AS unit_small,"
+    "          COUNT(DISTINCT CASE WHEN " + _T_LARGE + " THEN p.large_unit  END) AS kinds_large,"
+    "          COUNT(DISTINCT CASE WHEN " + _T_MED   + " THEN p.medium_unit END) AS kinds_medium,"
+    "          COUNT(DISTINCT CASE WHEN " + _T_SMALL + " THEN p.unit        END) AS kinds_small,"
+    # 商品名回退：单头 `product_name` 为空时用明细首行名（见 `_TRANSFER_ORDER_SQL` 注释）。
+    #   ⚠️ `%012d` 定长前导零 + 从第 13 位切：`MIN()` 按字符串比较，靠零填充才能
+    #      「取 id 最小那行」而不是「名字字典序最小那行」。宽度给到 12 位是留足余量。
+    "          SUBSTR(MIN(printf('%012d', ti.id) || COALESCE(ti.product_name,'')), 13) AS first_product_name"
+    "     FROM transfer_order_items ti"
+    "     LEFT JOIN products p ON p.id = ti.product_id"
+    "    GROUP BY ti.transfer_id"
+    ") tq ON tq.transfer_id = to_.id"
+)
+
+
+def _tier_pack(r):
+    """把一行 SQL 结果的 `tq.*` 列整理成结构化分档，供前端拼显示文本。
+
+    返回 `{"line_count":n, "large":{qty,unit,unit_kinds}, "medium":{...},
+           "small":{...}, "none_qty":x, "first_product_name":"…"}`。
+    ⚠️ 三档都返回**对象**而非裸数字：前端要据此判断「这一档到底有没有量」，
+       以及「该档单位名是否唯一」，两件事都不能靠 `> 0` 猜。
+    """
+    d = dict(r)
+    return {
+        "line_count": int(d.get("line_count") or 0),
+        "large":  {"qty": float(d.get("qty_large") or 0),
+                   "unit": d.get("unit_large") or "",
+                   "unit_kinds": int(d.get("kinds_large") or 0)},
+        "medium": {"qty": float(d.get("qty_medium") or 0),
+                   "unit": d.get("unit_medium") or "",
+                   "unit_kinds": int(d.get("kinds_medium") or 0)},
+        "small":  {"qty": float(d.get("qty_small") or 0),
+                   "unit": d.get("unit_small") or "",
+                   "unit_kinds": int(d.get("kinds_small") or 0)},
+        "none_qty": float(d.get("qty_none") or 0),
+        "first_product_name": d.get("first_product_name") or "",
+    }
 
 def _transfer_order_where(status="", date_from="", date_to="", keyword="", operator_id=""):
     """返回 `(where_including_WHERE, params)`。全部默认空 = 不筛 ⇒ 既有调用方零影响。
@@ -16294,18 +16430,50 @@ def _transfer_order_where(status="", date_from="", date_to="", keyword="", opera
 def transfer_order_list(status="", limit=200, offset=0, date_from="", date_to="",
                         keyword="", order_by="", order_dir="", operator_id=""):
     """调拨单列表（只读投影）。v478：+ 服务端排序 + 日期/商品关键字筛选。
-    v526：+ `operator_id` 行级隔离（销售员只看自己建的单；默认空 = 不筛 ⇒ 既有调用方零影响）。"""
+    v526：+ `operator_id` 行级隔离（销售员只看自己建的单；默认空 = 不筛 ⇒ 既有调用方零影响）。
+    v997（P2）：+ **明细分档聚合**（`qty_tiers`）与**商品名回退**（`product_name` 空时取明细首行）。
+
+    🔴 为什么列表要带明细聚合：单头 `quantity`/`product_name` 是 v107 遗留字段、**从未被写入**
+       （生产实证全 0 / 全空串）⇒ 改前本列表的「商品」和「数量」两列对任何一张单都是空的。
+       老板看不出这单调了什么、调了多少，只能逐张点进详情。
+    🔴 聚合用 `LEFT JOIN` 子查询（不是每行一个相关子查询）：200 行 × 4 个子查询会翻四倍开销，
+       而且分档条件要重复写四遍、迟早漂移。子查询只扫一遍明细表。
+    🔴 返回里**保留** `to_.quantity` / `to_.product_name` 原值不动（老调用方零影响），
+       新字段另挂；前端只读新字段。老字段留着是为了排查时能看出「这单到底写没写」。
+    """
     with get_db() as db:
         w, p = _transfer_order_where(status, date_from, date_to, keyword, operator_id)
         _expr = _TRANSFER_ORDER_SQL.get((order_by or '').strip())
         _dir = 'ASC' if str(order_dir or '').strip().lower() == 'asc' else 'DESC'
         _osql = (f" ORDER BY {_expr} {_dir}, to_.id DESC") if _expr else " ORDER BY to_.id DESC"
-        return [dict(r) for r in db.execute(
-            f"SELECT to_.*, w1.name as from_wh_name, w2.name as to_wh_name "
+        rs = db.execute(
+            f"SELECT to_.*, w1.name as from_wh_name, w2.name as to_wh_name, "
+            f"       COALESCE(tq.line_count,0) AS line_count, "
+            f"       COALESCE(tq.qty_large,0)  AS qty_large, "
+            f"       COALESCE(tq.qty_medium,0) AS qty_medium, "
+            f"       COALESCE(tq.qty_small,0)  AS qty_small, "
+            f"       COALESCE(tq.qty_none,0)   AS qty_none, "
+            f"       tq.unit_large, tq.unit_medium, tq.unit_small, "
+            f"       COALESCE(tq.kinds_large,0)  AS kinds_large, "
+            f"       COALESCE(tq.kinds_medium,0) AS kinds_medium, "
+            f"       COALESCE(tq.kinds_small,0)  AS kinds_small, "
+            f"       tq.first_product_name "
             f"FROM transfer_orders to_ "
             f"LEFT JOIN warehouses w1 ON to_.from_warehouse_id=w1.id "
             f"LEFT JOIN warehouses w2 ON to_.to_warehouse_id=w2.id "
-            f"{w}{_osql} LIMIT ? OFFSET ?", list(p) + [limit, offset]).fetchall()]
+            f"{_TRANSFER_TIER_JOIN}"
+            f"{w}{_osql} LIMIT ? OFFSET ?", list(p) + [limit, offset]).fetchall()
+        out = []
+        for r in rs:
+            d = dict(r)
+            # 派生字段与原始列**分开命名**（`qty_tiers` / `product_name_text`），
+            # 不覆盖 `quantity` / `product_name` —— 覆盖会让「原值是什么」永久查不了。
+            d["qty_tiers"] = _tier_pack(r)
+            d["product_name_text"] = (d.get("product_name") or "").strip() \
+                                     or d["qty_tiers"]["first_product_name"]
+            d["line_count"] = d["qty_tiers"]["line_count"]
+            out.append(d)
+        return out
 
 
 def transfer_order_count(status="", date_from="", date_to="", keyword="", operator_id=""):
@@ -16337,6 +16505,119 @@ def transfer_order_counts(date_from="", date_to="", keyword="", operator_id=""):
         return counts
 
 
+def transfer_order_summary(status="", date_from="", date_to="", keyword="", operator_id=""):
+    """调拨列表**合计行**的数据（v992 建立，v997 改口径）。
+
+    v992 原口径：`SUM(to_.quantity)` —— v997 实证该列**全为 0**（见 `_TRANSFER_ORDER_SQL`
+      注释）⇒ 合计行永远是 0，等于没有合计。
+    v997 新口径：与列表**共用 `_TRANSFER_TIER_JOIN`**，按大/中/小**分档**对全部筛选结果求和。
+
+    🔴 为什么必须后端算：本列表**服务端分页**（默认 200/页），前端对当前页求和得到的是
+       "这一页调了多少"，而合计行写着「总计」⇒ 老板会当成全量。
+    🔴 `operator_id` 必须透传：销售员行级隔离（v526）是「只看自己建的单」，
+       合计也必须只算他自己的 —— 否则合计行比列表多，等于把他的单量报给了全公司。
+    🔴 **绝不把三档加成一个数**：2 大 + 402 中 + 775 小 = 1179 是没有任何业务含义的和
+       （三档量纲不同）。分档各自返回，前端分档显示。
+    🔴 `none_orders` = 「有明细但单位归不进任何一档」的单数（历史单 / 脏单位）。
+       **不并进三档**，单独返回给前端提示「另有 N 张未计入」—— 静默混加就是给老板
+       一个看起来完整、其实漏了量的合计数，比显示 0 更危险。
+    🔴 `empty_orders` = 一张明细都没有的空单（草稿建了一半）。同样单独计数。
+    """
+    with get_db() as db:
+        w, p = _transfer_order_where(status, date_from, date_to, keyword, operator_id)
+        r = db.execute(
+            f"SELECT COUNT(*) AS n, "
+            f"       COALESCE(SUM(COALESCE(tq.qty_large,0)),0)  AS ql, "
+            f"       COALESCE(SUM(COALESCE(tq.qty_medium,0)),0) AS qm, "
+            f"       COALESCE(SUM(COALESCE(tq.qty_small,0)),0)  AS qs, "
+            f"       SUM(CASE WHEN COALESCE(tq.qty_none,0)  > 0 THEN 1 ELSE 0 END) AS none_orders, "
+            f"       SUM(CASE WHEN COALESCE(tq.line_count,0)= 0 THEN 1 ELSE 0 END) AS empty_orders "
+            f"  FROM transfer_orders to_ {_TRANSFER_TIER_JOIN} {w}", p).fetchone()
+        return {
+            "count": int(r["n"] or 0),
+            "tiers": {
+                "large":  {"qty": float(r["ql"] or 0)},
+                "medium": {"qty": float(r["qm"] or 0)},
+                "small":  {"qty": float(r["qs"] or 0)},
+            },
+            # 两张「没算进合计」的单据：前端必须把它们说出来，否则合计是不可信的。
+            "none_orders": int(r["none_orders"] or 0),
+            "empty_orders": int(r["empty_orders"] or 0),
+        }
+
+
+# v997：调拨单备注长度上限。「追加备注」是**累加**的，必须有天花板 ——
+#   否则一张单被反复"追加"几十次后，列表页每次渲染都要格式化几万字，且详情页会被撑爆。
+_TRANSFER_NOTE_MAX = 2000
+
+# v999（P2 批量快捷标签）：调拨单允许的标记白名单。
+# 🔴 用白名单而不是任意文本：① 标记是「筛选用」的短标签，自由文本会炸出无数同义词
+#    （「加急/急/ urgent」）让筛选失去意义；② 直接渲染到列表小标，白名单杜绝 XSS。
+#   （对齐舟谱批量操作里的「批量标记」，但标签集按我方业务定，不照抄舟谱的。）
+_TRANSFER_MARKS = ("加急", "缺货", "待对账", "已核对", "重点")
+
+
+def transfer_order_append_note(tid, text, operator=""):
+    """v997（P2）：「追加备注」（对齐舟谱「批量操作 › 追加备注」）。
+
+    🔴 **是追加，不是覆盖** —— 舟谱那个动作叫「追加备注」不是「改备注」。
+       覆盖会把仓库同事之前写的说明整条抹掉，而那往往就是「为什么这么调」的唯一记录。
+    🔴 **逐条 UPDATE**（不做 `UPDATE ... WHERE id IN (...)`）：与仓库既有批量写纪律一致。
+       一条 IN 会绕过逐条的读取/校验路径，将来加一条判据就得同时改两处，必漏一处。
+    🔴 已过账的单**也允许**追加备注：备注不是记账字段（不动库存、不动状态、不动金额），
+       但它会随单永久保留 ⇒ 追加时写清「时间 + 操作人」，否则半年后没人知道谁写的。
+    🔴 超过 `_TRANSFER_NOTE_MAX` **报错而不是截断**：静默截断会让用户以为写进去了，
+       而那句话恰恰可能是"这单别信"之类的关键提醒。
+    """
+    t = str(text or "").strip()
+    if not t:
+        return {"error": "备注内容不能为空"}
+    who = str(operator or "").strip() or "系统"
+    stamp = time.strftime("%Y-%m-%d %H:%M")
+    with get_db_tx() as db:
+        r = db.execute("SELECT note FROM transfer_orders WHERE id=?", (int(tid),)).fetchone()
+        if not r:
+            return {"error": "单据不存在"}
+        old = (r["note"] or "").strip()
+        line = f"[{stamp} {who}] {t}"
+        new = (old + "\n" + line) if old else line
+        if len(new) > _TRANSFER_NOTE_MAX:
+            return {"error": f"该单备注已满（上限 {_TRANSFER_NOTE_MAX} 字），无法追加"}
+        db.execute("UPDATE transfer_orders SET note=? WHERE id=?", (new, int(tid)))
+        return {"success": True, "id": int(tid), "note": new}
+
+
+def transfer_order_mark(ids, mark, operator=""):
+    """v999（P2）：批量打 / 删标记，对齐舟谱「批量操作 › 批量标记」。
+
+    🔴 `mark` 为空 = 删标记；非空必须是 `_TRANSFER_MARKS` 白名单之一（防任意文本/XSS，
+       也保证「标记筛选」不会被同义词炸开）。
+    🔴 只改 `mark` 一列，**不碰状态 / 库存 / 金额 / 备注** —— 标记是纯检索辅助，
+       误走 complete 分支会真搬库存，是不可逆记账事故。
+    🔴 逐条 `UPDATE`（不做 `UPDATE ... WHERE id IN (...)`）：与仓库既有批量写纪律一致；
+       逐条才能如实回报「哪几张不存在」而不是伪造「影响 N 张」。
+    🔴 必须 `get_db_tx()`：`get_db()` 的 finally 是 rollback，写会被静默丢弃（铁律）。
+    """
+    m = str(mark or "").strip()
+    if m and m not in _TRANSFER_MARKS:
+        return {"error": f"不支持的标记：{m}；可选 {'/'.join(_TRANSFER_MARKS)}"}
+    changed = []
+    missing = []
+    with get_db_tx() as db:
+        for raw in (ids or []):
+            try:
+                tid = int(raw)
+            except (TypeError, ValueError):
+                missing.append(raw)
+                continue
+            cur = db.execute("UPDATE transfer_orders SET mark=? WHERE id=?", (m, tid))
+            if cur.rowcount > 0:
+                changed.append(tid)
+            else:
+                missing.append(tid)
+    return {"success": True, "changed": changed, "missing": missing, "mark": m}
+
+
 def transfer_order_get(tid):
     # 🔴 v449 修 `to_.*`：别名声明是 `to_`，原写 `SELECT to.*` —— SQLite 把 `to` 当**关键字 TO**
     #   ⇒ `sqlite3.OperationalError: near "to": syntax error`（与同族 `transfer_order_list` 同病）。
@@ -16345,6 +16626,128 @@ def transfer_order_get(tid):
     with get_db() as db:
         r = db.execute("SELECT to_.*, w1.name as from_wh_name, w2.name as to_wh_name FROM transfer_orders to_ LEFT JOIN warehouses w1 ON to_.from_warehouse_id=w1.id LEFT JOIN warehouses w2 ON to_.to_warehouse_id=w2.id WHERE to_.id=?", (tid,)).fetchone()
         return dict(r) if r else None
+
+def transfer_order_detail(tid):
+    """v996（P2 调拨详情页）：单张调拨单详情 —— **只读派生，不建表不写库**。
+
+    🔴 为什么需要：调拨此前**只有列表行内审批、没有详情页**（v995 重采舟谱真样板时发现，
+       舟谱有三页签详情）。这是比"列表列差异"更大的信息架构缺口 —— 列表改得再像也只是形似。
+    🔴 与列表 `transfer_order_list` 共用同一张真表 `transfer_orders`，但本函数按 id 取一张，
+       并额外带出明细行（列表不带明细）+ 相邻单据。
+    🔴 明细的换算派生与 `sales.sale_return_get` / `sale_order_get` **逐字同源**：
+       换算权威在 `products`，本文件不复制一份单位逻辑。
+    🔴 **金额诚实**：`transfer_order_items.unit_price` / `amount` 在生产**没有写入路径**
+       （建单调拨不传价，实测全为 0）⇒ 0 一律返回 `None`，前端显示 `—`。
+       不把"没记价"渲染成 `¥0.00`（那会让老板以为真的一分钱没花）。
+    🔴 `product_name` 回退链：明细行快照 → 商品档案名。**不能**只取 `p.name`
+       （商品改名后详情会与单据历史不符），也不能只取 `ti.product_name`（老行为空）。
+    """
+    from db.queries.units import unit_options as _unit_options, conversion_text as _conv_text
+    from db.queries.sales import _qty_to_base
+
+    def _user_name(uid):
+        """用户 id 字符串 → 显示名。取不到返回空串（**不编「未知」以外的假名**）。
+
+        🔴 **必须 `tenant_scope(None)` 切到主库**：`users` 是全局表、住在 `erp.db`，
+           而本函数的调用点正处在租户上下文里（`get_db()` 指向 `tenant_X.db`）。
+           直接在租户连接上查 `users` ⇒ 表不存在/为空 ⇒ 抛异常被吞 ⇒ 经办人**永远显示成
+           「用户 #id」**。v996 第一版就踩了这条（在租户库上查，界面静默只剩 id）。
+           既有正确先例：`routers/psi.py::_creator_names`（姓名解析走 `tenant_scope(None)`）。
+        🔴 列名是 **`display_name`**，不是 `name`（本仓 `users` 表没有 `name` 列）。
+           `COALESCE(display_name, username)`：显示名没填时退回登录名，仍比纯 id 可读。
+        ⚠️ 只按主键取**单条**显示名：不做列表/计数，不会把外租户名单吐出去
+           （与 `_creator_names` 的"姓名解析不按成员过滤"同一条理由：历史单的经办人可能
+           早已不在本租户，按成员过滤会把「查不到」伪装成「当时没人填」）。
+        """
+        u = str(uid or "").strip()
+        if not u.isdigit():
+            return ""
+        try:
+            with tenant_scope(None):
+                with get_db() as md:
+                    r = md.execute(
+                        "SELECT COALESCE(display_name, username, '') FROM users WHERE id=?",
+                        (int(u),)).fetchone()
+                    return (r[0] or "") if r else ""
+        except Exception:
+            return ""
+
+    with get_db() as db:
+        o = db.execute(
+            "SELECT to_.*, w1.name AS from_wh_name, w2.name AS to_wh_name "
+            "  FROM transfer_orders to_ "
+            "  LEFT JOIN warehouses w1 ON to_.from_warehouse_id=w1.id "
+            "  LEFT JOIN warehouses w2 ON to_.to_warehouse_id=w2.id "
+            " WHERE to_.id=?", (int(tid),)).fetchone()
+        if not o:
+            return None
+        o = dict(o)
+        # 经办人 / 审核人：两列存的都是**用户 id 字符串**（建单处 `str(u.get("id"))`）。
+        o["operator_name"] = _user_name(o.get("operator_id"))
+        o["auditor_name"] = _user_name(o.get("auditor_id"))
+        # 审批链：库里是 JSON 文本（可能为 NULL / 空）⇒ 原样透传，前端自己解析；
+        #   服务端不吞成 []，否则「没配审批链」与「链为空数组」分不清。
+        o["approval_chain"] = o.get("approval_chain") or ""
+
+        rows = db.execute(
+            "SELECT ti.*, "
+            "       COALESCE(NULLIF(TRIM(COALESCE(ti.product_name,'')),''), p.name, '') AS product_name, "
+            "       p.spec, p.barcode, "
+            "       p.unit AS base_unit, p.medium_unit, p.medium_ratio, "
+            "       p.large_unit, p.large_ratio, p.order_unit, "
+            "       COALESCE(NULLIF(TRIM(COALESCE(ti.unit,'')),''), "
+            "                NULLIF(p.order_unit,''), p.unit, '') AS unit_label "
+            "  FROM transfer_order_items ti LEFT JOIN products p ON ti.product_id=p.id "
+            " WHERE ti.transfer_id=? ORDER BY ti.id", (int(tid),)).fetchall()
+        items = []
+        for _r in rows:
+            _it = dict(_r)
+            _pd = {"unit": _it.get("base_unit") or "",
+                   "medium_unit": _it.get("medium_unit") or "",
+                   "medium_ratio": _it.get("medium_ratio"),
+                   "large_unit": _it.get("large_unit") or "",
+                   "large_ratio": _it.get("large_ratio"),
+                   "order_unit": _it.get("order_unit") or ""}
+            _it["unit_options"] = _unit_options(_pd)
+            _it["conv_text"] = _conv_text(_pd)
+            # 换算文案为空 ⇒ 「没有换算可报」，小单位数量给 None（前端 `—`），
+            #   不用 `_qty_to_base` 的回退原数量冒充"已折算"。
+            _it["base_qty"] = (_qty_to_base(db, _it.get("product_id"), _it.get("quantity"), _it)
+                               if _it.get("conv_text") else None)
+            _up = float(_it.get("unit_price") or 0)
+            _amt = float(_it.get("amount") or 0)
+            _it["unit_price"] = (_up if _up > 0 else None)
+            _it["amount"] = (_amt if _amt > 0 else None)
+            items.append(_it)
+
+        # 合计：明细是**全量**（详情不分页）⇒ 前端/后端求和同口径，这里给服务端权威值。
+        _amts = [float(i["amount"]) for i in items if i.get("amount") is not None]
+        _bqs = [float(i["base_qty"]) for i in items if i.get("base_qty") is not None]
+        totals = {
+            "lines": len(items),
+            "quantity": sum(float(i.get("quantity") or 0) for i in items),
+            # 任一行没有换算 ⇒ 小单位合计给 None（混着"部分折算"加出来的数是假精确）
+            "base_qty": (sum(_bqs) if _bqs and len(_bqs) == len(items) else None),
+            "amount": (round(sum(_amts), 2) if _amts else None),
+        }
+
+        # 上一条 / 下一条：全库 `id DESC`（= 列表默认视图），不跟随列表筛选。
+        prev = db.execute("SELECT id, order_no FROM transfer_orders WHERE id>? ORDER BY id ASC LIMIT 1",
+                          (int(tid),)).fetchone()
+        nxt = db.execute("SELECT id, order_no FROM transfer_orders WHERE id<? ORDER BY id DESC LIMIT 1",
+                         (int(tid),)).fetchone()
+        total = db.execute("SELECT COUNT(*) FROM transfer_orders").fetchone()[0]
+        pos = db.execute("SELECT COUNT(*) FROM transfer_orders WHERE id>=?", (int(tid),)).fetchone()[0]
+        neighbors = {
+            "prev_id": int(prev["id"]) if prev else None,
+            "prev_no": (prev["order_no"] or "") if prev else "",
+            "next_id": int(nxt["id"]) if nxt else None,
+            "next_no": (nxt["order_no"] or "") if nxt else "",
+            "has_prev": bool(prev), "has_next": bool(nxt),
+            "position": int(pos), "total": int(total),
+        }
+        return {"order": o, "items": items, "totals": totals, "neighbors": neighbors}
+
 
 class _TransferPostingError(Exception):
     """v449：调拨过账失败 —— **必须抛异常而不是 return**，见 `transfer_order_complete`。"""
@@ -16621,6 +17024,28 @@ def sale_return_counts(order_type='', date_from='', date_to='', keyword='', cust
             p).fetchall()}
         counts['all'] = sum(counts.values())
         return counts
+
+
+def sale_return_summary(status='', order_type='', date_from='', date_to='', keyword='',
+                        customer_id=0):
+    """v992（P0-1）：销售退货列表**合计行**的数据（退货金额 + 单据数）。
+
+    🔴 为什么必须后端算：本列表**服务端分页**，页面上的「总计」要覆盖**全部筛选结果**。
+       前端拿当前页 20 行求和会得出一个"看起来像总数、其实只是首屏"的数 ——
+       老板拿它对账就是错的（本仓铁律：不许编数）。
+    🔴 与 `purchase_return_summary` **逐字同构**：走同一个 `_sale_return_where`
+       （含 status）⇒ 合计跟着当前筛选走，与列表行、总数、页签计数同一口径。
+    ⚠️ 键名 `return_amount` 与采购退货的 `return_amount` **同名同义** ——
+       前端两个退货视图因此可以共用一段渲染逻辑，不必记两套键名。
+    """
+    with get_db() as db:
+        w, p = _sale_return_where(db, status, order_type, date_from, date_to, keyword, customer_id)
+        r = db.execute(
+            "SELECT COUNT(*) n, COALESCE(SUM(ro.total_amount),0) amt "
+            "FROM return_orders ro "
+            "LEFT JOIN contacts c ON ro.contact_id=c.id "
+            "LEFT JOIN sale_orders so ON ro.sale_order_id=so.id" + w, p).fetchone()
+        return {"return_amount": float(r["amt"] or 0), "count": int(r["n"] or 0)}
 
 
 # ===== Seed Data =====
@@ -20394,9 +20819,16 @@ def forecast_period_scope_sql(alias=""):
     """期次归属条件的 SQL 片段（占位符顺序：pid, window_start, window_end）。
 
     alias：表别名（如 "s" / "r" / "fs"），空串表示不带别名。
+
+    🔴 v1007（阶段 0-3）：`order_date` 用 `date()` 包裹，**这是唯一实现，改这一处全族生效**。
+       原因：`sale_orders.order_date` 生产实测 22,506 行**全是 19 位**（带时分秒），
+       而 `BETWEEN ? AND ?` 的上界是 10 位日期串 ⇒ `'2026-11-25 10:00:00' <= '2026-11-25'`
+       是 False ⇒ **窗口最后一天整天的销售/报单不算进期次**，且零报错。
+       ⚠️ 对 `forecast_submissions`（`order_date` 本来就是 10 位）包裹后结果**逐字不变** ——
+          `date('2026-11-25') = '2026-11-25'`；空串两边都落 NULL，同样被排除（口径没变）。
     """
     p = (alias + ".") if alias else ""
-    return "(%speriod_id=? OR (%speriod_id=0 AND %sorder_date BETWEEN ? AND ?))" % (p, p, p)
+    return "(%speriod_id=? OR (%speriod_id=0 AND date(%sorder_date) BETWEEN ? AND ?))" % (p, p, p)
 
 
 # 不带别名（用于 `forecast_submissions` 单表上下文）
@@ -22623,20 +23055,25 @@ def forecast_submission_summary(order_date="", start_date="", end_date="", perio
         if _p:
             start_date = start_date or _p.get("order_start") or ""
             end_date = end_date or _p.get("order_end") or ""
+    # v1007（阶段 0-3）：三条日期条件全部 `date()` 包裹。
+    #   `sale_orders.order_date` 生产实测 22,506 行**全是 19 位**（'YYYY-MM-DD HH:MM:SS'）：
+    #     · `order_date=?  '2026-11-25'` **恒不命中**（10 位串永远不等于 19 位串）⇒ 该单日汇总恒 0；
+    #     · `BETWEEN ? AND ?` / `<= ?` 的上界会把止日**整天**漏掉。
+    #   两种都是零报错、算出来还是"一个数"，只能靠对数发现。
     if period_id and start_date and end_date:
         date_cond = forecast_period_scope_sql("s")   # v213-B1：唯一来源（原先此处是第 3 份手抄副本）
         date_params = [period_id, start_date, end_date]
     elif order_date:
-        date_cond, date_params = "s.order_date=?", [order_date]
+        date_cond, date_params = "date(s.order_date)=?", [order_date]
     elif start_date and end_date:
-        date_cond, date_params = "s.order_date BETWEEN ? AND ?", [start_date, end_date]
+        date_cond, date_params = "date(s.order_date) BETWEEN ? AND ?", [start_date, end_date]
     elif start_date:
-        date_cond, date_params = "s.order_date>=?", [start_date]
+        date_cond, date_params = "date(s.order_date)>=?", [start_date]
     elif end_date:
-        date_cond, date_params = "s.order_date<=?", [end_date]
+        date_cond, date_params = "date(s.order_date)<=?", [end_date]
     else:
         from datetime import date as _date
-        date_cond, date_params = "s.order_date=?", [_date.today().isoformat()]
+        date_cond, date_params = "date(s.order_date)=?", [_date.today().isoformat()]
     with get_db() as db:
         _ensure_forecast_tables(db)
         db.commit()
