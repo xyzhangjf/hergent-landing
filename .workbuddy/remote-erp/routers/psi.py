@@ -612,6 +612,109 @@ def psi_refs(request: Request, kind: str = "all", keyword: str = "", limit: int 
 
 
 # ────────────────────────────────────────────────────────────
+# 读：单号直查（v1009 / 阶段 0-3 顶栏「搜单号」直达详情）
+# ────────────────────────────────────────────────────────────
+def _doc_rank(order_no, q):
+    """命中档次：0 = 完全相等 / 1 = 前缀 / 2 = 包含（越小越靠前）。"""
+    n, qq = str(order_no or '').upper(), str(q or '').upper()
+    if not qq:
+        return 9
+    if n == qq:
+        return 0
+    if n.startswith(qq):
+        return 1
+    return 2
+
+
+@router.get("/doc-search")
+def psi_doc_search(request: Request, q: str = "", limit: int = 8):
+    """按**单号**搜单据 —— 顶栏搜索框用，命中后前端直接跳对应详情页。
+
+    🔴 只查**有详情页可跳**的三张表（生产实测口径，2026-11-26）：
+       · `purchase_orders`：采购单 —— 742 行，前缀 `CD`（舟谱导入 737）/ `PO`（自建 5）
+       · `sale_orders`：销售单 `XSJS`（18,311）/ 销售退货 `THJS`（3,943，**金额为负**）
+         / 舟谱调拨 `DB`（251，`order_type='transfer'`、金额全 0）/ 自建 `SO`（1）
+       · `transfer_orders`：自建调拨单 `TF` —— 🔴 本表**没有 `order_date` 列**，只有 `created_at`
+    刻意**不查** `return_orders` / `purchase_returns`：两者生产各 **0 行**，且系统里
+    **没有它们的详情页**（销售退货的真身就是 `sale_orders` 的负数行）—— 查了只会
+    返回「点不动」的结果，比不查更糟。
+
+    🔴 只匹配**单号**，不搜客户 / 供应商名：那是列表页筛选的职责。这里放开会把
+       「搜张三」变成「单号一条没中、却返回 20 张单」，比搜不到更误导。
+
+    返回 `{success, q, rows, total, truncated}`。`rows` 已按「完全相等 → 前缀 → 包含」
+    排序、同档按日期倒序；`status` 是**原始枚举值**，中文文案由前端
+    `constants/psiLabels.js` 映射（词表只允许存在一份）。`amount` 对调拨单为 `None`
+    （调拨单只有搬运费，没有金额概念）⇒ 前端显示 `—`，不得补 0。
+    """
+    _auth(request)
+    _q = str(q or '').strip()
+    # 🔴 `detail` 必须是**字符串**，不能传 dict —— 全局错误处理会把 dict 摊平成
+    #    `"{'code': ..., 'message': ...}"` 一整串塞进 `message` 字段，前端 toast
+    #    直接把这串原样念给用户（v1009 部署后打真接口实测踩到，铁律同族）。
+    if len(_q) < 2:
+        raise HTTPException(status_code=400, detail="单号至少输入 2 个字符")
+    _lim = max(1, min(int(limit or 8), 20))
+    # 🔴 LIKE 通配符转义：用户敲 `%` / `_` 时按**字面**匹配。
+    #    不转义的话 `%` 会命中全表（20 万行级别的误结果）。
+    _esc = _q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    _like = "%" + _esc + "%"
+    _rows = []
+    with db.get_db() as d:
+        try:
+            for r in d.execute(
+                    "SELECT po.id AS id, po.order_no AS order_no, po.order_date AS order_date,"
+                    "       po.status AS status, po.total_amount AS amount,"
+                    "       c.name AS partner_name, 'purchase' AS doc_kind"
+                    "  FROM purchase_orders po"
+                    "  LEFT JOIN contacts c ON c.id = po.supplier_id"
+                    " WHERE po.order_no LIKE ? ESCAPE '\\'"
+                    " ORDER BY po.id DESC LIMIT ?", (_like, _lim)).fetchall():
+                _rows.append(dict(r))
+        except Exception as e:                                   # pragma: no cover
+            logging.getLogger("hergent").warning(f"[psi] doc-search 采购段失败: {e}")
+        try:
+            for r in d.execute(
+                    "SELECT so.id AS id, so.order_no AS order_no, so.order_date AS order_date,"
+                    "       so.status AS status, so.total_amount AS amount,"
+                    "       c.name AS partner_name,"
+                    "       CASE WHEN so.order_no LIKE 'THJS%'"
+                    "                  OR COALESCE(so.total_amount, 0) < 0 THEN 'sale_return'"
+                    "            WHEN so.order_no LIKE 'DB%'"
+                    "                  OR COALESCE(so.order_type, '') = 'transfer' THEN 'sale_transfer'"
+                    "            ELSE 'sale' END AS doc_kind"
+                    "  FROM sale_orders so"
+                    "  LEFT JOIN contacts c ON c.id = so.customer_id"
+                    " WHERE so.order_no LIKE ? ESCAPE '\\'"
+                    " ORDER BY so.id DESC LIMIT ?", (_like, _lim)).fetchall():
+                _rows.append(dict(r))
+        except Exception as e:                                   # pragma: no cover
+            logging.getLogger("hergent").warning(f"[psi] doc-search 销售段失败: {e}")
+        try:
+            for r in d.execute(
+                    "SELECT t.id AS id, t.order_no AS order_no, t.created_at AS order_date,"
+                    "       t.status AS status, NULL AS amount, '' AS partner_name,"
+                    "       'transfer' AS doc_kind"
+                    "  FROM transfer_orders t"
+                    " WHERE t.order_no LIKE ? ESCAPE '\\'"
+                    " ORDER BY t.id DESC LIMIT ?", (_like, _lim)).fetchall():
+                _rows.append(dict(r))
+        except Exception as e:                                   # pragma: no cover
+            logging.getLogger("hergent").warning(f"[psi] doc-search 调拨段失败: {e}")
+
+    _rows.sort(key=lambda x: (_doc_rank(x.get('order_no'), _q),
+                              -int(x.get('id') or 0)))
+    _total = len(_rows)
+    return {
+        "success": True,
+        "q": _q,
+        "rows": _rows[:_lim],
+        "total": _total,
+        "truncated": _total > _lim,
+    }
+
+
+# ────────────────────────────────────────────────────────────
 # 读：库存（只读投影 —— 既有 inventory_query 不支持跨仓聚合 / 按到期日排序）
 # ────────────────────────────────────────────────────────────
 @router.get("/stock")
