@@ -138,7 +138,8 @@
              v532：勾选列插在序号**前面**（与采购页同序）⇒ 冻结位次整体右移一格
              （勾选 1 / 序号 2 / 单号 3），left 偏移见 LEFT_CHK / LEFT_SEQ / LEFT_FROZEN。 -->
         <table class="tbl isl-tbl psi-tbl" :class="{ 'print-one': !!printOnly }"
-               :style="{ '--psi-frz-1': LEFT_CHK + 'px', '--psi-frz-2': LEFT_SEQ + 'px', '--psi-frz-3': LEFT_FROZEN + 'px' }">
+               :style="{ '--psi-frz-1': LEFT_CHK + 'px', '--psi-frz-2': LEFT_SEQ + 'px',
+                         '--psi-frz-3': LEFT_FROZEN + 'px', '--psi-frz-4': frz2Left + 'px' }">
           <colgroup>
             <!-- v532：勾选列（批量操作逐行勾选；表头**不给全选框** —— v510 按老板口径删除） -->
             <col :style="{ width: CHK_W + 'px' }" />
@@ -165,8 +166,7 @@
                    指示器：未排 `sort`（中性 ⇅）→ 升 `arrow-up` → 降 `arrow-down`。
                    v532：单号列冻结位置改 3（psi-frz-3，紧贴序号列右侧）。 -->
               <th v-for="c in visibleCols" :key="c.key"
-                  :class="[{ num: c.num, 'isl-sh': canSort(c),
-                             'psi-frz': c.key === 'order_no', 'psi-frz-3': c.key === 'order_no' }]"
+                  :class="[{ num: c.num, 'isl-sh': canSort(c) }, frzCls(c)]"
                   :aria-sort="ariaSortOf(c)"
                   :title="canSort(c) ? '点击排序：降序 → 升序 → 取消' : null"
                   @click="onSort(c)">
@@ -189,7 +189,7 @@
                    v532：冻结位置改 2。 -->
               <td class="seq-cell psi-frz psi-frz-2"><span class="seq-num">{{ offset + i + 1 }}</span></td>
               <td v-for="c in visibleCols" :key="c.key"
-                  :class="{ num: c.num, 'psi-frz': c.key === 'order_no', 'psi-frz-3': c.key === 'order_no' }">
+                  :class="[{ num: c.num }, frzCls(c)]">
                 <template v-if="c.key === 'order_no'">
                   <!-- v496：单号改**链接**（与采购单列表同款；行点击仍进同一详情页，
                        link 上 .stop 防止父子两个 handler 各推一次路由）。
@@ -218,22 +218,26 @@
                     {{ approvingId === r.id ? '审核中' : '审核' }}
                   </button>
                   <button v-if="!_kindReturn" class="isl-op-btn" :disabled="printing" @click.stop="rowPrint(r)">打印</button>
+                  <!-- v999（P3）：复制单据 —— 订单视图才有（退单是独立登记，复制无语义）。
+                       跳当前页签对应的建单页 + ?copy=，SaleDocForm 负责预填。 -->
+                  <button v-if="!_kindReturn && canWrite" class="isl-op-btn" @click.stop="rowCopy(r)">复制</button>
                 </div>
               </td>
             </tr>
           </tbody>
-          <!-- v511（C）：本页合计 —— 跟随列设置，金额列落值、其余留空。
-               后端不返回合计 ⇒ 客户端对当前页可见行求和；明确标注「本页合计」，不是全单。 -->
+          <!-- v992（P0-1）：**总计** = 后端 summary（对全部筛选结果求和，不是当前页）。
+               原先标「本页合计」并前端求和 ⇒ 10 条/页时老板看到的总计是错的。 -->
           <tfoot>
             <tr>
               <!-- v532：勾选列的合计格（空）—— 表体多了一列，tfoot 必须同步补一格，
                    否则整行单元格右移一格、合计数字落在错误的列下面。 -->
               <td class="psi-frz psi-frz-1"></td>
-              <td class="psi-frz psi-frz-2 ft-lb">本页合计</td>
+              <td class="psi-frz psi-frz-2 ft-lb">总计</td>
               <td v-for="c in visibleCols" :key="'ft-' + c.key"
-                  :class="{ num: c.num,
-                             'psi-frz': c.key === 'order_no', 'psi-frz-3': c.key === 'order_no' }">
-                <template v-if="c.num">¥{{ fmtMoney(pageTotals[c.key] || 0) }}</template>
+                  :class="[{ num: c.num }, frzCls(c)]">
+                <!-- 金额列（订单视图「金额」/ 退单视图「退货金额」）走 summary；
+                     其余数值列没有后端口径 ⇒ 留空比落一个「本页数」更诚实。 -->
+                <template v-if="c.key === 'total_amount'">¥{{ fmtMoney(footAmount) }}</template>
               </td>
               <td class="ft-op"></td>
             </tr>
@@ -241,9 +245,15 @@
         </table>
       </div>
 
-      <!-- v500：列设置面板**跟随当前视图**（订单 / 退单两套列、两套云端配置，见 `SR_COLS`）。 -->
+      <!-- v500：列设置面板**跟随当前视图**（订单 / 退单两套列、两套云端配置，见 `SR_COLS`）。
+           v1008：补上拖拽排序与冻结列 —— 面板那两列由 `on-reorder` / `on-freeze`
+           是否存在决定，本页两条都传了，所以与采购列表**能力对等**。 -->
       <ColMenuPanel ref="panel" :col-list="activeCOLS" :is-visible="activeIsVisible"
-                    :toggle-col="activeToggleCol" :reset-cols="activeResetCols" />
+                    :toggle-col="activeToggleCol" :reset-cols="activeResetCols"
+                    :col-order="activeColOrder" :frozen-key="activeFrozenKey"
+                    :fixed-frozen="FIXED_FROZEN" :freeze-keys="activeSet.freezeKeys"
+                    :on-reorder="onColReorder" :on-freeze="onColFreeze"
+                    :on-reset-layout="onResetLayout" />
 
       <!-- v501：分页器换共享件 `PsiPager`（与采购 / 调拨两页同一条）。
            只有结构与样式换了：`total` / `pageNums` / `pageCount` 仍由本页 computed 算，
@@ -319,6 +329,14 @@ import PsiListActions from '../../components/PsiListActions.vue'
 const COLS = [
   { key: 'order_no',     label: '单号',     core: true, w: 150 },
   { key: 'customer',     label: '客户',     core: true, w: 160 },
+  /* v992（P0-3）：「仓库」—— 老板要看得出这张单从**哪个仓**出（总仓 / 临期仓 / 业务员仓
+     是三种完全不同的生意）。生产实测 `sale_orders.warehouse_id` **22506/22506 全有值**
+     ⇒ 这列不会满屏 `—`，加得值。
+     🔴 key 取名 `wh`（不叫 `warehouse`）：与退单视图 `SR_COLS` 的 `wh` **同名同义**，
+        `colText` 里那一条 `case 'wh'` 与导出取数因此两个视图共用一处，不必写两遍。
+     ⚠️ 值取 `warehouse_name`（后端 `sale_order_list` 的 `w.name`），不是 `warehouse_id`
+        —— 显示数字 id 等于给老板看内部主键。 */
+  { key: 'wh',           label: '仓库',     core: false, w: 100 },
   /* v686：业务员 —— 建单页新增的可选字段（落 `sale_orders.handler`）。
      默认显示：它是「这张单归谁办」的唯一出口，藏起来等于白加一个字段。 */
   { key: 'handler',      label: '业务员',   core: false, w: 96 },
@@ -349,30 +367,86 @@ const SR_COLS = [
   { key: 'srcno',        label: '关联销售单', core: false, w: 150 },
   { key: 'otype',        label: '出货方式',   core: false, w: 96 },
 ]
-const { isVisible, toggleCol, resetCols } = useColSettings('INV-SALE-LIST', COLS)
+/* ══ v1008（阶段 1-1）：本页升级为**列可拖序 + 可冻结第二列** ══════════════════════
+   🔴 为什么用 `opts` 而不是另起一套：`useColSettings` 是全站 27 页的共用件，
+      给它加可选能力（不传 = 与改动前逐字同行为）比让本页再写一份状态机安全得多。
+   🔴 云端 page 键**一个字都没改**（`INV-SALE-LIST` / `INV-SALE-RETURN-LIST`）：
+      改键 = 用户存过的显隐配置一次性丢失。cfg 里新增的 `order` / `frozen` 两个键
+      由 `col_pref_save`（把 cfg 当整体 JSON 存）原样收下 ⇒ **零后端改动**；
+      老配置（只有 `vis`）读回来落默认顺序与默认冻结列，不需要迁移脚本。
+   🔴 `fixedFrozen: 'order_no'`：左侧 82px 的 sticky 偏移早就是给单号列留的，它是
+      **恒冻结列**，不参与「冻结列」开关（开关管的是 232px 处的**第二冻结列**）。
+   🔴 `freezeKeys` 只列语义上值得常驻左侧的列 —— 金额/日期冻结没意义，还会把
+      横向可视区吃掉一大块（采购页同一取舍，见 `FREEZE_OPTIONS`）。 */
+const FIXED_FROZEN = 'order_no'
+const SALE_COL_OPTS = {
+  orderable: true,
+  freezeable: true,
+  fixedFrozen: FIXED_FROZEN,
+  freezeKeys: ['customer', 'wh', 'handler', 'status', 'otype', 'odate', 'ddate'],
+}
+const RETURN_COL_OPTS = {
+  orderable: true,
+  freezeable: true,
+  fixedFrozen: FIXED_FROZEN,
+  freezeKeys: ['customer', 'handler', 'status', 'wh', 'srcreason', 'srcno', 'otype', 'odate'],
+}
+const SALE_SET = useColSettings('INV-SALE-LIST', COLS, SALE_COL_OPTS)
+const RET_SET = useColSettings('INV-SALE-RETURN-LIST', SR_COLS, RETURN_COL_OPTS)
+const { isVisible, toggleCol, resetCols } = SALE_SET
 const {
   isVisible: isRetVisible, toggleCol: toggleRetCol, resetCols: resetRetCols,
-} = useColSettings('INV-SALE-RETURN-LIST', SR_COLS)
+} = RET_SET
 /** 当前视图的列清单 / 显隐函数（模板与导出共用，不写两份）。 */
 const activeCOLS = computed(() => (_kindReturn.value ? SR_COLS : COLS))
 const activeIsVisible = computed(() => (_kindReturn.value ? isRetVisible : isVisible))
 const activeToggleCol = computed(() => (_kindReturn.value ? toggleRetCol : toggleCol))
 const activeResetCols = computed(() => (_kindReturn.value ? resetRetCols : resetCols))
-const visibleCols = computed(() =>
-  activeCOLS.value.filter(c => activeIsVisible.value(c.key)))
-/* v511（C）：客户端「本页合计」—— 后端 `/api/psi/sale-orders` 与 `sale-return-orders`
-   均不返回合计（真表在 erp 后端仓库，本仓前端只拉当前页行），故这里对**当前页可见行**
-   的数值列求和。⚠️ 是"本页"不是"全单"：单据可能跨多页，明确写「本页合计」避免误读成总量。
-   合计行跟随列设置（逐个可见数值列落值、其余留空），与采购页全单合计同款跟随口径。 */
-const pageTotals = computed(() => {
-  const defs = activeCOLS.value
-  const t = {}
-  for (const c of defs) if (c.num) t[c.key] = 0
-  for (const r of rows.value) for (const c of defs) if (c.num) t[c.key] += Number(r[c.key] || 0)
-  return t
+/** 当前视图那套列状态（顺序 + 冻结列 + 两个写入口）。 */
+const activeSet = computed(() => (_kindReturn.value ? RET_SET : SALE_SET))
+const activeColOrder = computed(() => activeSet.value.colOrder.value)
+const activeFrozenKey = computed(() => activeSet.value.frozenKey.value)
+/** 可见列 = **排过序**的那一份（`useColSettings.orderedCols`：恒冻结列归位最左、
+ *  第二冻结列紧随其后）。⛔ 不要退回 `activeCOLS.filter(isVisible)` —— 那样拖序白拖。 */
+const visibleCols = computed(() => activeSet.value.orderedCols.value)
+/** 是否有一列处于**第二冻结位**（232px）。没有 ⇒ 表上不挂 `.psi-frz-4`。 */
+const frz2On = computed(() => activeSet.value.isSecondFrozen(activeFrozenKey.value))
+/** 第二冻结列的 left 偏移 = 82（勾选+序号）+ 恒冻结列宽。
+ *  🔴 必须从列定义**现算**，不能写死 232：两套列的 `order_no` 都是 150，但把宽度
+ *     写死等于留下第二个真相来源（`<colgroup>` 一改，冻结列就错位）。 */
+const frz2Left = computed(() => {
+  const c = activeCOLS.value.find(x => x.key === FIXED_FROZEN)
+  return LEFT_FROZEN + (c ? Number(c.w) || 150 : 150)
+})
+/** 冻结相关的 class（表头/表体/合计行三处共用，不各写一遍）。 */
+function frzCls (c) {
+  if (c.key === FIXED_FROZEN) return { 'psi-frz': true, 'psi-frz-3': true }
+  if (frz2On.value && c.key === activeFrozenKey.value) return { 'psi-frz': true, 'psi-frz-4': true }
+  return {}
+}
+/* v992（P0-1）：**底部合计改读后端 summary**（原先是对当前页可见行求和、标「本页合计」）。
+   🔴 为什么必须改：本列表服务端分页（默认 50/页），对当前页求和得到的是"这一页卖了
+      多少"，而合计行历来被老板当成当月总额来对账 —— 10 条/页时数字差几十倍，
+      且界面上一句提示都没有。这是本板块唯一「现有功能在骗人」的地方。
+   🔴 键名按视图分叉：订单视图 `order_amount`（`sale_orders.total_amount` 合计），
+      退单视图 `return_amount`（`return_orders.total_amount` 合计）。
+   ⚠️ 拿不到 summary（老后端 / 请求失败）时显示 `¥0.00` 而不是退回本页求和 ——
+      「显示 0」是明确的数据缺失信号，退回本页求和则是一个看起来对、其实错的数。 */
+const footAmount = computed(() => {
+  const s = summary.value || {}
+  return Number((_kindReturn.value ? s.return_amount : s.order_amount) || 0)
 })
 const panel = ref(null)
 function openColMenu (e) { if (panel.value) panel.value.open(e) }
+/* v1008：面板里拖一下 / 点一下冻结开关的落点。写状态 + 落云端都在
+   `useColSettings` 里（`moveCol` / `setFrozen` 自带持久化），这里只做转交 ——
+   ⛔ 不要在这里再写一份"当前视图"的分支判断，`activeSet` 已经是那条唯一分支。 */
+function onColReorder (from, to) { activeSet.value.moveCol(from, to) }
+function onColFreeze (key) { activeSet.value.setFrozen(key) }
+function onResetLayout () {
+  activeSet.value.resetLayout()
+  toast('列顺序与冻结列已恢复默认', 'success')
+}
 /* v496：序号列宽与全局序号列逐字一致（variables.css `table.tbl th.seq-th{width:46px}`）；
    冻结偏移也用它 —— 改序号宽必须同时改这两处（同一常量，不会漂）。
    操作列 76px = 一枚「打印」按钮 + 单元格 padding 的实测需要宽度。
@@ -383,10 +457,11 @@ const SEQ_W = 46
 const LEFT_CHK = 0                      // 勾选列在最左
 const LEFT_SEQ = CHK_W                  // 36
 const LEFT_FROZEN = CHK_W + SEQ_W       // 82 = 勾选 + 序号（单号列贴在其右侧）
-/* 操作列：订单视图 76px（一枚「打印」）；退单视图 132px（「审核」+ 12px 间隔 + padding）。
-   🔴 写死一个数会让退单视图的「审核」被挤出格子（表格是 `table-layout:fixed`，
-      列宽权威在 `<colgroup>` ⇒ 这里必须跟着按钮数变）。 */
-const OP_W_ORDER = 76
+/* 操作列：订单视图 88px（v999 起两枚「打印 / 复制」）；退单视图 132px（「审核」+ padding）。
+   🔴 写死一个数会让多出来的按钮被挤出格子（表格是 `table-layout:fixed`，
+      列宽权威在 `<colgroup>` ⇒ 这里必须跟着按钮数变）。
+      76→88 的依据：两枚中文按钮各约 26px + 6px 间距 + 左右 padding 各 8 = ≈74，留 14px 余量。 */
+const OP_W_ORDER = 88
 const OP_W_RETURN = 132
 const OP_W = computed(() => (_kindReturn.value ? OP_W_RETURN : OP_W_ORDER))
 
@@ -471,6 +546,10 @@ const err = ref('')
 const rows = ref([])
 const total = ref(0)
 const counts = ref({})         // v498：状态页签计数（服务端 counts，见 tabs）
+/* v992（P0-1）：底部合计（**服务端**，对全部筛选结果求和，不是当前页）。
+   ⚠️ 订单视图键名 `order_amount`，退单视图 `return_amount`（两张表各自的后端字段，
+      不混用 —— 与采购页「PO 那份键名是 order_amount」同一条纪律）。 */
+const summary = ref({})
 const customers = ref([])
 const more = ref(false)
 const printing = ref(false)
@@ -634,6 +713,8 @@ async function load (resetPage = true) {
       rows.value = d.rows || []
       total.value = Number(d.total || 0)
       counts.value = d.counts || {}
+      /* v992（P0-1）：退单视图合计（键名 `return_amount`，见 `footAmount`）。 */
+      summary.value = d.summary || {}
       /* v532：换页 / 换筛选 ⇒ 勾选作废（否则会对着看不见的行做批量操作）。 */
       selected.value = []
       lastBatch.value = null
@@ -655,6 +736,9 @@ async function load (resetPage = true) {
     /* v498：状态页签计数（后端 v498 起返回；忽略 status、保留其余筛选 ⇒ 各档数字不漂移）。
        拿不到就给 `{}` ⇒ 页签全部显示 0（**可降级**：不隐藏页签、不报错）。 */
     counts.value = d.counts || {}
+    /* v992（P0-1）：订单视图合计（键名 `order_amount`）。拿不到给 `{}` ⇒ 合计行显示
+       ¥0.00（可降级：明确的数据缺失信号，不退回本页求和那套「像对其实是错的数」）。 */
+    summary.value = d.summary || {}
     if (refs && Array.isArray(refs.customers)) customers.value = refs.customers
     /* v532：换页 / 换筛选 ⇒ 勾选作废（见上方退单分支同款注释）。
        ⚠️ `lastBatch` 也在清，但批量执行体是在 `load()` **之后**才写 `lastBatch`
@@ -771,8 +855,9 @@ function doExport () {
       同款幂等（后端条件 UPDATE 乐观锁）：重复点不会把库存加两次，而是报人话错误。 */
 const approvingId = ref(0)
 function onRowClick (r) {
-  // 退货行没有详情页（且 id 属于另一套编号空间）⇒ 点了什么都不做，不给假跳转。
-  if (_kindReturn.value) return
+  // v995：退货行有自己的详情页（退货单 id 是另一套编号空间 ⇒ 独立路由，
+  //   绝不能跳 /inventory/sale/:id，那会串到销售单）。
+  if (_kindReturn.value) { go('/inventory/sale-return/' + r.id); return }
   go('/inventory/sale/' + r.id)
 }
 async function approveReturn (row) {
@@ -872,6 +957,13 @@ async function rowPrint (r) {
     printing.value = false
   }
 }
+/* v999（P3）：复制单据。只订单视图给入口；退单不复制（独立登记，无原单语义）。
+   🔴 `newTo` 是当前页签对应的建单页（自提订单 / 车销订单），复制必须与之一致：
+       否则在车销页签点复制会跳到自提建单页，出货方式就错了。 */
+function rowCopy (r) {
+  if (_kindReturn.value || !canWrite.value) return
+  router.push({ path: newTo.value.path, query: { copy: String(r.id) } })
+}
 function go (p) { router.push(p) }
 onMounted(load)
 </script>
@@ -902,9 +994,9 @@ onMounted(load)
 
 .isl-card { padding-bottom: 0 }
 /* v496：固定布局 + colgroup 定宽（规范 §2.1）。min-width = 序号46 + 七列定宽 + 操作76
-   之和（942px，取整 950）；v532 加勾选列 36 ⇒ 986。
+   之和（942px，取整 950）；v532 加勾选列 36 ⇒ 986；v999 操作列 76→88 ⇒ 998。
    窄屏由 .table-wrap 横向滚动，列不被内容撑宽。 */
-.isl-tbl { min-width: 986px }
+.isl-tbl { min-width: 998px }
 .isl-row { cursor: pointer }
 /* v496：单号是链接（进详情页）。isl-no 保留等宽数字，补 500 字重对齐基准页
    `.ipl-link.strong` 的观感。 */
@@ -937,7 +1029,7 @@ onMounted(load)
 @media print {
   /* v501：`.page-hd` 已删除，`.isl-tb` / `.isl-pager` 已换共享件 ⇒ 三者隐藏规则
      都在 `psi-list.css`（三页唯一出处）。这里只留本页外壳。 */
-  .isl-filter, .col-menu, .col-menu-overlay { display: none !important }
+  .isl-filter, .col-set-modal, .col-set-overlay { display: none !important }
   .isl-card { border: none; box-shadow: none; padding-bottom: 0 }
   .isl-card .table-wrap { overflow: visible; border: none; border-radius: 0 }
   /* 打印稿一次性摊开 ⇒ 回到 auto 布局按纸张宽度收缩 */

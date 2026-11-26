@@ -145,6 +145,16 @@
 .col-menu-list li:hover .col-menu-del { opacity: 1 }
 .col-menu-del:hover { background: var(--bg4); color: var(--danger-txt) }
 
+/* v880：默认隐藏的「计算列」分组标题 —— 夹在可拖拽的主档列清单末尾，
+   用一条细分隔线说明这两列是另一类（不可拖、不可删，只能勾选显隐）。
+   ⚠️ 标题不是交互项，故显式去掉 li 的 hover 底色，避免看起来可点。 */
+.col-menu-list li.cm-grp-t {
+  font-size: var(--fs-xs); font-weight: 600; color: var(--t3);
+  border-top: 1px solid var(--border-subtle); margin-top: var(--sp-h6);
+  padding-top: var(--sp-h6); letter-spacing: .3px;
+}
+.col-menu-list li.cm-grp-t:hover { background: transparent }
+
 .col-core-tag { font-size:var(--fs-xs); color: var(--t2); background: var(--bg2); border-radius: var(--radius-2xs); padding: 0 5px; margin-left: var(--sp-h2); flex: none }
 
 /* 列方案：下拉独占一行（撑满面板宽），名字输入 + 按钮一行（输入框吃掉剩余宽度）。
@@ -173,3 +183,181 @@
    class 由 useColResize 加在 document.body 上，mouseup 时移除。 */
 body.is-col-resizing { cursor: col-resize; user-select: none }
 body.is-col-resizing .col-rsz { background: var(--p-dark); opacity: .55 }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   v881 列设置：居中模态 + 表格化清单（对标舟谱「列设置」的交互与信息结构）
+   ────────────────────────────────────────────────────────────────────────────
+   🔴 配色**不照搬**：舟谱是蓝紫主色 + 浅蓝行底，本站品牌色唯一 `#0F766E` 青绿
+      （v801/v802 十档语义令牌，深青蓝方案曾被否）。这里所有染色一律走
+      `--p-rgb` / `--p-bg` / `--p-border` / `--p-solid`，深浅色模式自动跟随，
+      不新增第二个「选中色」。
+   🔴 面板骨架全站只有这一份：共享组件 ColMenuPanel（20 页）、Forecast 两态、
+      InvPurchaseList 三处自绘面板都用 `.col-set-*`。差异**只允许**是后两列
+      （冻结列 / 调整顺序）按页面真实能力出现或省略 —— 不摆点了没反应的假控件。
+   🔴 v882 层级：改用 `--z-colset-overlay/--z-colset-modal`（1123/1124）。
+      v881 沿用了旧下拉的 1100/1101，与工具条触发按钮 `.tb-pop`(1101) 同档／更低，
+      导致「品牌 / 到货周期 / 复制报单」查看态浮在面板之上、改单态却正常；
+      工具弹层 1116 / 天气 1121 / 外壳 1122 也一律盖住列设置。
+      新档压过全部页面级非模态浮层，仍低于页面确认模态（1125/1130）。
+      ⚠️ 与令牌配套的结构约束：四处面板都 `Teleport to="body"`，否则会被页面祖先
+         的层叠上下文（全屏层 1000、切页动画 transform）困住，数值再高也没用。
+      护栏：`tests/zorder-colset-above-page-floats.guard.mjs`。
+   ════════════════════════════════════════════════════════════════════════════ */
+.col-set-overlay {
+  position: fixed; inset: 0; z-index: var(--z-colset-overlay, 1123);
+  background: rgba(0, 0, 0, .38);
+}
+.col-set-modal {
+  position: fixed; z-index: var(--z-colset-modal, 1124);
+  left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(680px, calc(100vw - 32px)); max-height: min(78vh, 720px);
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--bg); border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-lg);
+  color: var(--t1); font-size: var(--fs-base);
+}
+.col-set-hd {
+  flex: none; position: relative; display: flex; align-items: center; justify-content: center;
+  height: 44px; padding: 0 var(--sp-3);
+  background: var(--bg2); border-bottom: 1px solid var(--border-subtle);
+}
+.col-set-title { font-weight: 600; color: var(--t1) }
+.col-set-x {
+  position: absolute; right: var(--sp-3); top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; padding: 0; border: 0; background: transparent;
+  color: var(--t2); cursor: pointer; border-radius: var(--radius-sm);
+}
+.col-set-x:hover { background: var(--bg4); color: var(--t1) }
+
+/* 表体独占剩余高度并自己滚：表头 sticky、底栏常驻，列多也不把按钮挤出视口。 */
+.col-set-bd { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--sp-3) }
+.col-set-tbl {
+  width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0;
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); overflow: hidden;
+}
+.col-set-tbl .cs-c-chk { width: 46px }
+.col-set-tbl .cs-c-seq { width: 58px }
+.col-set-tbl .cs-c-frz { width: 96px }
+.col-set-tbl .cs-c-drag { width: 92px }
+.col-set-tbl thead th {
+  position: sticky; top: 0; z-index: 1;
+  padding: var(--sp-2); text-align: left; white-space: nowrap;
+  font-size: var(--fs-xs); font-weight: 600; color: var(--t2);
+  background: var(--bg2); border-bottom: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--border-subtle);
+}
+.col-set-tbl thead th:last-child,
+.col-set-tbl tbody td:last-child { border-right: 0 }
+.col-set-tbl thead th.cs-c-chk, .col-set-tbl thead th.cs-c-seq,
+.col-set-tbl tbody td.cs-chk, .col-set-tbl tbody td.cs-seq { text-align: center }
+.col-set-tbl tbody td {
+  padding: var(--sp-h6) var(--sp-2); font-size: var(--fs-sm); color: var(--t1);
+  vertical-align: middle; border-bottom: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--border-subtle); background: transparent;
+}
+.col-set-tbl tbody tr:last-child td { border-bottom: 0 }
+/* 交替行（对齐截图的浅色行带）+ 勾选行高亮：后者写在后面，优先显示。
+   两者都用主色浅染，不引入第二个色相。 */
+.col-set-tbl tbody tr:nth-child(even) { background: rgba(var(--p-rgb), .035) }
+.col-set-tbl tbody tr.is-on { background: var(--p-bg) }
+.col-set-tbl tbody tr:hover { background: rgba(var(--p-rgb), .14) }
+.col-set-tbl tbody tr.is-core { color: var(--t2) }
+.col-set-tbl tbody tr[draggable="true"] { cursor: default }
+.col-set-tbl input[type=checkbox] {
+  display: block; width: 15px; height: 15px; margin: 0 auto;
+  accent-color: var(--p-dark); cursor: pointer;
+}
+.col-set-tbl input[type=checkbox]:disabled { cursor: default; opacity: .55 }
+.col-set-tbl .cs-seq { font-variant-numeric: tabular-nums; color: var(--t2) }
+.col-set-tbl .cs-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.cs-tag {
+  margin-left: var(--sp-h2); padding: 0 5px; font-size: var(--fs-xs);
+  color: var(--t2); background: var(--bg4); border-radius: var(--radius-2xs);
+}
+.cs-q {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 13px; height: 13px; margin-left: var(--sp-1); border-radius: var(--radius-circle);
+  border: 1px solid var(--t3); color: var(--t3); font-size: var(--fs-xs); cursor: help;
+}
+/* 冻结列开关：外形对齐截图，语义是**单选**（本站 frozenKey 只支持一个冻结列）。
+   只把当前冻结列渲染成开；点开=设为冻结列，再点关=不冻结。禁用行明确表达不可用。 */
+.cs-sw {
+  position: relative; display: inline-block; width: 34px; height: 18px; padding: 0;
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-pill); background: var(--bg4);
+  cursor: pointer; vertical-align: middle; transition: background var(--dur-fast);
+}
+.cs-sw::after {
+  content: ''; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px;
+  border-radius: var(--radius-circle); background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2);
+  transition: transform var(--dur-fast);
+}
+.cs-sw[aria-checked="true"] { background: var(--p-dark); border-color: var(--p-dark) }
+.cs-sw[aria-checked="true"]::after { transform: translateX(16px) }
+.cs-sw:disabled { opacity: .35; cursor: default }
+.cs-drag {
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--t3); font-size: var(--fs-base); line-height: var(--lh-none); cursor: grab; user-select: none;
+}
+.cs-drag:active { cursor: grabbing }
+.cs-drag.is-off { visibility: hidden }
+/* 分组行（v880 的「计算列」）—— 跨列小标题，不是交互项，故不吃 hover 底色。 */
+.col-set-tbl tbody tr.cs-grp td {
+  padding: var(--sp-h6) var(--sp-2); border-right: 0;
+  background: var(--bg3); color: var(--t3); font-size: var(--fs-xs); font-weight: 600;
+}
+.col-set-tbl tbody tr.cs-grp:hover { background: var(--bg3) }
+
+/* 高级设置区：拖拽顺序 / 冻结列下拉 / 视图 / 列方案 / 自定义字段等**结构性设置**。
+   沿用 v676 已统一的 `.cm-*` 控件规格（28px 同高同边同圆角），只补一块壳。 */
+.col-set-extra {
+  margin-top: var(--sp-3); padding: var(--sp-3);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg2);
+}
+.col-set-extra > .cm-sec-t:first-child { margin-top: 0 }
+/* 辅助说明给 12px / --t2：11px + --t3 在主管反馈「字看不清」之后不宜再用。 */
+.col-set-note {
+  margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--t2); line-height: var(--lh-title);
+}
+.col-set-extra .cm-sec-t { color: var(--t2) }
+
+/* 底栏：左「恢复默认勾选」、右「关闭 / 保存」，位置与截图一致。 */
+.col-set-ft {
+  flex: none; display: flex; align-items: center; justify-content: space-between;
+  gap: var(--sp-2); padding: var(--sp-3); border-top: 1px solid var(--border-subtle);
+}
+.cs-ft-r { display: flex; align-items: center; gap: var(--sp-2) }
+.cs-btn {
+  height: 30px; padding: 0 var(--sp-3); font-size: var(--fs-sm); font-family: inherit;
+  border: 1px solid var(--bd); border-radius: var(--radius-sm);
+  background: var(--bg); color: var(--t1); cursor: pointer; white-space: nowrap;
+}
+.cs-btn:hover { background: var(--bg2) }
+.cs-btn-primary {
+  background: var(--p-solid); border-color: var(--p-solid); color: #fff; font-weight: 500;
+}
+.cs-btn-primary:hover { background: var(--p-solid-h); border-color: var(--p-solid-h) }
+.cs-btn:disabled { opacity: .5; cursor: not-allowed }
+.cs-btn:disabled:hover { background: var(--p-solid) }
+
+/* 高级设置区沿用 v676 已统一的 `.cm-*` 控件规格（28px 同高同边同圆角），
+   这里只补块间距与栅格内的排布，不再另拍一套数值。 */
+.cs-blk + .cs-blk {
+  margin-top: var(--sp-3); padding-top: var(--sp-3);
+  border-top: 1px solid var(--border-subtle);
+}
+.col-set-extra .cm-sel { display: block; width: 100% }
+.col-set-extra .scheme-row {
+  display: flex; align-items: center; gap: var(--sp-h6); margin-top: var(--sp-2);
+}
+.col-set-extra .scheme-row .scheme-name-ipt { flex: 1 1 auto; min-width: 0 }
+/* td 不是 flex 容器 ⇒ 原 `.col-menu-del{margin-left:auto}` 在表格里不生效，改靠 float 贴右。 */
+.col-set-tbl .col-menu-del { float: right; margin-left: var(--sp-2) }
+/* 原 hover 规则限定在 `li:hover` 下，表格里是 `tr` ⇒ 补一条，否则删除按钮一直半透明。 */
+.col-set-tbl tbody tr:hover .col-menu-del { opacity: 1 }
+
+/* 打印只留数据表：列设置是浮层。全局一条覆盖 20 个共享组件宿主页，
+   不必逐页补 @media print（三处自绘面板的 scoped 规则另有一份，双保险）。 */
+@media print {
+  .col-set-overlay, .col-set-modal { display: none !important }
+}

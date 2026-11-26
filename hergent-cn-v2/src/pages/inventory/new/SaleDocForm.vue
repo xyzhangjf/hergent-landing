@@ -1,8 +1,17 @@
 <template>
   <div class="inv-page">
+    <!-- v999（P3）复制原单失败：明确报错 + 给「手动新建」出口，不给一个可提交的空表单 -->
+    <div v-if="copyLoadError" class="isn-copy-err">
+      <div class="isn-copy-err-t">复制原单失败</div>
+      <div class="isn-copy-err-m">{{ copyLoadError }}</div>
+      <div class="isn-copy-err-acts">
+        <button class="btn btn-ghost btn-sm" @click="router.push(cfg.listPath)">返回列表重新选单</button>
+        <span class="isn-copy-err-hint">或清掉地址里的 ?copy= 手动新建</span>
+      </div>
+    </div>
     <div class="page-hd split">
       <div class="isn-hd-t">
-        <h1>{{ cfg.title }}</h1>
+        <h1>{{ copyId ? (cfg.copyTitle || cfg.title) : cfg.title }}</h1>
         <span v-if="cfg.sub" class="page-sub">{{ cfg.sub }}</span>
       </div>
       <div class="isn-acts">
@@ -166,9 +175,17 @@
               <th class="seq-th col-gear-th"><button class="col-cfg gear" @click.stop="openColMenu" title="列设置"><Icon name="settings" :size="16" /></button></th>
               <!-- 必填三列（商品 / 数量 / 单价）打红 `*`，判据 = `validate()` 里实际拦的字段。 -->
               <th class="isn-c-prod" :style="wStyle('prod')"><span class="isn-req">*</span>商品<ColResizeHandle col="prod" :start="startResize" :reset="resetColW" /></th>
+              <!-- v1007（阶段 1-2）：条码列 —— 与采购建单页对齐（切过来录单时能一眼核对货）。
+                   取值 `row.barcode`，由 `applyProduct` 从商品档案带出（原来就有这个字段，只是没显示）。 -->
+              <th v-if="isVisible('code')" class="isn-c-code" :style="wStyle('code')">条码<ColResizeHandle col="code" :start="startResize" :reset="resetColW" /></th>
               <th class="num isn-c-qty" :style="wStyle('qty')"><span class="isn-req">*</span>数量<ColResizeHandle col="qty" :start="startResize" :reset="resetColW" /></th>
               <th class="isn-c-unit" v-if="isVisible('unit')" :style="wStyle('unit')">单位<ColResizeHandle col="unit" :start="startResize" :reset="resetColW" /></th>
               <th class="num isn-c-price" :style="wStyle('price')"><span class="isn-req">*</span>{{ cfg.priceLabel }}<ColResizeHandle col="price" :start="startResize" :reset="resetColW" /></th>
+              <!-- v1008（阶段 1-2）：参考成本价 —— 角色闸门 ∧ 列设置显隐，两个条件都满足才出现。
+                   title 说清"参考"二字：生产实测 239 个有采购成交的商品里，69 个的
+                   实际成交均价与档案进货价差 >0.01 ⇒ 它**不是**实际成本，只是下单时的参照。 -->
+              <th v-if="canCostPrice && isVisible('cost')" class="num isn-c-cost" :style="wStyle('cost')"
+                  title="商品档案里的进货价（元/最小单位）。只作下单参照 —— 实际成本以采购成交价为准；档案没填的显示 —">参考成本价<ColResizeHandle col="cost" :start="startResize" :reset="resetColW" /></th>
               <th class="isn-c-reason" v-if="!cfg.isReturn">零价出库原因</th>
               <th class="num isn-c-amt" v-if="isVisible('amt')" :style="wStyle('amt')">金额<ColResizeHandle col="amt" :start="startResize" :reset="resetColW" /></th>
               <th class="num isn-c-stk" v-if="isVisible('stk')" :style="wStyle('stk')" title="可用可售 = 可销售库存 − 已订未发占用（已过期批次须报损，不计入）">可用可售<ColResizeHandle col="stk" :start="startResize" :reset="resetColW" /></th>
@@ -190,6 +207,9 @@
                 <span v-if="isHistMissing(row)" class="isn-hist-dot"
                       :title="`该客户的历史销售记录里没有「${productNameOf(row) || '这个商品'}」。仍可正常退单，这里只是提醒。`">⚠</span>
               </td>
+              <!-- v1007（阶段 1-2）：条码格。没选商品 ⇒ 空（不是 —，那位置本来就该空）；
+                   选了商品但档案没填条码 ⇒ —（「没有」≠「是零」）。 -->
+              <td v-if="isVisible('code')" class="isn-c-code">{{ row.barcode || (row.product_id ? '—' : '') }}</td>
               <td>
                 <input v-model="row.quantity" class="input isn-in num" inputmode="decimal" placeholder="0"
                        :aria-label="`第${i + 1}行 数量`" />
@@ -212,6 +232,10 @@
                 <input v-model="row.unit_price" class="input isn-in num" inputmode="decimal" placeholder="0.00"
                        :title="priceTitle(row)" :aria-label="`第${i + 1}行 单价`" />
               </td>
+              <!-- v1008：参考成本价格。三种态分开：没选商品 ⇒ 空；选了但档案没填 ⇒ —；
+                   有值 ⇒ ¥x.xx。🔴 绝不把「档案 0」渲染成 `¥0.00` —— 生产实测 513 个商品里
+                   有 140 个进货价是 0（= 没维护），显示成 0 元成本会让老板据此判断"这单稳赚"。 -->
+              <td v-if="canCostPrice && isVisible('cost')" class="num isn-c-cost">{{ costText(row) }}</td>
               <td class="isn-c-reason" v-if="!cfg.isReturn">
                 <!-- v687：「请选择原因」不再当格内常驻文案（老板口径：这类占位太吵）。
                      空选项改成「—」，与同列非零价时的 `.isn-reason-na` 长得一样。
@@ -245,7 +269,7 @@
         </table>
       </div>
 
-      <ColMenuPanel ref="panel" :col-list="DOC_COLS" :is-visible="isVisible" :toggle-col="toggleCol" :reset-cols="resetCols" />
+      <ColMenuPanel ref="panel" :col-list="panelCols" :is-visible="isVisible" :toggle-col="toggleCol" :reset-cols="resetCols" />
     </div>
 
     <div class="isn-bottom">
@@ -319,15 +343,18 @@
    🔴 **幂等键**：进页面生成一次，提交成功后作废；退货每次成功后**立刻换键**
       （不换会被后端当成重放 ⇒ 静默什么都不做）。 */
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import Icon from '../../../components/Icon.vue'
 import ColMenuPanel from '../../../components/ColMenuPanel.vue'
 import { useColSettings } from '../../../composables/useColSettings.js'
 import { useColResize } from '../../../composables/useColResize.js'
 import ColResizeHandle from '../../../components/ColResizeHandle.vue'
 import { psiApi } from '../../../api/psi'
-import { toast, confirm } from '../../../store'
+import { toast, confirm, store } from '../../../store'
 import { fmtMoney } from '../../../constants/psiLabels'
+/* v1008：参考成本价按角色隔离（boss / admin / 会计）。理由与"为什么空角色取收紧"
+   见 `constants/roles.js::canSeeCostPrice` 的注释。 */
+import { canSeeCostPrice } from '../../../constants/roles.js'
 import { saleDocConfig } from './docTypes.js'
 import {
   applyPricingToRow, applyUnitChange, createPricingCache, unitOptionsOf, unitCellTitle,
@@ -347,21 +374,50 @@ const props = defineProps({
   type: { type: String, required: true },
 })
 const router = useRouter()
+const route = useRoute()
 
 const cfg = computed(() => saleDocConfig(props.type))
+
+/* v999（P3）：复制单据入口 `?copy=<销售单id>`。
+   🔴 只订单响应复制、退单不响应：退单是「独立登记」（不挂原单，见文件头 2026-10-11 口径），
+      复制一张退单没有业务语义；且销售订单与退货单是两套 id 空间，混用会读错单。
+   🔴 必须是可重入 computed（不是 onMounted 里读一次）：同一 path 上 `?copy=1` ↔
+      `?copy=2` 切换时 vue-router 复用组件实例，onMounted 不会重跑。 */
+const copyId = computed(() => {
+  if (cfg.value.isReturn) return 0
+  return Number((route.query && route.query.copy) || 0) || 0
+})
+const copyLoadError = ref('')
 
 /* 列设置：录入网格，商品 / 数量 / 单价 / 删除为录入必需（core）；单位、金额为派生列，可隐藏。
    云端偏好键 = `inv-sale-new`（与拆分前**同一个键**）⇒ 用户已保存的列显隐原样保留。 */
 const DOC_COLS = [
   { key: 'prod', label: '商品', core: true },
+  // v1007（阶段 1-2）：条码（默认收起，与采购建单同一条纪律 —— 扫得出货就不用看码，
+  //   要核对时才打开）。`core:false` ⇒ 不写进云端配置的 core 段，老配置零影响。
+  { key: 'code', label: '条码', core: false },
   { key: 'qty', label: '数量', core: true },
   { key: 'unit', label: '单位', core: false },
   { key: 'price', label: '单价', core: true },
+  /* v1008（阶段 1-2）：参考成本价 —— 只给 boss / admin / 会计（见 `canSeeCostPrice`
+     的注释）。**默认显示**（不写 `def: false`）：它本身已经被角色闸门收窄到 3 个角色，
+     再默认收起就等于"藏起来没人找得到"；而它的全部价值就是下单时与「单价」并排比较。
+     业务员/导购根本看不到这一列（角色闸门在渲染前就把它裁掉了，不是靠用户不勾）。 */
+  { key: 'cost', label: '参考成本价', core: false },
   { key: 'amt', label: '金额', core: false },
   { key: 'stk', label: '可用可售', core: false },
   { key: 'stk2', label: '实际库存', core: false },
   { key: 'stk3', label: '占用', core: false },
 ]
+/* 🔴 参考成本价的可见性**不是**列设置的显隐，是角色闸门 —— 业务员/导购无论怎么勾
+   都不该看见进货价（老板口径：进货价按角色隔离）。所以面板的列清单也要跟着裁，
+   否则业务员会看到一行「参考成本价」、勾上却没反应（假控件）。
+   ⚠️ 这里用 `computed` 而不是在 setup 里算死：权限是异步回来的，算死的话
+      会计在弱网下会永远看不到这一列（除非刷新）。 */
+const canCostPrice = computed(() => canSeeCostPrice(store.user && store.user.role))
+const panelCols = computed(() => (canCostPrice.value
+  ? DOC_COLS
+  : DOC_COLS.filter(c => c.key !== 'cost')))
 const { isVisible, toggleCol, resetCols } = useColSettings('inv-sale-new', DOC_COLS)
 const panel = ref(null)
 function openColMenu (e) { if (panel.value) panel.value.open(e) }
@@ -499,6 +555,9 @@ function blankRow () {
   return {
     uid: ++_uid, product_id: 0, quantity: '', unit: '', unitFromBase: false, unit_price: '',
     unitOptions: [], convText: '', baseUnit: '', barcode: '', note: '',
+    /* v1008：参考成本价（元/最小单位），由 `applyProduct` 从商品档案带出。
+       '' = 还没选商品 / 档案没填 ⇒ 显示 `—`（不是 ¥0.00，见模板注释）。 */
+    costPrice: '',
     // v683：默认档 / 价格来源 —— 后端定价下发，前端不算
     defaultUnit: '', priceSource: '',
   }
@@ -608,9 +667,14 @@ async function applyProduct (row) {
   if (!p) {
     row.unitOptions = []; row.convText = ''; row.baseUnit = ''; row.barcode = ''
     row.unit = ''; row.unitFromBase = false; row.defaultUnit = ''; row.priceSource = ''
+    row.costPrice = ''
     return
   }
   row.barcode = String(p.barcode || '')
+  /* v1008：参考成本价 = 档案 `purchase_price`（**元/最小单位**，与单价同量纲 ——
+     采购建单页 `PurchaseOrderForm` 就是拿它当默认进价的）。留成数字 0 表示"档案没填"，
+     由 `costText()` 渲染成 `—`；不要在这里就拼成字符串，否则 0 与"空"再也分不开。 */
+  row.costPrice = Number(p.purchase_price) > 0 ? Number(p.purchase_price) : ''
   try {
     const pricing = await pricingCache.get(row.product_id)
     if (pricing) applyPricingToRow(row, pricing)
@@ -656,6 +720,15 @@ function priceTitle (row) {
   if (o && Number(o.archive_price) > 0) parts.push(`档案价 ¥${o.archive_price}/${o.name}`)
   if (row.priceSource === 'none') parts.push('可以直接改')
   return parts.join('｜')
+}
+/* v1008：参考成本格的三种态（"空" / "没有" / "有值" 必须互相分得开）。
+   🔴 空串 ≠ 0：`blankRow()` 与 `applyProduct` 都刻意用 `''` 表示"档案没填"，
+      这样 `Number('')||0` 的旧习惯不会把它变成 ¥0.00。 */
+function costText (row) {
+  if (!row.product_id) return ''
+  const v = Number(row.costPrice)
+  if (!(v > 0)) return '—'
+  return '¥' + fmtMoney(v)
 }
 
 /* ══ v686：业务员 —— 选人自动带出部门（唯一实现 `handlerDept.js`）══════════════
@@ -902,13 +975,69 @@ function reset () {
   idemKey = newIdemKey(cfg.value.idemSalt)
 }
 
-/* 🔴 换类型（`/inventory/sale/...` 的多个薄页面共用本内核实例时）必须**重置**：
+/* v999（P3）：按原销售单预填一张**新**单（复制）。
+   🔴 与原单只带「业务内容」，绝不带身份与状态：单号 / 状态 / 审核链 / 已收金额 /
+      幂等键都不复制 —— 复制出来的是一张待保存的草稿，复用原单身份会造成重复过账。
+   🔴 明细的批次 / 到期日**刻意不带**：那是原单那批货的事实，新单要按实际发货批次登记。
+   🔴 幂等键在 reset() 里已换新（`newIdemKey`），这里不再改，避免复制单与原单撞键。 */
+async function loadCopy (id) {
+  copyLoadError.value = ''
+  try {
+    const d = await psiApi.getSale(id)
+    const o = d.order || {}
+    // 只带客户 / 仓库 / 日期 / 地址 / 业务员 / 部门 / 备注 / 司机（可改）
+    form.value.customer_id = Number(o.customer_id || 0)
+    form.value.warehouse_id = Number(o.warehouse_id || 0) || form.value.warehouse_id
+    form.value.driver_id = String(o.driver_id || '')
+    form.value.order_date = String(o.order_date || form.value.order_date)
+    form.value.delivery_date = String(o.delivery_date || form.value.delivery_date)
+    form.value.delivery_address = String(o.delivery_address || '')
+    form.value.handler = String(o.handler ?? '')
+    form.value.department = String(o.department ?? '')
+    form.value.note = String(o.note || '')
+    reason.value = ''
+    // 明细：带商品 / 数量 / 单位 / 单价 / 行备注；不带批次与到期日
+    items.value = (d.items || []).map(it => {
+      const r = blankRow()
+      r.product_id = Number(it.product_id || 0)
+      r.quantity = it.quantity === null || it.quantity === undefined ? '' : String(it.quantity)
+      r.unit = String(it.unit || it.unit_label || '')
+      r.unit_price = it.unit_price === null || it.unit_price === undefined ? '' : String(it.unit_price)
+      r.note = String(it.note || '')
+      applyProduct(r)
+      return r
+    })
+    if (!items.value.length) items.value.push(blankRow())
+    toast('已按原单带出客户、商品与价格；批次、到期日要按这一单重新登记', 'info')
+  } catch (e) {
+    copyLoadError.value = e.message || '原单读取失败（单号可能不存在）'
+    toast(copyLoadError.value, 'error')
+  }
+}
+
+/** 按当前 URL 把页面重置到「新建 / 复制」，可重入（copy 变化也重跑）。 */
+async function reinit () {
+  copyLoadError.value = ''
+  reset()
+  await loadRefs()
+  if (copyId.value) await loadCopy(copyId.value)
+}
+
+/* 🔴 换类型（多个薄页面共用本内核实例时）必须**重置**：
    否则会带着上一个类型的客户 / 明细一路提交，而且零报错。 */
-watch(() => props.type, () => { reset(); loadRefs() })
-onMounted(() => { reset(); loadRefs() })
+watch(() => props.type, () => { reinit() })
+/* v999：同一实例上 ?copy= 变化（含切到无 copy 的新建）也要重进，防止残留上一张单的明细。 */
+watch(() => copyId.value, () => { reinit() })
+onMounted(() => { reinit() })
 </script>
 
 <style scoped>
+/* v999（P3）：复制原单失败的明确错误态（对齐采购建单页 .ipn-copy-err） */
+.isn-copy-err { padding: var(--sp-3) var(--sp-4); margin-bottom: var(--sp-2); border: 1px solid var(--danger); border-radius: var(--radius-sm); background: var(--bg2) }
+.isn-copy-err-t { font-weight: 700; color: var(--danger-txt); margin-bottom: var(--sp-h6) }
+.isn-copy-err-m { color: var(--t2); font-size: var(--fs-base) }
+.isn-copy-err-acts { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-2) }
+.isn-copy-err-hint { color: var(--t3); font-size: var(--fs-sm) }
 /* 🔴 竖排 + 底部条两件套：目的是让底部动作条在**内容不足一屏时也钉在视口底部**
    （对齐舟谱：合计与保存在最底一行），内容超一屏时由页内滚动区接管。
    高度链 = InventoryShell 的 `.page{display:flex;flex-direction:column;min-height:100%}`
@@ -1134,7 +1263,12 @@ table.tbl.isn-tbl td.seq-cell { padding: var(--sp-h2) var(--sp-1) }
 .isn-tbl { min-width: 720px }
 .isn-c-prod { min-width: 240px; position: relative }
 .isn-c-qty { width: 86px }
+/* v1007（阶段 1-2）：条码列 —— 与采购建单同宽（`ipn-c-code`），两页对齐。 */
+.isn-c-code { width: 120px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--t2) }
 .isn-c-price { width: 86px }
+/* v1008：参考成本价 —— 与单价同量纲（元/最小单位）、同宽度档，右对齐靠 .num。
+   `--text-2` 而非正文色：它是参照值，不该和「单价」抢注意力。 */
+.isn-c-cost { width: 96px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--t2) }
 .isn-c-amt { width: 92px }
 .isn-c-stk .danger { color: var(--danger-txt) }
 .isn-c-unit { width: 84px }
@@ -1155,7 +1289,8 @@ table.isn-tbl th.isn-c-op, table.isn-tbl td.isn-c-op {
   white-space: nowrap;
 }
 table.isn-tbl th.isn-c-op { background: var(--bg2) }
-table.isn-tbl tbody tr:hover td.isn-c-op { background: var(--bg2) }
+/* v942：与全局 table.tbl 悬停色同源，操作列不再单独用 --bg2，避免整行一深一浅 */
+table.isn-tbl tbody tr:hover td.isn-c-op { background: var(--row-hover) }
 /* v447：与采购建单页 `.ipn-in` **逐值对齐**（明细格控件高 28 → 22）。
    原值 28px 是本页单独写的，比基准高 6px —— 真机实测它把数据行顶到 62.6px
    （基准 31.8），同屏少放 6 行。字号 / 内距 / 圆角三项同采购页：

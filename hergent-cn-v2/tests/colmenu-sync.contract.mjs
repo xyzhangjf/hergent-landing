@@ -73,9 +73,13 @@ console.log('② 复选框：@change + 状态回写')
   const pWrite = panel.match(/function\s+onCheck\s*\([^)]*\)\s*\{[\s\S]*?\n\}/)
   ok(!!pWrite && /nextTick\(/.test(pWrite[0]) && /\.checked\s*=/.test(pWrite[0]),
     'ColMenuPanel.vue::onCheck 在 nextTick 里回写 el.checked')
-  // 回写的值必须来自状态（colVis / isVisible），不能写死
+  // 回写的值必须来自状态（colVis / isVisible / 草稿 isOn），不能写死
   ok(!!fcWrite && /colVis\.value\[[^\]]+\]\s*!==\s*false/.test(fcWrite[0]), 'Forecast 回写值取自 colVis（不写死）')
-  ok(!!pWrite && /isVisible\(/.test(pWrite[0]), 'ColMenuPanel 回写值取自 isVisible（不写死）')
+  /* v1008：v881 把面板改成**草稿制**（`useColDraft`）后，回写的真值不再是宿主页的
+     `isVisible`，而是草稿状态 `isOn(key)` —— 面板打开期间改的是草稿，保存才落 colVis。
+     判据放宽为「二者之一」是**跟随真实状态来源**，不是放水：
+     `el.checked = true` 这类写死仍然会被抓住（判别力未变，坏样本自证见 ② 的自测段）。 */
+  ok(!!pWrite && /(isVisible|isOn)\(/.test(pWrite[0]), 'ColMenuPanel 回写值取自状态（isVisible / 草稿 isOn，不写死）')
 }
 
 /* ── ③ 全站扫描（v670 加）：v669 只查了 Forecast/ColMenuPanel 两个文件，

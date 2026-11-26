@@ -109,7 +109,8 @@
              v532：勾选列插在序号**前面**（与采购页同序）⇒ 冻结位次整体右移一格
              （勾选 1 / 序号 2 / 单号 3），left 偏移见 LEFT_CHK / LEFT_SEQ / LEFT_FROZEN。 -->
         <table class="tbl isl-tbl psi-tbl" :class="{ 'print-one': !!printOnly }"
-               :style="{ '--psi-frz-1': LEFT_CHK + 'px', '--psi-frz-2': LEFT_SEQ + 'px', '--psi-frz-3': LEFT_FROZEN + 'px' }">
+               :style="{ '--psi-frz-1': LEFT_CHK + 'px', '--psi-frz-2': LEFT_SEQ + 'px',
+                         '--psi-frz-3': LEFT_FROZEN + 'px', '--psi-frz-4': frz2Left + 'px' }">
           <colgroup>
             <!-- v532：勾选列（批量操作逐行勾选；表头**不给全选框** —— v510 按老板口径删除） -->
             <col :style="{ width: CHK_W + 'px' }" />
@@ -135,8 +136,7 @@
                    指示器：未排 `sort`（中性）→ 升 `arrow-up` → 降 `arrow-down`。
                    v532：单号列冻结位置改 3（psi-frz-3，紧贴序号列右侧）。 -->
               <th v-for="c in visibleCols" :key="c.key"
-                  :class="[{ num: c.num, 'isl-sh': canSort(c),
-                             'psi-frz': c.key === 'order_no', 'psi-frz-3': c.key === 'order_no' }]"
+                  :class="[{ num: c.num, 'isl-sh': canSort(c) }, frzCls(c)]"
                   :aria-sort="ariaSortOf(c)"
                   :title="canSort(c) ? '点击排序：降序 → 升序 → 取消' : null"
                   @click="onSort(c)">
@@ -157,14 +157,31 @@
                    v532：冻结位置改 2。 -->
               <td class="seq-cell psi-frz psi-frz-2"><span class="seq-num">{{ offset + i + 1 }}</span></td>
               <td v-for="c in visibleCols" :key="c.key"
-                  :class="{ num: c.num, 'psi-frz': c.key === 'order_no', 'psi-frz-3': c.key === 'order_no' }">
+                  :class="[{ num: c.num }, frzCls(c)]">
                 <template v-if="c.key === 'order_no'">
-                  <span class="isl-no">{{ r.order_no || ('#' + r.id) }}</span>
+                  <!-- v996（P2）：点单号进调拨详情（独立路由 `transfer/detail/:id`）。
+                       🔴 只让单号可点、**不做整行点击**：本列表有勾选框 + 批量过账，
+                          整行点击会把"我想勾选这一行"变成"跳到详情页去了"。 -->
+                  <a class="isl-no isl-no-link" role="button" tabindex="0"
+                     :title="'查看调拨单 ' + (r.order_no || ('#' + r.id)) + ' 的详情'"
+                     @click.stop="goDetail(r)" @keydown.enter.prevent="goDetail(r)">{{ r.order_no || ('#' + r.id) }}</a>
+                  <!-- v997（P2）行级标记小标：复刻舟谱「单号旁挂备注小标」。
+                       🔴 为什么需要：「备注」是可选列，被用户隐藏后**完全看不出这单有没有备注**
+                          ⇒ 要么漏看，要么逐张点进详情。小标补的就是这个盲区。
+                       内容只有两个字，不展示备注正文（正文在详情/悬浮提示里）。 -->
+                  <span v-if="(r.note || '').trim()" class="isl-mark"
+                        :title="'这张单有备注：' + r.note">备注</span>
+                  <!-- v999（P2）：标记小标（加标记后立即可见，不用进详情）。 -->
+                  <span v-if="(r.mark || '').trim()" class="isl-mark isl-mark-tag"
+                        :title="'这张单的标记：' + r.mark">{{ r.mark }}</span>
                 </template>
                 <template v-else-if="c.key === 'status'">
                   <span class="tag" :class="tagOf(TRANSFER_STATUS, r.status)">{{ textOf(TRANSFER_STATUS, r.status) }}</span>
                 </template>
-                <template v-else-if="c.key === 'quantity'">{{ r.quantity }}</template>
+                <template v-else-if="c.key === 'quantity'">
+                  <!-- v997：分档文本（「2箱 24盒」）。完整说明走 title（列窄，放不下长句）。 -->
+                  <span :title="tierTitle(r.qty_tiers)">{{ cellVal(r, 'quantity') }}</span>
+                </template>
                 <template v-else>{{ cellVal(r, c.key) }}</template>
               </td>
               <td class="isl-op">
@@ -188,26 +205,42 @@
               </td>
             </tr>
           </tbody>
-          <!-- v511（C）：本页合计 —— 跟随列设置，数量列落值、其余留空。
-               后端不返回合计 ⇒ 客户端对当前页可见行求和；明确标注「本页合计」，不是全单。 -->
+          <!-- v992（P0-1）：**总计** = 后端 summary（对全部筛选结果求和，不是当前页）。
+               原先标「本页合计」并前端求和 ⇒ 一页装不下时老板看到的调拨总量是错的。 -->
           <tfoot>
             <tr>
               <!-- v532：勾选列的合计格（空）—— 表体多了一列，tfoot 必须同步补一格，
                    否则整行单元格右移一格、合计数字落在错误的列下面。 -->
               <td class="psi-frz psi-frz-1"></td>
-              <td class="psi-frz psi-frz-2 ft-lb">本页合计</td>
+              <td class="psi-frz psi-frz-2 ft-lb">总计</td>
               <td v-for="c in visibleCols" :key="'ft-' + c.key"
-                  :class="{ num: c.num,
-                             'psi-frz': c.key === 'order_no', 'psi-frz-3': c.key === 'order_no' }">
-                <template v-if="c.num">{{ pageTotals[c.key] }}</template>
+                  :class="[{ num: c.num }, frzCls(c)]">
+                <!-- 数量列走后端 summary（v997 起按大/中/小分档）；其余数值列留空
+                     （没有后端口径就不编一个本页数）。 -->
+                <template v-if="c.key === 'quantity'">
+                  <span :title="'全部筛选结果的数量合计（不是本页）'">{{ footQtyText || '—' }}</span>
+                </template>
               </td>
               <td class="ft-op"></td>
+            </tr>
+            <!-- v997：**没算进合计的单据必须说出来**。合计看起来完整、其实漏了量，
+                 比显示 0 更危险 —— 老板不会去猜「这个数是不是少算了」。 -->
+            <tr v-if="summaryNoneOrders" class="isl-ft-warn">
+              <td :colspan="3 + visibleCols.length">
+                另有 <b>{{ summaryNoneOrders }}</b> 张单据的明细未记单位，未计入上方数量合计
+              </td>
             </tr>
           </tfoot>
         </table>
       </div>
 
-      <ColMenuPanel ref="panel" :col-list="COLS" :is-visible="isVisible" :toggle-col="toggleCol" :reset-cols="resetCols" />
+      <!-- v1008（阶段 1-1）：补上拖拽排序与冻结列。面板那两列由 `on-reorder` /
+           `on-freeze` 是否存在决定 —— 本页两条都传了，与采购/销售列表**能力对等**。 -->
+      <ColMenuPanel ref="panel" :col-list="COLS" :is-visible="isVisible" :toggle-col="toggleCol" :reset-cols="resetCols"
+                    :col-order="colOrder" :frozen-key="frozenKey"
+                    :fixed-frozen="FIXED_FROZEN" :freeze-keys="COL_OPTS.freezeKeys"
+                    :on-reorder="onColReorder" :on-freeze="onColFreeze"
+                    :on-reset-layout="onResetLayout" />
 
       <!-- v501：分页器换共享件 `PsiPager`（与采购 / 销售两页同一条）。
            只有结构与样式换了：`total` / `pageNums` / `pageCount` 仍由本页 computed 算，
@@ -216,6 +249,28 @@
                 :page-nums="pageNums" :page-count="pageCount"
                 :limit="limit" :sizes="PAGE_SIZES"
                 @go="goPage" @size="onSize" />
+
+      <!-- v997（P2）：勾选浮条（对齐舟谱「已选择 N 条记录 ＋ 批量动作」）。
+           🔴 为什么需要：批量入口在**表格上方**的工具栏菜单里，而勾选发生在表格下方
+              ⇒ 勾完 5 张要往回滚一屏才找得到入口，或者以为"勾了没用"。
+              浮条把入口压到视线附近。
+           ⚠️ 只把**已经存在**的两个动作搬过来，不新增动作、不复制逻辑
+              —— `pickBatch` 仍是唯一执行入口（含二次确认与逐单回报）。 -->
+      <div v-if="selected.length" class="isl-selbar" role="region" aria-label="已选单据的批量操作">
+        <span class="isl-selbar-info">已选择 <b>{{ selected.length }}</b> 条记录</span>
+        <div class="isl-selbar-ops">
+          <button class="btn btn-ghost btn-sm" :disabled="!canUpdate || busyBatch"
+                  @click="pickBatch(actOf('complete'))">批量过账</button>
+          <button class="btn btn-ghost btn-sm" :disabled="!canUpdate || busyBatch"
+                  @click="pickBatch(actOf('note'))">追加备注</button>
+          <!-- v999（P2）：批量快捷标签（只改标记，不动库存）。disabled 与其余写动作一致。 -->
+          <button class="btn btn-ghost btn-sm" :disabled="!canUpdate || busyBatch"
+                  @click="pickBatch(actOf('mark'))">加标记</button>
+          <button class="btn btn-ghost btn-sm" :disabled="!canUpdate || busyBatch"
+                  @click="pickBatch(actOf('unmark'))">删标记</button>
+          <button class="btn btn-ghost btn-sm" @click="clearSel">取消选择</button>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -253,6 +308,8 @@ import { psiApi } from '../../api/psi'
 import { approvalApi } from '../../api/approvals'
 import { canDo, toast, store, confirm, prompt } from '../../store'
 import { TRANSFER_STATUS, textOf, tagOf } from '../../constants/psiLabels'
+/* v996：审批链解析 / 资格判定的**唯一实现**（与详情页共用，见 transferApproval.js 头部说明）。 */
+import { parseChain, canAct, currentNodeName, progressText } from './transferApproval.js'
 import { DOC_PATHS } from './new/docTypes.js'
 /* v496：快捷时间档改共享件（进销存列表页统一设计规范 §3.3）—— 与采购/销售列表
    同一套芯片 + 同一套日期算法。 */
@@ -277,23 +334,77 @@ const COLS = [
   { key: 'from_wh',      label: '调出仓',   core: false, w: 130 },
   { key: 'to_wh',        label: '调入仓',   core: false, w: 130 },
   { key: 'product_name', label: '商品',     core: false, w: 180 },
-  { key: 'quantity',     label: '数量',     core: false, num: true, w: 80 },
+  /* v997（P2）：数量列宽 80 → 116。舟谱同款分档文本（「2箱 24盒」「402中 775小」）
+     最多三段，80px 会被 `text-overflow` 截成「2箱 2…」—— 数字被截断比不显示更误导。 */
+  { key: 'quantity',     label: '数量',     core: false, num: true, w: 116 },
   { key: 'status',       label: '状态',     core: true, w: 84 },
   { key: 'created_at',   label: '创建时间', core: false, w: 140 },
   { key: 'note',         label: '备注',     core: false, w: 160 },
 ]
-const { isVisible, toggleCol, resetCols } = useColSettings('INV-TRANSFER-LIST', COLS)
-const visibleCols = computed(() => COLS.filter(c => isVisible(c.key)))
-/* v511（C）：客户端「本页合计」—— 后端 `/api/psi/transfer-orders` 不返回合计，
-   这里对**当前页可见行**的数值列（数量）求和。⚠️ 是"本页"不是"全单"；明确写「本页合计」。 */
-const pageTotals = computed(() => {
-  const t = {}
-  for (const c of COLS) if (c.num) t[c.key] = 0
-  for (const r of rows.value) for (const c of COLS) if (c.num) t[c.key] += Number(r[c.key] || 0)
-  return t
+/* ══ v1008（阶段 1-1）：本页升级为**列可拖序 + 可冻结第二列**（与销售列表同一套能力）══
+   `useColSettings` 的 `opts` 是**默认关闭**的开关组：不传 = 与改动前逐字同行为，
+   所以全站其余 26 个宿主页零影响。
+   🔴 云端 page 键 `INV-TRANSFER-LIST` **一个字都没改**（改键 = 用户存过的显隐一次性丢失）；
+      cfg 新增的 `order` / `frozen` 由后端 `col_pref_save`（整体 JSON）原样收下 ⇒ 零后端改动。
+   🔴 `fixedFrozen: 'order_no'`：左侧 82px 的 sticky 偏移本来就是给单号列留的，它恒冻结、
+      不参与开关；开关管的是 232px 处的**第二冻结列**。
+   🔴 `freezeKeys` 只列值得常驻左侧的列 —— 数量/时间冻结会把横向可视区吃掉一大块。 */
+const FIXED_FROZEN = 'order_no'
+const COL_OPTS = {
+  orderable: true,
+  freezeable: true,
+  fixedFrozen: FIXED_FROZEN,
+  freezeKeys: ['from_wh', 'to_wh', 'product_name', 'status', 'note'],
+}
+const {
+  isVisible, toggleCol, resetCols,
+  colOrder, orderedCols, frozenKey, isSecondFrozen, moveCol, setFrozen, resetLayout,
+} = useColSettings('INV-TRANSFER-LIST', COLS, COL_OPTS)
+/** 可见列 = **排过序**的那一份（恒冻结列归位最左、第二冻结列紧随其后）。
+ *  ⛔ 不要退回 `COLS.filter(isVisible)` —— 那样拖序白拖。 */
+const visibleCols = computed(() => orderedCols.value)
+/** 是否有一列处于**第二冻结位**（232px）。 */
+const frz2On = computed(() => isSecondFrozen(frozenKey.value))
+/** 第二冻结列的 left 偏移 = 82（勾选+序号）+ 恒冻结列宽。从列定义**现算**，
+ *  不写死 —— `<colgroup>` 一改宽度，写死的偏移立刻错位。 */
+const frz2Left = computed(() => {
+  const c = COLS.find(x => x.key === FIXED_FROZEN)
+  return LEFT_FROZEN + (c ? Number(c.w) || 150 : 150)
 })
+/** 冻结相关 class（表头 / 表体 / 合计行三处共用一份判据）。 */
+function frzCls (c) {
+  if (c.key === FIXED_FROZEN) return { 'psi-frz': true, 'psi-frz-3': true }
+  if (frz2On.value && c.key === frozenKey.value) return { 'psi-frz': true, 'psi-frz-4': true }
+  return {}
+}
+/* v992（P0-1）：**底部合计改读后端 summary**（原先对当前页可见行求和、标「本页合计」）。
+   🔴 为什么必须改：本列表服务端分页（默认 200/页），对当前页求和 = 「这一页调了多少」，
+      而合计行写着「总计」⇒ 一页装不下时老板看到的调拨总量是错的，且零提示。
+   v997（P2）：合计**改成分档**（大/中/小各自求和）。原口径 `SUM(to_.quantity)` 已作废 ——
+      该列生产实证全为 0，合计行永远是 0，等于没有合计。
+   ⚠️ 拿不到 summary（老后端 / 请求失败）显示 0 而不是退回本页求和 ——
+      「0」是明确的数据缺失信号；本页求和是一个看起来对、其实错的数。 */
+const footQtyText = computed(() => tierText({
+  large:  ((summary.value || {}).tiers || {}).large,
+  medium: ((summary.value || {}).tiers || {}).medium,
+  small:  ((summary.value || {}).tiers || {}).small,
+  /* 合计跨单据 ⇒ 同一档的单位名必然混杂（这单「箱」那单「件」）
+     ⇒ 强制用 大/中/小，不拿某一单的单位冒充全体。 */
+  _no_unit_name: true,
+}))
+/* v997：有多少张单「有明细但单位归不进三档」⇒ 没算进上方合计。
+   🔴 必须显式说出来：合计看起来完整、其实漏了量，比显示 0 更危险。 */
+const summaryNoneOrders = computed(() => Number((summary.value || {}).none_orders || 0))
 const panel = ref(null)
 function openColMenu (e) { if (panel.value) panel.value.open(e) }
+/* v1008：拖序 / 冻结开关的落点。状态与云端持久化全在 `useColSettings` 里
+   （`moveCol` / `setFrozen` 自带 persist），这里只转交。 */
+function onColReorder (from, to) { moveCol(from, to) }
+function onColFreeze (key) { setFrozen(key) }
+function onResetLayout () {
+  resetLayout()
+  toast('列顺序与冻结列已恢复默认', 'success')
+}
 /* v496：序号列宽与全局序号列逐字一致（variables.css `table.tbl th.seq-th{width:46px}`）；
    冻结偏移也用它。操作列 120px = 「打印 + 过账」两枚按钮 + padding 的实测宽度。
    v532：勾选列 36px 与采购页 `CHK_W` **同值**（三页勾选框观感一致）；
@@ -312,10 +423,17 @@ const OP_W = 172
       `note` 不在 `SORTABLE`（自由文本不排，也不在后端白名单）⇒ 该列表头不点。
    🔴 排序在 SQL 里做：本页服务端分页，前端对当前页重排翻页即散架。
    ⚠️ 排序**不进** `f`：它是"怎么看"不是"看哪些"，混进 `f` 会被带进 `hasFilter`、被重置清掉。 */
+/* ⚠️ v997：「商品」「数量」两列的排序入口**已移除**（原先映射到 `to_.product_name` /
+   `to_.quantity`）。那两列是 v107 遗留字段，生产实证全为空串 / 全为 0 ⇒ 点了表头
+   一点反应都没有，看起来像"排序坏了"，其实是在对一堆同值排序。
+   数量要排序得先定义"跨单位怎么比大小"（折小单位？那又回到换算比缺失的老问题），
+   口径没定之前**宁可不可点**，也不给一个假响应。后端白名单里那两个键保留但不再被调用。 */
+/* v999（P2）：调拨标记白名单 —— 必须与后端 `db._TRANSFER_MARKS` 逐字一致。
+   这里是即时提示用；**权威校验在后端**（前端可被绕过，后端永远按白名单存）。 */
+const TRANSFER_MARKS = ['加急', '缺货', '待对账', '已核对', '重点']
+
 const SORT_KEY = {
   order_no: 'order_no',
-  product_name: 'product_name',
-  quantity: 'quantity',
   status: 'status',
   created_at: 'created_at',
   from_wh: 'from_wh_name',
@@ -361,6 +479,8 @@ const err = ref('')
 const rows = ref([])
 const total = ref(0)
 const counts = ref({})         // v498：状态页签计数（服务端 counts，见 tabs）
+/* v992（P0-1）：底部合计（**服务端**，对全部筛选结果求和，不是当前页）。 */
+const summary = ref({})
 const printing = ref(false)
 const printOnly = ref(0)
 const busyPost = ref(false)
@@ -372,6 +492,8 @@ const selected = ref([])
 const pageIds = computed(() => rows.value.map(r => r.id))
 const pageAllOn = computed(() => pageIds.value.length > 0 && pageIds.value.every(id => selected.value.includes(id)))
 const pageSomeOn = computed(() => !pageAllOn.value && pageIds.value.some(id => selected.value.includes(id)))
+/** v997：浮条的「取消选择」。`selected` 在 `load()` 里也会被清，这里只是给用户一个显式出口。 */
+function clearSel () { selected.value = [] }
 function toggleSelectPage (on) {
   const ids = pageIds.value
   if (!ids.length) return
@@ -444,7 +566,18 @@ function pickTab (v) { f.value.status = v; load() }
           免得后端哪天改了词，界面就自己分裂成两个说法。 */
 const BATCH_ACTIONS = [
   { op: 'complete', text: '过账', danger: true },
+  /* v997（P2）：追加备注（对齐舟谱「批量操作 › 追加备注」）。
+     `needText` 存在 ⇒ 执行前先弹输入框；没有 `danger` ⇒ 不动库存、不动状态。 */
+  { op: 'note', text: '追加备注',
+    needText: '备注内容（会追加到每张单的末尾，自动带时间与操作人）：' },
+  /* v999（P2）：批量快捷标签。needText 复用 prompt 输入标签名，前端按白名单校验；
+     后端 db._TRANSFER_MARKS 是**权威**校验（这里是为了少一次往返、给出即时提示）。 */
+  { op: 'mark', text: '加标记',
+    needText: `输入要打的标记（可选：${TRANSFER_MARKS.join(' / ')}）：` },
+  { op: 'unmark', text: '删标记' },
 ]
+/** 按 op 取动作定义 —— 浮条要复用同一份文案，避免"菜单叫追加备注、浮条叫写备注"。 */
+function actOf (op) { return BATCH_ACTIONS.find(a => a.op === op) || { op, text: op } }
 
 async function load (resetPage = true) {
   if (resetPage) offset.value = 0
@@ -466,6 +599,8 @@ async function load (resetPage = true) {
     /* v498：状态页签计数（后端 v498 起随响应返回；忽略 status、保留日期/关键字筛选
        ⇒ 切页签各档数字不漂移）。拿不到给 `{}` ⇒ 页签显示 0（可降级，不报错）。 */
     counts.value = d.counts || {}
+    /* v992（P0-1）：底部合计（后端对全部筛选结果求和）。拿不到给 `{}` ⇒ 显示 0。 */
+    summary.value = d.summary || {}
     /* v532：换页 / 换筛选 ⇒ 勾选作废（否则会对着看不见的行做批量操作）。
        ⚠️ `lastBatch` 也在清，但批量执行体是在 `load()` **之后**才写 `lastBatch`
        ⇒ 刚跑完的那次结果不会被自己发起的刷新抹掉。 */
@@ -506,6 +641,50 @@ const pageNums = computed(() => {
   return Array.from({ length: 7 }, (_, i) => s + i)
 })
 
+/* ── v997（P2）：调拨数量「大 / 中 / 小」分档展示 ─────────────────────────
+   口径来自舟谱真样板（evidence/v995-15-调拨订单-列表-真样板.png）：数量列显示
+   `2大` / `402中775小` / `12小` —— 明细按**所填单位**归到大/中/小三档**分别累加**，
+   不折算、不进位。后端 `transfer_order_list` 以 `qty_tiers` 下发三档量。
+   🔴 三档**绝不相加**：2 大 + 402 中 = 404 没有任何业务含义（量纲不同）。
+   🔴 每档带 `unit` 与 `unit_kinds`：`unit_kinds === 1` 说明该档在整张单里单位名唯一
+      （都是「箱」）⇒ **显示真实单位名**（「2箱」），比「2大」直观得多；
+      `> 1` 说明同档混了多种单位名（「箱」和「件」）⇒ 退回「大/中/小」，
+      不拿其中一个冒充全体。
+   🔴 `none_qty` = 单位为空的**历史/脏数据**，单独标「未记单位」，绝不并进三档。 */
+function fmtQty (v) {
+  const n = Number(v || 0)
+  if (!isFinite(n) || n === 0) return ''
+  return Number.isInteger(n) ? String(n) : String(Math.round(n * 1000) / 1000)
+}
+function tierParts (t, noUnitName) {
+  if (!t) return []
+  const out = []
+  const LB = { large: '大', medium: '中', small: '小' }
+  for (const k of ['large', 'medium', 'small']) {
+    const seg = t[k] || {}
+    const q = fmtQty(seg.qty)
+    if (!q) continue
+    const one = Number(seg.unit_kinds || 0) === 1 && !!seg.unit
+    out.push({ qty: q, unit: (!noUnitName && one) ? seg.unit : LB[k], plain: LB[k] })
+  }
+  return out
+}
+function tierText (t) {
+  const ps = tierParts(t, t && t._no_unit_name)
+  const none = fmtQty(t && t.none_qty)
+  if (!ps.length) return none ? (none + '（未记单位）') : ''
+  let s = ps.map(p => p.qty + p.unit).join(' ')
+  if (none) s += ' +' + none + '未记'
+  return s
+}
+function tierTitle (t) {
+  const ps = tierParts(t, t && t._no_unit_name)
+  const none = fmtQty(t && t.none_qty)
+  const seg = ps.map(p => p.plain + ' ' + p.qty + (p.unit !== p.plain ? p.unit : ''))
+  if (none) seg.push('未记单位 ' + none)
+  return seg.length ? ('调拨数量：' + seg.join(' · ')) : '这张单没有明细数量'
+}
+
 /* ---- 单元格取值（**导出与表格共用同一套口径**，避免「同屏两个说法」）----
    ⚠️ 空值一律返回 '' ⇒ 模板显示 '—'（**不**显示 0 / 「无」）：本仓铁律「没有 ≠ 是零」。 */
 function colText (r, k) {
@@ -513,8 +692,17 @@ function colText (r, k) {
     case 'order_no': return r.order_no || ('#' + r.id)
     case 'from_wh': return r.from_wh_name || ''
     case 'to_wh': return r.to_wh_name || ''
-    case 'product_name': return r.product_name || ''
-    case 'quantity': return Number(r.quantity || 0)
+    case 'product_name': {
+      /* v997：单头 `product_name` 生产实证**全为空串**（v107 遗留字段，见后端注释）
+         ⇒ 改读 `product_name_text`（后端已按「单头优先、空则明细首行」派生好）。
+         多行时补「等 N 种」—— 一单两商品只显示第一个名字，会让老板以为只调了一种。 */
+      const nm = (r.product_name_text || r.product_name || '').trim()
+      if (!nm) return ''
+      const n = Number(r.line_count || (r.qty_tiers && r.qty_tiers.line_count) || 0)
+      return n > 1 ? (nm + ' 等 ' + n + ' 种') : nm
+    }
+    /* v997：数量列改分档文本（「2箱 24盒」），与合计行、导出同源。 */
+    case 'quantity': return tierText(r.qty_tiers)
     case 'status': return textOf(TRANSFER_STATUS, r.status)
     case 'created_at': return (r.created_at || '').slice(0, 16)
     case 'note': return r.note || ''
@@ -565,24 +753,47 @@ async function pickBatch (a) {
      再被静默 return，就是"点了没反应"（按钮禁用态同时也在 :batch-disabled 里）。 */
   if (busyBatch.value) return
   if (!selected.value.length) { toast('请先勾选要操作的单据', 'warn'); return }
-  /* 二次确认：写清「对已勾选的 N 张执行 XX」，并预告可能部分失败 ——
-     让人在按下之前就知道会发生什么（这里是真搬库存），以及"没全成"是正常的。 */
   const n = selected.value.length
+
+  /* v997：需要额外入参的动作（追加备注）先取文本、再确认。
+     🔴 顺序不能反：先弹确认框、用户点"确定"之后再弹输入框，取消输入就会留下
+        一个已经确认过、却什么都没执行的悬空状态。
+     ⚠️ `prompt` 返回 `null`（用户取消），空串当作"没填"同理中止 —— 不写空备注。 */
+  let extra = {}
+  if (a.needText) {
+    const t = await prompt(a.needText)
+    if (t === null || t === undefined) return
+    const txt = String(t).trim()
+    if (!txt) { toast(a.op === 'mark' ? '请先输入标记' : '备注内容不能为空', 'warn'); return }
+    if (a.op === 'mark' && !TRANSFER_MARKS.includes(txt)) {
+      toast(`标记只能是：${TRANSFER_MARKS.join(' / ')}`, 'warn'); return
+    }
+    extra = a.op === 'mark' ? { mark: txt } : { note: txt }
+  }
+
+  /* 🔴 确认文案必须按 op 说真话：过账是「立刻搬库存、不可撤销」；追加备注只是写一行字。
+     用同一段文案会让用户以为备注也会动库存 —— 而这两个动作的后果天差地别。 */
+  const detail = a.op === 'note'
+    ? '只在备注末尾追加一行文字，不动库存、不改状态、不改金额；已有备注完整保留。'
+      + '\n\n已过账的单也可以追加备注（备注不是记账字段）。'
+    : a.op === 'mark' || a.op === 'unmark'
+      ? (a.op === 'mark'
+        ? '只给这几张单打上一个标记，方便按标记筛选查找；不动库存、不改状态、不改金额、不改备注。'
+        : '只清除这几张单的标记；不动库存、不改状态、不改金额、不改备注。')
+      : '立刻在调出仓减库存、调入仓加库存，同一事务，不可撤销。'
+        + '\n\n状态不符（如已完成 / 已取消）的单据会被逐单拒绝；执行后会如实列出成功几张、失败几张及原因。'
   const ok = await confirm(
-    `确认${a.text}？\n\n将对已勾选的 ${n} 张调拨单执行「${a.text}」：` +
-    '立刻在调出仓减库存、调入仓加库存，同一事务，不可撤销。' +
-    '\n\n状态不符（如已完成 / 已取消）的单据会被逐单拒绝；执行后会如实列出成功几张、失败几张及原因。' +
-    '\n\n确定执行吗？')
+    `确认${a.text}？\n\n将对已勾选的 ${n} 张调拨单执行「${a.text}」：\n\n${detail}\n\n确定执行吗？`)
   if (!ok) return
-  runBatch(a.op, a.text)
+  runBatch(a.op, a.text, extra)
 }
-async function runBatch (op, text) {
+async function runBatch (op, text, extra = {}) {
   const ids = [...selected.value]
   if (!ids.length) { toast('请先勾选要操作的单据', 'warn'); return }
   if (busyBatch.value) return
   busyBatch.value = true
   try {
-    const d = await psiApi.batchTransfers(op, ids)
+    const d = await psiApi.batchTransfers(op, ids, extra)
     await load(false)                  // 状态变了 ⇒ 重拉当前页（页签计数一并同步）
     const fails = (d.results || []).filter(x => !x.ok)
     /* v532c：`op_label` 取本页 `text`（BATCH_ACTIONS 的中文），**不读** `d.op_label`
@@ -629,24 +840,16 @@ async function rowPost (r) {
   }
 }
 
-/* v525（P1-2 多级可配审批）：调拨单行内审批（无详情页，就地走完）。
+/* v525（P1-2 多级可配审批）：调拨单行内审批。
+   🔴 v996：审批链解析 / 资格判定搬进 `./transferApproval.js` —— **唯一实现**。
+      详情页（`InvTransferDetail.vue`）也要显示"待谁审"并摆同一组按钮，
+      若各写一份，两侧规则迟早漂（一侧改了、另一侧按旧规则显示按钮 ⇒ 点了就 403）。
+      本地这层只是保留旧函数名，模板与调用点零改动。
    🔴 资格判定：服务端 `_can_approve` 是硬闸；前端只决定按钮显隐，越权点也会被 403。 */
-function trParseChain (r) { try { return JSON.parse(r.approval_chain || '[]') } catch (e) { return [] } }
-function trApprCanAct (r) {
-  if (r.status !== 'pending_approval') return false
-  const role = store.user.role
-  if (role === 'admin' || role === 'boss') return true
-  const nd = trParseChain(r)[Number(r.approval_node || 0)]
-  return !!(nd && nd.role === role)
-}
-function trCurrentNodeName (r) {
-  const nd = trParseChain(r)[Number(r.approval_node || 0)]
-  return nd ? (nd.name || nd.role) : ''
-}
-function trApprProgress (r) {
-  const chain = trParseChain(r)
-  return `第 ${Number(r.approval_node || 0) + 1} / ${chain.length} 关：待【${trCurrentNodeName(r)}】审批`
-}
+const trParseChain = parseChain
+const trApprCanAct = (r) => canAct(r, store.user.role)
+const trCurrentNodeName = currentNodeName
+const trApprProgress = progressText
 async function rowSubmit (r) {
   if (busyPost.value) return
   const txt = trParseChain(r).map((n, i) => `${i + 1}. ${n.name || n.role}`).join('\n')
@@ -684,6 +887,9 @@ async function rowReject (r) {
 }
 
 function go (p) { router.push(p) }
+/* v996（P2）：单号 → 调拨详情。路由是 `transfer/detail/:id`（**不是** `transfer/:id`，
+   同级有 `transfer/new`，写 `:id` 会把新建页吃掉 —— 见 router/index.js 的注释）。 */
+function goDetail (r) { if (r && r.id) go('/inventory/transfer/detail/' + r.id) }
 onMounted(load)
 </script>
 
@@ -713,6 +919,39 @@ onMounted(load)
 .isl-tbl { min-width: 1308px }
 .isl-row { cursor: default }
 .isl-no { font-variant-numeric: tabular-nums; font-weight: 500 }
+/* v996：单号是可点进详情的链接。保持原有字重/字距，只补「可以点」的视觉与焦点。 */
+.isl-no-link { cursor: pointer; color: var(--p-ink); text-decoration: none; border-radius: var(--radius-2xs) }
+.isl-no-link:hover { text-decoration: underline }
+.isl-no-link:focus-visible { outline: 2px solid var(--p); outline-offset: 2px }
+
+/* v997：单号旁的「备注」小标（舟谱同款行级标记）。
+   尺寸刻意做小：它是**提示存在**，不是让人去读的正文 —— 正文在 title / 详情里。 */
+.isl-mark {
+  display: inline-block; margin-left: var(--sp-1); padding: 0 var(--sp-h6);
+  font-size: var(--fs-sm); line-height: var(--lh-none);
+  color: var(--t3); background: var(--bg);
+  border: 1px solid var(--bd); border-radius: var(--radius-2xs);
+  vertical-align: middle; cursor: help;
+}
+/* v999（P2）：标记小标用品牌色区别于灰色的「备注」小标 —— 标记是主动打的检索键，
+   应当一眼可扫；但仍用细边框而非实心，避免盖过单号本身。 */
+.isl-mark-tag { color: var(--p-ink); border-color: var(--p); background: var(--bg2); font-weight: 500 }
+/* v997：合计行下方的「未计入」警示行。左对齐横跨整表，不用红色 —— 它不是错误，
+   是口径说明；用错误色会让老板以为账出问题了。 */
+.isl-ft-warn td {
+  padding: var(--sp-h6) var(--sp-2); font-size: var(--fs-sm);
+  color: var(--t3); text-align: left;
+}
+/* v997：勾选浮条。边框用主色（不是错误色）—— 它是"有东西被选中了"的状态提示。 */
+.isl-selbar {
+  display: flex; align-items: center; gap: var(--sp-3);
+  padding: var(--sp-h6) var(--sp-3); margin-top: var(--sp-2);
+  background: var(--bg); border: 1px solid var(--p);
+  border-radius: var(--radius-sm);
+}
+.isl-selbar-info { font-size: var(--fs-sm); color: var(--t3) }
+.isl-selbar-info b { color: var(--p-ink) }
+.isl-selbar-ops { display: flex; align-items: center; gap: var(--sp-h6); margin-left: auto }
 /* v478：可排序列表头 —— 手型 + 指示器（对齐销售列表 v473） */
 .isl-tbl thead th.isl-sh { cursor: pointer; user-select: none; white-space: nowrap }
 .isl-tbl thead th.isl-sh:hover { color: var(--p-ink) }
@@ -739,7 +978,7 @@ onMounted(load)
 @media print {
   /* v501：`.page-hd` 已删除，`.isl-tb` / `.isl-pager` 已换共享件 ⇒ 三者隐藏规则
      都在 `psi-list.css`（三页唯一出处）。这里只留本页外壳。 */
-  .isl-filter, .col-menu, .col-menu-overlay { display: none !important }
+  .isl-filter, .col-set-modal, .col-set-overlay { display: none !important }
   .isl-card { border: none; box-shadow: none; padding-bottom: 0 }
   .isl-card .table-wrap { overflow: visible; border: none; border-radius: 0 }
   .isl-tbl { min-width: 0; width: 100%; table-layout: auto }

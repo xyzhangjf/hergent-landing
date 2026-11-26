@@ -344,3 +344,26 @@ export const ZHOUPU_IMPORT_ROLES = ['admin', 'boss']
 export function canImportZhoupu(r) {
   return roleIn(r, ZHOUPU_IMPORT_ROLES)
 }
+
+/**
+ * 能看**参考成本价**（商品档案里的进货价）的角色 —— 与 `Forecast.vue` 的
+ * `COLUMN_PERMISSIONS.dist_price` 同一份名单（分销价与进货价都直接指向毛利）。
+ *
+ * 🔴 **为什么必须单独一个函数，不能直接 `roleIn(r, COST_PRICE_ROLES)`**：
+ *    `roleIn()` 对空串返回 `true`（"拉不到 ≠ 没权限"，为的是不让入口闪一下）。
+ *    这条纪律用在**菜单入口**上没问题，用在**进货价**上是错的：
+ *    页面挂载那一刻权限还没回来，业务员会实实在在看到一屏成本价 —— 然后才消失。
+ *    所以这里对"角色未知"取**收紧**：先不给，权限回来再给（宁可让老板看见列晚 200ms）。
+ *
+ * ⚠️ 这是**显示层隔离，不是安全边界**：`psi.py` 的 refs 接口本来就把
+ *    `purchase_price` 一起下发给建单页（采购页要用它当默认进价）。要真拦，
+ *    得在后端按角色裁字段 —— 那是另一件事，别再靠前端藏列当安全手段。
+ */
+export const COST_PRICE_ROLES = ['admin', 'boss', 'accountant']
+
+/** 该角色能否看参考成本价。角色未知 / 未加载 ⇒ **false**（见上方注释）。 */
+export function canSeeCostPrice(r) {
+  const k = normRole(r)
+  if (!k) return false
+  return COST_PRICE_ROLES.includes(k)
+}

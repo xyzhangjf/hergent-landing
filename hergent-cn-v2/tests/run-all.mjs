@@ -503,7 +503,32 @@ if (has('skip-sfc')) {
   results.push({ name: '工具行按钮（v755）', ok: r.code === 0, code: r.code })
 }
 
-// ── ㉛ 护栏注册自检（防「写了但没人跑」的孤儿护栏）──────────────
+// ── ㉛ 采购审批留痕契约（v1007 / 阶段 0-1）───────────────────
+/* `approval_history` 建好但全库 0 行：采购审核走的是 `purchase_order_approve`，
+   只写 `audit_time`/`auditor_id`，从没调过 `doc_approve` ⇒ 界面查不到「谁批的」，
+   反审核之后连审核人都被清掉、无处可查。本条钉：写留痕 / 只记真事 / 日志优先读留痕且不重复 /
+   不拿 id 冒充姓名 / 三个 op 各按签名调用。 */
+{
+  console.log('\n── ㉛ 采购审批留痕（谁在哪一关批的，要查得到）──')
+  const r = run('purchase-approval-trail-v1007.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '采购审批留痕（v1007）', ok: r.code === 0, code: r.code })
+}
+
+// ── ㉜ 列设置「拖拽排序 + 冻结列」与参考成本价（v1008 / 阶段 1-1 · 1-2）──
+/* 这一批的缺陷都属于"看着对、其实没接上"：面板画了冻结开关但表头没挂 .psi-frz-4
+   ⇒ 点了不冻；页面没取 orderedCols ⇒ 拖了不动；改了云端 page 键 ⇒ 用户存的显隐全丢；
+   参考成本价只受"列显隐"管 ⇒ 业务员勾一下就看到进货价。本条逐项钉住。 */
+{
+  console.log('\n── ㉜ 列设置拖序/冻结 + 参考成本价（v1008）──')
+  const r = run('colmenu-order-freeze-v1008.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '列设置拖序/冻结+参考成本价（v1008）', ok: r.code === 0, code: r.code })
+}
+
+// ── ㉝ 护栏注册自检（防「写了但没人跑」的孤儿护栏）──────────────
 /* 🔴 本文件**不自动扫描** tests 目录，每个契约都要在上面的块里显式 `run(...)`。
    代价是：新加的 .contract.mjs 只要忘了注册，就会静默地永远不执行 ——
    `npm test` 照样 ALL PASS，给人"有护栏"的错觉。
@@ -511,7 +536,7 @@ if (has('skip-sfc')) {
    都是先写好、当场手跑通过，却没接进来。这一段把"漏注册"变成**红**。
    判据就是本文件自身的源码文本：文件名被提到过一次即视为已注册。 */
 {
-  console.log('\n── ㉛ 护栏注册自检（不许有没被执行的契约）──')
+  console.log('\n── ㉝ 护栏注册自检（不许有没被执行的契约）──')
   const selfSrc = fs.readFileSync(path.join(__dirname, 'run-all.mjs'), 'utf8')
   const all = fs.readdirSync(__dirname).filter((f) => f.endsWith('.contract.mjs'))
   /* 只认 `run('xxx.contract.mjs'` 这种**带引号的实参**：写在注释里提一嘴不算注册，

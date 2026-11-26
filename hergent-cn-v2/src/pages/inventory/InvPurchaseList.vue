@@ -285,7 +285,7 @@
                    ⛔ 不放工具栏、⛔ 不放别的表头列。 -->
               <th class="seq-th psi-frz psi-frz-2">
                 <div class="th-in">
-                  <button class="col-cfg gear" @click.stop="toggleColMenu" title="列设置"><Icon name="settings" :size="16" /></button>
+                  <button class="col-cfg gear" @click.stop="openColSettings" title="列设置"><Icon name="settings" :size="16" /></button>
                 </div>
               </th>
               <!-- v470：可排序列 = `SORTABLE`。点击三态循环（降 → 升 → 取消），
@@ -381,11 +381,16 @@
                              'psi-frz': c.key === FIXED_FROZEN || isFrz2(c),
                              'psi-frz-3': c.key === FIXED_FROZEN, 'psi-frz-4': isFrz2(c) }]">
                 <!-- v500：退货视图的「退货金额」合计读 `summary.return_amount`
-                     （PO 那份键名是 `order_amount`；两个视图各自的后端字段，不混用）。 -->
-                <template v-if="c.key === 'total_amount'">¥{{ fmtMoney(isReturn ? summary.return_amount : summary.order_amount) }}</template>
-                <template v-else-if="c.key === 'received_amount'">¥{{ fmtMoney(summary.received_amount) }}</template>
-                <template v-else-if="c.key === 'paid_amount'">¥{{ fmtMoney(summary.paid_amount) }}</template>
-                <template v-else-if="c.key === 'unpaid'">¥{{ fmtMoney(summary.unpaid_amount) }}</template>
+                     （PO 那份键名是 `order_amount`；两个视图各自的后端字段，不混用）。
+                     v1007（0-2）：一律走 `ftMoney` —— 空结果 / 取不到数显示 `—`，
+                     不再让 `fmtMoney(undefined)` 吐出「合计 ¥0.00」这个假数。 -->
+                <template v-if="c.key === 'total_amount'">{{ ftMoney(isReturn ? summary.return_amount : summary.order_amount) }}</template>
+                <template v-else-if="c.key === 'received_amount'">{{ ftMoney(summary.received_amount) }}</template>
+                <template v-else-if="c.key === 'paid_amount'">{{ ftMoney(summary.paid_amount) }}</template>
+                <template v-else-if="c.key === 'unpaid'">{{ ftMoney(summary.unpaid_amount) }}</template>
+                <!-- 「退货金额」列（采购单视图，逐行是 `return_total`）：后端没有这一列的合计 ⇒
+                     显式 `—`。留空会被读成「合计是 0」。 -->
+                <template v-else-if="c.key === 'return_amount'">—</template>
               </td>
               <td v-if="!isReturn" class="ipl-c-rel"></td>
               <td class="ipl-c-op"></td>
@@ -405,82 +410,107 @@
                 @go="goPage" @size="onSize" />
     </div>
 
-    <!-- 列设置面板（UI-SPEC §2.6.1「三、」）——
-         类名 / 结构与 `/forecast` **逐字一致**（`.col-menu` + `.col-menu-hd` + `.col-menu-view`
-         + `.col-menu-list` + `.col-menu-reset`），样式已上提全局 ⇒ 两页观感同源。
-         位置与限高由 `useColMenu` 按齿轮 `getBoundingClientRect()` 现算（inline top/left/maxHeight），
-         所以这层的 DOM 位置不影响布局。 -->
-    <div v-if="showColMenu" class="col-menu-overlay" @click="showColMenu = false"></div>
-    <div v-if="showColMenu" ref="colMenuEl" class="col-menu" :style="colMenuStyle" @click.stop>
-      <div class="col-menu-hd">
-        <span>显示列（拖拽排序）</span>
-        <button class="col-menu-x" @click="showColMenu = false" title="关闭"><Icon name="close" /></button>
+    <!-- v881：居中模态列设置 —— 与 `/forecast` 两态、全站共享组件 ColMenuPanel
+         同一套 `.col-set-*` 皮肤 + 同一份 useColDraft 草稿状态机。
+         本页有真实的拖拽排序与冻结列能力，故表格比共享组件多这两列（不摆假控件）。 -->
+    <!-- 🔴 v882：Teleport 到 body，与根层的工具弹层 / 确认模态在同一层叠上下文比较。 -->
+    <Teleport to="body">
+    <div v-if="showColMenu" class="col-set-overlay" @click="cancelColSettings"></div>
+    <div v-if="showColMenu" ref="colMenuEl" class="col-set-modal" @click.stop>
+      <div class="col-set-hd">
+        <span class="col-set-title">列设置</span>
+        <button class="col-set-x" @click="cancelColSettings" title="关闭"><Icon name="close" /></button>
       </div>
-      <div class="col-menu-view">
-        <label class="basis-toggle">冻结列
-          <select v-model="frozenKey" @change="onFreezeChange" aria-label="冻结列">
-            <option v-for="o in FREEZE_OPTIONS" :key="o.key" :value="o.key">{{ o.label }}</option>
-          </select>
-        </label>
-      </div>
-      <ul class="col-menu-list">
-        <template v-for="(k, ci) in colOrder" :key="k">
-          <li v-if="colMap[k]"
-              :class="{ locked: k === FIXED_FROZEN, hidden: colVis[k] === false }"
-              :draggable="k !== FIXED_FROZEN"
-              @dragstart="onColDragStart(ci)" @dragover.prevent @drop="onColDrop(ci)">
-            <span class="drag">⠿</span>
-            <!-- 🔴 v670：原写 `@click.prevent="toggleCol(k)"`，与 v669 修掉的 Forecast.vue /
-                 ColMenuPanel.vue 是**同一个缺陷**（本页是自写面板，v669 漏网）。
-                 Chrome 的 pre-click activation 先在派发 click **前**翻转复选框，preventDefault()
-                 让浏览器在派发结束后把翻转**还原** —— 而 Vue 的 patch 只写翻转前的值 ⇒ 勾选态与列显隐
-                 永久相反，只有重开面板（v-if 重建节点）才对齐。真实鼠标必现、`el.click()` 不现。 -->
-            <label><input type="checkbox" :checked="colVis[k] !== false" :disabled="k === FIXED_FROZEN"
-                          @change="onColCheck(k, $event)"> {{ colMap[k].label }}</label>
-            <!-- v415：自定义字段的改名 / 删除，长在**它自己那一行**里 ——
-                 本页没有表头右键菜单，面板是列管理唯一的家（§2.6.1 也不许往工具栏加按钮）。 -->
-            <template v-if="colMap[k].custom">
-              <input v-if="renameKey === k" :ref="setRenameEl" v-model.trim="renameVal"
-                     class="ipl-cm-in" placeholder="字段名称（≤12 字）" maxlength="12"
-                     @click.stop @keyup.enter="applyRename(k)" @keyup.esc="cancelRename" />
-              <template v-else>
-                <button class="ipl-cm-i" title="改字段名（已经填过的值不受影响）"
-                        @click.stop="startRename(k)">改名</button>
-                <button v-if="canDelCol" class="col-menu-del" title="删除字段（连同所有单据上已填的值）"
-                        @click.stop="delField(k)"><Icon name="close" /></button>
-              </template>
+      <div class="col-set-bd">
+        <table class="col-set-tbl">
+          <thead>
+            <tr>
+              <th class="cs-c-chk"><input type="checkbox" :checked="colDraftAllOn" :indeterminate.prop="colDraftSomeOn && !colDraftAllOn" aria-label="全选或全不选" @change="onDraftCheckAll"></th>
+              <th class="cs-c-seq">排序</th>
+              <th>列名称</th>
+              <th class="cs-c-frz">冻结列 <span class="cs-q" title="同时只能冻结一列；关掉当前开关即取消冻结">?</span></th>
+              <th class="cs-c-drag">调整顺序</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template v-for="(k, ci) in colOrder" :key="k">
+              <tr v-if="colMap[k]"
+                  :class="{ 'is-on': k === FIXED_FROZEN || isDraftOn(k), 'is-core': k === FIXED_FROZEN }"
+                  :draggable="k !== FIXED_FROZEN"
+                  @dragstart="onColDragStart(ci)" @dragover.prevent @drop="onColDrop(ci)">
+                <td class="cs-chk">
+                  <!-- 🔴 v670 / v677：不许写回 `@click.prevent`。Chrome pre-click activation
+                       会先翻转 checkbox 再在派发后还原，Vue 只在 vnode prop 变化时写 DOM
+                       ⇒ 勾选态与显隐永久相反。正解 `@change` 不 prevent + nextTick 回写。 -->
+                  <input type="checkbox" :checked="k === FIXED_FROZEN || isDraftOn(k)" :disabled="k === FIXED_FROZEN"
+                         :aria-label="colMap[k].label" @change="onDraftCheck(k, $event)">
+                </td>
+                <td class="cs-seq">{{ ci + 1 }}</td>
+                <td class="cs-name">
+                  {{ colMap[k].label }}<span v-if="k === FIXED_FROZEN" class="cs-tag">固定</span>
+                  <!-- v415：自定义字段的改名 / 删除长在**它自己那一行**里 —— 本页没有表头
+                       右键菜单，面板是列管理唯一的家（§2.6.1 也不许往工具栏加按钮）。 -->
+                  <template v-if="colMap[k].custom">
+                    <input v-if="renameKey === k" :ref="setRenameEl" v-model.trim="renameVal"
+                           class="ipl-cm-in" placeholder="字段名称（≤12 字）" maxlength="12"
+                           @click.stop @keyup.enter="applyRename(k)" @keyup.esc="cancelRename" />
+                    <template v-else>
+                      <button class="ipl-cm-i" title="改字段名（已经填过的值不受影响）"
+                              @click.stop="startRename(k)">改名</button>
+                      <button v-if="canDelCol" class="col-menu-del" title="删除字段（连同所有单据上已填的值）"
+                              @click.stop="delField(k)"><Icon name="close" /></button>
+                    </template>
+                  </template>
+                </td>
+                <td><button class="cs-sw" :aria-checked="frozenKey === k" :disabled="!freezeAvailable(k)"
+                            :title="freezeAvailable(k) ? (frozenKey === k ? '取消冻结此列' : '冻结此列（同时只能冻结一列）') : '此列不支持单独冻结'"
+                            @click="toggleFreezeCol(k)"></button></td>
+                <td><span class="cs-drag" :class="{ 'is-off': k === FIXED_FROZEN }" title="拖动整行调整列顺序">≡</span></td>
+              </tr>
             </template>
-          </li>
-        </template>
-      </ul>
-      <!-- v415（P2-7）自定义字段：新增入口。
-           🔴 读定义失败时**不给表单**，只说明原因 —— 判据（名字长度 / 重名 / 配额）全在服务端，
-              读不到定义时新增必然失败，让用户在一个注定失败的表单上填东西是不诚实的。
-           🔴 「新增字段」与「新增一行列」不是一回事：这里建的是**服务端字段**（有稳定 key、
-              所有单据共用、换设备还在），不是往当前表格里插一列本地列。 -->
-      <div class="col-menu-add">
-        <span class="cm-label"><Icon name="plus" /> 自定义字段</span>
-        <span v-if="!defsOk" class="ipl-cm-err" :title="defsErr">
-          字段配置没读到，暂时不能新增（{{ defsErr || '原因未知' }}）
-        </span>
-        <template v-else-if="addOpen">
-          <input ref="addEl" v-model.trim="addName" class="ipl-cm-in" maxlength="12"
-                 placeholder="字段名称（≤12 字）" @keyup.enter="applyAddField" @keyup.esc="cancelAddField" />
-          <select v-model="addType" class="ipl-cm-sel" aria-label="字段类型">
-            <option value="text">文本</option>
-            <option value="number">数字</option>
-          </select>
-          <button class="btn btn-xs btn-ghost" :disabled="addBusy" @click="applyAddField">
-            {{ addBusy ? '提交中…' : '确认' }}
-          </button>
-          <button class="btn btn-xs btn-ghost" @click="cancelAddField">取消</button>
-        </template>
-        <button v-else-if="canAddCol" class="btn btn-xs btn-ghost" @click="startAddField">新增字段</button>
+          </tbody>
+        </table>
+
+        <div class="col-set-extra">
+          <div class="cm-sec-t">自定义字段（即时生效）</div>
+          <!-- v415（P2-7）新增入口。
+               🔴 读定义失败时**不给表单**，只说明原因 —— 判据全在服务端，读不到定义时
+                  新增必然失败，让用户在一个注定失败的表单上填东西是不诚实的。
+               🔴 这里建的是**服务端字段**（稳定 key、所有单据共用、换设备还在），
+                  不是往当前表格里插一列本地列。 -->
+          <div class="cs-blk">
+            <span v-if="!defsOk" class="ipl-cm-err" :title="defsErr">
+              字段配置没读到，暂时不能新增（{{ defsErr || '原因未知' }}）
+            </span>
+            <template v-else-if="addOpen">
+              <input ref="addEl" v-model.trim="addName" class="ipl-cm-in" maxlength="12"
+                     placeholder="字段名称（≤12 字）" @keyup.enter="applyAddField" @keyup.esc="cancelAddField" />
+              <select v-model="addType" class="ipl-cm-sel" aria-label="字段类型">
+                <option value="text">文本</option>
+                <option value="number">数字</option>
+              </select>
+              <button class="btn btn-xs btn-ghost" :disabled="addBusy" @click="applyAddField">
+                {{ addBusy ? '提交中…' : '确认' }}
+              </button>
+              <button class="btn btn-xs btn-ghost" @click="cancelAddField">取消</button>
+            </template>
+            <button v-else-if="canAddCol" class="btn btn-xs btn-ghost" @click="startAddField">新增字段</button>
+          </div>
+          <div class="cs-blk">
+            <button class="btn btn-ghost btn-xs" @click="resetCols">恢复默认（顺序与冻结列）</button>
+          </div>
+          <div class="col-set-note">拖拽顺序、冻结列、自定义字段与「恢复默认」即时生效；上方勾选显隐需点「保存」，点「关闭」或点面板外即可放弃。</div>
+        </div>
       </div>
-      <div class="col-menu-reset">
-        <button class="btn btn-ghost btn-xs" @click="resetCols">恢复默认</button>
+      <div class="col-set-ft">
+        <button class="cs-btn" @click="resetDraftToDefault">恢复默认勾选</button>
+        <div class="cs-ft-r">
+          <button class="cs-btn" @click="cancelColSettings">关闭</button>
+          <button class="cs-btn cs-btn-primary" :disabled="!colDraftDirty" @click="saveColSettings">保存</button>
+        </div>
       </div>
     </div>
+    </Teleport>
 
     <!-- 批量操作的输入/确认浮层（标记内容 / 备注内容 / 危险动作确认） -->
     <div v-if="dlg.open" class="ipl-mask" @click.self="closeDlg">
@@ -531,6 +561,7 @@ import { downloadCsv, localDateStamp } from '../../utils/csv'
 /* v408：列设置菜单的开合与定位走**唯一实现**（UI-SPEC §2.6.1「三、」）。
    本页与 `/forecast` 同属齿轮宿主白名单（§2.6.1「五、D」）⇒ 共用同一份契约，不另写一份。 */
 import { useColMenu } from '../../composables/useColMenu.js'
+import { useColDraft } from '../../composables/useColDraft.js'   // v881：列设置勾选草稿（全站唯一实现）
 // v411（P2-4）：列设置云端持久化。此前只在 localStorage ⇒ 换设备 / 清缓存即丢且零提示。
 import { useColPrefs } from '../../composables/useColPrefs.js'
 /* v415（P2-7）采购单自定义字段。**列清单不再只有上面那张静态表** ——
@@ -804,7 +835,57 @@ const FREEZE_OPTIONS = [
   { key: 'note', label: '备注' },
 ]
 
-const { showColMenu, colMenuEl, colMenuStyle, toggleColMenu } = useColMenu()
+/* v881：列设置改居中模态 ⇒ 不要齿轮坐标、不被页面滚动收起；开合与 Esc 仍由共享件管。 */
+const { showColMenu, colMenuEl, toggleColMenu } = useColMenu({ modal: true })
+
+const {
+  isOn: isDraftOn, setOn: setDraftOn, toggleAll: toggleAllDraft,
+  resetToDefault: resetDraftToDefault, dirty: colDraftDirty,
+  allOn: colDraftAllOn, someOn: colDraftSomeOn,
+  changedKeys: colDraftChanged, accept: acceptColDraft,
+  discard: discardColDraft, open: openColDraft,
+} = useColDraft()
+
+/* 固定冻结列 `order_no` 恒显示、不参与勾选（与 toggleCol / 复选框 disabled 同源）。 */
+function initColDraft () {
+  const def = defaultColVis()
+  openColDraft(
+    colOrder.value.filter(k => colMap.value[k] && k !== FIXED_FROZEN),
+    k => colVis.value[k] !== false,
+    k => def[k] !== false,
+  )
+}
+function openColSettings (e) {
+  if (!showColMenu.value) initColDraft()
+  toggleColMenu(e)
+}
+function cancelColSettings () { discardColDraft(); showColMenu.value = false }
+function saveColSettings () {
+  for (const k of colDraftChanged()) toggleCol(k)
+  acceptColDraft()
+  showColMenu.value = false
+}
+function onDraftCheck (key, e) {
+  const el = e && e.target
+  setDraftOn(key, !!(el && el.checked))
+  if (el) nextTick(() => { el.checked = isDraftOn(key) })
+}
+function onDraftCheckAll (e) {
+  toggleAllDraft()
+  const el = e && e.target
+  if (el) nextTick(() => {
+    el.checked = colDraftAllOn.value
+    el.indeterminate = colDraftSomeOn.value && !colDraftAllOn.value
+  })
+}
+/* v881 冻结列开关：本站 frozenKey 是**单选**（同一时刻一个冻结列），
+   可选项与原来的下拉 FREEZE_OPTIONS 逐字同源；点开=设为冻结列，点关=不冻结。 */
+function freezeAvailable (key) { return FREEZE_OPTIONS.some(o => o.key === key) }
+function toggleFreezeCol (key) {
+  if (!freezeAvailable(key)) return
+  frozenKey.value = frozenKey.value === key ? 'none' : key
+  onFreezeChange()
+}
 
 function defaultColOrder () {
   /* 🔴 自定义列**也要进默认顺序**（追加在末尾）。为什么不省掉这一步：
@@ -1152,6 +1233,25 @@ function moneyCell (r, k) {
   if (k === 'unpaid') return '¥' + fmtMoney(Number(r.received_amount || 0) - Number(r.paid_amount || 0))
   if (k === 'return_amount') return '¥' + fmtMoney(Number(r.return_total || 0))
   return '¥' + fmtMoney(r[k])
+}
+
+/* v1007（阶段 0-2）：**合计行不许出现「合计 ¥0.00」这种假数**。
+   ────────────────────────────────────────────────────────────────────────
+   `fmtMoney(n)` 的实现是 `Number(n || 0)` ⇒ 传 `undefined` / 缺失键 / 请求失败后留下的
+   空 `summary`，它都会吐出 **0.00**。合计行显示 ¥0.00 的业务含义是「这些单一分钱都不值」，
+   而真实情况往往是「没有匹配的单」或「这个数没取到」—— 两件事必须分开说：
+
+     · 筛选结果为空（`summary.count === 0`）⇒ `—`：没有可合计的行，谈合计金额没有意义。
+       退货视图尤其明显：库里退货单 0 张时写「合计 ¥0.00」，老板会读成「退过货但没金额」。
+     · 取不到数（键缺失 / 非数字）⇒ `—`：没取到就不显示，绝不拿 0 顶替（本仓铁律「没有≠是零」）。
+     · 只有**真的算出 0**（有单、金额就是 0）才显示 ¥0.00 —— 那才是事实。
+
+   ⚠️ 采购单视图与退货视图走**同一个**函数、同一套判据 ⇒ 两个视图口径一致（验收要点③）。 */
+function ftMoney (v) {
+  if (Number(summary.value.count || 0) === 0) return '—'
+  if (v === undefined || v === null || v === '') return '—'
+  const n = Number(v)
+  return Number.isFinite(n) ? '¥' + fmtMoney(n) : '—'
 }
 
 
@@ -1916,7 +2016,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
      （三页唯一出处），这里不再列（列了也是死选择器：类名已不匹配）。
      本页只剩自己外壳的部分：筛选卡 / 批量结果条 / 浮层 / 列设置面板。 */
   .ipl-filter, .ipl-result, .ipl-mask,
-  .col-menu, .col-menu-overlay { display: none !important }
+  .col-set-modal, .col-set-overlay { display: none !important }
   .ipl-card { border: none; box-shadow: none }
   .ipl-card .table-wrap { overflow: visible; border: none; border-radius: 0 }
   /* 打印稿一次性摊开 ⇒ 回到 auto 布局按纸张宽度收缩；fixed + colgroup 硬宽会溢出纸面 */

@@ -26,16 +26,25 @@
  *
  * ⚠️ 本 composable **只管定位与开合**，不含列数据集（清单 / 顺序 / 可见性 / 持久化）——
  *    那部分各页差异化大（预报是主档列 + 列方案，采购是固定 29 列），由各页自持。
+ *
+ * ## v881：modal 模式
+ * 对标舟谱后，列设置统一改成「居中模态 + 遮罩」。`useColMenu({ modal: true })` 时：
+ *   · 不注入齿轮坐标（`colMenuStyle` 恒为空），居中交给 CSS；
+ *   · 不因页面 / 表格滚动收起面板（模态不该被滚掉，面板内部自己滚）；
+ *   · 额外接管 Esc 关闭（磁盘上 23 个表格页统一由这一份提供）。
+ * 非 modal 的调用方行为逐字不变。
  */
 import { ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 
-export function useColMenu () {
+export function useColMenu (opts = {}) {
+  const modal = !!(opts && opts.modal)
   const showColMenu = ref(false)
   const colMenuGear = ref(null)   // 触发菜单的那个齿轮元素
   const colMenuEl = ref(null)     // 菜单根节点（用来量真实尺寸）
   const colMenuStyle = ref({})    // 算出的视口坐标，绑到菜单 :style
 
   function placeColMenu () {
+    if (modal) { colMenuStyle.value = {}; return }   // v881：模态由 CSS 居中，不吃齿轮坐标
     const g = colMenuGear.value
     if (!g) return
     const r = g.getBoundingClientRect()
@@ -79,11 +88,18 @@ export function useColMenu () {
     if (showColMenu.value && colMenuEl.value && colMenuEl.value.contains(e && e.target)) return
     if (showColMenu.value) showColMenu.value = false
   }
+  /* v881：模态不被页面滚动关掉（它自己内部滚），但要有 Esc 出口。
+     下拉模式一行不改 —— 滚动收起是那条链路的既有契约。 */
+  function onEsc (e) {
+    if (modal && showColMenu.value && e.key === 'Escape') showColMenu.value = false
+  }
   onMounted(() => {
+    if (modal) { document.addEventListener('keydown', onEsc); return }
     window.addEventListener('scroll', closeColMenuOnViewportChange, true)
     window.addEventListener('resize', closeColMenuOnViewportChange)
   })
   onBeforeUnmount(() => {
+    if (modal) { document.removeEventListener('keydown', onEsc); return }
     window.removeEventListener('scroll', closeColMenuOnViewportChange, true)
     window.removeEventListener('resize', closeColMenuOnViewportChange)
   })
