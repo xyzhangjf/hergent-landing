@@ -94,9 +94,30 @@ ok(/还没有退过货[\s\S]{0,40}?还没有销售单/.test(SALE),
 ok(/useColSettings\('INV-SALE-LIST'/.test(SALE) && /useColSettings\('INV-SALE-RETURN-LIST'/.test(SALE),
    'D12 面板仍按视图取云端配置（两套 page 键原样未动）')
 
-/* ══ ⑤ 尚未迁移的页：现状钉住，别以为已经全迁 ════════════════════ */
-console.log('\n── E. 采购列表尚未迁（现状钉子，不是遗漏）──')
-ok(!/<PsiListShell/.test(PUR), 'E1 采购列表仍自带四态（2078 行，含草稿区/打印/自研列设置面板，另行迁移）')
+/* ══ ⑤ 采购列表已迁入（v1013d，三页中最后一张）═════════════════════ */
+console.log('\n── E. 采购列表已迁入，且没有留下第二份四态 ──')
+ok(/<PsiListShell/.test(PUR), 'E1 采购列表根元素是 PsiListShell')
+ok(!/<Skeleton\s+v-if="loading"/.test(PUR), 'E2 采购页没有自己的 Skeleton 分支')
+ok(!/class="state-error"/.test(PUR), 'E3 采购页没有自己的错误态分支')
+ok(!/<EmptyState/.test(PUR), 'E4 采购页没有自己的空态组件（空态交给壳的 props）')
+ok(!/\.inv-page\s*\{/.test((PUR.match(/<style scoped>([\s\S]*?)<\/style>/) || [, ''])[1]),
+   'E5 采购页 scoped 里不再留 `.inv-page` 规则（第二份就是第二个真相来源）')
+/* 本页空态图标是 `inbox`（与壳默认同值，但显式给 —— 漏给会静默兜底成齿轮，
+   而采购页旧骨架用的正是 inbox，写错会造成视觉变化）。 */
+ok(/empty-icon="inbox"/.test(PUR), 'E6 空态图标显式给 inbox（采购页旧空态就是它）')
+/* 空态文案两档 × 两视图（采购单 / 退货单）原样进 props。 */
+ok(/当前条件下没有单据[\s\S]{0,40}?还没有退过货[\s\S]{0,40}?还没有单据/.test(PUR),
+   'E7 空态文案四档都在（有筛选「没有单据」/ 无筛选「退过货」「还没有单据」）')
+/* 本页比另两张多的三块，各走各的插槽 —— 缺一个就是整块静默消失。 */
+;['filter', 'tabs', 'notice', 'empty-extra'].forEach((s2, i) => {
+  ok(new RegExp(`<template #${s2}>`).test(PUR), `E${8 + i} <template #${s2}> 存在（草稿/页签/批量结果/退货说明各就各位）`)
+})
+/* 草稿区（仅退货 + 有待审核草稿）必须在 #filter 里，不能随四态消失。 */
+ok(/<template #filter>\s*<div v-if="isReturn && drafts.length"/.test(PUR),
+   'E12 待审核退货草稿条在 #filter 首元素（始终可见，不受 loading/empty 影响）')
+/* 退货空态「两条路都能建」的补充说明进 #empty-extra，且文案未被改写。 */
+ok(/<template #empty-extra>[\s\S]{0,400}?可以直接新建[\s\S]{0,120}?转单为/.test(PUR),
+   'E13 退货「两条路都能建」说明在 #empty-extra（在描述后、按钮前）')
 
 /* ══ ⑥ R-3：云端列设置 page 键一个字都没动 ═════════════════════════ */
 console.log('\n── F. 云端列设置 page 键（R-3，改了 = 用户列宽/冻结/顺序全丢）──')

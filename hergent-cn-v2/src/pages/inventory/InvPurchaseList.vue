@@ -1,5 +1,24 @@
 <template>
-  <div class="inv-page">
+  <!-- v1013（阶段 2-1）：根元素与「加载 / 错误 / 空态 / 有数据」四态互斥交给共享外壳
+       `PsiListShell`。本页是三张进销存列表页里最后迁的一张（采购 / 销售 / 调拨），
+       迁移前它还手写 `.state-empty`、另两张已用 `EmptyState` —— 正是这轮要收的漂移。
+       🔴 本页比另两张多三块，全部走插槽，不塞进壳（壳保持三页通用）：
+          · 草稿区（仅退货视图 + 有待审核草稿）→ `#filter` 首元素，始终可见；
+          · 批量结果（逐单回报）→ `#notice`；
+          · 退货空态「两条路都能建」说明 → `#empty-extra`（EmptyState desc 之后、按钮之前）。
+       🔴 R-3：云端列设置 page 键 `'purchase'` 一个字没动（见 `useColPrefs('purchase')`）——
+          改了它用户调过的列宽 / 冻结 / 顺序全丢，且不可逆。 -->
+  <PsiListShell
+    :loading="loading"
+    :error="err"
+    :empty="!rows.length"
+    empty-icon="inbox"
+    :empty-desc="hasFilter || f.status ? '当前条件下没有单据。' : (isReturn ? '还没有退过货。' : '还没有单据。')"
+    :empty-action-label="canWrite ? (isReturn ? '新建采购退货单' : '新建采购单') : ''"
+    empty-action-icon="plus"
+    @retry="load()"
+    @empty-action="goNew()"
+  >
     <!-- v501：页头（`.page-hd` = 大标题「采购单」+ 副标题 + 新建/刷新）**整块退役** ——
          它与顶部标签栏显示的是**同一个名字**，是重复的页面标识（老板原话：「删除页面
          内部重复的标签页导航，顶部导航标签已承担该功能」）。删掉它 ⇒ 页面身份收归
@@ -16,6 +35,7 @@
          **永远不出现**。少了这一条，用户点「保存」之后那张单就等于"消失了"
          —— 这正是 v451 要消灭的洞（与 v449「独立退货单无列表出口」同源）。
          🔴 只在「采购退货单」视图显示（采购单没有草稿态）。 -->
+    <template #filter>
     <div v-if="isReturn && drafts.length" class="card ipl-draft">
       <div class="ipl-draft-hd">
         <b>待审核退货草稿</b>
@@ -180,9 +200,11 @@
         </div>
       </div>
     </div>
+    </template>
 
     <!-- 状态页签（v498 起用**共享件** StatusTabs —— 销售 / 调拨两页同一个组件、同一套样式；
          计数来自服务端 counts：忽略状态筛选、保留其它筛选 ⇒ 切页签数字不漂移） -->
+    <template #tabs>
     <StatusTabs :tabs="tabs" :model-value="f.status" @pick="pickTab">
       <!-- v510：动作组收进页签行右侧（共享件 PsiListActions），顺序 导出 → 批量操作 → 新建 → 刷新。
            排序提示经 #status 插槽保留在动作组左侧；全选/反选/打印已移除（批量走行内勾选列）。 -->
@@ -212,7 +234,12 @@
         </PsiListActions>
       </template>
     </StatusTabs>
+    </template>
 
+    <!-- v1013：`Skeleton` / 错误态 / 空态三分支已上收 `PsiListShell`（四态互斥在壳里统一），
+         本页只写「有数据」这一支。空态的图标 / 文案 / 动作按钮经壳的 props 传入
+         （见顶部 `empty-desc` / `empty-action-label`），退货独有的补充说明走 `#empty-extra`。 -->
+    <template #notice>
     <!-- 批量结果（逐单回报：失败必须带原因，否则用户无法行动） -->
     <div v-if="lastBatch" class="ipl-result" :class="{ warn: lastBatch.fail_count }">
       <span class="ipl-rsum">
@@ -224,38 +251,24 @@
       </ul>
       <button class="ipl-link" @click="lastBatch = null">知道了</button>
     </div>
+    </template>
 
-    <Skeleton v-if="loading" />
+    <!-- v449：退货单**不再必须**挂原采购单（老板拍板：不选原单据 + 退货仓库可指定）。
+         现在两条路都能建：
+           · 直接新建 —— 选供应商 + 退货仓库，自己挑商品（走 `purchase_returns` 新通道）；
+           · 从已入库的采购单转 —— 打开那张单点「转单为 → 采购退货」，服务端会给可退上限。
+         🔴 v1013：这段从手写空态搬进壳的 `#empty-extra`（在 EmptyState 描述之后、按钮之前）。
+            原 `v-if="canWrite && !isReturn"` 把退货页签的出口藏掉是旧口径，按钮现在由壳的
+            `empty-action-label` 统一给出（canWrite 时显示「新建采购退货单」）。 -->
+    <template #empty-extra>
+      <p v-if="isReturn && !hasFilter && !f.status"
+         style="margin-top:var(--sp-h6);font-size:var(--fs-sm);color:var(--t3);line-height:var(--lh-normal)">
+        可以直接新建（选供应商和退货仓库，自己挑商品）；<br>
+        也可以打开一张<b>已入库</b>的采购单，点「转单为 → 采购退货」（会自动带上可退数量上限）。
+      </p>
+    </template>
 
-    <div v-else-if="err" class="state-error">
-      <div class="se-ic"><Icon name="alert" :size="22" /></div>
-      <p>{{ err }}</p>
-      <button class="btn btn-ghost btn-sm" style="margin-top:var(--sp-h10)" @click="load()">重试</button>
-    </div>
-
-    <div v-else-if="!rows.length" class="card">
-      <div class="state-empty">
-        <div class="se-ic"><Icon name="inbox" :size="22" /></div>
-        <p>{{ hasFilter || f.status ? '当前条件下没有单据。' : (isReturn ? '还没有退过货。' : '还没有单据。') }}</p>
-        <!-- v449：退货单**不再必须**挂原采购单（老板拍板：不选原单据 + 退货仓库可指定）。
-             现在两条路都能建：
-               · 直接新建 —— 选供应商 + 退货仓库，自己挑商品（走 `purchase_returns` 新通道）；
-               · 从已入库的采购单转 —— 打开那张单点「转单为 → 采购退货」，服务端会给可退上限。
-             所以这段从「唯一的路」改成「两条路都写出来」，而且**按钮也要放出来**：
-             原来 `v-if="canWrite && !isReturn"` 把退货页签的出口藏掉了 —— 那是按旧口径写的。 -->
-        <p v-if="isReturn && !hasFilter && !f.status"
-           style="margin-top:var(--sp-h6);font-size:var(--fs-sm);color:var(--t3);line-height:var(--lh-normal)">
-          可以直接新建（选供应商和退货仓库，自己挑商品）；<br>
-          也可以打开一张<b>已入库</b>的采购单，点「转单为 → 采购退货」（会自动带上可退数量上限）。
-        </p>
-        <button v-if="canWrite" class="btn btn-primary btn-sm" style="margin-top:var(--sp-3)"
-                @click="goNew()">
-          <Icon name="plus" :size="14" />{{ isReturn ? '新建采购退货单' : '新建采购单' }}
-        </button>
-      </div>
-    </div>
-
-    <div v-else class="card ipl-card">
+    <div class="card ipl-card">
       <div class="table-wrap">
         <table class="tbl ipl-tbl psi-tbl" :class="{ 'print-one': !!printOnly }"
                :style="{ '--psi-frz-1': LEFT_CHK + 'px', '--psi-frz-2': LEFT_SEQ + 'px', '--psi-frz-3': LEFT_FROZEN + 'px', '--psi-frz-4': LEFT_FROZEN2 + 'px' }">
@@ -501,7 +514,7 @@
         </div>
       </div>
     </div>
-  </div>
+  </PsiListShell>
 </template>
 
 <script setup>
@@ -521,7 +534,7 @@
       是**真没有数据**，显示 `—` 而不是 `0` —— 后者会被读成「入库了 0 元、一分没欠」，
       是把「不知道」伪装成「是 0」。但「已结款」不躲：`paid_amount` 是库里的真实值，
       0 就是 0，藏起来反而会掩盖一笔真实付款。 */
-import Skeleton from '../../components/Skeleton.vue'
+import PsiListShell from '../../components/PsiListShell.vue'
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import Icon from '../../components/Icon.vue'
@@ -1830,13 +1843,12 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
 </script>
 
 <style scoped>
-/* v511：`.inv-page` 撑满 `.view-wrap` 高度（flex 列），让下方 `.ipl-card` 能 flex:1 占满
-   剩余空间、再由 `.table-wrap` 自己滚动 ⇒ 表头 / 合计行冻结。三列表页同口径。 */
-/* v513：原为 `height:100%`，但父级 `.page`（InventoryShell）是 `min-height:100%`（高度 auto），
-   `height:100%` 解析不出确定高度 ⇒ flex 链断裂、`.table-wrap` 从不成为滚动容器、表头/合计行
-   不冻结。改为 `flex:1`：内容不足一屏时撑满 `.page`（其父 `.page` 经 `min-height:100%` 拿到
-   确定高度），卡片随之填到底；内容超高时退化为内容高度、由 `.table-wrap` 的 max-height 兜底滚动。 */
-.inv-page { display: flex; flex-direction: column; min-height: 0; flex: 1 }
+/* v1013：`.inv-page` 规则随根元素收进 `PsiListShell.vue` 的 scoped 块 —— 本页不再留第二份。
+   历史（v511 / v513 的来由，别再踩一遍）：`.inv-page` 撑满父级靠 `flex:1`（不是 `height:100%`
+   —— 父级 `.page` 是 `min-height:100%` 高度 auto，height:100% 解析不出确定高度，flex 链断裂、
+   `.table-wrap` 不成滚动容器、表头/合计行不冻结）。⛔ 不能写进全局 psi-list.css：全仓 12 页
+   在用这个类且声明不一（4 页 display:block、3 建单页 min-height:100%），同权重只能靠加载顺序
+   决胜（铁律 14）。 */
 /* v501：`.ipl-acts`（页头动作组）随 `.page-hd` 一起删除 —— 新建 / 刷新已并入页签行右侧
    （`.psi-tabact`，共享样式在 psi-list.css）。 */
 
