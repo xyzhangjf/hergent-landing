@@ -20,8 +20,9 @@
  *      < 确认遮罩 < 确认本体；
  *   C. col-menu.css 的 `.col-set-overlay` / `.col-set-modal` 真的接线到新令牌
  *      （令牌定义对了但没用上 = 没修），且两条规则各命中恰好一次；
- *   D. 四处面板（ColMenuPanel / Forecast 两态 / InvPurchaseList）的
- *      `class="col-set-modal"` 都处在 `<Teleport to="body">` 之内；
+ *   D. 三处面板（ColMenuPanel / Forecast 两态）的 `class="col-set-modal"`
+ *      都处在 `<Teleport to="body">` 之内；采购页 v1013 已迁共享件，
+ *      不得再自带第四份面板（同时断言文件仍在、确实 import 共享件，避免空断言）；
  *   E. 全站排查出的低位弹窗不再写 900/980/990/1000/1001/1125/1130 字面量，
  *      一律用页面模态令牌（字形相同的值也不许再散点硬编码）。
  *
@@ -102,8 +103,12 @@ check('C4 模态接线 var(--z-colset-modal)',
 const panels = [
   ['components/ColMenuPanel.vue', 1],
   ['pages/Forecast.vue', 2],
-  ['pages/inventory/InvPurchaseList.vue', 1],
+  /* v1013：采购页改接共享件，本页不许再留第二份自带面板 */
+  ['pages/inventory/InvPurchaseList.vue', 0],
 ]
+const purchase = read('pages/inventory/InvPurchaseList.vue')
+check('D0 采购页已迁共享件（文件在且 import ColMenuPanel）',
+  !!purchase && /ColMenuPanel\.vue/.test(purchase))
 for (const [f, want] of panels) {
   const s = read(f)
   const hits = [...s.matchAll(/class="col-set-modal"/g)].map(m => m.index)
@@ -114,7 +119,10 @@ for (const [f, want] of panels) {
     const close = before.lastIndexOf('</Teleport>')
     if (open < 0 || open < close) ok = false
   }
-  check(`D ${f} 的 ${want} 处面板都在 <Teleport to="body"> 内`, ok, `命中 ${hits.length} 处`)
+  check(want === 0
+    ? `D ${f} 已无自带面板（迁共享件）`
+    : `D ${f} 的 ${want} 处面板都在 <Teleport to="body"> 内`,
+  ok, `命中 ${hits.length} 处`)
 }
 
 const lowFiles = [

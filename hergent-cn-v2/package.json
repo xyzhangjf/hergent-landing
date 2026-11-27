@@ -14,7 +14,7 @@
     "guard:zorder": "node tests/zorder-trigger-below-panel.guard.mjs && node tests/zorder-colset-above-page-floats.guard.mjs && node tests/zorder-tip-above-page-floats.guard.mjs",
     "guard:sticky": "node tests/sticky-header-occlusion.guard.mjs",
     "guard:foot": "node tests/forecast-foot-align.guard.mjs",
-    "guard:all": "npm run guard:forecast && npm run guard:copy && npm run guard:pill && npm run guard:zorder && npm run guard:sticky && npm run guard:foot && npm run guard:price && npm run guard:total && npm run guard:extra && npm run guard:head && npm run guard:manual && npm run guard:seednew && npm run guard:icon && npm run guard:view && npm run guard:row && npm run guard:soft && npm run guard:colhide && npm run guard:notice && npm run guard:hover && npm run guard:histtime",
+    "guard:all": "npm run guard:forecast && npm run guard:copy && npm run guard:copy-redun && npm run guard:pill && npm run guard:zorder && npm run guard:sticky && npm run guard:foot && npm run guard:price && npm run guard:total && npm run guard:extra && npm run guard:head && npm run guard:manual && npm run guard:seednew && npm run guard:icon && npm run guard:view && npm run guard:row && npm run guard:soft && npm run guard:colhide && npm run guard:notice && npm run guard:hover && npm run guard:histtime",
     "guard:histtime": "node tests/history-time.guard.mjs",
     "preview": "vite preview",
     "test": "node tests/run-all.mjs",
@@ -35,7 +35,7 @@
     "guard:notice": "node tests/forecast-period-notice.guard.mjs",
     "guard:hover": "node tests/forecast-row-hover.guard.mjs",
     "guard:typing": "node tests/grid-edit-typing.guard.mjs",
-    "guard:copy": "node tests/copy-redundancy.guard.mjs"
+    "guard:copy-redun": "node tests/copy-redundancy.guard.mjs"
   },
   "dependencies": {
     "pinia": "^4.0.3",
