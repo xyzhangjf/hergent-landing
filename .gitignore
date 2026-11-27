@@ -180,3 +180,13 @@ docs/prod-inspection/tools/.pss-last.txt
 # stage 里与改造版并存的「生产基线」副本（改前是什么，由同目录 .patch 反推即可）
 /.workbuddy/stage*/**/*.prod-baseline
 /.workbuddy/stage*/*.prod-baseline
+
+# ── 生产源码副本 / 浏览器调试 profile（v1014 收编后补）─────────────────
+# remote-erp 是从线上拉下来做 diff 的后端源码副本（7.2M，43 个未跟踪文件 + tools/），
+# chrome-cdp 是调试浏览器的 profile（6.8M，含运行态锁文件与 Cookie 等登录态）。
+# 两者都不是本仓的源：后端唯一源是 hergent-erp，浏览器 profile 每次重跑都会变。
+# 一次 `git add .` 会把它们整包吞进索引 —— 登录态尤其绝不能入库。
+# ⚠️ remote-erp/ 已有 26 个文件在库（历史遗留），gitignore 不取消跟踪；
+#    其中 3 个当前有改动，仍需显式决定，不受本规则保护。
+/.workbuddy/remote-erp/
+/.workbuddy/chrome-cdp/
