@@ -1,1 +1,0 @@
-# Hergent DB query modules
