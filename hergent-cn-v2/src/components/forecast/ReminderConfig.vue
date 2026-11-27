@@ -1,6 +1,6 @@
 <template>
   <ConfigCard v-model="rmOpen" title="报单提醒设置"
-    subtitle="谁、什么时候、用什么方式催销售报单 —— 你说了算，保存后立即生效">
+    subtitle="谁、什么时候、用什么方式催销售报单 —— 你说了算">
     <template #chip>
       <span class="cfg-chip" :class="remind.enabled ? 'on' : 'off'">{{ remind.enabled ? '已开启' : '已关闭' }}</span>
     </template>

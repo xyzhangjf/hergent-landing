@@ -169,7 +169,7 @@
       <div v-if="!items.length" class="state-empty">还没有明细，点击任意行末尾的 + 按钮添加一行。</div>
 
       <div v-else class="table-wrap freeze-list">
-        <table class="tbl isn-tbl">
+        <table class="tbl isn-tbl" @keydown="onGridKey">
           <thead>
             <tr>
               <th class="seq-th col-gear-th"><button class="col-cfg gear" @click.stop="openColMenu" title="列设置"><Icon name="settings" :size="16" /></button></th>
@@ -210,7 +210,7 @@
               <!-- v1007（阶段 1-2）：条码格。没选商品 ⇒ 空（不是 —，那位置本来就该空）；
                    选了商品但档案没填条码 ⇒ —（「没有」≠「是零」）。 -->
               <td v-if="isVisible('code')" class="isn-c-code">{{ row.barcode || (row.product_id ? '—' : '') }}</td>
-              <td>
+              <td data-col="qty">
                 <input v-model="row.quantity" class="input isn-in num" inputmode="decimal" placeholder="0"
                        :aria-label="`第${i + 1}行 数量`" />
               </td>
@@ -348,6 +348,8 @@ import Icon from '../../../components/Icon.vue'
 import ColMenuPanel from '../../../components/ColMenuPanel.vue'
 import { useColSettings } from '../../../composables/useColSettings.js'
 import { useColResize } from '../../../composables/useColResize.js'
+/* v1009（阶段 0-2）：明细表键盘流 —— Enter/↑↓ 同列上下、Tab/←→ 左右。只移焦点，不碰提交。 */
+import { useGridKeys, focusRowCell } from '../../../composables/useGridKeys.js'
 import ColResizeHandle from '../../../components/ColResizeHandle.vue'
 import { psiApi } from '../../../api/psi'
 import { toast, confirm, store } from '../../../store'
@@ -422,6 +424,8 @@ const { isVisible, toggleCol, resetCols } = useColSettings('inv-sale-new', DOC_C
 const panel = ref(null)
 function openColMenu (e) { if (panel.value) panel.value.open(e) }
 const { wStyle, startResize, resetColW } = useColResize('inv-sale-new', DOC_COLS)
+/* v1009（阶段 0-2）：键盘流。挂在 `<table @keydown>` 上，一次绑定覆盖全表（含以后新增的列）。 */
+const { onGridKey } = useGridKeys()
 
 const saving = ref(false)
 const customers = ref([])
@@ -692,6 +696,11 @@ async function applyProduct (row) {
 }
 function onPick (row) {
   applyProduct(row)
+  /* v1009（阶段 0-2）：选完商品光标直接落到本行「数量」——
+     录单最常见的一步是"选货 → 打数量 → 打单价"，中间不该再点一次鼠标。
+     🔴 必须在 nextTick 后：`applyProduct` 会按商品重算单位/单价，可能插出换算提示行，
+        此刻 DOM 还没稳定。 */
+  nextTick(() => { focusRowCell(row.uid, 'qty') })
 }
 
 /** v683 切档：**数量不动，只重算单价**（老板拍板，四页统一）。 */

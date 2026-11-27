@@ -101,6 +101,19 @@ export const psiApi = {
   /** 临期清单（未满 days 天到期）。 */
   stockExpiring: (days = 30) => api(`/api/psi/stock/expiring${qs({ days })}`),
 
+  /* ── v1010（P1-3）库存查询页 7 页签里另外 4 个视图的数据源 ──────────────
+     全部只读。每个端点都会带回「为什么是空的」的说明字段
+     （`hint` / `empty_reason`），界面必须显示它，不要自己编一句「暂无数据」——
+     编出来的那句分不清「没有」和「没做」。 */
+  /** 库存流水。返回 `type_options`（类型筛选下拉）/ `summary` / `only_opening` / `hint`。 */
+  stockLogs: (p = {}) => api(`/api/psi/stock/logs${qs(p)}`),
+  /** 实时占用（商品 × 仓）。返回 `empty_reason`。 */
+  stockOccupancy: (p = {}) => api(`/api/psi/stock/occupancy${qs(p)}`),
+  /** 出入库在途 = 已确认未入库的采购单 + 未过账的调拨单。返回 `hint`。 */
+  stockInTransit: (p = {}) => api(`/api/psi/stock/in-transit${qs(p)}`),
+  /** 进销存报表（期初 + 入库 − 出库 = 期末，按商品 × 仓）。返回自带 `matches` 交叉校验。 */
+  stockLedger: (p = {}) => api(`/api/psi/stock/ledger${qs(p)}`),
+
   /**
    * **按商品聚合**的库存（v408 P1-1：新建采购单明细行的「可用库存 / 实际库存」两列）。
    *
@@ -537,6 +550,23 @@ export const psiApi = {
 
   getSale: (id) => api(`/api/psi/sale-orders/${id}`),
 
+  /**
+   * v994：销售详情「货款」页签（收款视角，**只读派生**）。
+   * @returns `{order, has_receivable, receivable_amount, received_amount,
+   *            unreceived_amount, prepaid_amount, receipts, hint}`
+   *   🔴 生产历史单 `has_receivable=false`、三个金额为 `null`、`receipts=[]`
+   *      ⇒ 界面显示 `—` + `hint`，**不许显示 ¥0.00**（会被读成"不用收钱"）。
+   *      新单签收生成应收后自动有数据。
+   */
+  getSalePayments: (id) => api(`/api/psi/sale-orders/${id}/payments`),
+
+  /**
+   * v994：销售详情「上一条 / 下一条」+ 位置读数。
+   * @returns `{id, prev_id, next_id, prev_no, next_no, has_prev, has_next, pos, total}`
+   *   🔴 口径固定全库 `id DESC`，不跟随列表筛选；`pos`/`total` 是全库语义。
+   */
+  getSaleNeighbors: (id) => api(`/api/psi/sale-orders/${id}/neighbors`),
+
   /** 发货 —— 后端按 **FEFO**（最早到期先出）扣减，缺货则报错。 */
   deliverSale: (id) => api(`/api/psi/sale-orders/${id}/deliver`, { method: 'POST' }),
 
@@ -686,6 +716,12 @@ export const psiApi = {
   listSaleReturns: (p = {}) => api(`/api/psi/sale-return-orders${qs(p)}`),
 
   /**
+   * v995：单张销售退货单详情（只读）—— `{order, items, neighbors}`。
+   * 明细带混合单位派生（conv_text / base_qty / base_unit_price），空值诚实为 null/空串。
+   */
+  getSaleReturn: (id) => api(`/api/psi/sale-return-orders/${id}`),
+
+  /**
    * **审核 / 过账**一张草稿销售退货单（v500）：回增库存 + 冲减应收，置「已确认」。
    * 🔴 幂等（与采购侧 `approvePurchaseReturn` 同款）：重复点不会把库存加两次 ——
    *    后端用条件 UPDATE 乐观锁，第二次返回 400「这张单已被审核，请刷新后再看」。
@@ -728,6 +764,58 @@ export const psiApi = {
    *    **不是同一批数据**（后者是 `sale_orders` 的行）。同屏对比时别把它们当一回事。
    */
   listTransfers: (p = {}) => api(`/api/psi/transfer-orders${qs(p)}`),
+
+  /**
+   * v1009（阶段 0-3）按**单号**搜单据 —— 顶栏搜索框用，命中后直接跳详情页。
+   *
+   * 🔴 为什么需要这个端点：采购/销售/调拨三个列表接口里**只有采购**有 `keyword` 参数，
+   *    销售与调拨都没有（生产核验）。想「输单号直达」只能要么翻列表、要么新增一个只按
+   *    单号查的端点。后者更窄也更安全：它不碰任何列表语义，也不会让人误以为在搜客户名。
+   *
+   * @param {string} q 单号片段，至少 2 个字符（后端 <2 直接 400）
+   * @param {number} [limit=8] 上限 20
+   * @returns `{success, q, rows, total, truncated}`
+   *   `rows[]`：`{id, order_no, order_date, status, amount, partner_name, doc_kind}`
+   *   · `doc_kind` ∈ `purchase` 采购 / `sale` 销售 / `sale_return` 销售退货
+   *     （🔴 真身是 `sale_orders` 的**负数行**）/ `sale_transfer` 舟谱导入调拨
+   *     （也在 `sale_orders`）/ `transfer` 自建调拨单
+   *   · `amount` 对 `transfer` 为 **null**（调拨单没有金额概念，只有搬运费）⇒ 显示 `—`
+   */
+  docSearch: (q, limit = 8) => api(`/api/psi/doc-search${qs({ q, limit })}`),
+
+  /**
+   * v996（P2）单张调拨单详情 —— 只读派生（不建表不写库）。
+   * @returns `{order, items, totals, neighbors}`
+   *   · `order` 含 `from_wh_name` / `to_wh_name` / `operator_name` / `auditor_name` /
+   *     `approval_chain`（JSON 文本原样透传）等
+   *   · `items[]` 含 `unit_label` / `conv_text`（换算文案）/ `barcode` /
+   *     `base_qty`（**换算是 null 表示没有换算可报**）
+   *   · 🔴 `unit_price` / `amount` 在调拨侧**从不写入**（实测全 0）⇒ 服务端返回 **null**，
+   *     页面必须显示 `—`，**不能** `fmtMoney(null)` 变成 `¥0.00`。
+   *   · `totals = {lines, quantity, base_qty|null, amount|null}`
+   *   · `neighbors = {prev_id, next_id, has_prev, has_next, position, total}`
+   */
+  getTransfer: (tid) => api(`/api/psi/transfer-orders/${tid}`),
+
+  /**
+   * v993（P1-D1）单据中心：跨采购/采购退货/销售/销售退货/调拨的**只读**混合流水。
+   * @param {object} p `{doc_type?, status?, date_from?, date_to?, customer_id?,
+   *                     supplier_id?, keyword?, limit?, offset?}`
+   *   `doc_type` = purchase / purchase_return / sale / sale_return / transfer。
+   * @returns `{success, rows, count, total, summary:{net_amount, count}}`
+   *   🔴 `summary.net_amount` = **全部筛选结果**的净额（退货已按负数抵减），
+   *      前端 tfoot 必须读它，**绝不对当前页 rows 求和**（v992 铁律）。
+   *   🔴 调拨行 `amount=null`（该表无金额列），显示 `—`，SUM 自动跳过。
+   */
+  listDocuments: (p = {}) => api(`/api/psi/documents${qs(p)}`),
+
+  /**
+   * 综合订单（v999）：按「客户 + 订单日期」聚合销售与退货，只读派生。
+   * 🔴 `summary.net_amount` = 全部筛选结果的净额（销售 − 退货），
+   *    表底合计必须读它，**不对本页 rows 求和**（v992 铁律）。
+   * 🔴 聚合键用订单日期，不是配送日期（生产 delivery_date 全空）。
+   */
+  listCompositeOrders: (p = {}) => api(`/api/psi/composite-orders${qs(p)}`),
 
   /**
    * 建调拨单（**双仓**）。建出来是 `status='draft'`，**库存一动没动**。

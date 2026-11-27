@@ -144,7 +144,10 @@ export const QUERY_SUB_TITLES = {
       payment_terms: '结算期限',
       chart_of_accounts: '会计科目',
       business_types: '业务类型',
-      tags: '标签维护'
+      tags: '标签维护',
+      /* T1（2026-11-22）：销售类目 —— 第 10 类，侧栏挂在「商品相关」。
+         不登记就会出现第 10 条同名的「单据选项」并排（v985 已踩过 6 条同名）。 */
+      product_categories: '销售类目'
     }
   },
   '/inventory/purchase': {

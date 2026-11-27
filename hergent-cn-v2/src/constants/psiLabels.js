@@ -43,6 +43,9 @@ export const PO_STATUS = {
 /* ---- 销售单状态 ---- */
 export const SO_STATUS = {
   draft:     { text: '草稿',   tag: 'info' },
+  // v994：v525 起销售单支持审批流，待审批单 status='pending_approval'。
+  //   此前这里漏了映射 ⇒ 详情页/列表把待审批单显示成「未知」（真机截图实证）。
+  pending_approval: { text: '待审批', tag: 'warn' },
   approved:  { text: '已审待执行', tag: 'ok' },
   confirmed: { text: '已确认', tag: 'info' },
   delivered: { text: '已发货', tag: 'warn' },
@@ -52,11 +55,24 @@ export const SO_STATUS = {
   cancelled: { text: '已取消', tag: '' },
 }
 
+/* ---- 销售退货单状态（`return_orders.status`，v995 退单详情页）
+     后端 `_sale_return_where` / `sale_return_counts` 只有 draft / confirmed 两档，
+     `COALESCE(status,'confirmed')` ⇒ 老数据缺省落「已确认」。文案与 SO_STATUS 对齐。 */
+export const SR_STATUS = {
+  draft:     { text: '草稿',   tag: 'info' },
+  confirmed: { text: '已确认', tag: 'ok' },
+  cancelled: { text: '已取消', tag: '' },
+}
+
 /* ---- 调拨单状态（`transfer_orders.status`，v449 真双仓）
      仅 3 个值，无「退货」：调拨没有退单（老板 2026-10-11 口径，舟谱也没有）。
      `completed` = 已过账（库存真正移动的时刻），与列表「过账」按钮同名（徽标与动作同名纪律）。 */
 export const TRANSFER_STATUS = {
   draft:     { text: '草稿',   tag: 'info' },
+  /* v996：补 `pending_approval` —— `transfer_orders` 的 CHECK 约束里**本来就有**这一档
+     （v525 多级审批流引入），词表却漏了 ⇒ 待审批的调拨单在列表/详情会显示「未知」。
+     与 v994 修 `SO_STATUS.pending_approval` 是同一个病（枚举有值、词表没词）。 */
+  pending_approval: { text: '待审批', tag: 'warn' },
   approved:  { text: '已审待执行', tag: 'ok' },
   completed: { text: '已过账', tag: 'ok' },
   cancelled: { text: '已取消', tag: '' },

@@ -13,7 +13,7 @@
 
     <div v-if="loadErr" class="dl-err">
       <Icon name="alert-triangle"/>
-      <span>台账读不到：{{ loadErr }}。条数取自后台真实数据，读不到就是读不到 —— 不会显示成 0。</span>
+      <span>台账读不到：{{ loadErr }}。读不到就如实提示，不会当成 0。</span>
     </div>
 
     <div v-else class="dl-list">
@@ -40,8 +40,7 @@
     </div>
 
     <p class="dl-foot">
-      「条数」是从后台真实数据里数出来的，不是上传次数。状态判定（多久算"该更新了"）
-      只在本组件这一处定义 —— 换口径改这里即可。
+      「条数」是从后台真实数据里数出来的，不是上传次数。
     </p>
   </div>
 

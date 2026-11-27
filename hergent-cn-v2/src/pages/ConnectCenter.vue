@@ -459,7 +459,7 @@
     <!-- 畅捷通 / T+ 授权弹窗 -->
     <Modal guard-close :show="chanjet.open" :width="440" title="连接畅捷通 / T+" @close="closeChanjet">
           <div class="cc-body">
-            <p class="cc-modal-tip">在<a href="https://open.chanjet.com" target="_blank" rel="noopener">畅捷通开放平台</a>创建应用，把回调地址设为 <code>https://erp.hergent.cn/api/datasources/v2/chanjet/callback</code>，并将 AppKey / AppSecret 配置到服务端环境变量，然后点击下方按钮开始授权。</p>
+            <p class="cc-modal-tip">在<a href="https://open.chanjet.com" target="_blank" rel="noopener">畅捷通开放平台</a>创建应用，把回调地址设为 <code>https://erp.hergent.cn/api/datasources/v2/chanjet/callback</code>，拿到的密钥交给技术配置好后，点下方按钮开始授权。</p>
             <div v-if="!chanjet.linked">
               <div class="cc-modal-btns">
                 <button class="btn btn-primary" :disabled="chanjet.busy" @click="connectChanjet">{{ chanjet.busy ? '正在打开授权页…' : '开始授权' }}</button>
@@ -479,7 +479,7 @@
     <!-- 金蝶 / 云星空 授权弹窗 -->
     <Modal guard-close :show="kingdee.open" :width="440" title="连接金蝶 / 云星空" @close="closeKingdee">
           <div class="cc-body">
-            <p class="cc-modal-tip">在<a href="https://open.kingdee.com/K3Cloud/Open/Home.aspx" target="_blank" rel="noopener">金蝶开发平台</a>创建应用，回调地址设为 <code>https://erp.hergent.cn/api/datasources/v2/kingdee/callback</code>，将 AppID / AppSecret 配置到服务端环境变量，然后点击下方按钮开始授权。</p>
+            <p class="cc-modal-tip">在<a href="https://open.kingdee.com/K3Cloud/Open/Home.aspx" target="_blank" rel="noopener">金蝶开发平台</a>创建应用，回调地址设为 <code>https://erp.hergent.cn/api/datasources/v2/kingdee/callback</code>，拿到的密钥交给技术配置好后，点下方按钮开始授权。</p>
             <div v-if="!kingdee.linked">
               <div class="cc-modal-btns">
                 <button class="btn btn-primary" :disabled="kingdee.busy" @click="connectKingdee">{{ kingdee.busy ? '正在打开授权页…' : '开始授权' }}</button>
@@ -802,10 +802,10 @@ const CHANNEL_GUIDES = {
   },
   qq: {
     name: '连接QQ',
-    intro: '拿到 QQ 机器人的 AppID 和 AppSecret 后，直接去「连接手机」页面找到 QQ 卡片，填进去点保存就行。没拿到的我带你拿——',
+    intro: '拿到 QQ 机器人的应用编号和密钥（平台上写的 AppID 和 AppSecret）后，直接去「连接手机」页面找到 QQ 卡片，填进去点保存就行。没拿到的我带你拿——',
     items: [
       '第1步：打开 QQ 开放平台 https://q.qq.com ，登录后点「应用管理」→「创建机器人」。起个名字、选个头像就行。创建好了告诉我。',
-      '创建成功后，在应用详情页找到 AppID 和 AppSecret。⚠️ AppSecret 只显示一次！把两个都复制下来，去「连接手机」页面的 QQ 卡片里贴好，点「保存」。搞完告诉我。',
+      '创建成功后，在应用详情页找到应用编号和密钥。⚠️ 密钥只显示一次！把两个都复制下来，去「连接手机」页面的 QQ 卡片里贴好，点「保存」。搞完告诉我。',
       '左侧菜单点「权限管理」，确认机器人有收发消息的权限（一般默认就有，看一眼就好）。确认完告诉我。',
       '回到「连接手机」页面，点 QQ 卡片上的「测试连接」，收到消息就通了。',
     ],

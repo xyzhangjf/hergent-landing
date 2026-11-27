@@ -247,7 +247,9 @@ function confLabel(r) {
 .im-unfold{display:flex;justify-content:flex-end;padding:5px var(--sp-2) 0}
 .im-wrap{max-height:320px;overflow:auto;border:1px solid var(--border-subtle);border-radius:var(--radius-md)}
 .im-tbl{font-size:var(--fs-base)}
-.im-tbl th{position:sticky;top:0;z-index:1}
+/* v883：显式不透明底 —— 与全局 `table.tbl th` 的 --bg2 同值，视觉零变化；
+   sticky 表头不能只靠「别处刚好给 th 上了底色」来保证遮挡滚动内容。 */
+.im-tbl th{position:sticky;top:0;z-index:1;background:var(--bg2)}
 .im-tbl td{vertical-align:middle}
 .im-c1{width:26%}.im-c2{width:26%}.im-c3{width:96px}
 .im-hd{font-weight:500;color:var(--t1);word-break:break-all}

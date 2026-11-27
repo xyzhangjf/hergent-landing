@@ -21,8 +21,8 @@
     <template v-else>
       <!-- 概览 -->
       <div class="card kpi-strip cols-3">
-        <div class="kpi"><div class="kpi-label">草稿</div><div class="kpi-val">{{ stats.draft }}</div><div class="kpi-sub">待过账</div></div>
-        <div class="kpi"><div class="kpi-label">已过账</div><div class="kpi-val val-ok">{{ stats.posted }}</div><div class="kpi-sub">本类单据</div></div>
+        <div class="kpi"><div class="kpi-label">草稿</div><div class="kpi-val">{{ num(stats.draft) }}</div><div class="kpi-sub">待过账</div></div>
+        <div class="kpi"><div class="kpi-label">已过账</div><div class="kpi-val val-ok">{{ num(stats.posted) }}</div><div class="kpi-sub">全量已过账（不止当前页）</div></div>
         <div class="kpi"><div class="kpi-label">金额合计</div><div class="kpi-val">¥{{ fmtMoney(stats.amount) }}</div><div class="kpi-sub">已过账单据</div></div>
       </div>
 
@@ -67,20 +67,21 @@
                 <td><span class="tag" :class="fundStatusTag(d.status)">{{ fundStatusText(d.status) }}</span></td>
                 <td class="fd-op">
                   <button class="btn btn-ghost btn-sm" @click="openDetail(d)">查看</button>
-                  <button v-if="d.status === 'draft'" class="btn btn-ghost btn-sm" @click="doPost(d)">过账</button>
-                  <button v-if="d.status !== 'void'" class="btn btn-danger btn-sm" @click="doVoid(d)">作废</button>
+                  <button v-if="isDraft(d)" class="btn btn-ghost btn-sm" @click="doPost(d)">过账</button>
+                  <button v-if="!isVoid(d)" class="btn btn-danger btn-sm" @click="doVoid(d)">作废</button>
                 </td>
               </tr>
             </tbody>
             <tfoot>
               <tr>
-                <td class="ft-lb">本页合计</td>
+                <td class="ft-lb">合计</td>
                 <td></td>
                 <td></td>
                 <td v-if="meta.partyType !== 'none'"></td>
                 <td></td>
-                <td class="num">¥{{ fmtMoney(pageTotals.amount) }}</td>
-                <td></td>
+                <td class="num">{{ amtText }}</td>
+                <!-- 🔴 v1012：列表 limit 默认 50，真实账有 8,649 张 —— 不写「共 N 张」就是在骗人 -->
+                <td class="fd-foot-cnt">{{ cntText }}</td>
                 <td class="fd-op"></td>
               </tr>
             </tfoot>
@@ -200,7 +201,7 @@ import Icon from '../../components/Icon.vue'
 import Modal from '../../components/Modal.vue'
 import { fundsApi } from '../../api/funds'
 import { fmtMoney } from '../../constants/psiLabels'
-import { FUND_DOC_META, fundDocLabel, fundStatusText, fundStatusTag, FUND_ITEM_COLS } from '../../constants/fundLabels'
+import { FUND_DOC_META, fundDocLabel, fundStatusText, fundStatusTag, normFundStatus, FUND_ITEM_COLS } from '../../constants/fundLabels'
 
 const route = useRoute()
 const docType = computed(() => route.meta.docType || 'receipt')
@@ -220,20 +221,30 @@ const subText = computed(() => {
   return m.partyType === 'none' ? '资金单据' : `${m.partyLabel}相关资金单据`
 })
 
-const stats = computed(() => {
-  let draft = 0, posted = 0, amount = 0
-  for (const d of list.value) {
-    if (d.status === 'draft') draft++
-    else if (d.status === 'posted') { posted++; amount += Number(d.amount || 0) }
-  }
-  return { draft, posted, amount }
+/* 🔴 v1012：三个 KPI 与表尾合计全部改读服务端 `summary`（同一份 WHERE 的全量数据）。
+   旧实现遍历 `list.value` —— 那是**当前页 50 行**，而真实账上有 8,649 张单
+   ⇒「已过账 / 金额合计」严重偏小，表尾却标着「本页合计」让人以为是全部。
+   与 v992 采购/销售/调拨、v1011 资金流水同一条纪律：合计必须对全量求和。 */
+const summary = ref({})
+const byStatus = computed(() => summary.value.by_status || {})
+const stats = computed(() => ({
+  draft: Number((byStatus.value.draft || {}).count || 0),
+  posted: Number((byStatus.value.posted || {}).count || 0),
+  amount: Number((byStatus.value.posted || {}).amount || 0),
+}))
+/* 取不到就显示 `—`，不显示 0（v1007 纪律：`fmtMoney(undefined)` 会吐假数） */
+const amtText = computed(() => {
+  const v = summary.value.amount
+  if (v === undefined || v === null) return '—'
+  const n = Number(v)
+  return isFinite(n) ? '¥' + fmtMoney(n) : '—'
 })
-/* v512：客户端「本页合计」—— 后端单据列表不返回合计，对当前页可见行金额求和。
-   ⚠️ 含草稿 / 已过账 / 已作废全部可见行（与 v511「本页可见行」同口径）；「已过账金额合计」见上方 KPI。 */
-const pageTotals = computed(() => {
-  let amount = 0
-  for (const d of list.value) amount += Number(d.amount || 0)
-  return { amount }
+const cntText = computed(() => {
+  const total = Number(summary.value.count || 0)
+  if (!total) return ''
+  const shown = list.value.length
+  const t = total.toLocaleString('zh-CN')
+  return shown < total ? `共 ${t} 张（显示最近 ${shown} 张）` : `共 ${t} 张`
 })
 
 const itemCols = computed(() => (meta.value.itemMode ? FUND_ITEM_COLS[meta.value.itemMode] : []))
@@ -245,6 +256,14 @@ function amountCls(d) {
   if (meta.value.dir === 'in') return 'val-ok'
   return ''
 }
+/* 千分位：8649 → 8,649（金额用 fmtMoney，计数走这个，避免「8649」和「¥-185,734.41」两种风格并排） */
+function num(v) {
+  const n = Number(v)
+  return isFinite(n) ? n.toLocaleString('zh-CN') : '—'
+}
+/* 状态判断一律走 `normFundStatus`：导入数据存的是「已审核」，直接比 'posted' 会漏 */
+function isDraft(d) { return normFundStatus(d.status) === 'draft' }
+function isVoid(d) { return normFundStatus(d.status) === 'void' }
 
 async function load() {
   loading.value = true
@@ -255,6 +274,7 @@ async function load() {
       fundsApi.accounts()
     ])
     list.value = Array.isArray(dl.items) ? dl.items : []
+    summary.value = dl.summary || {}
     accounts.value = Array.isArray(al.items) ? al.items : []
   } catch (e) {
     err.value = e.message || '加载失败'
@@ -360,6 +380,8 @@ onMounted(load)
 .fd-frow .input { margin-top: var(--sp-h2) }
 .fd-card { padding: 0; overflow: hidden }
 .fd-op { white-space: nowrap; width: 1% }
+/* 表尾「共 N 张」：与资金流水页 .ff-foot-cnt 同款（表尾单行：合计 + 共N条） */
+.fd-foot-cnt { font-size:var(--fs-xs); color: var(--t3); white-space: nowrap }
 .fd-items { margin-top: var(--sp-3) }
 .fd-items-hd { display: flex; align-items: center; justify-content: space-between; font-size:var(--fs-base); font-weight: 600; color: var(--t1); margin-bottom: var(--sp-h6) }
 .fd-items-sum { text-align: right; font-size:var(--fs-base); color: var(--t1); margin-top: var(--sp-h6); font-weight: 600 }

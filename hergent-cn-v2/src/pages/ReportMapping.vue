@@ -304,7 +304,7 @@
                 </div>
                 <span v-if="errors.report_alias" class="field-err">{{ errors.report_alias }}</span>
                 <span v-if="aliasHint" class="al-hint" :class="aliasHint.tone">{{ aliasHint.text }}</span>
-                <span v-else class="hint">简称即报单汇总表的列头文字，落列按它匹配，与全称解耦。</span>
+                <span v-else class="hint">简称就是报单汇总表的列头文字，系统按它来对应列。</span>
                 <!-- v295：当前简称不在名册里（= 会新增一列）时，把后端按名字归一化找出的
                      相近列头做成**一键改选** —— 这是把裂列拦在配置阶段的最后一米。 -->
                 <div v-if="aliasNearby.length && aliasHint && aliasHint.tone === 'warn'" class="al-near">

@@ -110,7 +110,23 @@
 
     <!-- 新建/编辑品牌弹窗（v691：骨架走公共 Modal；布局放 slot 内的 wrapper，
          因为子组件内部元素只带子组件 scope id，页面 scoped 的 .ba-modal-body 命中不到） -->
-    <Modal guard-close :show="formOpen" :width="460"
+    <!-- v990 全屏编辑页（舟谱形态）；字段与弹窗同源。 -->
+    <ArchiveEditorShell v-if="isFullPage && formOpen" ref="shellRef"
+      :title="formMode === 'create' ? '新建品牌' : ('编辑品牌 · ' + (editTarget?.name || ''))"
+      :columns="3" :dirty="formDirty" :show-save-add="false"
+      @back="goBackToList" @save="saveForm">
+      <div class="ba-fields ba-fields-3">
+        <label class="ba-field"><span>品牌名称 *</span><input v-model="editForm.name" class="input" placeholder="必填，如 蒙牛 / 伊利"></label>
+        <label class="ba-field"><span>厂商</span><input v-model="editForm.manufacturer" class="input"></label>
+        <label class="ba-field"><span>等级</span><input v-model="editForm.tier" class="input" placeholder="如 KA / BC / 便利店"></label>
+        <label class="ba-field"><span>统一社会信用代码</span><input v-model="editForm.credit_code" class="input"></label>
+        <label class="ba-field"><span>官网</span><input v-model="editForm.website" class="input"></label>
+        <label class="ba-field"><span>联系方式</span><input v-model="editForm.contact_info" class="input"></label>
+        <label class="ba-field ba-field-wide"><span>备注</span><input v-model="editForm.description" class="input"></label>
+      </div>
+    </ArchiveEditorShell>
+
+    <Modal v-if="!isFullPage" guard-close :show="formOpen" :width="460"
            :title="formMode === 'create' ? '新建品牌' : ('编辑品牌 · ' + (editTarget?.name || ''))"
            @close="formOpen = false">
       <div class="ba-fields">
@@ -160,7 +176,9 @@ import Modal from '../components/Modal.vue'
 /* v713：已停用品牌默认收起 —— 全站统一件，口径见 composables/useInactiveFilter.js */
 import InactiveToggle from '../components/InactiveToggle.vue'
 import { useInactiveFilter } from '../composables/useInactiveFilter'
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
+import ArchiveEditorShell from '../components/archive/ArchiveEditorShell.vue'
 import { api } from '../api/client'
 import { toast, canDo } from '../store'
 
@@ -194,6 +212,11 @@ function brandSrcLabel(s) {
 }
 
 /* ---- 新建 / 编辑（统一弹窗） ---- */
+/* v990 全屏编辑路由：ruleFor 逐级回退自动继承 /archive/brands 权限。 */
+const route = useRoute()
+const router = useRouter()
+const isFullPage = computed(() => /\/(brands\/new|brands\/\d+\/edit)$/.test(route.path))
+const shellRef = ref(null)
 const formOpen = ref(false)
 const formMode = ref('create') // 'create' | 'edit'
 const editTarget = ref(null)
@@ -227,7 +250,9 @@ async function loadPending() {
   finally { pendingLoading.value = false }
 }
 
-function openCreate() {
+function openCreate () { router.push('/archive/brands/new') }
+function openEdit (b) { router.push('/archive/brands/' + b.id + '/edit') }
+function fillCreate () {
   editTarget.value = null
   editForm.name = ''
   editForm.manufacturer = ''
@@ -240,7 +265,7 @@ function openCreate() {
   formOpen.value = true
 }
 
-function openEdit(b) {
+function fillEdit (b) {
   editTarget.value = b
   editForm.name = b.name || ''
   editForm.manufacturer = b.manufacturer || ''
@@ -274,6 +299,7 @@ async function saveForm() {
       toast('已保存', 'ok')
     }
     formOpen.value = false
+    if (isFullPage.value) { router.push('/archive/brands'); return }
     loadBrands()
   } catch (e) { toast(e.message || '保存失败', 'err') }
 }
@@ -318,7 +344,33 @@ async function resolve(p, action) {
 onMounted(() => {
   loadBrands()
   loadPending()
+  if (isFullPage.value) syncFormFromRoute()
 })
+
+let _seq = 0
+async function syncFormFromRoute () {
+  // v990 BUG 修复：全屏编辑保存后 router.push 回列表会跳过 save 里的 loadBrands，
+  // 且组件因路由派生 computed 复用不重建 ⇒ 借回列表时机补一次刷新。
+  if (!isFullPage.value) { formOpen.value = false; loadBrands(); return }
+  const m = route.path.match(/\/brands\/(\d+)\/edit$/)
+  if (!m) { fillCreate(); return }
+  const id = Number(m[1])
+  let b = brandsAll.value.find(x => Number(x.id) === id)
+  if (!b) {
+    const s = ++_seq
+    try { const d = await api('/api/brands?limit=5000'); if (s !== _seq) return; b = (d.items || []).find(x => Number(x.id) === id) } catch {}
+  }
+  if (b) fillEdit(b); else toast('没找到这个品牌', 'err')
+}
+watch(() => route.path, () => { syncFormFromRoute() })
+const formDirty = computed(() => !!formOpen.value && !!editForm.name.trim())
+onBeforeRouteLeave((_to, _from, next) => {
+  if (!isFullPage.value || !formDirty.value) { next(); return }
+  const p = shellRef.value?.confirmLeave()
+  if (!p || typeof p.then !== 'function') { next(); return }
+  p.then(ok => next(ok))
+})
+function goBackToList () { router.replace('/archive/brands') }
 </script>
 
 <style scoped>
@@ -358,6 +410,8 @@ onMounted(() => {
    本页只保留「弹窗里长什么样」的字段布局；这些 class 挂在 slot 内元素上，
    因而带得到本组件的 scope id） */
 .ba-fields{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3) var(--sp-4)}
+.ba-fields-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:1024px){.ba-fields-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ba-field{display:flex;flex-direction:column;gap:var(--sp-h6);font-size:var(--fs-sm);color:var(--t2)}
 .ba-field-wide{grid-column:1 / -1}
 

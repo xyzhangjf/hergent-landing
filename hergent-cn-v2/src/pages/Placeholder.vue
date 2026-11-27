@@ -18,8 +18,8 @@
         <h3>{{ title }}</h3>
         <span class="tag">开发中</span>
       </div>
-      <p class="ph-desc">这一页属于「{{ area }}」的规划能力：入口与 URL 已先立（对齐舟谱的侧栏形态），功能按批次补齐 —— 先把该区的数据链路打通，再逐页落真身。</p>
-      <p class="ph-foot">本页当前不承载任何业务数据；要做这一页时，从 `PLACEHOLDER_PAGES` 表里移出并换成真实页面。</p>
+      <p class="ph-desc">「{{ area }}」这块的能力正在建设中，会按批次陆续开放。</p>
+      <p class="ph-foot">这一页暂时没有业务数据。</p>
     </div>
   </div>
 </template>

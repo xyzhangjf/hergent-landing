@@ -87,7 +87,35 @@
     <!-- 新增 / 编辑供应商（v691：骨架走公共 Modal —— role/aria、Esc、焦点陷阱、
          背景滚动锁、层级统一由组件提供；「未保存改动二次确认」仍在本页，
          通过拦 close 事件实现，行为不变） -->
-    <Modal :show="formOpen" :width="580" :title="editTarget ? '编辑供应商' : '新增供应商'"
+    <!-- ══ v990 全屏编辑页（舟谱形态）。与主档弹窗共用同一套状态；字段模板两处须同步。 -->
+    <ArchiveEditorShell v-if="isFullPage && formOpen" ref="shellRef"
+      :title="editTarget ? '编辑供应商' : '新增供应商'" :columns="3"
+      :dirty="formDirty" :saving="formSaving" :show-save-add="false"
+      @back="goBackToList" @save="saveForm">
+      <p class="sup-tip">只摆真实在用的字段。没改动的项目会<b>保持原样</b>。</p>
+      <div class="sup-form sup-form-3">
+        <label class="sup-f"><span>供应商名称 <i>*</i></span>
+          <input v-model="form.name" class="input" :class="{ err: nameErr }" placeholder="必填，如「蒙牛低温奶事业部」" @input="nameErr = false"></label>
+        <label class="sup-f"><span>供应商类别</span><input v-model="form.supplier_category" class="input" list="sup-cat-list" placeholder="如 常温奶"></label>
+        <label class="sup-f"><span>对接人</span><input v-model="form.contact_person" class="input" placeholder="如 王经理"></label>
+        <label class="sup-f"><span>联系电话</span><input v-model="form.phone" class="input"></label>
+        <label class="sup-f"><span>开户行</span><input v-model="form.bank_name" class="input"></label>
+        <label class="sup-f"><span>银行账号</span><input v-model="form.bank_account" class="input"></label>
+        <label class="sup-f sup-f-full"><span>地址</span><input v-model="form.address" class="input"></label>
+        <label class="sup-f sup-f-full"><span>备注</span><textarea v-model="form.note" class="input sup-ta"></textarea></label>
+      </div>
+      <p v-if="nameErr" class="field-err" role="alert">请填写供应商名称</p>
+      <button class="sup-more" @click="showMore = !showMore">{{ showMore ? '收起更多字段' : '更多字段（选填）' }}</button>
+      <div v-if="showMore" class="sup-form sup-form-3">
+        <label v-for="k in ['code','mnemonic','settlement_method','credit_days','business_license','tax_id','license_type','license_expiry']" :key="k" class="sup-f">
+          <span>{{ ({ code:'编码', mnemonic:'助记码', settlement_method:'结算方式', credit_days:'付款账期（天）', business_license:'营业执照号', tax_id:'税号', license_type:'证照类型', license_expiry:'证照到期日' })[k] }}</span>
+          <input v-model="form[k]" class="input" :type="k === 'license_expiry' ? 'date' : 'text'">
+        </label>
+      </div>
+      <CustomFieldsPanel v-if="editTarget" module="suppliers" :entity-id="editTarget.id" title="供应商自定义字段" />
+    </ArchiveEditorShell>
+
+    <Modal v-if="!isFullPage" :show="formOpen" :width="580" :title="editTarget ? '编辑供应商' : '新增供应商'"
            @close="tryClose">
       <p class="sup-tip">
         只摆真实在用的字段；点「更多字段」可填编码 / 营业执照号 / 付款账期等。
@@ -178,7 +206,10 @@ import Modal from '../components/Modal.vue'
 import LicenseExpiryAlert from '../components/LicenseExpiryAlert.vue'
 // v983（S5）：自定义字段面板（客户/商品/供应商三类共用）
 import CustomFieldsPanel from '../components/CustomFieldsPanel.vue'
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
+/* v990：全屏编辑壳 —— 只换外层骨架，字段/校验/diff 逻辑沿用本页。 */
+import ArchiveEditorShell from '../components/archive/ArchiveEditorShell.vue'
 import { api } from '../api/client'
 import { toast, canDo } from '../store'
 import { noNewPermHint } from '../utils/permHint.js'
@@ -232,6 +263,12 @@ const FORM_FIELDS = ['name', 'supplier_category', 'contact_person', 'phone',
                      'business_license', 'tax_id',
                      'license_type', 'license_expiry']
 const NUM_FIELDS = ['credit_days']
+/* v990：全屏编辑路由（/archive/suppliers/new、/:id/edit）。同一组件双形态，
+   ruleFor 逐级回退自动继承 /archive/suppliers 权限 ⇒ 无需 pages.js 登记。 */
+const route = useRoute()
+const router = useRouter()
+const isFullPage = computed(() => /\/(suppliers\/new|suppliers\/\d+\/edit)$/.test(route.path))
+const shellRef = ref(null)
 const formOpen = ref(false)
 const formSaving = ref(false)
 const showMore = ref(false)
@@ -308,7 +345,10 @@ function blankForm() {
   for (const k of FORM_FIELDS) f[k] = ''
   return f
 }
-function openAdd() {
+/* v990：列表按钮走路由；watch 路由负责填表。 */
+function openAdd() { router.push('/archive/suppliers/new') }
+function openEdit(c) { router.push('/archive/suppliers/' + c.id + '/edit') }
+function fillAddForm() {
   editTarget.value = null
   form.value = blankForm()
   baseline.value = {}
@@ -318,7 +358,7 @@ function openAdd() {
   closeHint.value = false
   formOpen.value = true
 }
-function openEdit(c) {
+function fillEditForm(c) {
   editTarget.value = c
   const f = {}
   for (const k of FORM_FIELDS) f[k] = c[k] == null ? '' : String(c[k])
@@ -394,7 +434,9 @@ async function saveForm() {
       const r = await api('/api/contacts', { method: 'POST', body })
       toast(r && r.id ? '供应商已新建' : '已提交', 'ok')
     }
+    // ⚠️ 保持单行：契约按正则钉死这句，加大括号会假红
     formOpen.value = false
+    if (isFullPage.value) { router.push('/archive/suppliers'); return }
     await Promise.all([loadList(), loadOptions()])
   } catch (e) { toast(e.message || '保存失败', 'err') }
   finally { formSaving.value = false }
@@ -424,7 +466,47 @@ async function onSync() {
      由 `useGoPage` 从页面注册表反查，改名时提示自动跟着变（上一批清掉的正是这类假指路）。 */
 const goConnect = () => goNav('/connect', { before: () => { remindOpen.value = false } })
 
-onMounted(() => { loadList(); loadOptions(); probeConnectors() })
+onMounted(() => {
+  loadList(); loadOptions(); probeConnectors()
+  if (isFullPage.value) syncFormFromRoute()
+})
+
+/* v990 全屏编辑路由联动：路由是表单开不开、开哪一个的唯一真相。 */
+let _routeLoadSeq = 0
+async function syncFormFromRoute () {
+  // v990 BUG 修复：全屏编辑保存后 router.push 回列表会跳过 save 里的 loadList，
+  // 且组件因路由派生 computed 复用不重建 ⇒ 借回列表时机补一次刷新。
+  if (!isFullPage.value) { formOpen.value = false; loadList(); loadOptions(); return }
+  const m = route.path.match(/\/suppliers\/(\d+)\/edit$/)
+  if (!m) { fillAddForm(); return }
+  const id = Number(m[1])
+  let c = items.value.find(x => Number(x.id) === id)
+  if (!c) {
+    const seq = ++_routeLoadSeq
+    try {
+      const d = await api('/api/contacts?type=supplier&limit=5000')
+      if (seq !== _routeLoadSeq) return
+      c = (d.items || []).find(x => Number(x.id) === id)
+    } catch { /* 下方统一提示 */ }
+  }
+  if (c) fillEditForm(c)
+  else toast('没找到这家供应商（可能已被删除）', 'err')
+}
+watch(() => route.path, () => { syncFormFromRoute() })
+
+const formDirty = computed(() => !!formOpen.value && isDirty.value)
+onBeforeRouteLeave((_to, _from, next) => {
+  if (!isFullPage.value || !formDirty.value) { next(); return }
+  const p = shellRef.value?.confirmLeave()
+  if (!p || typeof p.then !== 'function') { next(); return }
+  p.then(ok => next(ok))
+})
+
+/** v990：全屏页返回/取消，回列表（replace 不在历史里留编辑页）。 */
+function goBackToList () {
+  if (formSaving.value) return
+  router.replace('/archive/suppliers')
+}
 onBeforeUnmount(() => { clearTimeout(_t) })
 </script>
 
@@ -459,6 +541,9 @@ onBeforeUnmount(() => { clearTimeout(_t) })
 .sup-hint{font-size:var(--fs-sm);color:var(--war);margin-right:auto}
 
 .sup-form{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3) var(--sp-4)}
+.sup-form-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:1024px){.sup-form-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:720px){.sup-form-3{grid-template-columns:minmax(0,1fr)}}
 .sup-form-more{margin-top:var(--sp-3);padding-top:var(--sp-3);border-top:1px dashed var(--border-subtle)}
 .sup-f{display:flex;flex-direction:column;gap:5px;font-size:var(--fs-sm);color:var(--t2)}
 .sup-f>span{display:flex;align-items:baseline;gap:var(--sp-h6)}

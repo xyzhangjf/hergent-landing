@@ -42,11 +42,26 @@ export const FUND_DOC_STATUS = {
   posted: { label: '已过账', tag: 'ok' },
   void:   { label: '已作废', tag: 'bad' }
 }
+/* 🔴 v1012：库里状态**两套写法并存** —— 新建单写 'draft'/'posted'/'void'，
+   历史导入的 8,649 张写「已审核」。不归一化时真实账上状态列整列显示「未知」。
+   与后端 `_STATUS_ALIASES` 同一张表，改一处必须同步另一处。 */
+export const FUND_STATUS_ALIAS = {
+  '草稿': 'draft', '待审核': 'draft',
+  '已审核': 'posted', '已过账': 'posted',
+  '已作废': 'void', '作废': 'void'
+}
+export function normFundStatus(s) {
+  const k = String(s == null ? '' : s).trim()
+  if (FUND_DOC_STATUS[k]) return k
+  return FUND_STATUS_ALIAS[k] || k
+}
 export function fundStatusText(s) {
-  return (FUND_DOC_STATUS[s] && FUND_DOC_STATUS[s].label) || '未知'
+  const k = normFundStatus(s)
+  return (FUND_DOC_STATUS[k] && FUND_DOC_STATUS[k].label) || '未知'
 }
 export function fundStatusTag(s) {
-  return (FUND_DOC_STATUS[s] && FUND_DOC_STATUS[s].tag) || ''
+  const k = normFundStatus(s)
+  return (FUND_DOC_STATUS[k] && FUND_DOC_STATUS[k].tag) || ''
 }
 
 /* 明细行模式 → 列定义（引擎复用） */

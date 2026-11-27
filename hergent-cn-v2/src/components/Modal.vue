@@ -27,7 +27,7 @@
   <teleport to="body">
     <template v-if="show">
       <transition :name="overlayTransition">
-        <div :class="overlayClasses" @click.self="onOverlayClick"></div>
+        <div v-if="!fullPage" :class="overlayClasses" @click.self="onOverlayClick"></div>
       </transition>
       <transition :name="panelTransition" appear>
         <div ref="panel" :class="panelClasses" :style="cardStyle"
@@ -35,12 +35,13 @@
              tabindex="-1">
           <!-- 头部：默认渲染「标题 + 关闭」。`#header` **只替换标题区**，
                右上角关闭按钮始终由组件渲染 —— 否则每个自定义头部的页面都得自己
-               再写一个关闭按钮，又回到「18 种写法」的老路。 -->
+               再写一个关闭按钮，又回到「18 种写法」的老路。
+               v990：fullPage 时关闭按钮语义变「返回列表」、图标换箭头（与 ArchiveEditorShell 一致）。 -->
           <div :class="headerClasses">
             <slot name="header"><b :id="titleId">{{ title }}</b></slot>
             <button v-if="closable" type="button" :class="closeClasses"
-                    aria-label="关闭" @click="requestClose">
-              <Icon name="close" :size="18" />
+                    :aria-label="fullPage ? '返回列表' : '关闭'" @click="requestClose">
+              <Icon :name="fullPage ? 'chevron-left' : 'close'" :size="18" />
             </button>
           </div>
 
@@ -58,6 +59,32 @@
     </template>
   </teleport>
 </template>
+
+<script>
+/* 模块级（整个应用只执行一次）—— 弹窗层级栈
+   ==========================================================================
+   为什么需要：ESC 监听是 `window.addEventListener('keydown', onKeydown, true)`
+   （**capture 阶段**，无法靠 stopPropagation 拦），所以**同时打开两个弹窗时，
+   先注册的那个先收到 ESC** ⇒ 在子弹窗里按 ESC 会把父弹窗一起关掉。
+   实测场景（v986 单位档案入口）：商品编辑弹窗里点开「单位档案」，按 ESC
+   ⇒ 商品编辑弹窗先关，用户填到一半的商品资料直接没了。
+
+   解法：只让**栈顶**实例响应 ESC / Tab 陷阱。单层弹窗时栈长恒为 1、自己就是栈顶，
+   ⇒ 对既有的 18 个页面**行为零变化**。
+
+   背景滚动锁同理改成计数：两层弹窗都在时，关掉上层不能把 `overflow` 清掉
+   （否则父弹窗还开着、背景却能滚）。
+
+   为什么不用 Pinia / provide：这会引入「弹窗必须包在某个 Provider 下」的约束，
+   而全局 confirm 宿主（App.vue）是裸挂的。模块级数组是最小、最稳的做法。 */
+const _stack = []
+let _seq = 0
+let _lockCount = 0
+/* 第一次上锁前的 `body.style.overflow` 原值。关闭最后一层时**还原**它，而不是清成 '' ——
+   父弹窗可能是手写的（如 ProductEditModal 走 `.pa-modal`），它自己也锁了滚动；
+   若这里无条件置空，父弹窗还开着、背景却能滚（视觉错位，用户会以为是页面坏了）。 */
+let _prevOverflow = ''
+</script>
 
 <script setup>
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
@@ -98,13 +125,23 @@ const props = defineProps({
   guardHint: { type: String, default: '有未保存的改动 —— 再点一次就关闭，不会保存' },
   // 是否显示右上角关闭按钮
   closable: { type: Boolean, default: true },
+  /* v990（2026-11-22）：全屏编辑页形态（对标舟谱「编辑=独立全屏标签页」）。
+     默认 false ⇒ 18 个既有弹窗行为零变化。true 时：不渲染遮罩、卡片铺满视口、
+     z-index 用 --z-modal（高于标签栏、不再叠遮罩）、右上角关闭变「返回列表」箭头。
+     供档案主档编辑页（员工等）通过路由复用同一份表单骨架，见 EmployeeArchive。
+     🔴 只改定位骨架，不动 hd/body/ft 三段结构与页面 scoped 的后代选择器。 */
+  fullPage: { type: Boolean, default: false },
   // 动画名，沿用页面原来的 fade / pop，迁移后动画观感不变
   overlayTransition: { type: String, default: 'ui-fade' },
   panelTransition: { type: String, default: 'ui-pop' }
 })
 const emit = defineEmits(['close'])
 
-const cardStyle = computed(() => (props.width ? { width: props.width + 'px' } : {}))
+/* 本实例在模块级弹窗栈里的身份（见文件顶部 <script> 块）。 */
+const _selfId = ++_seq
+
+/* 全屏态忽略 width（由 CSS inset:0 撑满），否则 680px 内联宽度会盖住全屏。 */
+const cardStyle = computed(() => (props.width && !props.fullPage ? { width: props.width + 'px' } : {}))
 
 /* 关闭确认状态：每次打开都从零开始（在下面的 show watch 里重置），
    `confirmed` 只在**本次打开周期内**有效 —— 关掉再开要重新问一次。 */
@@ -116,10 +153,21 @@ let hintTimer = null
 /* 类名解析：传了自定义类 → 用它（不叠默认）；没传 → 用默认 ui-modal-*。
    注意 panel 即使传了自定义类，也仍需要组件提供的「定位 + 层级」基础样式，
    所以传自定义类时加了 `ui-modal-base`（只含 position/transform/z-index 等骨架声明）。 */
-const pick = (custom, fallback) => (custom ? ['ui-modal-slotted', fallback, custom] : [fallback])
+/* 🔴 v946：`ui-modal-slotted` 只准挂在**容器**（遮罩 / 卡片）上，不能挂到 hd/body/ft/close。
+   该类的职责是「透传模式下补回卡片的 fixed 居中骨架」（见样式里的 `position:fixed!important;
+   left:50%; top:50%; transform:translate(-50%,-50%)`）。一旦也挂到内部分段上，头/身/尾会
+   各自 fixed 脱离文档流 ⇒ 卡片里一个占高的子项都没有，`height` 算成 0、又被 `overflow:hidden`
+   裁掉，表现为**点了按钮、DOM 在、屏幕上看不到弹窗**（v945 ChangeLogDialog 首版即此症）。
+   判定：`mark` 仅对 overlay / panel 为 true；分段一律 false。 */
+const pick = (custom, fallback, mark = false) =>
+  (custom ? (mark ? ['ui-modal-slotted', fallback, custom] : [fallback, custom]) : [fallback])
 
-const overlayClasses = computed(() => pick(props.overlayClass, 'ui-modal-overlay'))
-const panelClasses = computed(() => pick(props.panelClass, 'ui-modal-card'))
+const overlayClasses = computed(() => pick(props.overlayClass, 'ui-modal-overlay', true))
+/* 全屏态追加 ui-modal-full：定位骨架由它覆盖（带 !important 压过页面 scoped 与 slotted）。 */
+const panelClasses = computed(() => {
+  const c = pick(props.panelClass, 'ui-modal-card', true)
+  return props.fullPage ? [...c, 'ui-modal-full'] : c
+})
 const headerClasses = computed(() => pick(props.headerClass, 'ui-modal-hd'))
 const bodyClasses = computed(() => pick(props.bodyClass, 'ui-modal-body'))
 const footerClasses = computed(() => pick(props.footerClass, 'ui-modal-ft'))
@@ -163,7 +211,20 @@ function focusables() {
   return Array.from(panel.value.querySelectorAll(FOCUSABLE)).filter((el) => el.offsetParent !== null)
 }
 
+/* 出栈（幂等）：只有真正在栈里才减滚动锁计数。
+   ⚠️ `immediate: true` 对 show=false 的实例会走一次关闭分支 —— 此时它从未入栈，
+   直接 `_lockCount--` 会把别人的锁减掉（父弹窗还开着却背景可滚）。 */
+function _popSelf() {
+  const i = _stack.indexOf(_selfId)
+  if (i < 0) return
+  _stack.splice(i, 1)
+  if (_lockCount > 0 && --_lockCount === 0) document.body.style.overflow = _prevOverflow || ''
+}
+
 function onKeydown(e) {
+  /* 只有**栈顶**实例处理键盘。两层弹窗叠开时（商品编辑 → 单位档案），
+     ESC / Tab 必须只作用于上层，否则一按 ESC 两层全关。单层时永远成立。 */
+  if (_stack[_stack.length - 1] !== _selfId) return
   // Esc 关闭：任何位置都生效（含焦点在弹窗内的输入框里）
   if (e.key === 'Escape') {
     e.preventDefault()
@@ -200,7 +261,11 @@ watch(
       hintVisible.value = false
       if (hintTimer) { clearTimeout(hintTimer); hintTimer = null }
       lastFocused = document.activeElement
-      document.body.style.overflow = 'hidden'
+      if (!_stack.includes(_selfId)) _stack.push(_selfId)
+      if (_lockCount++ === 0) {
+        _prevOverflow = document.body.style.overflow
+        document.body.style.overflow = 'hidden'
+      }
       window.addEventListener('keydown', onKeydown, true)
       await nextTick()
       /* v618：焦点优先给**声明了 `data-autofocus` 的元素**（例如「填天数」这类
@@ -219,12 +284,16 @@ watch(
       }
     } else {
       window.removeEventListener('keydown', onKeydown, true)
-      document.body.style.overflow = ''
+      _popSelf()
       hintVisible.value = false
       if (hintTimer) { clearTimeout(hintTimer); hintTimer = null }
-      // 关闭后把焦点还给触发元素，避免焦点丢到 body
-      if (lastFocused && typeof lastFocused.focus === 'function') {
-        try { lastFocused.focus() } catch (e) { /* 触发元素可能已卸载，忽略 */ }
+      // 关闭后把焦点还给触发元素，避免焦点丢到 body。
+      // ⚠️ 只在**自己是栈顶**时还焦点：若上层还有弹窗（父弹窗先关这种乱序），
+      //    还焦点会把焦点从上层弹窗里抢走。
+      if (_stack.length === 0) {
+        if (lastFocused && typeof lastFocused.focus === 'function') {
+          try { lastFocused.focus() } catch (e) { /* 触发元素可能已卸载，忽略 */ }
+        }
       }
       lastFocused = null
     }
@@ -238,7 +307,7 @@ watch(
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown, true)
-  document.body.style.overflow = ''
+  _popSelf()
   if (hintTimer) { clearTimeout(hintTimer); hintTimer = null }
 })
 </script>
@@ -275,6 +344,15 @@ onBeforeUnmount(() => {
   transform:translate(-50%,-50%)!important;max-width:92vw;max-height:88vh;overflow:hidden;
   z-index:var(--z-page-modal)!important;display:flex;flex-direction:column;
   background:var(--bg);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg)}
+/* v990 全屏编辑页：铺满视口、无圆角阴影、z-index 高于标签栏。
+   🔴 用 !important 压过 .ui-modal-card 的居中定位与页面 scoped 规则（同 slotted 的理由）。
+      只覆盖定位骨架；hd/body/ft 三段仍用默认 ui-modal-* 结构，页面表单 CSS 照常命中。 */
+.ui-modal-card.ui-modal-full{position:fixed!important;inset:0!important;left:0!important;top:0!important;
+  transform:none!important;width:100vw!important;max-width:none!important;height:100vh!important;
+  max-height:none!important;border-radius:0!important;box-shadow:none!important;
+  z-index:var(--z-modal)!important}
+.ui-modal-card.ui-modal-full .ui-modal-body{flex:1 1 0;min-height:0;overflow-y:auto}
+
 /* 遮罩层透传：同样由组件独占定位与层级 */
 .ui-modal-slotted.ui-modal-overlay{position:fixed!important;inset:0!important;
   left:0!important;top:0!important;transform:none!important;width:auto!important;

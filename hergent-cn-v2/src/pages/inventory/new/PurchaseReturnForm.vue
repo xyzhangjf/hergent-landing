@@ -1420,7 +1420,8 @@ table.tbl.ipn-tbl td.seq-cell { padding: var(--sp-h2) var(--sp-1) }
   white-space: nowrap;
 }
 .ipn-tbl th.ipn-c-op { background: var(--bg2) }
-.ipn-tbl tbody tr:hover td.ipn-c-op { background: var(--bg2) }
+/* v942：与全局 table.tbl 悬停色同源，操作列不再单独用 --bg2，避免整行一深一浅 */
+.ipn-tbl tbody tr:hover td.ipn-c-op { background: var(--row-hover) }
 /* v431：明细行在 `.ipn-body` 滚动容器内滚入可见区时，底部留给「合计」条 ~32px 的留白，
    否则 scrollIntoView 会把行底顶到底、正好被合计条盖住。 */
 .ipn-tbl tbody tr { scroll-margin-bottom: 32px }

@@ -11,6 +11,26 @@
         <span class="wb-status">{{ wbStatus }}</span>
       </div>
 
+      <!-- A2 · 我的操作（v1011，对齐舟谱槽位思路）：常用入口一键直达。
+           🔴 可见性判据 = `canSee(path)` —— 与侧栏 24 条、路由守卫**同一份**实现。
+              无权限的**直接不渲染**（与上方 v651 对 KPI 的处理同一条纪律）：
+              灰显等于主动告诉员工「系统有这功能、但你不能用」。
+           🔴 角标只给**能算出真数**的两项（待我审核 / 库存预警）；其余四项没有天然计数
+              ⇒ 不显示，绝不编一个像舟谱那样的红点数字。
+           🔴 空账套时不隐藏：这张卡恰恰是新租户「第一张单从哪儿建」的引导。 -->
+      <div class="card wb-acts" v-if="quickActions.length">
+        <div class="panel-hd"><b>我的操作</b></div>
+        <div class="wb-acts-grid">
+          <button v-for="a in quickActions" :key="a.key" type="button" class="wb-act"
+                  :title="a.label" @click="goNav(a.path)">
+            <span class="wb-act-ic"><Icon :name="a.icon" :size="18" /></span>
+            <span class="wb-act-lb">{{ a.label }}</span>
+            <!-- 角标：0 不显示（「待我审核 0」是噪音，不是信息） -->
+            <span v-if="a.count > 0" class="wb-act-n">{{ a.count > 99 ? '99+' : a.count }}</span>
+          </button>
+        </div>
+      </div>
+
       <!-- B · 经营概览（L1 核心指标）。
            v349：KPI 条数据源归 `dashboard` 模块，默认只给老板/管理员。
            v651：无权限时**直接不渲染**（撤销 v496 P0-6 的降级说明条）—— 不向无权限者
@@ -299,10 +319,56 @@ import { useGoPage } from '../utils/useGoPage'
 import { hermesChat, auth } from '../api/client'
 import { stripAllFences } from '../composables/useCardTrigger'
 import { dashboardApi, expiryApi, todayApi, importApi, aiJudgementApi, aiExperienceApi, productsApi } from '../api/modules'
+import { approvalApi } from '../api/approvals'
+import { whApi } from '../api/wh'
+import { canSee } from '../constants/pages'
 import CollectionsCard from '../components/CollectionsCard.vue'
 import Icon from '../components/Icon.vue'
 
 const goNav = useGoPage()
+
+/* ---- A2 我的操作（v1011）--------------------------------------------------
+   六个默认入口。落点全部**已核验为真实存在的路由**（不是规划中的页）：
+     /inventory/purchase/new         采购建单
+     /inventory/sale/self-pickup/new 自提建单
+     /inventory/approvals            待我审核（InvApprovalCenter）
+     /wh/stock-alert                 库存预警（module=stock）
+     /archive/customers              客户档案（module=crm）
+     /inventory/documents            单据中心（今日单据）
+
+   🔴 只有前两项的 `badge` 有值 —— 因为有真实可算的计数接口。
+      其余四项不给角标：宁可不显示，也不编一个红点（编数字比不显示坏得多）。
+   🔴 顺序即展示顺序。这里刻意**不按权限排序**：同一套默认顺序，各账号只看得到的那些
+      自己少几个格子，位置相对稳定（员工不会看到"入口跳来跳去"）。 */
+const QUICK_ACTIONS = [
+  { key: 'po-new',      label: '新建采购单', icon: 'import',  path: '/inventory/purchase/new' },
+  { key: 'so-new',      label: '新建自提单', icon: 'receipt', path: '/inventory/sale/self-pickup/new' },
+  { key: 'approvals',   label: '待我审核',   icon: 'approve', path: '/inventory/approvals', badge: 'approval' },
+  { key: 'stock-alert', label: '库存预警',   icon: 'alert',   path: '/wh/stock-alert',      badge: 'lowstock' },
+  { key: 'customers',   label: '客户档案',   icon: 'users',   path: '/archive/customers' },
+  { key: 'documents',   label: '今日单据',   icon: 'list',    path: '/inventory/documents' },
+]
+
+/* 角标计数。取不到就是**没有键**（不是 0）⇒ 界面上那格不显示角标。 */
+const quickCounts = ref({})
+const quickActions = computed(() => QUICK_ACTIONS
+  .filter(a => canSee(a.path))
+  .map(a => ({ ...a, count: a.badge ? Number(quickCounts.value[a.badge] || 0) : 0 })))
+
+/* 两项独立取数，**任一项失败只影响自己那个角标**（不拖垮整页，也不把 0 当结果写入）。
+   ⚠️ 不 await 进 loadData：角标是锦上添花，晚 300ms 到不影响首屏。 */
+async function loadQuickCounts() {
+  if (canSee('/inventory/approvals')) {
+    approvalApi.pending()
+      .then(d => { quickCounts.value = { ...quickCounts.value, approval: Array.isArray(d) ? d.length : 0 } })
+      .catch(() => { /* 取不到就不显示角标 */ })
+  }
+  if (canSee('/wh/stock-alert')) {
+    whApi.lowStock({})
+      .then(d => { quickCounts.value = { ...quickCounts.value, lowstock: Number((d && d.total) || 0) } })
+      .catch(() => { /* 同上 */ })
+  }
+}
 
 /* ---- 日期 ---- */
 const todayStr = new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'short' })
@@ -740,6 +806,8 @@ function goTodo(t) {
 }
 
 onMounted(loadData)
+/* A2 角标单独挂：与 loadData 并发、互不阻塞（见 loadQuickCounts 注释） */
+onMounted(loadQuickCounts)
 </script>
 
 <style scoped>
@@ -764,6 +832,20 @@ onMounted(loadData)
 
 /* A · 定位栏（v496 P0-1）：问候 + 日期 + 今日状态一句话 */
 .wb-head{grid-column:1/-1;display:flex;align-items:baseline;gap:var(--sp-3);padding:var(--sp-4) var(--sp-5);flex-wrap:wrap}
+/* A2 我的操作（v1011）：整行六格；窄屏退 3 格 / 2 格。
+   角标 0 不渲染（见模板注释），所以这里只需管"有角标"的形态。 */
+.wb-acts{grid-column:1/-1;padding:var(--sp-4) var(--sp-5)}
+.wb-acts-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:var(--sp-2);margin-top:var(--sp-3)}
+.wb-act{position:relative;display:flex;flex-direction:column;align-items:center;gap:var(--sp-1);padding:var(--sp-3) var(--sp-2);
+  border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);cursor:pointer;
+  transition:background var(--dur-base),border-color var(--dur-base)}
+.wb-act:hover{background:var(--bg2);border-color:var(--bd-hover)}
+.wb-act-ic{color:var(--brand);display:flex}
+.wb-act-lb{font-size:var(--fs-sm);color:var(--t1);text-align:center;line-height:var(--lh-tight)}
+.wb-act-n{position:absolute;top:var(--sp-h2);right:var(--sp-2);min-width:16px;height:16px;padding:0 var(--sp-h2);
+  border-radius:var(--radius-circle);background:var(--dan);color:#fff;font-size:var(--fs-xs);
+  line-height:var(--lh-none);display:flex;align-items:center;justify-content:center;
+  font-variant-numeric:tabular-nums}
 .wb-hi{font-size:var(--fs-xl);font-weight:700;color:var(--t1);letter-spacing:-.3px}
 .wb-date{font-size:var(--fs-base);color:var(--t3)}
 .wb-status{margin-left:auto;font-size:var(--fs-base);color:var(--t2);font-variant-numeric:tabular-nums}
@@ -843,9 +925,12 @@ onMounted(loadData)
   /* 网格降为 6 列（见 styles/variables.css）：要务整行、效期整行 */
   .wb-tasks{grid-column:span 6;grid-row:span 1}
   .expiry-card{grid-column:1/-1;grid-row:span 1}
+  /* A2 六格挤不下（每格 < 90px 时"新建采购单"会折两行）⇒ 退 3 格两行 */
+  .wb-acts-grid{grid-template-columns:repeat(3,1fr)}
 }
 @media(max-width:768px){
   .wb-tasks,.expiry-card,.repl-panel,.ai-insight{grid-column:1/-1;grid-row:auto}
+  .wb-acts-grid{grid-template-columns:repeat(2,1fr)}
   .wb-status{margin-left:0;width:100%}
   .wb-hi{font-size:var(--fs-stat)}
   /* 🔴 v733 修复：单卡被撑到 410px 高、标题逐字竖排。

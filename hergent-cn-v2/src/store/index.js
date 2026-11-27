@@ -430,6 +430,24 @@ export const useAppStore = defineStore('app', () => {
   /* ---- AI 会话持久化 — localStorage 按会话分组，刷新不丢，可接着聊 ---- */
   const CHAT_KEY = 'hergent_chat_sessions_v1'
 
+  /* v953：会话「消息指纹」—— 区分「真有新消息」与「仅查看/开关面板」。
+     🔴 背景：历史面板显示 updated_at（服务端为准），而 saveCurrentSession() 被
+     toggleHistory / 切标签 / 关页 / openChatSession 频繁调用；旧实现每次都写
+     updated_at=now 并推服务端（POST 服务端自己写 now）⇒ 老板只是点开看一眼，
+     那条会话就被刷成「刚刚」、还被顶到列表最上，误以为刚聊过。
+     指纹只认「实际落盘的消息内容」，仅查看时内容不变 ⇒ 不刷时间、不推服务端。
+     纯内存 Map，不进 reactive、不进 localStorage（跨设备由服务端 updated_at 兜底）。 */
+  const _syncedFp = new Map()
+  function _msgFp(msgs) {
+    if (!Array.isArray(msgs) || !msgs.length) return ''
+    let acc = ''
+    for (const m of msgs) {
+      const c = String((m && m.content) || '')
+      acc += '|' + ((m && m.role) || '') + ':' + c.length + ':' + c.slice(0, 16)
+    }
+    return msgs.length + '#' + acc
+  }
+
   function saveSessions() {
     try {
       localStorage.setItem(CHAT_KEY, JSON.stringify(chat.sessions.slice(0, 30)))
@@ -488,6 +506,9 @@ export const useAppStore = defineStore('app', () => {
           // 服务端只回标题，全文按需再拉（见 openChatSession）
           messages: (l && Array.isArray(l.messages)) ? l.messages : [],
           updated_at: s.updated_at || (l && l.updated_at) || '',
+          // v953：最近访问时间是纯本地概念，服务端没有 ⇒ 合并时从本地旧对象保留，
+          // 否则每次打开历史面板对齐服务端后标记就丢，「接着聊」又跳回最早那条。
+          last_opened_at: (l && l.last_opened_at) || '',
           // v320：归属以**服务端**为准（本机缓存可能还没有这个字段）
           roleId: s.role_id || (l && l.roleId) || ''
         }
@@ -498,7 +519,10 @@ export const useAppStore = defineStore('app', () => {
       // 可靠性补推（2026-09-23）：本地有、服务端没有的会话，趁本次登录态有效补推一次，
       // 修复此前因 401/网络中断漏同步的会话，保证跨设备最终一致。
       for (const s of merged) {
-        if (!serverIds.has(s.id) && s.messages && s.messages.length) syncSessionToServer(s)
+        if (!serverIds.has(s.id) && s.messages && s.messages.length) {
+          syncSessionToServer(s)
+          _syncedFp.set(s.id, _msgFp(s.messages))  // v953：补推后登记指纹，避免下次 save 重复刷时间
+        }
       }
     } catch (_) {
     } finally {
@@ -512,11 +536,18 @@ export const useAppStore = defineStore('app', () => {
        每端从同一份（服务端对齐后的）列表算出同一个答案：零新状态、零漂移。
      🔴 归属为空串的会话（存量会话、旧客户端产生）**不属于任何角色** ⇒ 谁都不会"认领"它，
        所以不会出现"点接着聊，结果跳到一段陌生会话"这种最坏情况。 */
+  /* v953：「最近」判据 = last_opened_at（最近查看/切换）优先，回退 updated_at（老数据 /
+     服务端未记录访问时间）。🔴 绝不能直接用 updated_at：它是「最后聊天时间」，
+     仅查看不改它，于是打开一段旧会话后关掉再进就会跳回别处（v488 要避免的正是这个）。 */
+  function _lastTouch(s) {
+    const opened = tsNum(s && s.last_opened_at)
+    return opened || tsNum(s && s.updated_at)
+  }
   function latestSessionOfRole(rid) {
     if (!rid) return null
     const cands = (chat.sessions || []).filter(s => s && s.roleId === rid)
     if (!cands.length) return null
-    return cands.reduce((a, b) => (tsNum(b.updated_at) >= tsNum(a.updated_at) ? b : a))
+    return cands.reduce((a, b) => (_lastTouch(b) >= _lastTouch(a) ? b : a))
   }
 
   /* v637：「全局最近一条会话」—— **不按角色过滤**，用于「打开副驾默认显示最后一次对话」。
@@ -531,7 +562,7 @@ export const useAppStore = defineStore('app', () => {
   function latestSessionOverall() {
     const arr = (chat.sessions || []).filter(s => s && s.id)
     if (!arr.length) return null
-    return arr.reduce((a, b) => (tsNum(b.updated_at) >= tsNum(a.updated_at) ? b : a))
+    return arr.reduce((a, b) => (_lastTouch(b) >= _lastTouch(a) ? b : a))
   }
 
   /* 退出登录时清掉本地会话缓存：会话按账号存服务端，
@@ -559,13 +590,16 @@ export const useAppStore = defineStore('app', () => {
     //      "从哪条换了人"），只是不参与标题、也不单独构成一条会话。
     const real = msgs.filter(m => !m.isSwitch)
     if (!real.length) return
+    const fp = _msgFp(msgs)
+    const cur = chat.currentId ? chat.sessions.find(x => x.id === chat.currentId) : null
+    // v953：消息内容没变 ⇒ 只是查看/开关面板/切标签/关页，不算「新对话活动」。
+    // 刷新 updated_at 或推服务端都会把这条老会话刷成「刚刚」（用户报障根因）。
+    // ⚠️ 新会话（cur 为空）必须照常创建；流式对话内容在变 ⇒ fp 变 ⇒ 不受此拦截。
+    if (cur && _syncedFp.get(cur.id) === fp) return
     const now = Date.now()
-    if (chat.currentId) {
-      const s = chat.sessions.find(x => x.id === chat.currentId)
-      if (s) {
-        s.messages = msgs
-        s.updated_at = now
-      }
+    if (cur) {
+      cur.messages = msgs
+      cur.updated_at = now
     } else {
       chat.currentId = 's' + now
       chat.sessions.unshift({
@@ -579,6 +613,7 @@ export const useAppStore = defineStore('app', () => {
         roleId: chat.currentRole || ''
       })
     }
+    _syncedFp.set(chat.currentId, fp)
     saveSessions()
     syncSessionToServer(chat.sessions.find(x => x.id === chat.currentId))
   }
@@ -598,9 +633,13 @@ export const useAppStore = defineStore('app', () => {
     chat.error = ''
     // v488：打开即视为「最近访问」——让「最近会话」判定实时跟随切换/打开
     // （否则切到一个旧会话、关掉再进，还会跳回全局最早那条，而不是你刚看的那条）。
-    s.updated_at = Date.now()
+    // 🔴 v953：写入**独立的 last_opened_at**，绝不再碰 updated_at ——
+    //   updated_at 是历史面板显示给老板看的「这条最后聊于何时」，仅查看必须原样保留。
+    s.last_opened_at = Date.now()
     if (s.messages && s.messages.length) {
       chat.messages = s.messages.map(m => ({ ...m }))
+      // 这些内容已与服务端一致 ⇒ 登记指纹，随后 toggleHistory 的 save 不会再误刷时间
+      _syncedFp.set(id, _msgFp(s.messages))
     } else {
       // 服务端会话（本地无全文，如换设备）→ 拉完整 messages
       chat.messages = []
@@ -610,6 +649,7 @@ export const useAppStore = defineStore('app', () => {
           if (Array.isArray(msgs)) {
             chat.messages = msgs.map(m => ({ ...m }))
             s.messages = msgs
+            _syncedFp.set(id, _msgFp(msgs))
           }
         }).catch(() => {})
       } catch (_) {}

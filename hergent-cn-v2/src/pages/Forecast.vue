@@ -69,7 +69,7 @@
            厂家编码 / 最终下单数量），品牌在表体上方、复制却在页头，用户勾完要走回头路；且它只对当前
            这张汇总表生效，本就属表格级动作（原挂在"数据进出"段，见 .tb-data 注释）。下移后同行相邻。
            v168：下移后进一步收敛为**只读态专属** —— 编辑态（改单）撤掉复制入口，因草稿未定稿。
-           搜索框留在工具栏：findText 跨视图生效（汇总表 / 逐单补录 / 编辑态 / 导出），属全局检索。
+           搜索框留在工具栏：findText 跨态生效（汇总表 / 编辑态 / 导出），属全局检索。
            编辑态多出 5 个编辑按钮，故编辑控制组 .tb-edit-group 独占第二行（flex:0 0 100%）。
            v169 校准：原写「6 个」—— v168 撤掉编辑态的「复制报单」后实为 5 个（取消、回退、查错、补录商品、保存）。 -->
       <div class="tb-group tb-ctx">
@@ -112,9 +112,9 @@
           <button ref="exportBtn" class="btn btn-sm btn-ghost" :class="{on:exportMenuOpen}" @click="toggleTbPop('export')" title="导出：全部 / 选中行 / 差异"><Icon name="download"/> 导出 <Icon name="chevron-down"/></button>
           <Teleport to="body">
           <div v-if="exportMenuOpen" class="tb-pop-panel" :style="popStyle" @click.stop>
-            <button class="grp-btn" @click="exportAllXlsx(); exportMenuOpen=false"><Icon name="download"/> 导出全部（当前汇总表）</button>
-            <button class="grp-btn" @click="ctxExportSel(); exportMenuOpen=false"><Icon name="download"/> 导出选中行</button>
-            <button class="grp-btn" :disabled="!snapCompare" title="需先在快照对比中选两个期次" @click="exportDiffXlsx(); exportMenuOpen=false"><Icon name="download"/> 导出差异（快照对比）</button>
+            <button class="grp-btn" @click="exportAllXlsx(); exportMenuOpen=false">导出全部（当前汇总表）</button>
+            <button class="grp-btn" @click="ctxExportSel(); exportMenuOpen=false">导出选中行</button>
+            <button class="grp-btn" :disabled="!snapCompare" title="需先在快照对比中选两个期次" @click="exportDiffXlsx(); exportMenuOpen=false">导出差异（快照对比）</button>
             <div class="zp-sep"></div>
             <!-- v703：一键复制整张报单数据（与「导出全部」同一份数据、同一行序，只是走剪贴板）——
                  放在「导出」下拉里而不是新开工具栏按钮：① 语义同族（同一张表的两种出口）；
@@ -122,8 +122,8 @@
                  🔴 与行首那个「复制报单」下拉**不是一回事**：那个是给厂家系统下单的（编码/下单数量两段纯文本），
                     这个是给主管的 Excel 的（整片报单矩阵）。文案必须能区分，否则用户会复制错东西。 -->
             <button class="grp-btn" @click="copyReportMatrix(); exportMenuOpen=false"
-                    title="把屏幕上的报单数据复制成可直接粘贴 Excel 的表格文本：只含报单对象列（第一个 → 最后一个），无报单的格子留空，行序与屏幕一致">
-              <Icon name="copy"/> 复制整表数据（粘贴 Excel）
+                    title="把屏幕上的报单复制成可粘贴 Excel 的表格，空格留空、行序与屏幕一致">
+              复制整表数据（粘贴 Excel）
             </button>
             <div class="zp-sep"></div>
             <!-- v803（2026-11-07）：导舟谱模板前的「当前期次」确认条。
@@ -141,9 +141,9 @@
             </div>
             <div class="zp-cur zp-cur-none" v-else>尚未选择期次 —— 请先在页面顶部选择期次，再导出模板</div>
             <div class="zp-hd">舟谱导入模板<span class="zp-hd-sub">· 按当前期次已导入的下单</span></div>
-            <button class="grp-btn" :disabled="!currentPeriod || !!zhoupuBusy" title="生成可直接导入舟谱的自提订单 xlsx（直营/分销客户）" @click="zhoupuGen('zhoupu-pickup')"><Icon name="download"/> 自提订单模板</button>
-            <button class="grp-btn" :disabled="!currentPeriod || !!zhoupuBusy" title="生成可直接导入舟谱的调拨订单 xlsx（车销业务员，总仓→业务员仓）" @click="zhoupuGen('zhoupu-transfer')"><Icon name="download"/> 调拨订单模板</button>
-            <button class="grp-btn" :disabled="!currentPeriod || !!zhoupuBusy" title="自提+调拨两份打包为 zip，一次下载" @click="zhoupuGen('zhoupu-all')"><Icon name="package"/> 合并包（自提+调拨 zip）</button>
+            <button class="grp-btn" :disabled="!currentPeriod || !!zhoupuBusy" title="生成可直接导入舟谱的自提订单 xlsx（直营/分销客户）" @click="zhoupuGen('zhoupu-pickup')">自提订单模板</button>
+            <button class="grp-btn" :disabled="!currentPeriod || !!zhoupuBusy" title="生成可直接导入舟谱的调拨订单 xlsx（车销业务员，总仓→业务员仓）" @click="zhoupuGen('zhoupu-transfer')">调拨订单模板</button>
+            <button class="grp-btn" :disabled="!currentPeriod || !!zhoupuBusy" title="自提+调拨两份打包为 zip，一次下载" @click="zhoupuGen('zhoupu-all')">合并包（自提+调拨 zip）</button>
           </div>
           </Teleport>
         </div>
@@ -157,7 +157,7 @@
              .tb-act 里最后一个常显按钮；且编辑态原本只有「工具箱 → 更多工具」三级下的入口，
              到这里才算回到一级入口。 -->
         <button class="btn btn-sm btn-ghost log-btn" :disabled="!cross.period" :class="{ on: trailOpen }"
-                @click="toggleTrail" title="本期报单的修改记录：谁、什么时候、把哪个商品改成了多少"><Icon name="list"/> 修改日志</button>
+                @click="toggleTrail" title="本期报单的修改记录：谁、什么时候、把哪个商品改成了多少"><Icon name="list"/> 日志</button>
         <!-- v629：「冲刺看板」—— 夹在「修改日志」与「改单」之间：三者同属"先看清局势、再动手改"，
              最右那个 primary 的「改单」才是动作，三者按 看 → 看 → 动手 排。
              点击就地向下展开完整看板，不必滚到页脚；页脚胶囊（那份是全屏模式用的）原样保留。
@@ -182,10 +182,10 @@
           <button ref="advBtn" class="btn btn-sm btn-ghost" :class="{on:advToolsOpen}" @click="toggleTbPop('adv')">工具箱 <Icon name="chevron-down"/></button>
           <Teleport to="body">
           <div v-if="advToolsOpen" class="tb-pop-panel" :style="popStyle" @click.stop>
-            <button class="grp-btn" @click="subOpen=!subOpen"><Icon name="approve"/> 审批流</button>
+            <button class="grp-btn" @click="subOpen=!subOpen">审批流</button>
             <!-- v335：按钮级门禁 —— 推送企微审批 = POST /api/forecast/push ⇒ data/create -->
-            <button v-if="canDo('data', 'create')" class="grp-btn" @click="pushForecast" :disabled="pushing"><Icon name="upload"/> 推送企微审批</button>
-            <button class="grp-btn" @click="printGrid"><Icon name="print"/> 打印</button>
+            <button v-if="canDo('data', 'create')" class="grp-btn" @click="pushForecast" :disabled="pushing">推送企微审批</button>
+            <button class="grp-btn" @click="printGrid">打印</button>
             <div class="tb-pop-sep"></div>
             <button class="grp-btn" :class="{on:openGroup==='quality'}" @click="openGroup=openGroup==='quality'?null:'quality'">健康体检</button>
             <button class="grp-btn" :class="{on:openGroup==='smart'}" @click="openGroup=openGroup==='smart'?null:'smart'">AI工具</button>
@@ -209,7 +209,7 @@
         <button class="btn btn-sm btn-ghost" title="全表录入查错：列出类型/必填/上限/条码重复等错误（可点击跳转）" @click="openErrList">
           查错<span v-if="errCount" class="btn-badge err">{{ errCount > 99 ? '99+' : errCount }}</span>
         </button>
-        <button class="btn btn-sm btn-ghost" title="在网格末尾新增一行商品（补录商品）" @click="addRow"><Icon name="plus"/> 补录商品</button>
+        <button class="btn btn-sm btn-ghost" title="在网格末尾新增一行商品（补录商品）" @click="addRow">补录商品</button>
         <button class="btn btn-sm btn-primary" :class="{ 'btn-retry': !!saveFailed }" :disabled="saveDisabled"
                 :title="saveGateHint || (periodLocked ? lockHint : (closedEditMode ? '本期次已关闭 · 你以管理者身份改单，保存后会在通知中心留痕' : (noOpenPeriod ? saveBlockedReason : '保存本期报单矩阵')))" @click="saveEdits">{{ savingEdit ? '保存中…' : (saveFailed ? '重试保存' : '保存') }}</button>
         <!-- v201：常驻的保存状态。保存成功只弹一条几秒即消失的提示，之后页面与保存前
@@ -224,7 +224,31 @@
           <i class="ss-dot"></i>{{ saveState.text }}
         </span>
       </div>
-      <div v-if="(advToolsOpen && editMode) || exportMenuOpen || brandPopOpen || cyclePopOpen || copyMenuOpen || batchMenuOpen" class="pop-overlay" @click="advToolsOpen=false; exportMenuOpen=false; brandPopOpen=false; cyclePopOpen=false; copyMenuOpen=false; batchMenuOpen=false"></div>
+      <div v-if="(advToolsOpen && editMode) || exportMenuOpen || brandPopOpen || copyMenuOpen || batchMenuOpen || roundPopOpen" class="pop-overlay" @click="advToolsOpen=false; exportMenuOpen=false; brandPopOpen=false; copyMenuOpen=false; batchMenuOpen=false; roundPopOpen=false"></div>
+
+      <!-- v918：整期「取整方式」下拉 —— **全页唯一一份面板**，查看态 / 改单态共用一个。
+           为什么不各放一份：两态各一份等于把选项文案复制两遍，"两份口径"就是从模板层
+           开始分叉的（`RoundDirSeg.vue` 文件头有完整理由）。
+           外壳 / 遮罩 / 定位全复用既有那套：`.tb-pop-panel` + `.pop-overlay` + `positionTbPop()`，
+           与品牌 / 到货周期 / 复制报单完全同构 —— 不新增任何定位代码，也不新造控件形态。
+           🔴 必须放在这一层（两态工具栏之外）：放在查看态工具栏里，一进改单就被 v-if 摘掉。 -->
+      <Teleport to="body">
+        <div v-if="roundPopOpen" class="tb-pop-panel round-pop" :style="popStyle" @click.stop>
+          <div class="rd-pop-hd">取整方式</div>
+          <p class="rd-pop-sub">不足一箱的零头怎么处理（厂家不拆零发货）：</p>
+          <button v-for="o in ROUND_DIR_OPTS" :key="o.v" type="button"
+                  class="rd-opt" :class="{ on: roundDir === o.v }"
+                  :aria-pressed="roundDir === o.v"
+                  @click="chooseRoundDir(o.v)">
+            <span class="rd-opt-main">
+              <span class="rd-opt-lb">{{ o.label }}</span>
+              <span class="rd-opt-desc">{{ o.desc }}</span>
+            </span>
+            <Icon v-if="roundDir === o.v" name="check" :size="14" class="rd-opt-tick"/>
+          </button>
+          <p class="rd-pop-tip">整期生效：所有行的加减单会按新方向重算。</p>
+        </div>
+      </Teleport>
     </div>
 
 
@@ -321,7 +345,21 @@
       </Transition>
     </Teleport>
 
-    <AuditPanel v-if="auditOpen" :period="cross.period" :erp-linked="erpLinked" :record-audit="recordAudit" :num-input="numInput" :go-connect="goConnect" @close="auditOpen = false" @reload="loadCross()" @audited="onAudited" />
+    <!-- v901：加减单格的悬停说明浮层（查看态 / 改单态共用一份）。
+         必须 Teleport 到 body + position:fixed —— 它在表格里原本被
+         `.cross-viewport{overflow:auto}`（滚动容器）与 `.cross-card{overflow:hidden}` 裁掉，
+         且与 sticky 表头重叠时会被 thead 的层叠上下文压住。定位由 `placePtTip()` 给。
+         ⚠️ 初始放在屏幕外（-9999px），等量完真实宽高再落位 ⇒ 不会在左上角闪一下。 -->
+    <!-- v902b：文案里的 `**强调**` 在渲染层分段（`tipSegs`），**不许**用 v-html ——
+         文案里拼了门店名 / 商品名 / 操作人名，innerHTML 等于给自己开一个注入面。 -->
+    <Teleport to="body">
+      <div v-if="ptTipOpen" ref="ptTipEl" class="tip-portal" :style="ptTipStyle" role="tooltip">
+        <i v-for="(L, li) in ptTipLines" :key="li"><template v-for="(sg, si) in tipSegs(L)" :key="si"
+          ><b v-if="sg.b">{{ sg.t }}</b><span v-else>{{ sg.t }}</span></template></i>
+      </div>
+    </Teleport>
+
+    <AuditPanel v-if="auditOpen" :period="cross.period" :erp-linked="erpLinked" :record-audit="recordAudit" :num-input="numInput" :audit-final-qty-commit="auditFinalQtyCommit" :go-connect="goConnect" @close="auditOpen = false" @reload="loadCross()" @audited="onAudited" />
 
     <!-- v628：返利冲刺看板的**顶部卡片已撤**。用户原话「冲刺面板横在工具栏和网格中间有点不太合适，
          很占空间」—— 真机实测它占 133px（卡片 115 + 外距 18），1366×768 上就是视口的 17.3%，
@@ -341,10 +379,10 @@
 
     <!-- v621：原「视图切换行」(.view-seg-row) **整行撤掉** —— 一行 48px 却只承载三件事，
          用户要求把它们拆进已有的行里（"可以省一行出来，页面更干净"）：
-           ① 视图切换（汇总表 / 逐单补录）→ 表格工具行首位，见下方 .grid-ctl-row 的 .view-seg-wrap；
+           ① 视图切换（汇总表 / 逐单补录）→ 表格工具行首位（v912 该视图已下线，切换器一并删除）；
            ② 修改日志 → 主工具栏「改单」左侧（同属"先看历史留痕、再动手改"一族）；
-           ③ 那行长提示语 → 改成**悬停 / 聚焦视图切换才出现**的浮层。常显是噪音：
-              第二次看就没价值了，而它一直在抢最贵的一行。
+           ③ 那行长提示语 → 改成**悬停 / 聚焦视图切换才出现**的浮层（v912 随切换器一并删除）。
+              常显是噪音：第二次看就没价值了，而它一直在抢最贵的一行。
          ⚠️ v166 当初写"不能放主工具栏（1280 仅剩 22px）"是对的**当时**：此后 v209/v602 把
             品牌筛选、复制报单、缩放那一排整体下移进 .grid-ctl-row，工具栏才腾出余量
             （实测 1600 下 193px、1512 下 105px）。-->
@@ -355,122 +393,120 @@
          位置：仍在返利冲刺看板下方（v166 的"离触发点近"原则不变）；v621 起触发按钮在
          **主工具栏**，「改单」左侧 —— 面板与按钮之间隔着一块冲刺看板，这是撤掉整行视图
          切换行必须付的代价（换来 48px 垂直空间）。本块不依赖 editMode，故两态都能渲染。 -->
-    <div v-if="trailOpen" class="info-panel audit-log-panel">
-      <div class="panel-hd">
-        <b><Icon name="list"/> 修改日志</b>
-        <span class="tag info">{{ auditTrail.length }} 条</span>
-        <!-- v591：前端构建号（唯一来源 `main.js` 的 window.__HG_BUILD__）。
-             用途：**部署后页面没变化时，一眼判断浏览器跑的是不是最新代码** ——
-             长期开着的标签页不会重新拉 index.html，看的永远是老 chunk。 -->
-        <span class="hg-build">前端 {{ hgBuild }}</span>
-        <button class="imp-x" @click="trailOpen=false"><Icon name="close"/></button>
-      </div>
-      <ul v-if="auditTrail.length" class="health-list at-log">
-        <li v-for="(a,i) in auditTrail" :key="i" class="sev-info">
-          <span class="sev-dot"></span>
-          <span class="at-time">{{ fmtAuditAt(a.at) }}</span> ·
-          <b class="at-who">{{ a.by || '系统' }}</b> ·
-          <span class="at-act">{{ auditActionLabel(a.action) }}</span> · {{ a.detail }}
-        </li>
-      </ul>
-      <div v-else class="hint">本期暂无修改记录</div>
-      <!-- v166：与期次无关的全局操作（进价闸门 / 回写 / 采购单推送 / 异常处置 / AI 根因分析 /
-           删除期次）原先写完就再也看不到，这里折叠交还；**不揉进本期时间线**，避免被误读成
-           「本期汇总表被改过」。删期次的记录留在该期自己的 audit 键里，删完仍可回溯。 -->
-      <div v-if="auditGlobal.length" class="at-global">
-        <button class="at-global-hd" @click="atGlobalOpen = !atGlobalOpen">
-          <Icon :name="atGlobalOpen ? 'chevron-down' : 'chevron-right'"/>
-          全局操作 {{ auditGlobal.length }} 条（与期次无关）
-        </button>
-        <ul v-if="atGlobalOpen" class="health-list at-log">
-          <li v-for="(a,i) in auditGlobal" :key="i" class="sev-info">
-            <span class="sev-dot"></span>
-            <span class="at-time">{{ fmtAuditAt(a.at) }}</span> ·
-            <b class="at-who">{{ a.by || '系统' }}</b> ·
-            <span class="at-act">{{ auditActionLabel(a.action) }}</span> · {{ a.detail }}
-          </li>
-        </ul>
-      </div>
-    </div>
+    <!-- v945：日志改为全站统一样式的弹窗（复刻舟谱五列 + 10 条分页 + 三种关闭）。
+         本期记录与「全局操作」并在同一张表，后者事件列加「全局·」前缀区分，
+         既保留 v166 交还全局操作的原意，又不再需要页内折叠区。 -->
+    <ChangeLogDialog :show="trailOpen" :rows="auditRows" :loading="auditTrailLoading"
+                     empty-text="本期暂无修改记录" @close="trailOpen = false"/>
 
     <!-- 交叉表视图（P0-1）：行=商品 × 列=报单单元（透视小程序报单 sources） -->
     <div v-if="viewMode === 'cross'" class="cross-area">
       <div class="card cross-card">
         <!-- 列配置条 -->
           <div class="col-config-bar">
-            <!-- 点面板外收起（`.col-menu` 是 position:fixed，overlay 铺满视口接住点击） -->
-            <div v-if="showColMenu && !editMode" class="col-menu-overlay" @click="showColMenu=false"></div>
-            <!-- 🔴 v676：本面板与下方「改单态」那一份（`.edit-col-menu`）**必须结构逐字一致**，
-                 只有「视图」块是查看态独有（改单表格不支持分组/冻结）。
-                 由来：两份此前各写一套，改单态漏了方案名输入框 ⇒ 点「保存当前」永远提示
-                 「请输入方案名」（`useForecastSchemes.saveScheme` 读的就是 `schemeSaveName`），
-                 面板还矮一截、块序也不同。同一面板抄两遍就一定会漂，改一处必须两处同改。 -->
-            <div v-if="showColMenu && !editMode" class="col-menu" ref="colMenuEl" :style="colMenuStyle" @click.stop>
-              <div class="col-menu-hd">
-                <div class="cm-hd-tx">
-                  <span class="cm-hd-t">显示列</span>
-                  <span class="col-menu-sub">拖拽调整顺序</span>
-                </div>
-                <button class="col-menu-x" @click="showColMenu=false" title="关闭"><Icon name="close"/></button>
+            <!-- v881：居中模态列设置（与全站 ColMenuPanel 同一套 `.col-set-*` 皮肤）。
+                 🔴 与下方「改单态」那份骨架**逐字一致**，只有「分组」下拉是查看态独有
+                    （改单表格不支持分组）；改一处必须两处同改（v676 的血泪教训）。
+                 遮罩 / 关闭 / Esc 一律 = 放弃本次勾选草稿。 -->
+            <!-- 🔴 v882：Teleport 到 body（与全站共享组件同一处理）。两态的遮罩 / 模态都必须
+                 脱离 `.cross-card{overflow:hidden}` 与全屏层 `.grid-area.is-fs{z-index:1000}`
+                 的局部层叠上下文，否则品牌 / 到货周期 / 复制报单三个触发按钮仍会浮上来。 -->
+            <Teleport to="body">
+            <div v-if="showColMenu && !editMode" class="col-set-overlay" @click="cancelColSettings"></div>
+            <div v-if="showColMenu && !editMode" ref="colMenuEl" class="col-set-modal" @click.stop>
+              <div class="col-set-hd">
+                <span class="col-set-title">列设置</span>
+                <button class="col-set-x" @click="cancelColSettings" title="关闭"><Icon name="close"/></button>
               </div>
-              <div class="col-menu-view">
-                <div class="cm-sec-t">视图</div>
-                <div class="cm-grid">
-                  <label class="cm-k" for="cmGroup">分组</label>
-                  <select id="cmGroup" class="cm-sel" v-model="groupBy">
-                    <option value="none">不分组</option>
-                    <option value="category">按品类</option>
-                    <option value="brand">按品牌</option>
-                    <option value="product_code">按厂家编码</option>
-                    <option value="unit">按单位</option>
-                    <option value="spec">按规格</option>
-                  </select>
-                  <label class="cm-k" for="cmFrozen">冻结列</label>
-                  <select id="cmFrozen" class="cm-sel" v-model="frozenKey">
-                    <option value="name">商品名称</option>
-                    <option value="product_code">厂家编码</option>
-                    <option value="none">不冻结</option>
-                  </select>
+              <div class="col-set-bd">
+                <table class="col-set-tbl">
+                  <thead>
+                    <tr>
+                      <th class="cs-c-chk"><input type="checkbox" :checked="colDraftAllOn" :indeterminate.prop="colDraftSomeOn && !colDraftAllOn" aria-label="全选或全不选" @change="onDraftCheckAll"></th>
+                      <th class="cs-c-seq">排序</th>
+                      <th>列名称</th>
+                      <th class="cs-c-frz">冻结列 <span class="cs-q" title="同时只能冻结一列；关掉当前开关即取消冻结">?</span></th>
+                      <th class="cs-c-drag">调整顺序</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <!-- v184：判定统一走 isLockedCol()，不再只看 c.fixed（固定列不许隐藏/拖拽，
+                         否则 visibleCols 会把拖走的位置归位、toggleCol 会拒绝 ⇒ 假控件）。 -->
+                    <template v-for="(c, ci) in colOrder" :key="c.key">
+                      <tr v-if="canSeeCol(c.key)"
+                          :class="{ 'is-on': isLockedCol(c.key) || isDraftOn(c.key), 'is-core': isLockedCol(c.key) }"
+                          :draggable="!isLockedCol(c.key)" @dragstart="onColDragStart(ci)" @dragover.prevent @drop="onColDrop(ci)">
+                        <td class="cs-chk"><input type="checkbox" :checked="isLockedCol(c.key) || isDraftOn(c.key)" :disabled="isLockedCol(c.key)" :aria-label="c.label" @change="onDraftCheck(c.key, $event)"></td>
+                        <td class="cs-seq">{{ ci + 1 }}</td>
+                        <td class="cs-name">{{ c.label }}<span v-if="isLockedCol(c.key)" class="cs-tag">固定</span>
+                          <button v-if="!isLockedCol(c.key) && c.deletable" class="col-menu-del" @click="deleteMasterCol(c.key)" title="删除该列"><Icon name="close"/></button>
+                        </td>
+                        <td><button class="cs-sw" :aria-checked="freezeOn(c.key)" :disabled="!freezeAvailable(c.key)"
+                                    :title="freezeAvailable(c.key) ? (freezeOn(c.key) ? '取消冻结此列' : '冻结此列（同时只能冻结一列）') : '此列不支持单独冻结'"
+                                    @click="toggleFreezeCol(c.key)"></button></td>
+                        <td><span class="cs-drag" :class="{ 'is-off': isLockedCol(c.key) }" title="拖动整行调整列顺序">≡</span></td>
+                      </tr>
+                    </template>
+                    <!-- v880 两张计算列：同一份草稿 / 同一条持久化链路，只是默认隐藏、不可拖、不可冻结。 -->
+                    <tr class="cs-grp"><td colspan="5">计算列（默认隐藏，勾选后显示）</td></tr>
+                    <tr v-for="c in CALC_OPTIONAL_COLS" :key="c.key" :class="{ 'is-on': isDraftOn(c.key) }">
+                      <td class="cs-chk"><input type="checkbox" :checked="isDraftOn(c.key)" :aria-label="c.label" @change="onDraftCheck(c.key, $event)"></td>
+                      <td class="cs-seq">—</td>
+                      <td class="cs-name">{{ c.label }}</td>
+                      <td><button class="cs-sw" aria-checked="false" disabled title="计算列不支持冻结"></button></td>
+                      <td><span class="cs-drag is-off">≡</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <div class="col-set-extra">
+                  <div class="cm-sec-t">视图与高级设置（即时生效）</div>
+                  <div class="cs-blk cm-grid">
+                    <label class="cm-k" for="cmGroup">分组</label>
+                    <select id="cmGroup" class="cm-sel" v-model="groupBy">
+                      <option value="none">不分组</option>
+                      <option value="category">按品类</option>
+                      <option value="brand">按品牌</option>
+                      <option value="product_code">按厂家编码</option>
+                      <option value="unit">按单位</option>
+                      <option value="spec">按规格</option>
+                    </select>
+                  </div>
+                  <!-- v676：没有可添加的候选时整块隐藏（此前留一个 22px 空标题像坏了一半） -->
+                  <div v-if="addableMasterCols.length" class="cs-blk">
+                    <div class="cm-sec-t">添加主档列</div>
+                    <div class="cm-btns">
+                      <button v-for="c in addableMasterCols" :key="c.key" class="cm-btn" @click="addMasterCol(c.key)">{{ c.label }}</button>
+                    </div>
+                  </div>
+                  <div class="cs-blk">
+                    <div class="cm-sec-t">列方案</div>
+                    <select class="cm-sel" v-model="schemeName" @change="applyScheme(schemeName)" aria-label="列方案">
+                      <option value="">选择方案…</option>
+                      <option v-for="s in schemes" :key="s.name" :value="s.name">{{ s.name }}</option>
+                    </select>
+                    <!-- v335：按钮级门禁 —— 列方案保存 = PUT /api/forecast/column-schemes ⇒ data/update -->
+                    <div v-if="canDo('data', 'update')" class="scheme-row">
+                      <input class="scheme-name-ipt" v-model="schemeSaveName" placeholder="新方案名" @keyup.enter="saveScheme" aria-label="新方案名">
+                      <button class="cm-btn" @click="saveScheme">保存当前</button>
+                      <button class="cm-btn" :disabled="!schemeName" @click="delScheme(schemeName)" title="删除所选方案">删除</button>
+                    </div>
+                  </div>
+                  <div class="cs-blk">
+                    <button class="cm-btn" @click="resetColWidths" title="清除本地列宽记忆，恢复默认列宽">重置列宽</button>
+                  </div>
+                  <div class="col-set-note">拖拽顺序、冻结列、分组、列方案与增删列即时生效；上方勾选显隐需点「保存」，点「关闭」或点面板外即可放弃。</div>
                 </div>
               </div>
-              <ul class="col-menu-list">
-                <template v-for="(c, ci) in colOrder" :key="c.key">
-                  <!-- v184：判定统一走 isLockedCol()（= name ∪ FROZEN_COLS），不再只看 c.fixed ——
-                       菜单的 c 来自 colOrder，那里只有 name 带 fixed，新增的固定列识别不出来
-                       ⇒ 会显示成「可拖、可取消勾选」，而实际拖了会被 visibleCols 归位、勾了会被
-                       toggleCol 拒绝（点了跟没点一样 = 假控件）。 -->
-                  <li v-if="canSeeCol(c.key)" :class="{ locked: isLockedCol(c.key), hidden: colVis[c.key] === false }" :draggable="!isLockedCol(c.key)" @dragstart="onColDragStart(ci)" @dragover.prevent @drop="onColDrop(ci)">
-                    <span class="drag">⠿</span>
-                    <label><input type="checkbox" :checked="colVis[c.key] !== false" :disabled="isLockedCol(c.key)" @change="onColCheck(c.key, $event)"> <span>{{ c.label }}</span></label>
-                    <button v-if="!isLockedCol(c.key) && c.deletable" class="col-menu-del" @click="deleteMasterCol(c.key)" title="删除该列"><Icon name="close"/></button>
-                  </li>
-                </template>
-              </ul>
-              <!-- v676：没有可添加的候选时**整块隐藏**（此前留一个 22px 的空标题块，看着像坏了一半） -->
-              <div v-if="addableMasterCols.length" class="col-menu-add">
-                <div class="cm-sec-t">添加主档列</div>
-                <div class="cm-btns">
-                  <button v-for="c in addableMasterCols" :key="c.key" class="cm-btn" @click="addMasterCol(c.key)">{{ c.label }}</button>
+              <div class="col-set-ft">
+                <button class="cs-btn" @click="resetDraftToDefault">恢复默认勾选</button>
+                <div class="cs-ft-r">
+                  <button class="cs-btn" @click="cancelColSettings">关闭</button>
+                  <button class="cs-btn cs-btn-primary" :disabled="!colDraftDirty" @click="saveColSettings">保存</button>
                 </div>
-              </div>
-              <div class="col-menu-schemes">
-                <div class="cm-sec-t">列方案</div>
-                <select class="cm-sel" v-model="schemeName" @change="applyScheme(schemeName)" aria-label="列方案">
-                  <option value="">选择方案…</option>
-                  <option v-for="s in schemes" :key="s.name" :value="s.name">{{ s.name }}</option>
-                </select>
-                <!-- v335：按钮级门禁 —— 列方案保存 = PUT /api/forecast/column-schemes ⇒ data/update
-                     （保存与删除都写同一端点，故同一判据） -->
-                <div v-if="canDo('data', 'update')" class="scheme-row">
-                  <input class="scheme-name-ipt" v-model="schemeSaveName" placeholder="新方案名" @keyup.enter="saveScheme" aria-label="新方案名">
-                  <button class="cm-btn" @click="saveScheme">保存当前</button>
-                  <button class="cm-btn" :disabled="!schemeName" @click="delScheme(schemeName)" title="删除所选方案">删除</button>
-                </div>
-              </div>
-              <div class="col-menu-reset">
-                <button class="cm-btn" @click="resetColWidths" title="清除本地列宽记忆，恢复默认列宽">重置列宽</button>
               </div>
             </div>
+            </Teleport>
           </div>
 
         <!-- 表体：加载态 / 空态 / 汇总表（虚拟滚动+分组+展开+行操作+键盘a11y） -->
@@ -496,41 +532,78 @@
              完全不可达，用户被迫先点「改单」才能看到表。现改为「表头保留 + 表体内一行引导」，
              见下方 tbody 里的 .empty-row。 -->
         <div v-else-if="!editMode" class="grid-area" :class="{ 'is-fs': gridFullscreen }">
+          <!-- v931：本期须知面板。根节点是 `<Teleport to="body">`，在本容器里不产生任何 DOM，
+               放这里只为「挨着触发按钮」，不影响 .grid-ctl-row 的 flex 布局。 -->
+          <PeriodNoticePanel
+            :open="noticeOpen"
+            :period="cross.period"
+            :brands="noticeBrands"
+            :progress="noticeProgress"
+            :unreported="noticeProgress.unreported"
+            :loading="bwLoading"
+            :err="bwErr"
+            @close="noticeOpen = false"
+          />
           <div class="grid-ctl-row">
-            <!-- v621：视图切换（汇总表 / 逐单补录）从独立一行并入本行首位，紧跟其后就是「缩放」。
-                 它本来就是"这一张表怎么看 / 怎么填"的开关，和缩放同族，放这里比单独占一行合理。
-                 组件里自带那段"两条填报路径"的提示浮层（悬停 / 聚焦才出），这里不再有常显长文案。
-                 ⚠️ 逐单补录视图下 `.cross-area` 整块是 `v-if` 卸载的 ⇒ 组件在报单草稿卡标题栏
-                    另有一份，否则切过去就回不来（见 ViewSeg.vue 顶部注释）。 -->
-            <ViewSeg :mode="viewMode" @change="switchView" />
+            <div class="tb-filters">
+            <!-- v931（2026-11-16）：本期须知 —— 对标小程序填报页顶部那条「本期可报品牌」横幅，
+                 但**做成按钮**而不是常驻通栏条。理由（实测，不是估计）：桌面端主工具栏横向
+                 只剩 48px，表格工具行 1600 下也是刚好填满 —— 通栏要吃 26~38px 高，
+                 等于 37 行变 35 行，而这一页的核心用途就是「一屏多看行」。
+                 按钮宽度 90px、与「仅显示有报单」同高，实测两档分辨率插入后都不折行。
+                 红点只在这两种情况亮：有品牌本期报不了、或期次还开着且还有门店没报；
+                 **点开一次就不再亮**（v933，用户：「点击后红点应被移除并持久保存状态，
+                 避免用户再次进入时重复显示」）—— 记忆按期次存，见 `noticeDot` 上方说明。 -->
+            <button class="notice-btn" :class="{ 'is-dot': noticeDot }"
+                    :title="noticeDot
+                      ? '本期须知：有品牌本期报不了单，或还有门店没报 —— 点开看详情'
+                      : '本期须知：需要报哪些品牌、各品牌下单日、报单进度'"
+                    @click="openNotice">
+              本期须知<span v-if="noticeDot" class="n-dot" aria-hidden="true"></span>
+            </button>
+            <!-- v912：原「汇总表 / 逐单补录」视图切换器已删除（整块功能下线，理由见
+                 `pages/Forecast.vue` 顶部 v912 说明或 `.workbuddy/memory/2026-11-15.md`）。
+                 生产实测该视图的三个写库点 `forecast_orders` / `forecast_audit_decisions` /
+                 `products.alias` **全 0 行**（上线以来零使用），且它提供的库存 / 日均 / 建议量
+                 在「补货建议」审核台里都有、还更全（全期次全 SKU）。
+                 ⇒ `.cross-area` 现在恒在，本行首位直接是筛选器。 -->
             <!-- v631：缩放条**不再在行首**，搬到了本行末尾、紧挨「全屏」（见 .grid-tail）。
                  理由：它是"这一张表怎么看"的视图操作，与「全屏」同族；放在行首会把
                  「查看 / 填报」这类内容开关和视图操作混在一起，且高频操作离右手更远。
                  去掉「缩放」二字后这一组约 210px，比原来（242px）更窄 ⇒ 行宽反而宽裕。 -->
             <!-- 表格级筛选器（原在主工具栏）：作用于本交叉表，下移到表格工具行，缩短「控件—作用对象」距离 -->
-            <label class="tb-toggle"><input type="checkbox" v-model="hideZeroReport"> 仅显示有报单</label>
+            <!-- v928（2026-11-16）：这个开关现在**同时管两件事** —— 筛行（原有）+ 收起
+                 「在这批可见行里一个数都没报」的客户列（新增，用户要求与「仅员工报单」的
+                 隐藏逻辑对齐）。悬停说明给出当前实际收起了多少列，避免用户以为列被删了。 -->
+            <label class="tb-toggle" :title="hideZeroReport
+                     ? (hiddenUnitCount
+                        ? `只显示有报单的商品行；已连同 ${hiddenUnitCount} 个在这批行里没有报单的客户列一起收起。取消勾选即可全部恢复。`
+                        : '只显示有报单的商品行；取消勾选即可恢复。')
+                     : '只显示有报单的商品行，并把在这批行里没有任何报单的客户列一起收起。先按品牌筛选再勾选，效果最准。'"><input type="checkbox" v-model="hideZeroReport"> 仅显示有报单</label>
+            <!-- v2026-1112：「仅员工报单」—— 勾上后隐藏分销商（外部客户）列（整列 display:none，不占位）；默认不勾 = 显示全部。
+                 v913 文案「仅内部员工报单」→「仅员工报单」：语义不变（员工 = 内部员工，对面就是分销商/外部客户），
+                 少 2 字省 26px —— 1600 下「复制报单」能否并上第一行，就差这几十像素。 -->
+            <label class="tb-toggle"><input type="checkbox" v-model="internalOnly"> 仅员工报单</label>
             <!-- v602：徽标只留文字（原 v209 的 badge-slim 全屏收图标形态已废 —— 图标删了，再收就是空框）。
                  文案常显；行宽不足时由 .grid-ctl-row 的 flex-wrap 自然折行，不裁切。 -->
             <span v-if="hideZeroReport" class="confirm-badge filter filter-act"
                   role="button" tabindex="0"
-                  :title="'已隐藏零报单（点这里恢复显示）'"
-                  :aria-label="'已隐藏零报单，点击恢复显示'"
+                  :title="hiddenUnitCount ? `已隐藏零报单，并连同 ${hiddenUnitCount} 个没有报单的客户列一起收起（点这里全部恢复）` : '已隐藏零报单（点这里恢复显示）'"
+                  :aria-label="hiddenUnitCount ? `已隐藏零报单，并连同 ${hiddenUnitCount} 个没有报单的客户列一起收起，点击全部恢复` : '已隐藏零报单，点击恢复显示'"
                   @click="hideZeroReport = false"
                   @keydown.enter.prevent="hideZeroReport = false"
                   @keydown.space.prevent="hideZeroReport = false"
             >已隐藏 <ForecastAgg kind="zeroReportCount"/> 个零报单</span>
             <!-- v179 行底范围：默认只列「本批导入 + 有报单」，勾上回到全量在售商品档案 -->
             <label class="tb-toggle"><input type="checkbox" v-model="showAllProducts"> 显示全部商品</label>
-            <!-- v248：只收「整列全空的主档列」（档案缺口）；客户列永不收（跨期名册） -->
-            <label class="tb-toggle"><input type="checkbox" v-model="showEmptyCols"> 显示空列</label>
-            <span v-if="hiddenEmptyCols" class="confirm-badge filter filter-act"
-                  role="button" tabindex="0"
-                  :title="'已收起 ' + hiddenEmptyCols + ' 个全空的主档列（客户列始终显示；点这里展开）'"
-                  :aria-label="'已收起 ' + hiddenEmptyCols + ' 个空列，点击展开'"
-                  @click="showEmptyCols = true"
-                  @keydown.enter.prevent="showEmptyCols = true"
-                  @keydown.space.prevent="showEmptyCols = true"
-            >已收起 {{ hiddenEmptyCols }} 个空列</span>
+            <!-- v914（2026-11-15）：撤除「显示空列」开关（连带「已收起 N 个空列」角标）。
+                 依据：① 判定只认 6 个纯文本主档列 —— 带 fmt 的三列（到货周期 `—` / 下单日
+                 `未设置` / 分销价 `—`）占位符被当成"有值"，**永远进不了收起集合**，与注释
+                 宣称的"收档案缺口列"不符；② 生产实测（期次 48，195 个商品行）没有任何一列
+                 整列全空 ⇒ 勾不勾表头都是 28 列，按钮长期空转；③ 改单态那颗更彻底无效 ——
+                 编辑网格的列由 `editColKeys` 决定、从不读收起集合，是纯假旋钮。
+                 现行为：主档列**一律全显示**，不再有"空列自动收起"这条隐式规则。
+                 护栏 `guard:row` 的 E 组钉住它不许长回来。 -->
             <!-- v621：**窄屏专用落点**。≥1462 时这条角标在表格合计行（.pin / .edit-summary），
                  本行那份由 CSS 隐藏 —— 因为本行在 1600 已用到 95%，它这 180px 就是把
                  「复制报单」顶到第二行的那一刀；而 ≤1461 本行反正要折行，合计行那边也没有余量
@@ -549,7 +622,7 @@
                  文案常显；行宽不足时由 .grid-ctl-row 的 flex-wrap 自然折行，不裁切。
                  v621（上一条角标的落点）：≥1462 时在表格合计行、本行那份由 CSS 隐藏；≤1461 时留在本行。 -->
             <div class="tb-pop">
-              <button ref="brandBtn" class="btn btn-sm btn-ghost" :class="{on:brandPopOpen}" @click="toggleBrandPop" title="按品牌（供货方）筛选报单：表格只显示这些品牌，复制厂家编码/下单数量也只针对它们（与到货周期、搜索等筛选叠加生效）"><Icon name="filter"/> 品牌<span v-if="brandSel.length" class="btn-badge">{{ brandSel.length }}</span> <Icon name="chevron-down"/></button>
+              <button ref="brandBtn" class="btn btn-sm btn-ghost" :class="{on:brandPopOpen}" @click="toggleBrandPop" title="按品牌（供货方）筛选报单，可多选">品牌<span v-if="brandSel.length" class="btn-badge">{{ brandSel.length }}</span> <Icon name="chevron-down"/></button>
               <Teleport to="body">
               <div v-if="brandPopOpen" class="tb-pop-panel brand-pop" :style="popStyle" @click.stop>
                 <div class="bp-head"><span>按品牌（供货方）筛选报单</span><div class="bp-acts"><label class="bp-selall" :class="{ 'is-off': !brandCandidates.length }"><SelectAllCheckbox :checked="brandAllOn" :indeterminate="brandSomeOn" :disabled="!brandCandidates.length" :count="brandCandidates.length" unit="个品牌" title="全选/取消全选当前列出的品牌（不勾 = 不过滤，显示全部品牌）" @toggle="toggleBrandAll" /><span>{{ brandAllOn ? '取消全选' : '全选' }}</span></label><button class="link-btn" @click="brandSel = []">清空</button></div></div>
@@ -561,38 +634,29 @@
               </div>
               </Teleport>
             </div>
-            <!-- v616：到货周期筛选 —— 用户按「下单后第几天到货」分批下单（今天 +3、明天 +2），
-                 需要一键只看某一档，且复制出去也只能是这一档。
-                 与品牌完全同构：同一个 .tb-pop + positionTbPop() + .pop-overlay 互斥，
-                 面板外壳复用 .brand-pop（bp-head/bp-list/bp-item 那套样式只挂在这个类下）。
-                 按钮文案自己说出当前档位（「到货周期 +3天」），不再另出 chip 复述 —— v608 的教训。 -->
-            <div class="tb-pop">
-              <button ref="cycleBtn" class="btn btn-sm btn-ghost" :class="{on:cyclePopOpen}" @click="toggleCyclePop" title="按到货周期（下单后第几天到货）筛选：表格只显示这一档，复制报单也只复制这一档"><Icon name="clock"/> {{ cycleBtnLabel }}<span v-if="cycleSel.length" class="btn-badge">{{ cycleSel.length }}</span> <Icon name="chevron-down"/></button>
-              <Teleport to="body">
-              <div v-if="cyclePopOpen" class="tb-pop-panel brand-pop cycle-pop" :style="popStyle" @click.stop>
-                <div class="bp-head"><span>按到货周期筛选</span><div class="bp-acts"><label class="bp-selall" :class="{ 'is-off': !cycleCandidates.length }"><SelectAllCheckbox :checked="cycleAllOn" :indeterminate="cycleSomeOn" :disabled="!cycleCandidates.length" :count="cycleCandidates.length" unit="档" title="全选/取消全选当前列出的到货周期（不勾 = 不过滤，显示全部周期）" @toggle="toggleCycleAll" /><span>{{ cycleAllOn ? '取消全选' : '全选' }}</span></label><button class="link-btn" @click="cycleSel = []">清空</button></div></div>
-                <div class="bp-list">
-                  <label v-for="c in cycleCandidates" :key="c.days" class="bp-item"><input type="checkbox" :value="c.days" v-model="cycleSel"> {{ c.label }}<span class="bp-n">{{ c.n }}</span></label>
-                  <p v-if="!cycleCandidates.length" class="bp-empty">当前表格没有商品行</p>
-                </div>
-                <p v-if="cycleUnsetHidden" class="bp-tip warn">
-                  另有 {{ cycleUnsetHidden }} 个商品没设到货周期（档案里为空），已被排除。给它们补上周期，或把「未设置」也勾上。
-                </p>
-                <p class="bp-tip">筛完只管「看得见」的：复制报单（厂家编码 / 下单数量）也只复制这一档，两段行序一一对应，可分开两次粘到厂家系统。</p>
-                <!-- v618：v617 放这里的「按品牌批量设置周期」入口已撤 —— 用户指出
-                     「同一个品牌到货周期也可能不一样」，按品牌设会把不同商品拉平。
-                     设置入口并入「批量操作」（主语 = 用户勾选的行）。
-                     🔴 指路必须写「先点改单」：本面板只在**查看态**这一份存在，而「批量操作」
-                        是编辑态的按钮 —— 只说「工具栏批量操作」会让用户在查看态四处找。 -->
-                <p class="bp-tip dim">要给一批商品补周期：先点上方<b>「改单」</b> → 品牌/搜索筛出它们 → 序号列勾选（表头复选框可全选当前可见）→ 工具栏<b>「批量操作 → 批量设置到货周期」</b>。</p>
-              </div>
-              </Teleport>
-            </div>
+            <!-- v934（2026-11-16）：「到货周期」筛选按钮（v616）已删除。
+                 用户原话：「有『今日下单』按钮后，『到货周期』这个按钮我觉得用不上，请评估一下」
+                 → 评估结论：两者筛的其实是同一批商品（+3天 45 行里 37 行是单号下单、+4天 22 行里
+                 18 行是双号），而且本期 195 行里有 100 行没设周期 —— 一筛就藏掉一半，还得靠一条
+                 黄条去兜「另有 100 个商品已被排除」。**只删筛子**：表格的「到货周期」列、
+                 改单态「批量操作 → 批量设置到货周期」、档案里的字段，全都保留。 -->
             <!-- v673：「今日下单」——**纯开关**，不弹面板（不需要候选，判定基准只有一个：今天）。
                  与品牌/到货周期同一行、同一几何（.btn-sm.btn-ghost + on 态），不新增控件形态。
                  文案常显「今日下单」；开启后由汇总条的「· 今日下单（10月31日 周六）」自证，
                  这里不再叠徽标 —— 触发器能表达的就别再加 chip（v608 的教训）。 -->
-            <button class="btn btn-sm btn-ghost" :class="{ on: todayOnly }" :title="todayToggleTitle" @click="toggleTodayOnly"><Icon name="calendar"/> 今日下单</button>
+            <button class="btn btn-sm btn-ghost" :class="{ on: todayOnly }" :title="todayToggleTitle" @click="toggleTodayOnly">今日下单</button>
+            <!-- v895：整期取整方式（向下 = 零头不订 / 向上 = 零头按一箱订）。查看态与改单态
+                 **各放一个**（同一个 RoundDirSeg 组件）：切完立刻能看到「最终下单」列跟着变，
+                 不必先退出改单再回来核对。
+                 v918：外层 `.tb-pop` 只为拿 `--z-page-trigger` 1101（> 遮罩 1100）——
+                 弹层开着时再点触发器能直接关掉，与品牌 / 复制报单一致。
+                 🔴 v950（2026-11-17 用户拍板）：**查看态这一颗只展示、不可点**。
+                 它是会改全站数字的整期开关，点一下所有行的「最终下单 / 加减单」当场重算；
+                 查看态的人看到的是"当期已定的下单口径"，随手一切 ⇒ 满屏数字都变了却不是他改的、
+                 也没落库 —— 等于给他看了一份不存在的数据。故传 `disabled`（灰字、无箭头、无弹层），
+                 "切完立刻看到效果"这个原设计收益只在改单态成立。
+                 ⚠️ 因此这里**不接 open/toggle**：接了就等于给灰控件留了开面板的路。 -->
+            <div class="tb-pop"><RoundDirSeg :dir="roundDir" disabled/></div>
             <!-- v167：「复制报单」从主工具栏下移至此，紧邻品牌筛选 —— 用户的动作链是「勾品牌 →
                  复制那些品牌的编码/数量」，同一行内连续完成，不必回页头。弹层定位走共用的
                  positionTbPop()（fixed + 按触发按钮坐标），与位置无关；.tb-pop 容器自带
@@ -600,19 +664,19 @@
                  故与品牌筛选的互斥点击行为完全一致。
                  v168：此处是**唯一**入口 —— 编辑态（改单）已刻意撤掉，理由是草稿数据未定稿。 -->
             <div class="tb-pop">
-              <button ref="copyBtn" class="btn btn-sm btn-ghost" :class="{on:copyMenuOpen}" @click="toggleCopyMenu" title="复制本期期次报单：厂家编码 / 最终下单数量（分开复制，粘贴到厂家系统下单）"><Icon name="copy"/> 复制报单 <Icon name="chevron-down"/></button>
+              <button ref="copyBtn" class="btn btn-sm btn-ghost" :class="{on:copyMenuOpen}" @click="toggleCopyMenu" title="复制本期期次报单：厂家编码 / 最终下单数量（分开复制，粘贴到厂家系统下单）">复制报单 <Icon name="chevron-down"/></button>
               <Teleport to="body">
               <div v-if="copyMenuOpen" class="tb-pop-panel copy-pop" :style="popStyle" @click.stop>
                 <div class="cp-title">复制本期报单<span v-if="copyUnitName" class="cp-title-sub"> · {{ copyUnitName }}</span></div>
-                <p v-if="brandSel.length || cycleSel.length || todayOnly" class="cp-tip">只复制当前筛选出来的行：<span v-if="todayOnly">今日下单（{{ todayText }}）</span><span v-if="todayOnly && brandSel.length"> · </span><span v-if="brandSel.length">品牌 {{ brandSel.join('、') }}</span><span v-if="brandSel.length && cycleSel.length"> · </span><span v-if="cycleSel.length">到货周期 {{ cycleSelText }}</span></p>
-                <p class="cp-tip">有报单 = 「最终下单(箱)」列有数量（合计(箱) + 加单(箱)）；搜索 / 列筛选 / 「仅显示有报单」也计入；行序与表格一致</p>
+                <p v-if="brandSel.length || todayOnly" class="cp-tip">只复制当前筛选出来的行：<span v-if="todayOnly">今日下单（{{ todayText }}）</span><span v-if="todayOnly && brandSel.length"> · </span><span v-if="brandSel.length">品牌 {{ brandSel.join('、') }}</span></p>
+                <p class="cp-tip">有报单 = 最终下单(箱)有数量；复制顺序与屏幕一致</p>
                 <div class="cp-unit-btns">
                   <button class="grp-btn cp-act" :disabled="!copyCount" title="复制厂家编码（有报单，按行序）" @click="doCopyCodes"><Icon name="barcode"/> 厂家编码</button>
                   <button class="grp-btn cp-act" :disabled="!copyCount" title="复制最终下单数量（与编码行序一致）" @click="doCopyQty"><Icon name="hash"/> 下单数量</button>
                 </div>
-                <p v-if="copyCount" class="cp-tip ok">共 <b>{{ copyCount }}</b> 个 SKU 有最终下单可复制</p>
-                <p v-else-if="brandSel.length || cycleSel.length || todayOnly" class="cp-empty">当前筛选下没有「最终下单」有数量的 SKU</p>
-                <p v-else class="cp-empty">本期没有「最终下单」有数量的 SKU</p>
+                <p v-if="copyCount" class="cp-tip ok">共 <b>{{ copyCount }}</b> 个商品有最终下单可复制</p>
+                <p v-else-if="brandSel.length || todayOnly" class="cp-empty">当前筛选下没有「最终下单」有数量的商品</p>
+                <p v-else class="cp-empty">本期没有「最终下单」有数量的商品</p>
               </div>
               </Teleport>
             </div>
@@ -631,6 +695,7 @@
                       :title="periodLocked ? lockHint : (closedEditMode ? '本期次已关闭 · 你以管理者身份改单，保存后会在通知中心留痕' : (editPermBlocked ? editPermHint : '改单：进入可编辑网格，支持整表粘贴、批量录入、增删商品行'))"
                       @click="enterEdit"><Icon name="edit"/> {{ loadingEdit ? '载入中…' : '改单' }}</button>
             </template>
+            </div><!-- /tb-filters -->
             <!-- v631：行尾视图组 = 「缩放 + 全屏」。用户要求：缩放高频、放全屏前面更顺手。
                  ① 全屏按钮从 `position:absolute;right:8px` 的**浮空元素**改为本行流内元素 ——
                     原来它浮在右上角，靠 `.grid-ctl-row` 的 padding-right 留洞避让（全屏态 46px）；
@@ -663,9 +728,9 @@
                控制权交回 CSS（全屏态专属）。 -->
           <div class="table-wrap cross-viewport" ref="scrollEl" @scroll="onScroll"
                :style="viewMaxH ? { maxHeight: viewMaxH + 'px' } : null">
-            <table class="tbl cross-tbl" role="grid" :aria-rowcount="flatItems.length" :aria-colcount="colOrderList.length" @dblclick="onResizerDblClick" :style="{ zoom: gridZoom + '%' }">
+            <table class="tbl cross-tbl" role="grid" :aria-rowcount="flatItems.length" :aria-colcount="colOrderList.length" @dblclick="onResizerDblClick" :style="viewTableStyle">
             <colgroup>
-              <col v-for="col in colOrderList" :key="'cg' + col.key" :style="{ width: colW(col.key) + 'px' }"></col>
+              <col v-for="col in colOrderList" :key="'cg' + col.key" :style="col.hidden ? { display: 'none', width: '0px' } : { width: colW(col.key) + 'px' }"></col>
             </colgroup>
             <thead>
               <tr>
@@ -673,27 +738,25 @@
                      即 `cross.units` 里的列；主档列/合计列不参与（它们走列设置菜单里那套拖拽）。
                      🔴 拖动走 **pointer 事件**、不走 HTML5 draggable：后者在"拖动中把这一列
                         真的挪走"（实时让位）时会丢掉拖动源，手感会一顿一顿地断掉。 -->
-                <th v-for="(col, ci) in colOrderList" :key="col.key" :class="['th', colCls(col), { frozen: isFrozen(col), sortable: canSort(col), 'cust-col': col.type === 'qty', 'is-drag-src': col.type === 'qty' && custDragName === col.key }]" :style="col.fixed ? 'left:' + frozenLeftOf(col.key) : (isFrozen(col) ? 'left:' + frozenRight() : '')" :aria-sort="ariaSort(col)" :tabindex="col.type === 'qty' ? 0 : null" :title="col.type === 'qty' ? CUST_DRAG_TIP : null" @pointerdown="onCustHeadDown($event, col)" @keydown="onCustHeadKey($event, col)" @click="onHeadClick(col)" @contextmenu.prevent="openHdrCtx($event, col.key, col.type)">
+                <th v-for="(col, ci) in colOrderList" :key="col.key" v-show="!col.hidden" :class="['th', colCls(col), { frozen: isFrozen(col), sortable: canSort(col), 'cust-col': col.type === 'qty', 'is-drag-src': col.type === 'qty' && custDragName === col.key }]" :style="col.fixed ? 'left:' + frozenLeftOf(col.key) : (isFrozen(col) ? 'left:' + frozenRight() : '')" :aria-sort="ariaSort(col)" :tabindex="col.type === 'qty' ? 0 : null" :title="col.type === 'qty' ? CUST_DRAG_TIP : null" @pointerdown="onCustHeadDown($event, col)" @keydown="onCustHeadKey($event, col)" @click="onHeadClick(col)" @contextmenu.prevent="openHdrCtx($event, col.key, col.type)">
                   <div class="th-in">
                     <template v-if="col.type === 'seq'">
                       <!-- v670：补 `:size="15"` 与全站另 26 处齿轮一致（`<Icon>` 默认是 16）。 -->
-                      <button class="col-cfg gear" @click.stop="toggleColMenu" title="列设置"><Icon name="settings" :size="16" /></button>
+                      <button class="col-cfg gear" @click.stop="openColSettings" title="列设置"><Icon name="settings" :size="16" /></button>
                     </template>
                     <template v-else>
                       <span>{{ col.label }}<span v-if="canSort(col)" class="sort-ind"><Icon v-if="sortInd(col.key)" :name="sortInd(col.key)"/></span></span>
                     </template>
                   </div>
-                  <!-- v654：表头悬停「＋」= 快捷插入列（插在本列右侧）。
-                       只读态的点击会**先进入改单**再弹列名输入（结构编辑只在改单态成立，
-                       见 quickAddCol 注释）；做成绝对定位的 14px 小块，不参与表头行高计算。 -->
-                  <!-- v666：Excel 式筛选用例 —— 列头漏斗。已筛的列**常显且高亮**（不靠悬停才看得见），
-                       未筛的列 hover 才露出。点开走 openColFilter（面板只有一份 UI）。
-                       与「＋」并排（各 14px，right 8 / 26），都走绝对定位 ⇒ 表头高度不变。 -->
-                  <button v-if="col.type !== 'seq'" class="th-funnel" :class="{ on: cfHas(col.key, col.type) }"
-                          :title="cfHas(col.key, col.type) ? '已筛选：' + cfText(cfGet(col.key, col.type)) + '（点击修改）' : '筛选此列'"
-                          @mousedown.stop.prevent @click.stop="quickOpenColFilter($event, col.key, col.type)"><Icon name="filter"/></button>
-                  <button v-if="col.type === 'master' || col.type === 'qty'" class="th-qa" :title="qaTitle(col.label, col.key)"
-                          @mousedown.stop.prevent @click.stop="quickAddCol($event, col.key, col.type)"><Icon name="plus"/></button>
+                  <!-- v874（2026-11-14）：查看态列头的「漏斗（筛选）」与「＋（新增列）」两枚按钮已移除，
+                       功能全部收敛到列头右键菜单（见下方 hdrCtx.mode==='menu' 模板）：
+                         · 筛选 → 菜单里原有的「筛选… / 修改筛选…」（startHdrFilter，同一份 Excel 面板）；
+                         · 新增列 → 菜单里新增「新增一列…」（hdrAddColFromCtx，复用 quickAddCol 唯一实现）。
+                       理由：两枚 14px 小按钮挤在 20px 高的表头格里，与排序点击 / 客户列拖拽 / 改宽手柄
+                       抢命中区，表头显得花、也容易误点。
+                       ⚠️ v875：改单态表头（ForecastHeadCell.vue）的两枚按钮也已移除，两态统一；
+                       改单态菜单原本就有带位置的「← 在左侧 / → 在右侧插入列」+「筛选…」，无需补入口。
+                       表头仍保留：点击排序、右键菜单、客户列拖拽、改宽手柄、序号列齿轮（列设置）。 -->
                   <span class="col-resizer" @mousedown.stop.prevent="startResize($event, col.key)" @click.stop></span>
                 </th>
               </tr>
@@ -757,7 +820,7 @@
                 <tr v-else-if="it.kind === 'row' && openGroups[it.gkey] !== false"
                     :class="['data-row', { zebra: it.zi % 2 === 1, selected: selectedPid === it.r.product_id, 'row-loading': rowState(it.r) === 'loading', 'row-error': rowState(it.r) === 'error', 'row-disabled': rowState(it.r) === 'disabled', 'cond-warn': condWarnOn && rowWarn(it.r) === 'low' }]"
                     role="row" :aria-selected="selectedPid === it.r.product_id" :aria-label="rowAria(it.r)">
-                  <td v-for="(col, ci) in colOrderList" :key="col.key"
+                  <td v-for="(col, ci) in colOrderList" :key="col.key" v-show="!col.hidden"
                       :class="['td', colCls(col), { frozen: isFrozen(col), 'cell-active': cellActive(it, ci) }]"
                       :style="col.fixed ? 'left:' + frozenLeftOf(col.key) : (isFrozen(col) ? 'left:' + frozenRight() : '')"
                       role="gridcell" :tabindex="cellActive(it, ci) ? 0 : -1"
@@ -771,7 +834,10 @@
                     <template v-else-if="col.type === 'master' && col.key === 'name'">
                       <span class="exp-chev" @click.stop="toggleExpand(it.r.product_id)" :title="isExpanded(it.r.product_id) ? '收起明细' : '展开明细'"><Icon :name="isExpanded(it.r.product_id) ? 'chevron-down' : 'chevron-right'"/></span>
                       <div class="pname">{{ it.r.name }}<span v-if="it.r.ordering_entity" class="oe-badge" :class="'oe-c' + oeColorIdx(it.r.ordering_entity)">{{ it.r.ordering_entity }}</span><!-- v574：「多少店报」由原来的独立一行改为品名行尾角标（用户确认这项有用，但不能占行高）。数值 = 本期报这个商品的**门店数**（后端 rows.stores，去重键含 store_kind，见 erp_db::forecast_submission_summary）。⚠️ 不是 rows.people —— 老板一人替十几家门店填单，账号数恒为 1，没有信息量。 --><span v-if="it.r.stores" class="store-badge" :title="'本期有 ' + it.r.stores + ' 家门店报了该商品'">{{ it.r.stores }} 店报</span><span v-if="it.r.offArchive" class="oe-badge off-tag" title="这个商品在你的「在售商品档案」里已停用或已删除，但本期数据引用了它。要让它回到档案列表，请到「商品档案」重新启用。">已停用</span></div>
-                      <div v-if="nameSubline(it.r)" class="pspec">{{ nameSubline(it.r) }}</div>
+                      <!-- v878（2026-11-14）：商品名下的「规格 · 单位」副行**彻底取消**。
+                           这两项各自有独立列（可见 / 列设置里可开关），重复显示还单独占一行、把行高顶高 13px
+                           ⇒ 按用户要求删掉，只读行回到「品名一行 + 可选建议行」。
+                           两列都被隐藏时不再回退到副行补显示，请到「列设置」恢复对应列。 -->
                       <div v-if="it.r.suggestAudited" class="ai-hint">建议 {{ fmt(it.r.suggest) }}{{ it.r.suggestBigUnit || '件' }}<span v-if="it.r.leadGap > 0" class="hint"> · 到货前缺 {{ it.r.leadGap }}{{ it.r.suggestUnit }}</span></div>
                       <span v-if="rowWarn(it.r) === 'low'" class="warn-badge" title="低于安全库存"><Icon name="alert-triangle"/></span>
                       <span v-else-if="rowWarn(it.r) === 'short'" class="warn-badge short" title="短保（保质期≤7天）"><Icon name="alert-triangle"/></span>
@@ -797,21 +863,64 @@
                          就会与实报对不上（用户 2026-10-19 提问「对后面的数据链有影响吗」）。
                          现在改数只走行尾「改单」→ 编辑网格 → 保存，只有一条写库路径。 -->
                     <template v-else-if="col.type === 'qty'">
-                      <span class="qty-num tip-wrap" :style="heatOf(it.r, col.key).style">{{ it.r.qtyByUnit[col.key] }}<span class="tip">¥{{ fmt(displayPrice(it.r) != null ? (it.r.qtyByUnit[col.key] || 0) * displayPrice(it.r) : 0) }}（按行单价估算）</span></span>
+                      <!-- v896：查看态原来只渲染 `qtyByUnit`（报单原值），而表尾合计/列合计
+                           都 `+ allocOfStore` ⇒ 分摊完点「完成」，行内数字与合计对不上，
+                           差的就是分摊量。这里改走 `qtyCellShown`（同一口径），
+                           并按加单绿/减单红着色，悬停给「原报→加减单→定稿」。 -->
+                      <!-- v900（用户 2026-11-15）：**去掉「¥X（按行单价估算）」悬停弹窗**。
+                           不是"意义不大"这么简单 —— 那个数在单位上根本不成立：
+                             · `qtyCellShown()` 是**小单位**（件/瓶/组，来自 `qtyByUnit`）；
+                             · `displayPrice()` = `factoryPrice()`，口径是**元/箱**；
+                           ⇒ 一格 12 瓶乘出 12 箱的钱，比真实金额大一个装箱数倍（1 箱 12 瓶就虚报 12 倍）。
+                           真要看这一行的钱，表尾/行尾已有「下单金额(进价)」列（按箱×元/箱，单位对得上），
+                           悬停里再估一次纯属另造口径 ⇒ 直接删，不做单位换算补一个"差不多"的数。
+                           ⚠️ `tip-wrap`（虚线下划线 + help 光标）改成**只在真有悬停内容时**才挂 ——
+                           否则格子上挂着"可悬停"的暗示、悬停却什么都不出。
+                           v903（用户 2026-11-15「网格里的悬浮弹窗样式好像不一样」）：v896 的
+                           「原报→加减单→定稿」原先走原生 `title`（与相邻的加减单格是两套外观），
+                           现已改走**同一个浮层**，判据 = `qtyAllocTipLines().length`。 -->
+                      <span class="qty-num"
+                            :class="[qtyAllocCls(it.r, col.key), qtyAllocTipLines(it.r, col.key).length ? 'tip-wrap' : '']"
+                            :style="heatOf(it.r, col.key).style"
+                            @mouseenter="openPtTipLines($event, qtyAllocTipLines(it.r, col.key))"
+                            @mouseleave="closePtTip">{{ qtyCellShown(it.r, col.key) }}</span>
                     </template>
                     <template v-else-if="col.key === 'qty'">{{ fmt(it.r.total) }}</template>
                     <template v-else-if="col.key === 'boxes'"><span :class="{ 'miss-price': boxMissing(it.r) }">{{ boxText(it.r) }}</span></template>
                     <template v-else-if="col.key === 'extra'">
                       <!-- v277（需求 4/6）：有商品目标时，加单量右上角带一个角标 ——
                            未分配显示「缺30」（= 各业务员差额合计），已按占比分配后显示「加6 / 减12」。
-                           悬停整格看完整算路（差额怎么算、分到谁、定稿多少）。 -->
-                      <span class="tip-wrap pt-xm" :class="ptExtraMark(it.r) ? ('has-' + ptExtraMark(it.r).kind) : ''">
-                        {{ fmt(rowExtraQty(it.r)) }}
-                        <b v-if="ptExtraMark(it.r)" class="pt-xm-b">{{ ptExtraMark(it.r).text }}</b>
-                        <span v-if="ptExtraMark(it.r)" class="tip pt-tip"><i v-for="(L, li) in ptExtraTip(it.r)" :key="li">{{ L }}</i></span>
+                           悬停整格看完整算路（差额怎么算、分到谁、定稿多少）。
+                           v898：分摊结果与格子里这个数**相等**时不出角标（纯重复，见 ptExtraMark），
+                           只留悬停 —— 此时 `text` 为空，按它再判一次，免得渲染一个空的 `<b>`。 -->
+                      <!-- v901（用户 2026-11-15）：「悬停弹窗被表头截断」——
+                           算路说明原来是一个 `position:absolute;bottom:100%` 的 `.tip`，长在 td 里。
+                           它在**第一行就顶到滚动容器上沿**，被 `.cross-viewport{overflow:auto}` 与
+                           `.cross-card{overflow:hidden}` 直接裁掉；与 sticky 表头重叠时还会被压在
+                           表头底下（thead th 自成层叠上下文）。
+                           ⇒ 改为**Teleport 到 body 的 fixed 浮层**（`openPtTip` / `placePtTip`），
+                             定位由 JS 按锚点矩形算，上方不够就翻到下方、左右夹进视口。
+                             页面里所有"要跨出表格"的浮层都是这个路子（右键菜单 / 工具条弹层）。 -->
+                      <!-- v924：`tip-wrap` 也必须是**条件**的 —— 它带来 `cursor:help`
+                           （macOS 上就是一个带问号的光标 = 用户看到的那个「❓」）与虚线下划线。
+                           值 0 挂它 ⇒ 鼠标一进去就冒 ❓、点又没内容。判据与 `openPtTip`
+                           的入口早退同源（`ptTipable`），不会出现半截状态。
+                           `pt-xm` 本身不能去掉：`.pt-xm .extra-num.neg-num` 等配色靠它。 -->
+                      <span class="pt-xm" :class="[ptTipable(it.r) ? 'tip-wrap' : '', ptExtraMark(it.r, true) ? ('has-' + ptExtraMark(it.r, true).kind) : '']"
+                            @mouseenter="openPtTip(it.r, $event)" @mouseleave="closePtTip">
+                        <!-- v895：显示**小单位**且含系统预填（`extraShowSmall` 唯一口径）。
+                             旧版读 `rowExtraQty`（库里存的箱、且预填不落库）⇒ 只读态这一列
+                             整片 0，而「最终下单」已经向下取整了 —— 用户看到的是"零头凭空消失"。
+                             预填态走 `extra-auto`（斜体、去红框），与编辑态同一套语义。 -->
+                        <!-- v903：这里的原生 `title`（"系统预填：按整箱取整后少订/多订的零头…"）
+                             已删 —— 内容并进 `ptExtraTip` 的开头（`_auto` 分支），
+                             悬停由外层 `.pt-xm` 的浮层统一说。否则同一格又出两个框。 -->
+                        <span class="extra-num"
+                              :class="{ 'extra-auto': extraIsAuto(it.r) && !rowHasAlloc(it.r), 'neg-num': extraShowSmall(it.r) < 0 }">{{ fmt(extraShowSmall(it.r)) }}</span>
+                        <b v-if="ptExtraMark(it.r, true) && ptExtraMark(it.r, true).text" class="pt-xm-b">{{ ptExtraMark(it.r, true).text }}</b>
                       </span>
                     </template>
-                    <template v-else-if="col.key === 'final'"><b :class="{ 'final-neg': rowFinalQty(it.r) < 0 }" :title="rowFinalQty(it.r) < 0 ? '最终下单为负：加单(箱)的负数比「合计(箱)」还大。厂商不拆零发货，负数量无法下单 —— 请核对加单量。' : ''">{{ fmt(rowFinalQty(it.r)) }}</b></template>
+                    <template v-else-if="col.key === 'final'"><b :class="{ 'final-neg': rowFinalQty(it.r) < 0 }" @mouseenter="openPtTipLines($event, finalNegTipLines(it.r))" @mouseleave="closePtTip">{{ fmt(rowFinalQty(it.r)) }}</b></template>
                     <!-- v662：只读表原来直接渲染 `it.r.ai`（= 预报引擎的「未来 7 天需求预测」，
                          不减库存、只对 件/瓶/袋/个 生效 ⇒ 用户的桶/杯/组全恒空）。
                          现在与弹窗/编辑网格同源，读审核回填的 `suggest`（按件）。 -->
@@ -833,7 +942,11 @@
                       <div class="det-row2"><span>风险</span><b :class="riskCls(it.r)">{{ riskText(it.r) }}</b></div>
                       <div class="det-row2 det-units-row"><span>各单元</span>
                         <span class="det-units">
-                          <span v-for="u in cross.units" :key="u.name" class="det-unit">{{ u.name }}: {{ it.r.qtyByUnit[u.name] || 0 }}{{ it.r.unit }} <i class="det-i">¥{{ fmt(displayPrice(it.r) != null ? (it.r.qtyByUnit[u.name] || 0) * displayPrice(it.r) : 0) }}</i></span>
+                          <!-- v900：这里原来也印 `¥ = 该单元数量 × displayPrice(r)` —— 与报单数字那个
+                               悬停弹窗是**同一个错**（小单位 × 元/箱）。删掉而非"除一下装箱数"：
+                               单价在一行里是**常数**（元/箱），所以每个单元的金额只是数量 × 常数，
+                               除了一串噪音之外不携带任何信息；真正的钱在「下单金额(进价)」列。 -->
+                          <span v-for="u in cross.units" :key="u.name" v-show="!unitHidden(u)" class="det-unit">{{ u.name }}: {{ it.r.qtyByUnit[u.name] || 0 }}{{ it.r.unit }}</span>
                           <span v-if="!cross.units.length" class="muted">无报单单元</span>
                         </span>
                       </div>
@@ -844,16 +957,24 @@
               <tr class="vs-spacer" :style="{ height: vsWindow.bottom + 'px' }"><td :colspan="colOrderList.length"></td></tr>
             </tbody>
             </table>
-          </div>
-          <div ref="crossFoot" class="col-total-bar">
+          <!-- ⚠️ v917：合计条从 `.cross-viewport` **外面**搬进来了（用户 2026-11-15：
+               「左右滚动条现在在合计行上方，把合计行和表体分开了」）。
+               物理原因：横向滚动条永远属于滚动容器、贴在它的**底边**（border-box 底部，
+               在 padding box 之外）。只要合计条在容器之外，它必然落在滚动条**下面** ⇒
+               滚动条就成了表体与合计条之间的一条 18px 隔离带。
+               搬进容器 + `sticky bottom:0` 之后，顺序变成「表体 → 合计条 → 滚动条」，
+               滚动条落在合计条下方（见 .col-total-bar 的样式注释）。
+               ⚠️ 搬进来后**不再需要 `--foot-sl` 位移跟随**：合计条现在和表体在同一张滚动
+                  画布上，横滚自然对齐（实测滚到 700 / 最右，列位误差 0px）。 -->
+          <div class="col-total-bar">
             <div class="col-total-vp">
-          <table class="tbl cross-tbl" :style="{ zoom: gridZoom + '%' }">
+          <table class="tbl cross-tbl" :style="viewTableStyle">
             <colgroup>
-              <col v-for="col in colOrderList" :key="'cfg' + col.key" :style="{ width: colW(col.key) + 'px' }"></col>
+              <col v-for="col in colOrderList" :key="'cfg' + col.key" :style="col.hidden ? { display: 'none', width: '0px' } : { width: colW(col.key) + 'px' }"></col>
             </colgroup>
             <tbody>
               <tr class="col-total">
-                <td v-for="col in colOrderList" :key="'f' + col.key" :class="['td', colCls(col), { frozen: isFrozen(col) }]" :style="col.fixed ? 'left:' + frozenLeftOf(col.key) : (isFrozen(col) ? 'left:' + frozenRight() : '')">
+                <td v-for="col in colOrderList" :key="'f' + col.key" v-show="!col.hidden" :class="['td', colCls(col), { frozen: isFrozen(col) }]" :style="col.fixed ? 'left:' + frozenLeftOf(col.key) : (isFrozen(col) ? 'left:' + frozenRight() : '')">
                   <template v-if="col.key === 'seq'"><button type="button" class="caliber-q" :aria-expanded="amtNoteOpen" aria-label="口径说明（合计/单价换算口径）" @mouseenter="amtNoteEnter" @mouseleave="amtNoteLeave" @focus="amtNoteEnter" @blur="amtNoteLeave" @click="amtNoteEnter"><Icon name="help-circle" :size="14"/></button></template>
                   <template v-else-if="col.key === 'name'">合计</template>
                   <template v-else-if="col.type === 'qty'">{{ footUnitOf(col.key) || '' }}</template>
@@ -868,7 +989,8 @@
             </tbody>
           </table>
             </div>
-            <div v-if="amtNoteOpen" class="caliber-pop" @mouseenter="amtNoteEnter" @mouseleave="amtNoteLeave"><div class="caliber-pop-hd">口径说明（合计/单价换算口径）</div>报单金额 = 最终下单数量（箱）× 单价（进价/箱）。<b>单价(进价/箱) = 商品档案的进价</b>（档案里的进价<b>本身就是「元/箱」</b>，不再乘任何换算）；档案进价为空时取该商品的历史进价。<b>每箱数（= 每箱有几个报单单位）</b>取商品档案的单位换算，档案里没填每箱数时，按商品规格自动换算。合计(箱) = <b>逐行</b>「报单数量 ÷ 每箱数」，<b>可为小数</b>（如报 3 瓶 ÷ 24 瓶/箱 = 0.125 箱）；最终下单(箱) = <b>合计(箱) 不足一箱按一箱</b>（厂商不拆零发货）<b>+ 加单(箱)</b>。</div>
+            <div v-if="amtNoteOpen" class="caliber-pop" @mouseenter="amtNoteEnter" @mouseleave="amtNoteLeave"><div class="caliber-pop-hd">口径说明（合计/单价换算口径）</div>报单金额 = 最终下单数量（箱）× 单价（进价/箱）。<b>单价(进价/箱) = 商品档案的进价</b>（档案里的进价<b>本身就是「元/箱」</b>，不再乘任何换算）；档案进价为空时取该商品的历史进价。<b>每箱数（= 每箱有几个报单单位）</b>取商品档案的单位换算，档案里没填每箱数时，按商品规格自动换算。合计(箱) = <b>逐行</b>「报单数量 ÷ 每箱数」，<b>可为小数</b>（如报 3 瓶 ÷ 24 瓶/箱 = 0.125 箱）；最终下单(箱) = <b>合计(箱) 按整箱取整</b>（厂商不拆零发货，默认<b>向下</b>，可在「改单」工具栏切为本期向上）；<b>加减单(小单位)</b> = 取整后箱数 × 每箱数 − 报单数量 —— 即"少订/多订的那点零头"，正数=加、负数=减。</div>
+          </div>
           </div>
           <!-- v584：底部汇总条从 `.cross-card` 移进 `.grid-area` 内 ——
                全屏层是 `position:fixed;inset:0`，之前它作为 grid-area 的**兄弟**被整层遮住
@@ -914,13 +1036,25 @@
         <!-- 编辑模式：Excel 式可编辑矩阵（选中/方向键/右键行列菜单/填充柄 + 列配置 + 复制） -->
         <div v-else class="grid-area" :class="{ 'is-fs': gridFullscreen }">
           <div class="grid-ctl-row">
-            <label class="tb-toggle"><input type="checkbox" v-model="hideZeroReport"> 仅显示有报单</label>
+            <div class="tb-filters">
+            <!-- v928（2026-11-16）：这个开关现在**同时管两件事** —— 筛行（原有）+ 收起
+                 「在这批可见行里一个数都没报」的客户列（新增，用户要求与「仅员工报单」的
+                 隐藏逻辑对齐）。悬停说明给出当前实际收起了多少列，避免用户以为列被删了。 -->
+            <label class="tb-toggle" :title="hideZeroReport
+                     ? (hiddenUnitCount
+                        ? `只显示有报单的商品行；已连同 ${hiddenUnitCount} 个在这批行里没有报单的客户列一起收起。取消勾选即可全部恢复。`
+                        : '只显示有报单的商品行；取消勾选即可恢复。')
+                     : '只显示有报单的商品行，并把在这批行里没有任何报单的客户列一起收起。先按品牌筛选再勾选，效果最准。'"><input type="checkbox" v-model="hideZeroReport"> 仅显示有报单</label>
+            <!-- v2026-1112：「仅员工报单」—— 勾上后隐藏分销商（外部客户）列（整列 display:none，不占位）；默认不勾 = 显示全部。
+                 v913 文案「仅内部员工报单」→「仅员工报单」：语义不变（员工 = 内部员工，对面就是分销商/外部客户），
+                 少 2 字省 26px —— 1600 下「复制报单」能否并上第一行，就差这几十像素。 -->
+            <label class="tb-toggle"><input type="checkbox" v-model="internalOnly"> 仅员工报单</label>
             <!-- v602：徽标只留文字（原 v209 的 badge-slim 全屏收图标形态已废 —— 图标删了，再收就是空框）。
                  文案常显；行宽不足时由 .grid-ctl-row 的 flex-wrap 自然折行，不裁切。 -->
             <span v-if="hideZeroReport" class="confirm-badge filter filter-act"
                   role="button" tabindex="0"
-                  :title="'已隐藏零报单（点这里恢复显示）'"
-                  :aria-label="'已隐藏零报单，点击恢复显示'"
+                  :title="hiddenUnitCount ? `已隐藏零报单，并连同 ${hiddenUnitCount} 个没有报单的客户列一起收起（点这里全部恢复）` : '已隐藏零报单（点这里恢复显示）'"
+                  :aria-label="hiddenUnitCount ? `已隐藏零报单，并连同 ${hiddenUnitCount} 个没有报单的客户列一起收起，点击全部恢复` : '已隐藏零报单，点击恢复显示'"
                   @click="hideZeroReport = false"
                   @keydown.enter.prevent="hideZeroReport = false"
                   @keydown.space.prevent="hideZeroReport = false"
@@ -939,7 +1073,7 @@
                  用 .tb-pop + positionTbPop()，与品牌/复制共用同一套定位与互斥。 -->
             <div class="tb-pop">
               <button ref="batchBtn" class="btn btn-sm btn-ghost" :class="{ on: batchMenuOpen }" :disabled="savingEdit"
-                      @click="toggleBatchMenu"><Icon name="check"/> 批量操作<span v-if="selCount" class="btn-badge">{{ selCount }}</span> <Icon name="chevron-down"/></button>
+                      @click="toggleBatchMenu">批量操作<span v-if="selCount" class="btn-badge">{{ selCount }}</span> <Icon name="chevron-down"/></button>
               <Teleport to="body">
                 <div v-if="batchMenuOpen" class="tb-pop-panel batch-pop" :style="popStyle" @click.stop>
                   <div class="bp-head">
@@ -987,16 +1121,8 @@
                 </div>
               </Teleport>
             </div>
-            <!-- v248：只收「整列全空的主档列」（档案缺口）；客户列永不收（跨期名册） -->
-            <label class="tb-toggle"><input type="checkbox" v-model="showEmptyCols"> 显示空列</label>
-            <span v-if="hiddenEmptyCols" class="confirm-badge filter filter-act"
-                  role="button" tabindex="0"
-                  :title="'已收起 ' + hiddenEmptyCols + ' 个全空的主档列（客户列始终显示；点这里展开）'"
-                  :aria-label="'已收起 ' + hiddenEmptyCols + ' 个空列，点击展开'"
-                  @click="showEmptyCols = true"
-                  @keydown.enter.prevent="showEmptyCols = true"
-                  @keydown.space.prevent="showEmptyCols = true"
-            >已收起 {{ hiddenEmptyCols }} 个空列</span>
+            <!-- v914：改单态的「显示空列」已撤 —— 它本来就是个假旋钮：编辑网格的列由
+                 `editColKeys`（只读 `visibleCols`）决定，从不读空列收起集合 ⇒ 勾不勾都无变化。 -->
             <!-- v621：**窄屏专用落点**。≥1462 时这条角标在表格合计行（.pin / .edit-summary），
                  本行那份由 CSS 隐藏 —— 因为本行在 1600 已用到 95%，它这 180px 就是把
                  「复制报单」顶到第二行的那一刀；而 ≤1461 本行反正要折行，合计行那边也没有余量
@@ -1015,7 +1141,7 @@
                  文案常显；行宽不足时由 .grid-ctl-row 的 flex-wrap 自然折行，不裁切。
                  v621（上一条角标的落点）：≥1462 时在表格合计行、本行那份由 CSS 隐藏；≤1461 时留在本行。 -->
             <div class="tb-pop">
-              <button ref="brandBtn" class="btn btn-sm btn-ghost" :class="{on:brandPopOpen}" @click="toggleBrandPop" title="按品牌（供货方）筛选报单：表格只显示这些品牌，复制厂家编码/下单数量也只针对它们（与到货周期、搜索等筛选叠加生效）"><Icon name="filter"/> 品牌<span v-if="brandSel.length" class="btn-badge">{{ brandSel.length }}</span> <Icon name="chevron-down"/></button>
+              <button ref="brandBtn" class="btn btn-sm btn-ghost" :class="{on:brandPopOpen}" @click="toggleBrandPop" title="按品牌（供货方）筛选报单，可多选">品牌<span v-if="brandSel.length" class="btn-badge">{{ brandSel.length }}</span> <Icon name="chevron-down"/></button>
               <Teleport to="body">
               <div v-if="brandPopOpen" class="tb-pop-panel brand-pop" :style="popStyle" @click.stop>
                 <div class="bp-head"><span>按品牌（供货方）筛选报单</span><div class="bp-acts"><label class="bp-selall" :class="{ 'is-off': !brandCandidates.length }"><SelectAllCheckbox :checked="brandAllOn" :indeterminate="brandSomeOn" :disabled="!brandCandidates.length" :count="brandCandidates.length" unit="个品牌" title="全选/取消全选当前列出的品牌（不勾 = 不过滤，显示全部品牌）" @toggle="toggleBrandAll" /><span>{{ brandAllOn ? '取消全选' : '全选' }}</span></label><button class="link-btn" @click="brandSel = []">清空</button></div></div>
@@ -1027,36 +1153,26 @@
               </div>
               </Teleport>
             </div>
-            <!-- v616：到货周期筛选 —— 用户按「下单后第几天到货」分批下单（今天 +3、明天 +2），
-                 需要一键只看某一档，且复制出去也只能是这一档。
-                 与品牌完全同构：同一个 .tb-pop + positionTbPop() + .pop-overlay 互斥，
-                 面板外壳复用 .brand-pop（bp-head/bp-list/bp-item 那套样式只挂在这个类下）。
-                 按钮文案自己说出当前档位（「到货周期 +3天」），不再另出 chip 复述 —— v608 的教训。 -->
-            <div class="tb-pop">
-              <button ref="cycleBtn" class="btn btn-sm btn-ghost" :class="{on:cyclePopOpen}" @click="toggleCyclePop" title="按到货周期（下单后第几天到货）筛选：表格只显示这一档，复制报单也只复制这一档"><Icon name="clock"/> {{ cycleBtnLabel }}<span v-if="cycleSel.length" class="btn-badge">{{ cycleSel.length }}</span> <Icon name="chevron-down"/></button>
-              <Teleport to="body">
-              <div v-if="cyclePopOpen" class="tb-pop-panel brand-pop cycle-pop" :style="popStyle" @click.stop>
-                <div class="bp-head"><span>按到货周期筛选</span><div class="bp-acts"><label class="bp-selall" :class="{ 'is-off': !cycleCandidates.length }"><SelectAllCheckbox :checked="cycleAllOn" :indeterminate="cycleSomeOn" :disabled="!cycleCandidates.length" :count="cycleCandidates.length" unit="档" title="全选/取消全选当前列出的到货周期（不勾 = 不过滤，显示全部周期）" @toggle="toggleCycleAll" /><span>{{ cycleAllOn ? '取消全选' : '全选' }}</span></label><button class="link-btn" @click="cycleSel = []">清空</button></div></div>
-                <div class="bp-list">
-                  <label v-for="c in cycleCandidates" :key="c.days" class="bp-item"><input type="checkbox" :value="c.days" v-model="cycleSel"> {{ c.label }}<span class="bp-n">{{ c.n }}</span></label>
-                  <p v-if="!cycleCandidates.length" class="bp-empty">当前表格没有商品行</p>
-                </div>
-                <p v-if="cycleUnsetHidden" class="bp-tip warn">
-                  另有 {{ cycleUnsetHidden }} 个商品没设到货周期（档案里为空），已被排除。给它们补上周期，或把「未设置」也勾上。
-                </p>
-                <p class="bp-tip">筛完只管「看得见」的：复制报单（厂家编码 / 下单数量）也只复制这一档，两段行序一一对应，可分开两次粘到厂家系统。</p>
-              </div>
-              </Teleport>
-            </div>
+            <!-- v934：「到货周期」筛选已删（理由见查看态那一处注释：与「今日下单」几乎重合，
+                 且一半行没设周期）。改单态这份跟着一起删，两态判据仍然只有一套 rowFilterPass。 -->
             <!-- v673：改单态同样给「今日下单」（与查看态同构、同判据）。
                  两态各一份是既有结构（本页工具栏本来就是查看/改单两套 DOM），
                  判定走同一个 rowFilterPass ⇒ 不存在「两态答案不同」。 -->
-            <button class="btn btn-sm btn-ghost" :class="{ on: todayOnly }" :title="todayToggleTitle" @click="toggleTodayOnly"><Icon name="calendar"/> 今日下单</button>
+            <button class="btn btn-sm btn-ghost" :class="{ on: todayOnly }" :title="todayToggleTitle" @click="toggleTodayOnly">今日下单</button>
+            <!-- v895：整期取整方式（向下 = 零头不订 / 向上 = 零头按一箱订）。查看态与改单态
+                 **各放一个**（同一个 RoundDirSeg 组件）：切完立刻能看到「最终下单」列跟着变，
+                 不必先退出改单再回来核对。
+                 v918：外层 `.tb-pop` 只为拿 `--z-page-trigger` 1101（> 遮罩 1100）——
+                 弹层开着时再点触发器能直接关掉，与品牌 / 复制报单一致。
+                 🔴 v950（2026-11-17）：**只有这一颗可点**（查看态那颗传了 `disabled`）。
+                 这里是唯一有意义的入口 —— 改单态草稿未落库，切一下能当场看到「最终下单 /
+                 加减单」跟着变，改完不满意还能「取消」；查看态没有这层退路，只该如实显示当前口径。 -->
+            <div class="tb-pop"><RoundDirSeg :dir="roundDir" :open="roundPopOpen" @toggle="toggleRoundPop"/></div>
             <!-- v170：「新增客户」入口 —— 承接从表头撤下的那一格（合计右侧，默认在视口外 2475px
                  且回车在碰过表格后静默失效）。与品牌筛选用完全同构的 .tb-pop + positionTbPop()，
                  零新增定位代码；面板内回车即可提交，弹层常显故不再有"看不见"的问题。 -->
             <div class="tb-pop">
-              <button ref="addColBtn" class="btn btn-sm btn-ghost" :class="{on:addColPopOpen}" @click="toggleAddColPop" title="新增一个客户报单列（本期临时列，不改客户档案）"><Icon name="plus"/> 新增客户列 <Icon name="chevron-down"/></button>
+              <button ref="addColBtn" class="btn btn-sm btn-ghost" :class="{on:addColPopOpen}" @click="toggleAddColPop" title="新增一个客户报单列（本期临时列，不改客户档案）">新增客户列 <Icon name="chevron-down"/></button>
               <Teleport to="body">
               <div v-if="addColPopOpen" class="tb-pop-panel addcol-pop" :style="popStyle" @click.stop>
                 <div class="ac-head">新增客户列</div>
@@ -1089,7 +1205,7 @@
                 <button class="btn btn-sm btn-ghost" title="全表录入查错：列出类型/必填/上限/条码重复等错误（可点击跳转）" @click="openErrList">
                   查错<span v-if="errCount" class="btn-badge err">{{ errCount > 99 ? '99+' : errCount }}</span>
                 </button>
-                <button class="btn btn-sm btn-ghost" title="在网格末尾新增一行商品（补录商品）" @click="addRow"><Icon name="plus"/> 补录商品</button>
+                <button class="btn btn-sm btn-ghost" title="在网格末尾新增一行商品（补录商品）" @click="addRow">补录商品</button>
                 <button class="btn btn-sm btn-primary" :class="{ 'btn-retry': !!saveFailed }" :disabled="saveDisabled"
                 :title="saveGateHint || (periodLocked ? lockHint : (closedEditMode ? '本期次已关闭 · 你以管理者身份改单，保存后会在通知中心留痕' : (noOpenPeriod ? saveBlockedReason : '保存本期报单矩阵')))" @click="saveEdits">{{ savingEdit ? '保存中…' : (saveFailed ? '重试保存' : '保存') }}</button>
                 <!-- v201/v208：常驻保存状态。三态 see saveState；保存成功后已改为退出编辑态，
@@ -1102,6 +1218,7 @@
                 </span>
               </div>
             </template>
+            </div><!-- /tb-filters -->
             <!-- v631：行尾视图组与查看态同构（两处必须同步改，本文件沿此惯例）——
                  缩放紧挨全屏，贴行尾靠右。编辑态这一行本来就挤（v618 起「批量操作」常驻），
                  但去掉「缩放」二字 + 全屏按钮从浮空改入流（原占 padding-right 46px）后净变化
@@ -1124,51 +1241,90 @@
             </span>
             <button v-if="cfCount() > 1" class="btn btn-xs btn-ghost" @click="clearAllColFilters">清除全部筛选</button>
           </div>
-          <div v-if="showColMenu" class="col-menu-overlay" @click="showColMenu=false"></div>
-          <div v-if="showColMenu" class="col-menu edit-col-menu" ref="colMenuEl" :style="colMenuStyle" @click.stop>
-            <!-- 🔴 与查看态那份（`.col-config-bar` 内）结构逐字一致 —— 只少「视图」块。
-                 改动请两处同改，否则必漂（v676：本处曾漏了方案名输入框）。 -->
-            <div class="col-menu-hd">
-              <div class="cm-hd-tx">
-                <span class="cm-hd-t">显示列</span>
-                <span class="col-menu-sub">拖拽调整顺序</span>
-              </div>
-              <button class="col-menu-x" @click="showColMenu=false" title="关闭"><Icon name="close"/></button>
+          <!-- v881：改单态列设置 —— 与查看态那份骨架逐字一致（v676 契约），
+               只少「分组」下拉（改单表格不支持分组）；两处勾选的是同一份草稿 / colVis。 -->
+          <!-- 🔴 v882：与查看态那份结构逐字一致（v676 契约），Teleport 同样不能漏。 -->
+          <Teleport to="body">
+          <div v-if="showColMenu" class="col-set-overlay" @click="cancelColSettings"></div>
+          <div v-if="showColMenu" ref="colMenuEl" class="col-set-modal" @click.stop>
+            <div class="col-set-hd">
+              <span class="col-set-title">列设置</span>
+              <button class="col-set-x" @click="cancelColSettings" title="关闭"><Icon name="close"/></button>
             </div>
-            <ul class="col-menu-list">
-              <!-- v192：判定统一走 isLockedCol()，与查看态菜单、toggleCol、quickHide 同源。
-                   此前这里读的是 `c.fixed`，而 `c` 来自 colOrder —— 那里**只有 name 带 fixed**
-                   （defaultColOrder / loadCols 都只搬 key/label/cls）⇒ 固定列被识别不出来：
-                   复选框不是 disabled、还能拖，点/拖却分别被 toggleCol 与 visibleCols 归位拒绝，
-                   成了「点了跟没点一样」的假控件（查看态菜单 v184 已修好，改单态这处漏了）。 -->
-              <li v-for="(c, ci) in colOrder" :key="c.key" :class="{ locked: isLockedCol(c.key), hidden: colVis[c.key] === false }" :draggable="!isLockedCol(c.key)" @dragstart="onColDragStart(ci)" @dragover.prevent @drop="onColDrop(ci)">
-                <span class="drag">⠿</span>
-                <label><input type="checkbox" :checked="colVis[c.key] !== false" :disabled="isLockedCol(c.key)" @change="onColCheck(c.key, $event)"> <span>{{ c.label }}</span></label>
-                <button v-if="!isLockedCol(c.key) && c.deletable" class="col-menu-del" @click="deleteMasterCol(c.key)" title="删除该列"><Icon name="close"/></button>
-              </li>
-            </ul>
-            <div v-if="addableMasterCols.length" class="col-menu-add">
-              <div class="cm-sec-t">添加主档列</div>
-              <div class="cm-btns">
-                <button v-for="c in addableMasterCols" :key="c.key" class="cm-btn" @click="addMasterCol(c.key)">{{ c.label }}</button>
+            <div class="col-set-bd">
+              <table class="col-set-tbl">
+                <thead>
+                  <tr>
+                    <th class="cs-c-chk"><input type="checkbox" :checked="colDraftAllOn" :indeterminate.prop="colDraftSomeOn && !colDraftAllOn" aria-label="全选或全不选" @change="onDraftCheckAll"></th>
+                    <th class="cs-c-seq">排序</th>
+                    <th>列名称</th>
+                    <th class="cs-c-frz">冻结列 <span class="cs-q" title="同时只能冻结一列；关掉当前开关即取消冻结">?</span></th>
+                    <th class="cs-c-drag">调整顺序</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <!-- v192：判定统一走 isLockedCol()，与查看态菜单 / toggleCol / quickHide 同源。 -->
+                  <template v-for="(c, ci) in colOrder" :key="c.key">
+                    <tr v-if="canSeeCol(c.key)"
+                        :class="{ 'is-on': isLockedCol(c.key) || isDraftOn(c.key), 'is-core': isLockedCol(c.key) }"
+                        :draggable="!isLockedCol(c.key)" @dragstart="onColDragStart(ci)" @dragover.prevent @drop="onColDrop(ci)">
+                      <td class="cs-chk"><input type="checkbox" :checked="isLockedCol(c.key) || isDraftOn(c.key)" :disabled="isLockedCol(c.key)" :aria-label="c.label" @change="onDraftCheck(c.key, $event)"></td>
+                      <td class="cs-seq">{{ ci + 1 }}</td>
+                      <td class="cs-name">{{ c.label }}<span v-if="isLockedCol(c.key)" class="cs-tag">固定</span>
+                        <button v-if="!isLockedCol(c.key) && c.deletable" class="col-menu-del" @click="deleteMasterCol(c.key)" title="删除该列"><Icon name="close"/></button>
+                      </td>
+                      <td><button class="cs-sw" :aria-checked="freezeOn(c.key)" :disabled="!freezeAvailable(c.key)"
+                                  :title="freezeAvailable(c.key) ? (freezeOn(c.key) ? '取消冻结此列' : '冻结此列（同时只能冻结一列）') : '此列不支持单独冻结'"
+                                  @click="toggleFreezeCol(c.key)"></button></td>
+                      <td><span class="cs-drag" :class="{ 'is-off': isLockedCol(c.key) }" title="拖动整行调整列顺序">≡</span></td>
+                    </tr>
+                  </template>
+                  <tr class="cs-grp"><td colspan="5">计算列（默认隐藏，勾选后显示）</td></tr>
+                  <tr v-for="c in CALC_OPTIONAL_COLS" :key="c.key" :class="{ 'is-on': isDraftOn(c.key) }">
+                    <td class="cs-chk"><input type="checkbox" :checked="isDraftOn(c.key)" :aria-label="c.label" @change="onDraftCheck(c.key, $event)"></td>
+                    <td class="cs-seq">—</td>
+                    <td class="cs-name">{{ c.label }}</td>
+                    <td><button class="cs-sw" aria-checked="false" disabled title="计算列不支持冻结"></button></td>
+                    <td><span class="cs-drag is-off">≡</span></td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div class="col-set-extra">
+                <div class="cm-sec-t">高级设置（即时生效）</div>
+                <div v-if="addableMasterCols.length" class="cs-blk">
+                  <div class="cm-sec-t">添加主档列</div>
+                  <div class="cm-btns">
+                    <button v-for="c in addableMasterCols" :key="c.key" class="cm-btn" @click="addMasterCol(c.key)">{{ c.label }}</button>
+                  </div>
+                </div>
+                <div class="cs-blk">
+                  <div class="cm-sec-t">列方案</div>
+                  <select class="cm-sel" v-model="schemeName" @change="applyScheme(schemeName)" aria-label="列方案">
+                    <option value="">选择方案…</option>
+                    <option v-for="s in schemes" :key="s.name" :value="s.name">{{ s.name }}</option>
+                  </select>
+                  <div v-if="canDo('data', 'update')" class="scheme-row">
+                    <input class="scheme-name-ipt" v-model="schemeSaveName" placeholder="新方案名" @keyup.enter="saveScheme" aria-label="新方案名">
+                    <button class="cm-btn" @click="saveScheme">保存当前</button>
+                    <button class="cm-btn" :disabled="!schemeName" @click="delScheme(schemeName)" title="删除所选方案">删除</button>
+                  </div>
+                </div>
+                <div class="cs-blk">
+                  <button class="cm-btn" @click="resetColWidths" title="清除本地列宽记忆，恢复默认列宽">重置列宽</button>
+                </div>
+                <div class="col-set-note">拖拽顺序、冻结列、列方案与增删列即时生效；上方勾选显隐需点「保存」，点「关闭」或点面板外即可放弃。</div>
               </div>
             </div>
-            <div class="col-menu-schemes">
-              <div class="cm-sec-t">列方案</div>
-              <select class="cm-sel" v-model="schemeName" @change="applyScheme(schemeName)" aria-label="列方案">
-                <option value="">选择方案…</option>
-                <option v-for="s in schemes" :key="s.name" :value="s.name">{{ s.name }}</option>
-              </select>
-              <div v-if="canDo('data', 'update')" class="scheme-row">
-                <input class="scheme-name-ipt" v-model="schemeSaveName" placeholder="新方案名" @keyup.enter="saveScheme" aria-label="新方案名">
-                <button class="cm-btn" @click="saveScheme">保存当前</button>
-                <button class="cm-btn" :disabled="!schemeName" @click="delScheme(schemeName)" title="删除所选方案">删除</button>
+            <div class="col-set-ft">
+              <button class="cs-btn" @click="resetDraftToDefault">恢复默认勾选</button>
+              <div class="cs-ft-r">
+                <button class="cs-btn" @click="cancelColSettings">关闭</button>
+                <button class="cs-btn cs-btn-primary" :disabled="!colDraftDirty" @click="saveColSettings">保存</button>
               </div>
-            </div>
-            <div class="col-menu-reset">
-              <button class="cm-btn" @click="resetColWidths" title="清除本地列宽记忆，恢复默认列宽">重置列宽</button>
             </div>
           </div>
+          </Teleport>
           <!-- v756：**授权改单常驻提示条**（改单态、期次已关闭/已截止、当前角色有改单权限 = v305 通道）。
                为什么必须有一条看得见的横幅：原实现只在「改单」「保存」两个按钮的 title 里说这件事，
                而 title 要悬停才出、且用户在表格里改数时根本不会去悬停 —— 于是他看到的是
@@ -1201,9 +1357,9 @@
           <div v-if="fillBox" class="fill-marquee" :style="{ left: fillBox.left + 'px', top: fillBox.top + 'px', width: fillBox.width + 'px', height: fillBox.height + 'px' }"></div>
           <!-- v597（A1）：复制源「蚂蚁线」。粘贴后仍保留（Excel 同款：可连续粘贴），Esc 清掉。 -->
           <div v-if="copyBox" class="copy-marquee" :style="{ left: copyBox.left + 'px', top: copyBox.top + 'px', width: copyBox.width + 'px', height: copyBox.height + 'px' }"></div>
-          <table ref="editTblEl" class="tbl cross-tbl edit-tbl" role="grid" tabindex="-1" :aria-rowcount="cross.rows.length" :aria-colcount="editColKeys.length" :class="{ dragging }" @paste="onPaste" @keydown="onGridKey" @dblclick="onResizerDblClick" @contextmenu.prevent="onTbCtx" :style="{ zoom: gridZoom + '%' }">
+          <table ref="editTblEl" class="tbl cross-tbl edit-tbl" role="grid" tabindex="-1" :aria-rowcount="cross.rows.length" :aria-colcount="editColKeys.length" :class="{ dragging }" @paste="onPaste" @keydown="onGridKey" @dblclick="onResizerDblClick" @contextmenu.prevent="onTbCtx" :style="editTableStyle">
             <colgroup>
-              <col v-for="(k, i) in editColKeys" :key="'eg' + k + i" :style="{ width: colW(k) + 'px' }"></col>
+              <col v-for="(k, i) in editColKeys" :key="'eg' + k + i" :style="unitHiddenByName(k) ? { display: 'none', width: '0px' } : { width: colW(k) + 'px' }"></col>
             </colgroup>
             <thead>
               <tr>
@@ -1219,7 +1375,7 @@
                            :count="visibleRowIdx.length"
                            :title="visibleRowIdx.length ? '全选/取消当前显示的 ' + visibleRowIdx.length + ' 行（不影响被筛选隐藏的行）' : '当前没有显示的行'"
                            @toggle="toggleSelectAllVisible" />
-                    <button class="col-cfg gear" @click.stop="toggleColMenu" title="列设置"><Icon name="settings" :size="16" /></button>
+                    <button class="col-cfg gear" @click.stop="openColSettings" title="列设置"><Icon name="settings" :size="16" /></button>
                   </div>
                   <span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'seq')" @click.stop></span>
                 </th>
@@ -1228,15 +1384,15 @@
                      父整模板重渲染一次；下沉后只重渲染变动的那两个表头格（见组件注释）。
                      漏斗 / ＋ / 右键筛选 口径与 view 态共用，经 rowCtx 下发，零变化。 -->
                 <ForecastHeadCell v-for="(c, ci) in visibleCols" :key="c.key" kind="master" :ci="ci" :col="c" />
-                <ForecastHeadCell v-for="(u, ui) in cross.units" :key="u.name" kind="qty" :ci="visibleCols.length + ui" :ui="ui" :unit="u" />
+                <ForecastHeadCell v-for="(u, ui) in cross.units" :key="u.name" kind="qty" :ci="visibleCols.length + ui" :ui="ui" :unit="u" v-show="!unitHidden(u)" />
                 <!-- v188：列名自证单位（用户 2026-09-18）——「合计」→「合计(小单位)」、「件数(箱)」→「合计(箱)」。
                      原「合计」二字未标单位、同屏又与按箱的「件数(箱)」并列，易被读成同一个量。 -->
                 <th class="num calc-th sum" scope="col">合计(小单位)<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'sum')" @click.stop></span></th>
                 <th class="num calc-th boxes" scope="col">合计(箱)<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'boxes')" @click.stop></span></th>
-                <th v-if="showSuggest" class="num calc-th suggest" scope="col" title="系统补货建议（按件）：与工具栏「补货建议」弹窗同源，点过一次「补货建议」后自动填入">建议(件)<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'suggest')" @click.stop></span></th>
-                <th class="num calc-th extra" scope="col">加单(箱)<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'extra')" @click.stop></span></th>
+                <th v-if="showSuggest" class="num calc-th suggest" scope="col" title="系统补货建议（按件）：点工具栏「补货建议」后自动填入">建议(件)<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'suggest')" @click.stop></span></th>
+                <th class="num calc-th extra" scope="col">加减单(小单位)<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'extra')" @click.stop></span></th>
                 <th class="num calc-th final" scope="col">最终下单(箱)<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'final')" @click.stop></span></th>
-                <th class="num calc-th price" scope="col" title="可直接录入：填「元/箱」。留空则**自动沿用上一期录入过的价**（本期之前最近一次填过的，不用重填）；从未填过则按商品档案的进价自动算（档案进价本身就是「元/箱」，直接作为本单价）。录入的价只在本期生效：点「保存」后随本期报单留存，不改商品档案，也不影响其他期次。">单价(进价/箱)<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'price')" @click.stop></span></th>
+                <th v-if="showPrice" class="num calc-th price" scope="col" title="填「元/箱」；留空自动用上一期填过的价，没填过就按档案进价算。只在本期生效，不改商品档案、不影响其他期次。">单价(进价/箱)<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'price')" @click.stop></span></th>
                 <th class="num calc-th amount" scope="col">下单金额(进价)<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'amount')" @click.stop></span></th>
                 <th v-if="compareOn" class="num calc-th" scope="col">上期量<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'comparePrev')" @click.stop></span></th>
                 <th v-if="compareOn" class="num calc-th delta" scope="col">差异<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'compareDelta')" @click.stop></span></th>
@@ -1248,7 +1404,9 @@
                      ② 回车静默失效 —— <table @keydown="onGridKey"> 在有选区时会 focusCell()，
                         焦点在 keydown 阶段就被搬走，输入框自己的 @keyup.enter 永远收不到。
                      入口已迁到本行工具行的「新增客户」按钮（见上方 .grid-ctl-row），那一列一并撤除。 -->
-                <th class="op-th" scope="col">操作<span class="col-resizer" @mousedown.stop.prevent="startResize($event, 'op')" @click.stop></span></th>
+                <!-- v885：「操作」列表头连同其拖拽手柄一并撤除（原行尾「删除该商品行」按钮的唯一宿主）。
+                     删除行走右键菜单：数据格右键 →「删除此行」；行号/只读格右键 →「删除选中行」。
+                     ⚠️ 与 editColKeys / ForecastRow 行尾 td / 本表表尾 td 同步，勿单独加回。 -->
               </tr>
             </thead>
             <tbody>
@@ -1262,52 +1420,44 @@
               </tr>
             </tbody>
             </table>
-            <!-- v212（P2-1）：数量格候选的**唯一** datalist（全表共用一个）。
-                 🔴 `:key="qtyOptKey"` 是刻意的 —— 换格时**销毁重建**这个元素。
-                    只改 <option> 内容而不换节点，`input.list` 的惰性解析可能沿用旧候选，
-                    用户会看到上一格的数（本设计唯一的真实风险点）。换 key 即强制新节点。
-                 🔴 放在 <table> **外面**：datalist 不是表格内容，塞进 <tr>/<td> 里虽然浏览器
-                    容错能渲染，但会让「每行是否都渲染了一份」这种问题在结构上变得难判
-                    （v211 的商品名 datalist 放在 td 里是因为它要跟着 ri===0 那行走，
-                     本处不需要 —— 只有聚焦格才带 list，其它格谁也引用不到它）。
-                 ⚠️ `v-if="editMode && qtyOptKey"`：查看态不渲染；没有任何数量格聚焦时不渲染
-                    （避免留一个空壳 datalist，被别处的 `list=` 意外命中）。 -->
-            <!-- v655：datalist 下沉到 ForecastQtyOptions（从 ctx 读 qtyOptKey / qtyCellOptions），父模板不再订阅这两个随换格变化的 ref -->
-            <ForecastQtyOptions/>
-          </div>
-          <div ref="editFoot" class="col-total-bar">
+            <!-- v892：这里原本挂 <ForecastQtyOptions/>（数量格的「上期值 / 本期其它客户填 N」候选
+                 datalist）。浏览器会在**每次点击数量格**时自动把它展开成下拉面板，压住相邻行，
+                 用户 2026-11-14 明确要求删除 ⇒ 整个 P2-1 候选功能下线，组件与 ctx 下发一并撤掉。 -->
+          <!-- v917：合计条搬进滚动容器（同查看态，见上方那段注释） -->
+          <div class="col-total-bar">
           <!-- P1-3(v376)：表尾是**独立的第二张 table**（粘性底栏布局所必需，无 thead），读屏听到的是两张
                互不相关的表、「合计」与各列的对应关系丢失。这里给它一个可播报的名字，并把它自己的 tbody
                标为行组。⚠️ 没有把 role="rowgroup" 直接加在 <table> 上 —— rowgroup 是 <tbody> 的角色，
                加在 table 上会顶掉表格语义，反而更差。 -->
             <div class="col-total-vp">
-          <table class="tbl cross-tbl edit-tbl" role="table" aria-label="合计行">
+          <table class="tbl cross-tbl edit-tbl" role="table" aria-label="合计行" :style="editTableStyle">
             <colgroup>
-              <col v-for="(k, i) in editColKeys" :key="'efg' + k + i" :style="{ width: colW(k) + 'px' }"></col>
+              <col v-for="(k, i) in editColKeys" :key="'efg' + k + i" :style="unitHiddenByName(k) ? { display: 'none', width: '0px' } : { width: colW(k) + 'px' }"></col>
             </colgroup>
             <tbody role="rowgroup">
               <tr class="foot-row">
                 <td class="seq-cell"><button type="button" class="caliber-q" :aria-expanded="amtNoteOpen" aria-label="口径说明（下单/单价录入口径）" @mouseenter="amtNoteEnter" @mouseleave="amtNoteLeave" @focus="amtNoteEnter" @blur="amtNoteLeave" @click="amtNoteEnter"><Icon name="help-circle" :size="14"/></button></td>
                 <td v-for="c in visibleCols" :key="'f' + c.key" class="num calc" :class="{ frozen: c.fixed || c.key === frozenExtra }" :style="c.fixed ? 'left:' + frozenLeftOf(c.key) : (c.key === frozenExtra ? 'left:' + frozenRight() : '')"><template v-if="c.key === 'name'">合计</template><ForecastAgg v-else-if="c.edit === 'num'" kind="footMaster" :ck="c.key"/></td>
-                <td v-for="(u, ui) in cross.units" :key="'fu' + u.name" class="num calc"><ForecastAgg kind="footUnitSum" :ui="ui"/></td>
+                <td v-for="(u, ui) in cross.units" :key="'fu' + u.name" v-show="!unitHidden(u)" class="num calc"><ForecastAgg kind="footUnitSum" :ui="ui"/></td>
                 <td class="num calc sum"><ForecastAgg kind="footQty"/></td>
                 <td class="num calc boxes"><ForecastAgg kind="editTotalBoxes"/><ForecastAgg kind="boxMissSpan"/></td>
                 <td v-if="showSuggest" class="num calc suggest"><ForecastAgg kind="footSuggest"/></td>
                 <td class="num calc extra"><ForecastAgg kind="editExtraQty"/></td>
                 <td class="num calc final"><ForecastAgg kind="editFinalQty"/></td>
-                <td class="num calc price">—</td>
+                <td v-if="showPrice" class="num calc price">—</td>
                 <td class="num calc amount"><ForecastAgg kind="footAmount"/></td>
                 <td v-if="compareOn" class="num calc">—</td>
                 <td v-if="compareOn" class="num calc delta">—</td>
                 <td v-if="showSpark" class="spark-td"></td>
                 <td v-if="yoyOn" class="num calc">—</td>
                 <td v-if="yoyOn" class="num calc delta">—</td>
-                <td class="op-th"></td>
+                <!-- v885：原「操作」列在合计行的空占位 td 同步撤除（少删一格会让表尾多出一个无列格）。 -->
               </tr>
             </tbody>
           </table>
             </div>
-            <div v-if="amtNoteOpen" class="caliber-pop" @mouseenter="amtNoteEnter" @mouseleave="amtNoteLeave"><div class="caliber-pop-hd">口径说明（下单/单价录入口径）</div>最终下单(箱) = 合计(箱) <b>不足一箱按一箱</b> + 加单(箱)（厂商不拆零发货）；<b>下单金额(进价) = 最终下单(箱) × 单价(进价/箱)</b>。<b>单价可直接在格子里录入</b>（填「元/箱」）；留空 = <b>自动沿用上一期录入过的价</b>（不用每期重填），从未填过则按商品档案的进价自动算。录入的价<b>只在本期生效</b> —— 点「保存」后留在本期报单里，不改商品档案，也不影响其他期次。</div>
+            <div v-if="amtNoteOpen" class="caliber-pop" @mouseenter="amtNoteEnter" @mouseleave="amtNoteLeave"><div class="caliber-pop-hd">口径说明（下单/单价录入口径）</div>最终下单(箱) = 合计(箱) <b>按整箱取整</b>（厂商不拆零发货；默认<b>向下</b>，可点工具栏「取整」切为本期向上）；<b>下单金额(进价) = 最终下单(箱) × 单价(进价/箱)</b>。<b>加减单(小单位)</b> 是"取整后的零头"：<b>向下</b>取整时为<b>负数</b>（少订，系统预填）、<b>向上</b>取整时为正数（多订）。这一列可直接改（正数加、负数减），改完系统会自动对齐到整箱。<b>单价可直接在格子里录入</b>（填「元/箱」）；留空 = <b>自动沿用上一期录入过的价</b>（不用每期重填），从未填过则按商品档案的进价自动算。录入的价<b>只在本期生效</b> —— 点「保存」后留在本期报单里，不改商品档案，也不影响其他期次。</div>
+          </div>
           </div>
           <!-- v584：编辑态汇总行从 `.edit-hint` 移进 `.grid-area` 内（同只读态的 `.pin`）——
                全屏层 `position:fixed;inset:0` 会把 grid-area 之外的 `.edit-hint` 整块遮住
@@ -1393,7 +1543,7 @@
               <!-- v166：常显入口在**主工具栏**（「改单」左侧，v621 起两态都有）；这里保留
                    同一面板的第二个入口，服务"已经在工具箱里找工具"的人 —— 文案 / 图标与
                    常显入口逐字一致，避免两条路径说两套话。 -->
-              <button class="btn btn-ghost btn-sm" :class="{on:trailOpen}" @click="toggleTrail"><Icon name="list"/> 修改日志</button>
+              <button class="btn btn-ghost btn-sm" :class="{on:trailOpen}" @click="toggleTrail"><Icon name="list"/> 日志</button>
               <button class="btn btn-ghost btn-sm" @click="loadTemplates" :disabled="tmplLoading"><Icon name="book"/> 行业模板</button>
               <button class="btn btn-ghost btn-sm" @click="loadBI" :disabled="biLoading"><Icon name="bar-chart"/> 经营看板</button>
               <!-- v662：原「建议算法」是可切换策略（safety/avg/trend/blend）+ 存配方，
@@ -1613,10 +1763,14 @@
                v188：写「合计(小单位)」而非「件」—— editTotalQty 是 Σ报单单元数量，小单位可能是盒/袋/包。 -->
           <div class="edit-summary">
             <span class="es-txt">合计(小单位) <b><ForecastAgg kind="editTotalQty"/></b> · 合计(箱) <b><ForecastAgg kind="editTotalBoxes"/></b><ForecastAgg kind="boxMissSpan"/> · 下单金额(进价) <b><ForecastAgg kind="editTotalAmount"/></b></span>
-            <!-- v666：改单态的合计**故意不跟筛选**（与只读态页脚相反）。理由：这一行是「保存/推送」的
-                 口径，一旦只算筛出来的行，用户会以为保存也只存这些 —— 那正是最危险的一种误解。
-                 所以这里恒为全量，并在筛选生效时**明写**一句，把话说死。 -->
-            <span v-if="cfOn" class="es-note">含被筛选隐藏的行 · 保存与推送都是全量<span v-if="rowFilterShort"> · 当前：{{ rowFilterShort }}</span></span>
+            <!-- v893（2026-11-14 用户报障「筛品牌后合计仍是全品牌」）：
+                 上面三个数**改为只统计筛出来的行**，与只读态页脚 `footNum` 同一口径（Excel SUBTOTAL）。
+                 v666 原本写的是反的（改单态恒全量），理由是「怕用户以为保存也只存这些」——
+                 那个顾虑用一句话就说清了，代价却是「筛了等于没筛」，用户当场报障，故改回。
+                 🔴 真正不能动的是**保存/推送**：它们走 editTotalQty/Amount/Boxes（恒全量），
+                    所以这里必须把「存的是全量」明写出来，别让合计跟筛选走之后又骗了人。 -->
+            <span v-if="cfOn" class="es-note">筛选后 <ForecastAgg kind="editRowsShown"/> / 共 <ForecastAgg kind="editRowsTotal"/> 行<span v-if="rowFilterShort"> · {{ rowFilterShort }}</span> · 保存与推送仍是全量</span>
+            <span v-if="cfOn" class="es-note">· 全期：合计 <ForecastAgg kind="editAllQty"/> · <ForecastAgg kind="editAllAmount"/></span>
             <!-- v621：同查看态页脚 —— 「另有 N 个在售商品未显示」从工具行挪到这里（两态位置一致，
                  否则点了「改单」这条角标会从表格底部跳回工具行）。 -->
             <span v-if="!showAllProducts && hiddenByRowBase" class="pin-more"
@@ -1656,7 +1810,7 @@
           <div v-if="suggestBookOpen" class="info-panel">
             <div class="panel-hd"><b><Icon name="file-text"/> 下单说明文档</b><button class="imp-x" @click="suggestBookOpen=false"><Icon name="close"/></button></div>
             <textarea class="book-area" v-model="suggestBookText" rows="10"></textarea>
-            <div class="imp-ft"><button v-if="canDo('data', 'create')" class="btn btn-primary btn-sm" :disabled="pushing" @click="sendSuggestBook"><Icon name="upload"/> 推送企微审批</button><span class="hint">AI 据体检/货损/MOQ 自动生成，可手改</span></div>
+            <div class="imp-ft"><button v-if="canDo('data', 'create')" class="btn btn-primary btn-sm" :disabled="pushing" @click="sendSuggestBook"><Icon name="upload"/> 推送企微审批</button><span class="hint">AI 据体检/货损/最小起订量自动生成，可手改</span></div>
           </div>
 
           <!-- P8-2 实时库存预警 -->
@@ -1733,7 +1887,7 @@
             <div v-else-if="biData" class="bi-grid">
               <div class="bi-card"><div class="bi-num">¥{{ fmt(biData.rebate_target||0) }}</div><div class="bi-lbl">返利目标（{{ biData.rebate_contracts||0 }} 合同）</div></div>
               <div class="bi-card"><div class="bi-num">¥{{ fmt(biData.payroll_latest||0) }}</div><div class="bi-lbl">最近工资合计</div></div>
-              <div class="bi-card"><div class="bi-num warn">{{ biData.loss_risk_skus||0 }}</div><div class="bi-lbl">货损风险 SKU</div></div>
+              <div class="bi-card"><div class="bi-num warn">{{ biData.loss_risk_skus||0 }}</div><div class="bi-lbl">货损风险商品</div></div>
               <div class="bi-card"><div class="bi-num">{{ biData.forecast_amount!=null? '¥'+fmt(biData.forecast_amount):'—' }}</div><div class="bi-lbl">本期预报金额</div></div>
             </div>
           </div>
@@ -2005,7 +2159,7 @@
 
           <!-- P16-9 数据健康分 -->
           <div v-if="hsOpen" class="info-panel">
-            <div class="panel-hd"><b><Icon name="lightbulb"/> 健康分（每 SKU 评分）</b><button class="imp-x" @click="hsOpen=false"><Icon name="close"/></button></div>
+            <div class="panel-hd"><b><Icon name="lightbulb"/> 健康分（每个商品的评分）</b><button class="imp-x" @click="hsOpen=false"><Icon name="close"/></button></div>
             <div v-if="hsLoading" class="imp-tip">评分中…</div>
             <template v-else>
               <div class="imp-tip">平均健康分：<b>{{ hsAvg != null ? hsAvg : '—' }}</b>（网格中分&lt;60 的商品已标“健康分”图标）</div>
@@ -2122,7 +2276,7 @@
                  与上一行 `.ctx-on` 的既有范式一致（点击即切换 + 打勾）。
                  ⚠️ 阈值做成输入框而不是常量：经销商口味不同（有人 3 倍就慌、有人 10 倍才算异常），
                     写死等于每个租户都得改代码。落 localStorage，随租户/浏览器生效。 -->
-            <button :class="{ 'ctx-on': softWarnCfg.missOn }" @click="toggleSoftWarn('miss')"><Icon v-if="softWarnCfg.missOn" name="check"/> 疑漏订角标（上期有量 · 本期 0）</button>
+            <button :class="{ 'ctx-on': softWarnCfg.missOn }" @click="toggleSoftWarn('miss')"><Icon v-if="softWarnCfg.missOn" name="check"/> 疑漏订角标（已报单 · 本项漏了）</button>
             <button :class="{ 'ctx-on': softWarnCfg.overOn }" @click="toggleSoftWarn('over')"><Icon v-if="softWarnCfg.overOn" name="check"/> 疑超放量角标（≥ 上期几倍）</button>
             <div v-if="softWarnCfg.overOn" class="ctx-ipt-row">
               <span class="ctx-ipt-unit">超放量倍数</span>
@@ -2208,8 +2362,16 @@
                      ⇒ 报「这一列为什么删不掉」（2026-11-03 报障）。改成**可点入口**，
                      直接把用户送到能做这件事的地方；权限不够才保留纯说明（不放假旋钮）。 -->
                 <template v-else>
+                  <!-- v874：查看态列头的 ＋ 按钮移除后，这里补上**唯一**的新增列入口。
+                       动作复用 quickAddCol（先 enterEdit 再弹内联新增表单），不另写一套进编辑逻辑；
+                       期次关闭 / 无开放期次 / 无写权限三类闸门由 enterEdit 自己 toast 说明。
+                       ⚠️ 只放在 !editMode 分支：改单态菜单上方已有「在左/右侧插入列」两条，不重复造入口。
+                       筛选入口本就在下面（startHdrFilter），无需新增 —— 同一份 Excel 面板、口径零变化。
+                       ⚠️ v875：改单态列头的 ＋ 与漏斗也已移除 ⇒ 上面 editMode 分支的两条插列项 +
+                       下面的「筛选…」就是两态共用的全部入口，本分支不因 v875 增加任何项。 -->
+                  <button @click="hdrAddColFromCtx($event)"><Icon name="plus"/> 新增一列…</button>
                   <button v-if="canDo('data', 'delete')" @click="hdrGoEditForStructural"><Icon name="edit"/> 去改单里删列 / 改字段</button>
-                  <div class="ctx-note">结构编辑只在改单态生效：进改单后客户列表头有 ✕，点它删列，<b>再点「保存」才真正生效</b>。</div>
+                  <div class="ctx-note">结构编辑只在改单态生效：新增列会先进改单再填列名；删列在改单态列头右键的「删除列」。<b>再点「保存」才真正生效</b>。</div>
                 </template>
                 <div class="ctx-sep"></div>
                 <button @click="hdrColStats"><Icon name="list"/> 列统计</button>
@@ -2239,7 +2401,7 @@
                 <button @click="startHdrFilter"><Icon name="filter"/> {{ cfHas(hdrCtx.key, hdrCtx.type) ? '修改筛选…' : '筛选…' }}</button>
                 <button @click="hdrCopyName"><Icon name="copy"/> 复制列名</button>
                 <button @click="startHdrWidth"><Icon name="edit"/> 设置列宽…</button>
-                <div class="ctx-note">系统列，不支持字段编辑/增删</div>
+                <div class="ctx-note">系统列，不支持字段编辑/增删<span v-if="hdrCtx.key === 'ai' || hdrCtx.key === 'price'">；显示 / 隐藏在「列设置」里</span></div>
               </template>
             </template>
             <!-- v666：Excel 式筛选面板（替换原「筛选此列…包含」与「唯一值筛选」两个内联态） -->
@@ -2368,118 +2530,13 @@
       </div>
     </div>
 
-    <!-- 商品搜索 + 草稿区 -->
-    <div v-show="viewMode === 'list'" class="card draft-section">
-      <div class="panel-hd"><b><Icon name="receipt"/> 报单草稿</b><span class="tag info">{{ draft.length }} 个商品</span>
-        <!-- v621：视图切换的**第二个落点**。`.cross-area`（含表格工具行里那一份）在逐单补录下是
-             `v-if` 卸载的，只放那一处的话切过来就回不去了。两个落点共用 ViewSeg 组件，样式同源。 -->
-        <ViewSeg :mode="viewMode" @change="switchView" class="draft-seg"/>
-        <span class="ph-actions">
-          <button class="btn btn-sm btn-primary" :disabled="!draft.length || auditing" @click="runAudit">{{ auditing ? '审核中…' : '智能审核' }}</button>
-          <!-- Q15：去掉无说明的 disabled，改为点击后引导 -->
-          <!-- v335：按钮级门禁 —— 保存审核草稿 = POST /api/forecast-audit/save
-               ⚠️ 模块是 `forecast-audit` 而不是 `data`：后端 `_PATH_MODULE_MAP` 里
-               `/api/forecast-audit` 的插入位置在 `/api/forecast` **之前**，而匹配是
-               "首个 startswith 命中即停" ⇒ 它归 forecast-audit。按 data 判会造出假入口。 -->
-          <button v-if="canDo('forecast-audit', 'create')" class="btn btn-sm btn-ghost" @click="saveDraft" :title="auditResults.length ? '保存草稿' : '请先点「智能审核」'">保存草稿</button>
-          <!-- Q1：草稿 → 编辑网格 的单向同步入口 -->
-          <button class="btn btn-sm btn-ghost" :disabled="!draft.length" @click="syncDraftToGrid" title="把草稿商品带入编辑网格，继续分配到各客户">带入编辑网格</button>
-        </span>
-      </div>
-
-      <div class="search-row">
-        <input v-model="searchQ" class="input" placeholder="搜索商品名称 / 条码（后 4 位也行）…" @input="onSearch">
-        <button class="btn btn-ghost" @click="searchQ=''; searchResults=[]">清空</button>
-      </div>
-
-      <!-- 搜索结果下拉 -->
-      <div v-if="searchResults.length" class="search-dropdown">
-        <div v-for="p in searchResults" :key="p.id" class="sd-item">
-          <div class="sd-main" @click="addToDraft(p)">
-            <div class="sd-name">{{ p.name }} <span class="sd-spec">{{ p.spec || '' }}</span></div>
-            <div class="sd-meta">库存 {{ p.current_stock ?? '—' }}{{ p.unit || '' }} · 日均 {{ p.avg_daily_sales ?? '—' }}{{ p.unit || '' }}/天<span v-if="p.barcode" class="sd-bc"> · 条码 {{ p.barcode }}</span></div>
-          </div>
-          <button class="btn btn-ghost btn-sm sd-alias" @click.stop="openAlias(p)" title="设置商品黑话别名（如：纯甄）"><Icon name="edit"/> 别名</button>
-        </div>
-      </div>
-
-      <!-- 别名弹窗 -->
-      <Teleport to="body">
-        <Transition name="fade"><div v-if="aliasOpen" class="al-overlay" @click="aliasOpen = false"></div></Transition>
-        <Transition name="pop">
-          <div v-if="aliasOpen" class="al-modal">
-            <div class="al-hd"><b>商品别名 · {{ aliasTarget?.name }}</b><button class="al-x" @click="aliasOpen = false"><Icon name="close"/></button></div>
-            <div class="al-body">
-              <p class="al-tip">业务员/客户常用简称（黑话），逗号分隔。员工在预报小程序搜"纯甄"就能找到它。</p>
-              <textarea v-model="aliasForm" class="input al-input" rows="2" placeholder="如：纯甄,蒙牛纯甄,chunzhen"></textarea>
-              <div v-if="aliasTarget?.alias" class="al-current">当前：{{ aliasTarget.alias }}</div>
-            </div>
-            <div class="al-ft">
-              <button class="btn btn-ghost" @click="aliasOpen = false">取消</button>
-              <!-- v335：按钮级门禁 —— 商品别名 = PUT /api/products/{pid}/alias ⇒ data/update -->
-              <button class="btn btn-primary" :disabled="!canDo('data', 'update')" @click="saveAlias">保存</button>
-            </div>
-          </div>
-        </Transition>
-      </Teleport>
-
-      <!-- 草稿表格 -->
-      <div v-if="draft.length" class="table-wrap" style="margin-top:var(--sp-3)">
-        <table class="tbl">
-          <thead>
-            <tr>
-              <th>商品</th><th>规格</th><th>单位</th>
-              <th class="num">预报数量</th>
-              <th class="num">当前库存</th>
-              <th class="num">日均销量</th>
-              <th class="num">可销天数</th>
-              <th class="num">建议下单量</th>
-              <th>审核判定</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(d,i) in draft" :key="d.product_id">
-              <td>{{ d.name }}</td>
-              <td>{{ d.spec || '—' }}</td>
-              <td>{{ d.unit || '—' }}</td>
-              <td class="num"><input :value="d.requested_qty" class="qty-input" type="text" inputmode="numeric" @input="numInput($event, d, 'requested_qty')" @change="numCommit($event, d, 'requested_qty')"></td>
-              <td class="num">{{ d.current_stock ?? '—' }}</td>
-              <td class="num">{{ d.avg_daily_sales ?? '—' }}</td>
-              <td class="num">
-                <span v-if="d.days_of_cover != null" class="cover-days" :class="coverClass(d.days_of_cover)">{{ d.days_of_cover }} 天</span>
-                <span v-else>—</span>
-              </td>
-              <td class="num">
-                <span class="sug-cell">
-                  <b v-if="d.suggested_qty != null" :class="suggestedClass(d)">{{ d.suggested_qty }}</b>
-                  <span v-else>—</span>
-                  <span v-if="d.suggested_qty != null && d.avg_daily_sales" class="why">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                    <span class="why-tip">
-                      <!-- v662：算式必须与后端同一口径（需求只按到货间隔、安全库存只作下限），
-                           否则浮层讲的是一套、弹窗算的是另一套。单位一律带小单位，不再冒充「件」。 -->
-                      <div class="why-formula">日均销 {{ d.avg_daily_sales }} {{ d.unit }} × 到货间隔 {{ d.coverage_days }} 天 = 需求 {{ d.required_stock }} {{ d.unit }}</div>
-                      <div class="why-formula">安全库存 {{ d.safety_stock }} {{ d.unit }}（只作下限，<b>不叠加</b>）</div>
-                      <div class="why-formula">− 当前库存 {{ d.current_stock }} {{ d.unit }}</div>
-                      <div class="why-result">= 建议补货 {{ d.suggested_cases != null ? d.suggested_cases : d.suggested_qty }} {{ d.large_unit || '件' }}<span v-if="d.case_ratio > 1">（{{ d.suggested_qty }} {{ d.unit }}）</span></div>
-                      <div v-if="d.lead_gap > 0" class="why-formula">到货前缺口 {{ d.lead_gap }} {{ d.unit }}（库存只够 {{ d.days_of_cover }} 天）</div>
-                    </span>
-                  </span>
-                </span>
-              </td>
-              <td><span v-if="d.verdict" class="tag" :class="verdictTag(d.verdict)">{{ d.verdict }}</span></td>
-              <td><button class="btn-del" @click="draft.splice(i,1)"><Icon name="close"/></button></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div v-else class="state-empty">
-        <div class="se-ic"><Icon name="line-chart" :size="22" /></div>
-        <p>搜索商品并添加到草稿，然后点击「智能审核」</p>
-      </div>
-    </div>
-
+    <!-- v912：原「报单草稿」面板（逐单补录视图）整体下线。
+         删除依据：三个写库点 `forecast_orders` / `forecast_audit_decisions` /
+         `products.alias` 生产实测**全 0 行**（上线以来零使用）；且它展示的
+         库存 / 日均 / 建议下单量在「补货建议」审核台（AuditPanel）里都有，
+         那边是**全期次全 SKU**，比手工搜索几个商品更全。
+         ⚠️ 审核台、厂家返利、补货建议按钮**均不受影响**，它们走 /audit-period、
+            /audit-period/adopt、/rebate-summary，与本面板无关。 -->
     <!-- 返利冲刺看板已前置到本期预报顶部（view-seg 之前） -->
 
     <!-- 厂家返利汇总（v160：标题原「厂家返利达成」→「厂家返利」。本表数据来自 rebate_contracts
@@ -2881,6 +2938,7 @@ import Icon from '../components/Icon.vue'
 /* v617：通用模态（全站唯一实现，见 components/Modal.vue 头部）。用来承载
    「按品牌批量设置到货周期」面板 —— 全局 esc / 焦点陷阱 / 背景锁都在组件里，不重写。 */
 import Modal from '../components/Modal.vue'
+import ChangeLogDialog from '../components/ChangeLogDialog.vue'
 /* v311（2026-09-28）：页内跳转入口要同判据（见 goConnect）。
    与 CustomerArchive / EmployeeArchive 同一范式：**能进预报的人不一定能进「AI 引擎」**
    （业务员能报单、能开补货建议弹窗，但 `ADMIN_ROLES` 之外进不了 `/connect`）
@@ -2889,11 +2947,13 @@ import Modal from '../components/Modal.vue'
    原这里 `import { canSee }` 只为 `goConnect` 服务，判据收进 useGoPage 后已无引用。 */
 import { useGoPage } from '../utils/useGoPage'
 import GridZoomCtl from '../components/GridZoomCtl.vue'
-import ViewSeg from '../components/forecast/ViewSeg.vue'
 import ForecastAgg from '../components/forecast/ForecastAgg.vue'
+import PeriodNoticePanel from '../components/forecast/PeriodNoticePanel.vue'
 import ForecastRow from '../components/forecast/ForecastRow.vue'
+/* v895：整期取整方式开关（向下/向上）—— 查看态与改单态两条 .grid-ctl-row 共用同一个组件。 */
+import RoundDirSeg from '../components/forecast/RoundDirSeg.vue'
 import ForecastHeadCell from '../components/forecast/ForecastHeadCell.vue'
-import ForecastQtyOptions from '../components/forecast/ForecastQtyOptions.vue'
+/* v892：ForecastQtyOptions（数量格候选 datalist）已下线，import 一并删除。 */
 /* v655：编辑网格表头单元格下沉（父模板不再读 isCurColHd ⇒ 聚焦换格父组件 0 重渲染）。 */
 /* v671：全选复选框上提为全站共享件（本节 v615 那颗就是它的原型，外观与行为零变化）。 */
 import SelectAllCheckbox from '../components/SelectAllCheckbox.vue'
@@ -2922,9 +2982,12 @@ import ProductTarget from './ProductTarget.vue'
 /* v408：列设置菜单的开合与定位上提为**唯一实现**（采购单列表接入齿轮后成为第二个宿主页）。
    契约见 UI-SPEC §2.6.1「三、」：fixed + JS 现算坐标 + 必须限高 + 滚动/改窗口收起。 */
 import { useColMenu } from '../composables/useColMenu.js'
+import { useColDraft } from '../composables/useColDraft.js'   // v881：列设置勾选草稿（全站唯一实现）
 // v411（P2-4）：列设置云端持久化（换设备 / 清缓存不再丢列）。
 import { useColPrefs } from '../composables/useColPrefs.js'
 import { useNameSuggest } from '../composables/useNameSuggest.js'
+/* v863：商品档案「编码 ⇄ 名称」互认（粘贴互带 + 保存认回，唯一实现，可单独跑验证）。 */
+import { buildProdIndex, barcodeForUnit, resolveArchiveByCode as lookupByCode, resolveArchiveByName as lookupByName } from '../utils/prodLookup.js'
 import { useDraft } from '../composables/useDraft.js'
 import { useUndoRedo } from '../composables/useUndoRedo.js'
 import { useForecastApproval } from '../composables/useForecastApproval.js'
@@ -2941,6 +3004,9 @@ import { arrivalCycleText, parseArrivalDays } from '../utils/arrival.js'
       必须同源，否则会出现「列里写着单号、今天却筛不出来」这种最难查的口径漂移。 */
 import {
   orderRuleHit, orderRuleText, todayLabel, guessOrderRuleFromName,
+  /* v860：粘贴/手输的「人话 → 紧凑串」解析（'单号' → `p:odd`、'周一三五' → `w:1,3,5`）。
+     存储列只认紧凑串，直接写人话会被后端 `normalize_order_rule` 拒掉且不报错。 */
+  orderRuleFromText,
 } from '../utils/orderDays.js'
 import { pyInitials } from '../utils/pinyin.js'
 /* v379（P0·E-13）：打印改走仓内既有可打印页基建（PayrollWorkflow / LossWorkflow / AiHub 已在用）。
@@ -2951,7 +3017,7 @@ import { openPrintable } from '../utils/printable.js'
 //   有 AST 护栏）。本页用它①提前拦掉那个注定 403 的请求 ②把「无权限」与「加载失败」分开说。
 import { normRole, roleName, isCanonicalRole, ROLE_VIEW_TOKEN_NAMES, canViewForecastSummary } from '../constants/roles'
 import { fmt, fmtBox, statFmt, toHalfNum, parseNumInput } from '../utils/forecast/format.js'
-import { rowSum, rowSumAll, rowExtraQty, rowFinalQty, factoryPrice, perCase, boxesOf, rowBoxes, boxMissing, boxText, priceAuto, priceInherit, inheritPeriodLabel, pricePerCase, pricePh, priceTitle, amountValue, allocOfStore } from '../utils/forecast/calc.js'
+import { rowSum, rowSumAll, rowExtraQty, rowFinalQty, factoryPrice, perCase, boxesOf, rowBoxes, boxMissing, boxText, priceAuto, priceInherit, inheritPeriodLabel, pricePerCase, pricePh, priceTitle, amountValue, allocOfStore, rowHasAlloc, intAllocSmall, roundDirOf, extraShowSmall, extraIsAuto, extraAlignSmall, extraSaveBox, prefillExtraSmall } from '../utils/forecast/calc.js'
 import { fmtDate, addDaysStr, shiftPeriodNameDates, parseArrivalWeekdays, countWeekdayArrivalsInWindow, parsePeriodDates, buildPeriodName, periodNameHasBothDates, ARR_WEEKDAY_CN } from '../utils/forecast/date.js'
 
 const periods = ref([])
@@ -3015,6 +3081,13 @@ const npAutoName = computed(() => buildPeriodName(np.value?.order_end, np.value?
 const activeTab = ref('summary') // 'summary' | 'history' | 'config' | 'config-auto' | 'config-remind' | 'config-template' | 'target'（v265 加「商品目标」；v424 把「报单配置」拆成四页）
 
 /* ---- P0-1 交叉表视图 ---- */
+/* v912：「逐单补录」视图整块下线 ⇒ 本变量**恒为 'cross'**，页面只剩汇总表一种视图。
+   ⚠️ 刻意**不删变量**：它还被 4 处判断消费（`.cross-area` 的 v-if、`fsRowHosting`、
+      `onPeriodChange` 的刷新分支、`refreshAfterPeriodSwitch`），删变量要改 4 处判据，
+      收益为零、风险非零。留着恒真即可 —— 语义是"当前只有这一种视图"，不是"可能切到别的"。
+   ⚠️ 想恢复该视图：模板里的 `v-if` 判据、`.draft-section` 面板、`switchView`、
+      `auditApi` 那 5 个方法都已删（备份在 `.workbuddy/artifacts/v912-forecast-backup/`），
+      **不要只把变量改回可变**就以为恢复了。护栏 `guard:view` 会钉住"面板不许回来"。 */
 const viewMode = ref('cross')
 /* v199：`hiddenUnits` = **本次要隐去的客户列名**（服务端 `forecast_hidden_units` 的待提交集合）。
    🔴 为什么放在 cross 里而不是单独的 ref：`snapshot()` 是 `clone(cross.value)` 全量深拷贝，
@@ -3091,6 +3164,13 @@ function buildNameOptions(list) {
   }).filter((o) => o.v)
   return out
 }
+/* v863：「条码 ⇄ 商品名称」**双向互认**（实现已抽到 `utils/prodLookup.js`，唯一一份）。
+   这里只保留「索引 ref + 两个薄封装」—— 封装存在的唯一目的：模板/调用处不必到处传 `prodIndex.value`。
+   判据细节（为什么三张表、别名、前缀唯一命中）全部写在模块里，不要再往这里抄一份。 */
+const prodIndex = ref(buildProdIndex([]))
+const _s = (v) => String(v == null ? '' : v).trim()
+function resolveArchiveByCode (v) { return lookupByCode(prodIndex.value, v) }
+function resolveArchiveByName (v) { return lookupByName(prodIndex.value, v) }
 /* pid → 拼音首字母串。给**网格搜索框**用（`rowMatchText`），保证与候选面板同口径。
    ⚠️ 做成 computed 而不是第二份数组：拼音只该有一个来源，重复构建迟早会漂移。 */
 const pyMap = computed(() => {
@@ -3117,9 +3197,30 @@ const hideZeroReport = ref(false)   // 仅显示有报单（填报数量>0）的
    勾上 = 回到旧行为（全量在售商品档案），供「翻全量清单挑一个来补报」的场景。
    ⚠️ 与 `hideZeroReport` 是两层不同的东西：那个过滤**已有行**，这个换**行底来源**。 */
 const showAllProducts = ref(false)
-// v247：查看态默认**收起整列全空的列**（历史期次列 / 档案未填列），勾上才铺开。
-// 背景：期次一多，十几列全空的列把「合计(小单位)」挤出视口，有用的信息要横向滚才看得到。
-const showEmptyCols = ref(false)
+// v914：空列开关及其状态量已删（连同 v247 的「空列自动收起」整条机制）。
+// 原来的背景是「期次一多，十几列全空的列把合计挤出视口」—— 但实测这条规则从未真正生效：
+// 判定只认 6 个纯文本主档列，带 fmt 的三列（到货周期/下单日/分销价）永远不算空；
+// 生产期次 48（195 行）也没有任何一列整列全空。留着只会让人误以为列被藏了。
+/* v2026-1112（v857 修订）：「仅内部员工报单」开关 —— 勾上后只保留**内部员工**列，外部客户列整列隐藏（display:none，不占位）。
+   🔴 口径（用户 2026-11-13 拍板）：用「档案-员工档案」的**账号维度**区分内外部，不看报单列名。
+      · 内部 = users 账号 role≠distributor（sales/guide/supervisor/accountant/boss/admin），或该列报单行出现过内部角色（sales/guide/boss/主管调整）；
+      · 外部 = 其余（distributor 账号；或只有「导入」行、无任何内部角色行）。
+   🔴 已修的两个坑：
+      ① 旧判据 `role === 'distributor'` 漏判黄家伟/胡奎奎：他们是 external 账号，但报单全是老板「导入」（role=导入）；
+      ② 按列名匹配员工名会把导购负责的门店（吾悦/东津/民发…）误判成外部 —— 它们没有员工账号，但报单行有 guide（导购代报）。
+   ⚠️ 只隐藏**视图**：保存载荷（saveEdits 的 customers）、删除/插列/列排序等结构性操作仍走完整的 `cross.value.units`，
+      绝不动底层数据（避免误删 / 误改外部客户的报单）。表尾合计、复制、导出也照常含全部列。
+   ⚠️ 实现方式：保留 `cross.value.units` 与全部列坐标（data-c / ci / ui）100% 不动，仅在渲染层对外部客户列加
+      display:none（列头 / 表体 / 表尾 / 详情行的对应 <th>/<td> 一并隐藏，<col> 宽度置 0）⇒ 列真正消失且不占位，
+      且不会触发任何下标错位（数量格写入始终按客户名 key，与列序无关）。 */
+const internalOnly = ref(false)
+// v857：外部客户列集合（Set）。由 loadEdits / loadCross 在拿到 summary 后填入 d.external_units（后端按账号维度算好）。
+const externalSet = ref(new Set())
+/* 单点判据：某**客户列**是否应被隐藏 —— 唯一实现在下方 `unitHiddenByName`（v928 起两个开关合一）。
+   模板（表头 / 表体 / 表尾 / 详情行 / 两态 colgroup）与 ForecastRow（经 ctx.isHiddenUnit）统一走那里，
+   ⇒ 不存在「四处各写一份判据」的分叉。 */
+/* v928（2026-11-16）：`unitHidden` 的定义已下移到 `liveRows` / `rowFilterPass` 之后 ——
+   它现在要读「当前可见行里各列有没有量」（`unitsWithReport`），依赖那两个量。 */
 /* v656：原 `zeroReportCount` computed（读 rowSumOf ⇒ 订阅全表 rowSumArr）已删 ——
    v655 起「已隐藏 N 个零报单」由 ForecastAgg kind="zeroReportCount" 渲染，
    v656 起它读 aggTotals.zero 槽（单遍聚合的一部分），不再有任何逐实例扫描。 */
@@ -3144,8 +3245,20 @@ function asProdRow(src) {
   return {
     id: Number(src.id != null ? src.id : src.product_id) || 0,
     name: src.name || src.product_name || '',
-    spec: src.spec || '', unit: src.unit || '件',
-    barcode: src.barcode || '', product_code: src.product_code || '',
+    /* v865：单位口径统一为**报单单位**（`products.order_unit` 优先 → 档案 `unit`），
+       与小程序 / 后端 summary（`order_unit_master_sql`）/ 舟谱模板**四处同源**。
+       用户口径（2026-11-13）：「档案里报单单位设的是组，小程序显示的也是组，
+       本期预报页面却是杯 —— 一定要统一」。根因就是这里取的是档案基本单位。
+       ⚠️ `arc_unit` 单独留一份**档案基本单位**：保存商品档案（prodPayloadOf）写的是它，
+          不是 `unit`。否则在本页看到的「组」会被当成档案小单位写回 products.unit，
+          把 杯/组 的换算关系整条改坏（且不可逆）。 */
+    spec: src.spec || '', unit: src.order_unit || src.unit || '件', arc_unit: src.unit || '',
+    /* v867：条码跟着**上面的单位**走 —— 一商品多单位多 EAN（杯码 …377 / 组码 …933）。
+       用户口径（2026-11-13）：「单位已经改成组了，条码应自动匹配成组条码」。
+       ⚠️ `arc_barcode` = 档案**主条码**，保存商品档案时写它 —— 与 `arc_unit` 同一纪律：
+          否则在本页看到组码，保存一次就把 products.barcode 从杯码洗成组码，扫码/收货全乱。 */
+    barcode: barcodeForUnit(src, src.order_unit || src.unit || '件'), arc_barcode: src.barcode || '',
+    product_code: src.product_code || '',
     /* v670：永辉编码。同上一条「显式白名单」纪律 —— 漏了它，凡走本函数的行
        （已停用/已删除但被本期引用、summary 的 imported_products）该列恒显示「—」，
        而在售档案行（products/grid）却有值 ⇒ 同一列两种表现，最难排查的那种。 */
@@ -3302,8 +3415,6 @@ function rowFilterPass(r) {
   if (!passColFilter(r)) return false
   // v607：品牌筛选走 brandSelSet（Set 命中 O(1)，本函数每帧按行调用）
   if (brandSel.value.length && !brandSelSet.value.has(rowBrand(r))) return false
-  // v616：到货周期（+N 天到货）—— 用户按天分批下单，故按这一档筛行
-  if (cycleSel.value.length && !cycleSelSet.value.has(rowCycle(r))) return false
   // v673：今日下单 —— 只留「今天按它自己的下单日节奏该下单」的行（未设 ⇒ 每天，恒命中）
   if (todayOnly.value && !rowOrderHit(r)) return false
   return true
@@ -3479,8 +3590,9 @@ function _bindVpObserver (el) {
 }
 watch(scrollEl, (el) => _bindVpObserver(el), { immediate: true })
 onBeforeUnmount(() => { if (vpRO) { vpRO.disconnect(); vpRO = null } cancelAnimationFrame(vpRAF) })
-const crossFoot = ref(null)   // 合计底栏（只读交叉表）水平滚动同步
-const editFoot = ref(null)    // 合计底栏（编辑网格）水平滚动同步
+/* v917：`crossFoot` / `editFoot` 两个 ref 已删 —— 合计条搬进滚动容器后，横滚与高度都不再
+   需要 JS 补丁（同一张滚动画布，天然对齐；它自己占流内高度，滚到底正好贴住最后一行）。
+   原来那两个 ref 只服务 `--foot-sl` 位移与 `--foot-h` 垫片，两者都已作废。 */
 /* v581：这三个常量是**虚拟滚动的唯一高度依据** —— spacer 的上下占位、渲染窗口的起止行、
    滚动到某商品时的落点，全按它们累加。一旦与实际渲染高度不符，就会出现
    「只渲染 N 行 + 表体底部一大片空白」（多算）或「挤成一团、滚动跳行」（少算）。
@@ -3500,6 +3612,134 @@ const vFocus = { mounted: el => { try { el.focus() } catch (e) {} } }
    **全量 rows** 求和 ⇒ 同屏两个「合计」对不上（只读表 3 箱、编辑表尾却是别的数）。
    判据只留这一份，别处一律引用，不再各写一遍 filter。 */
 const liveRows = computed(() => cross.value.rows.filter(r => !r._deleted))
+
+/* ══ v928（2026-11-16）列级「仅显示有报单」══════════════════════════════════════
+   用户需求：「仅显示有报单」原来只筛**行**，希望**列**也生效 —— 部分客户对某个品牌
+   根本不报单，先按品牌筛（如「新希望」）再勾这个开关，就能把没报单的客户列一起收起来，
+   查看和改单都更直观。要求：列级效果与「仅员工报单」的隐藏逻辑保持一致。
+
+   🔴 判据（唯一实现 `unitsWithReport`）：**当前看得见的这批行**里，该客户列有没有任何非零数量。
+      · 「看得见的行」= `rowFilterPass` —— 与行级筛选同一把尺子（搜索 / 品牌 / 到货周期 /
+        列筛选 / 今日下单 / 仅显示有报单全都在里面）。这正是用户要的语义：先筛品牌，再判列。
+        换成 `cross.rows` 就错了 —— 那样客户只要在**别的品牌**上报过，这一列在新希望下也赖着不走。
+      · 用 `Math.abs(v) > 0` 而不是 `> 0`：负数也是真报单（减单），藏掉等于丢信息。
+      · 筛完 0 行 ⇒ 返回 `null` = 不藏列。否则整片客户列一起消失，看起来像 bug。
+
+   🔴 与「仅员工报单」同纪律（用户点名要对齐，也是 v2026-1112 定下的铁律）：
+      **只隐藏视图**。`cross.units` / `data-c` / `ci` / `ui` / 保存载荷 / 合计 / 复制 / 导出
+      全部照旧含全部列；隐藏只在渲染层做（表头表体表尾 v-show + `<col>` 宽 0）。
+      ⇒ 不会有一处下标错位，也不存在「藏起来的列被漏掉、保存后丢报单」。
+
+   ⚠️ 只在 `hideZeroReport` 开着时才算（关着直接 `null`）⇒ 默认路径零开销、零行为变化：
+      不勾这个开关时，连 `liveRows`/`rowFilterPass` 都不读（Vue 只登记真正读到的依赖），
+      改单态每敲一格也**不会**连带重渲染父模板。
+   ⚠️ 已知边界（与行级同一性质、接受）：改单态把某列最后一个数清成 0 时，这一列会当场收起。
+      这与「勾着仅显示有报单、把某行数量清空、整行消失」是同一条规则，不是新坑。 */
+const unitNameSet = computed(() => new Set((cross.value.units || []).map(u => u.name)))
+const unitsWithReport = computed(() => {
+  if (!hideZeroReport.value) return null
+  const units = cross.value.units || []
+  if (!units.length) return null
+  const hit = new Set()
+  let shown = 0
+  for (const r of liveRows.value) {
+    if (!rowFilterPass(r)) continue
+    shown++
+    const q = r.qtyByUnit || {}
+    for (const u of units) {
+      if (!hit.has(u.name) && Math.abs(parseFloat(q[u.name]) || 0) > 0) hit.add(u.name)
+    }
+  }
+  return shown ? hit : null
+})
+/* 单点判据（全页唯一）：某列是否应被隐藏。两个开关在这里合流，不许别处再写一份。
+   ⚠️ `unitNameSet` 那道闸是**必需的**：改单态的 `<col>` 与 `editTableW` 拿的是
+      `editColKeys`（主档列 key 与客户名混在一起）⇒ 少了它，所有主档列都会被当成
+      「不在有报单集合里」而整片隐藏。 */
+function unitHiddenByName(name) {
+  if (!name) return false
+  if (internalOnly.value && externalSet.value.has(name)) return true
+  const rep = unitsWithReport.value
+  if (!rep || !unitNameSet.value.has(name)) return false
+  return !rep.has(name)
+}
+function unitHidden(u) { return !!(u && unitHiddenByName(u.name)) }
+/* 因「这批行里没报单」而收起的客户列数（**不含**「仅员工报单」藏掉的那些 —— 两个开关各说各的，
+   混成一个数会让用户以为关掉一个就能全回来）。只用于文案，不参与任何渲染几何。 */
+const hiddenUnitCount = computed(() => {
+  const rep = unitsWithReport.value
+  if (!rep) return 0
+  return (cross.value.units || []).filter(u =>
+    !rep.has(u.name) && !(internalOnly.value && externalSet.value.has(u.name))).length
+})
+
+
+/* ── v895：整期「取整方向」开关（2026-11-15 用户拍板「整期开关」方案）──────────
+   「有的用户习惯向上取整」⇒ 做成**整期一键切**，而不是让他在分摊面板里逐行点
+   （默认向下 ⇒ 几乎每行都有预填，逐行点等于开几十次面板）。
+
+   取值去处：**写进每一行的 `r.roundDir`**（calc.js 的 roundDirOf 读它）。
+   为什么不集中存一个 ref：`rowFinalQty` 的签名是 `(r)`，且全站 21 处调用都只传行 ——
+   把方向挂到行上是唯一能让「列统计 / 复制报单 / 返利达成 / 分摊面板」自动同源的做法。
+
+   ⚠️ 偏好**按人存在 localStorage**（不是按期次）：用户说的是"习惯"，习惯跨期次。
+      跨设备不同步是已知代价 —— 真要同步得给 `forecast_periods` 加列，本轮不动后端。
+   ⚠️ 切换后**必须重刷两态的行**（只读 cross.rows + 编辑 liveRows 是同一份 rows，
+      见 loadEditGrid 复用），所以这里只需遍历 cross.rows 一次。 */
+const ROUND_DIR_KEY = 'hergent.forecast.roundDir'
+const roundDir = ref('down')
+try {
+  const _rd = localStorage.getItem(ROUND_DIR_KEY)
+  if (_rd === 'up' || _rd === 'down') roundDir.value = _rd
+} catch (e) { /* 隐私模式下 localStorage 抛异常 —— 用默认值即可，不影响功能 */ }
+function applyRoundDir() {
+  const d = roundDir.value === 'up' ? 'up' : 'down'
+  for (const r of (cross.value.rows || [])) r.roundDir = d
+}
+function setRoundDir(d) {
+  roundDir.value = d === 'up' ? 'up' : 'down'
+  try { localStorage.setItem(ROUND_DIR_KEY, roundDir.value) } catch (e) {}
+  applyRoundDir()
+  /* 合计/金额全部由 rowFinalQty 派生 ⇒ 改完方向必须重算一次 grand
+     （编辑表尾的 aggTotals 是 computed，会自动跟；只读 cross.grand 是普通字段，要手动刷）。 */
+  recomputeTotals()
+  toast(roundDir.value === 'up'
+    ? '已改为「向上取整」：不足一箱按一箱订货，加减单会预填多订的那部分'
+    : '已改为「向下取整」：不足一箱的零头不订，加减单会预填少订的那部分', 'ok')
+}
+
+/* ── v918：取整「下拉」的开关与选项（触发器在 RoundDirSeg.vue，面板在本页唯一一份）──
+   选项文案与后果说明收在**同一个常量**里，面板 v-for 渲染 ⇒ 加一档只改这里，
+   不会出现"面板写着 A、别处写着 B"。措辞按 v915 口径（**减单不分摊、只有加单才分摊**）：
+   向下的差额是负数 ⇒ 门店不提这部分，由仓库现货顶上；向上的差额是正数 ⇒ 可再分摊给门店。
+   这两句是这次改版的主要收益：旧版两颗按钮的 title 只在悬停时才能读到，而"向下=少订"这个
+   翻译业务人得自己在脑子里做一遍。 */
+const ROUND_DIR_OPTS = [
+  { v: 'down', label: '向下　零头不订', desc: '少订零头；加减单是负数，门店提货量不变' },
+  { v: 'up', label: '向上　零头也订一箱', desc: '多订一箱；加减单是正数，可再分摊给门店' }
+]
+const roundPopOpen = ref(false)
+/* 触发按钮元素：`positionTbPop()` 按它的视口坐标定位。两态共用一份状态 —— 查看/改单
+   本来互斥（同一时刻只有一个工具栏在 DOM 里），不存在"两个触发器同时存在各开一个"的情况。 */
+const _roundTrigger = ref(null)
+function toggleRoundPop (el) {
+  /* v950：**双保险** —— 查看态那颗触发器已在模板里传 `disabled`（组件自己也不 emit），
+     这里再挡一次：以后若有人把 `@toggle` 挂回查看态那一处，或者从别处程序性调用，
+     都不至于在查看态弹出面板改了全站数字。
+     判据用 editMode 而不是"有没有触发器元素"，因为 el 可能是旧引用、也拦不住无参调用。 */
+  if (!editMode.value) return
+  const open = !roundPopOpen.value
+  _closePopPanes(open ? 'round' : '')      // 与品牌 / 到货周期 / 复制报单互斥（同一个遮罩）
+  roundPopOpen.value = open
+  _roundTrigger.value = el || null
+  if (open) nextTick(() => positionTbPop(_roundTrigger.value))
+}
+function chooseRoundDir (v) {
+  roundPopOpen.value = false
+  /* 点当前已选中那档 = 只是想关掉面板：不重算、也不弹"已改为…"的 toast
+     （toast 是**变更回执**，没变更却弹一句会让人以为改了什么）。 */
+  if (v !== roundDir.value) setRoundDir(v)
+}
 
 /* ── v666：编辑网格**分批挂载** ────────────────────────────────────────────────
    用户 2026-10-24：「用笔记本电脑点『改单』、改报单数据的时候，卡顿还是很严重」。
@@ -3650,30 +3890,44 @@ watch(() => (cross.value.rows || []).length, (n) => {
    - Vue 3.5「computed 值不变则不通知」保证：只有自己槽位变了的 Agg 才重渲染。
    🔴 新增槽位必须同步 ForecastAgg.vue 的 val switch —— 两边是同一份口径，别写出两把尺。 */
 const aggTotals = computed(() => {
-  const rows = liveRows.value
+  /* 🔴 v893（2026-11-14 用户报障：改单态筛品牌后合计仍给全品牌数）：
+     本槽位的 `qty/boxes/amount/extra/final/suggest/boxMiss/unitSum/masterSum` 全部改成
+     **只累加「筛出来的行」**（Excel SUBTOTAL 语义），判据与渲染共用 `rowFilterPass` ——
+     与只读态 `footTotals` 是同一把尺子，两态不会再各说一种数。
+     · 不筛时（`cfOn=false`）只跑一遍累加（`filt` 为 null，直接复用 `full`），零额外开销；
+       筛时跑两遍，其中一遍是**已经为渲染算过的** `rowFilterPass`，不值得再单独优化。
+     🔴 `zero` 例外，**恒按全表**：它是「已隐藏 N 个零报单」这句文案的来源，
+        而 `hideZeroReport` 本身就在 `cfOn` 里 —— 拿筛后行集去数，一开开关就恒为 0，
+        文案会变成「已隐藏 0 个零报单」（比不筛更误导）。
+     🔴 这里的数**只供显示**。保存/推送/导出另走 `editTotalQty/Amount/Boxes`（恒全量，
+        见那三个 computed 的注释）—— 合计跟筛选走，但「存进去的东西」绝不跟着缩水。 */
+  const allRows = liveRows.value
   const units = cross.value.units
   const numCols = visibleCols.value.filter(c => c.edit === 'num')
-  const t = {
-    qty: 0, boxes: 0, amount: 0,
-    viewExtra: 0,                    // viewExtraQty：rowExtraQty 之和（只读表尾）
-    editExtra: 0,                    // editExtraQty：Number(r.extraQty) 之和（编辑表尾）
-    finalQty: 0, suggest: 0, zero: 0, boxMiss: 0,
-    unitSum: {}, masterSum: {},
+  const blank = () => {
+    const o = {
+      qty: 0, boxes: 0, amount: 0,
+      viewExtra: 0,                  // viewExtraQty：加减单(小单位) 之和（只读表尾）
+      editExtra: 0,                  // editExtraQty：加减单(小单位) 之和（编辑表尾）
+      finalQty: 0, suggest: 0, zero: 0, boxMiss: 0, rows: 0,
+      unitSum: {}, masterSum: {},
+    }
+    for (const c of numCols) o.masterSum[c.key] = 0
+    return o
   }
-  for (const c of numCols) t.masterSum[c.key] = 0
-  for (const r of rows) {
-    /* v661：合计走 `rowSumAll`（报量 + 分摊），与门店列显示值同源 —— 门店列加了分摊，
-       合计不加就会「各列加起来 ≠ 合计」。 */
-    const s = rowSumAll(r)
+  const full = blank()
+  const filt = cfOn.value ? blank() : null
+  const add = (t, r, s) => {
     t.qty += s
     t.boxes += rowBoxes(r)
     t.amount += (amountValue(r) || 0)
-    t.viewExtra += rowExtraQty(r)
-    t.editExtra += (Number(r.extraQty) || 0)
+    t.viewExtra += extraShowSmall(r)
+    /* v895：两态表尾都换成**小单位显示值**（含系统预填）—— 与格内、与表头同一把尺子。 */
+    t.editExtra += extraShowSmall(r)
     t.finalQty += rowFinalQty(r)
     t.suggest += (Number(r.suggest) || 0)
-    if (s <= 0) t.zero++
     if (boxMissing(r)) t.boxMiss++
+    t.rows++
     for (let ui = 0; ui < units.length; ui++) {
       const n = units[ui].name
       // v661：列合计也要带上该列分摊到的量（否则表尾列合计与格内显示值对不上）
@@ -3684,10 +3938,36 @@ const aggTotals = computed(() => {
       t.masterSum[k] += (parseFloat(r[k]) || 0)
     }
   }
-  return t
+  for (const r of allRows) {
+    /* v661：合计走 `rowSumAll`（报量 + 分摊），与门店列显示值同源 —— 门店列加了分摊，
+       合计不加就会「各列加起来 ≠ 合计」。 */
+    const s = rowSumAll(r)
+    if (s <= 0) full.zero++
+    add(full, r, s)
+    if (filt && rowFilterPass(r)) add(filt, r, s)
+  }
+  const t = filt || full
+  return {
+    qty: t.qty, boxes: t.boxes, amount: t.amount,
+    viewExtra: t.viewExtra, editExtra: t.editExtra, finalQty: t.finalQty,
+    suggest: t.suggest, boxMiss: t.boxMiss,
+    unitSum: t.unitSum, masterSum: t.masterSum,
+    zero: full.zero,                 // 恒全表，见上方注释
+    rowsShown: t.rows,               // 当前合计覆盖了多少行（编辑态汇总条「筛选后 N / 共 M 行」）
+    rowsTotal: allRows.length,
+    /* v893：改单态筛选生效时右侧要给「全期」对照。**必须取 `full`（全表）而不是 `cross.grand`**
+       —— 改单态的 cross 是 `loadEditGrid` 另行构建的，grand 只填了 sku/qty/amount=0
+       （见 buildEditCross），拿它当全期金额会显示 ¥0（真机第一版就是这样被抓到的）。 */
+    allQty: full.qty,
+    allAmount: full.amount,
+  }
 })
 
 function recomputeTotals() {
+  /* v895：每次重算前先把「取整方向」刷到所有行上 —— 这里覆盖了**全部**装载路径
+     （loadCross / loadEditGrid / 草稿恢复 / 删行后重算），新行不会漏带方向。
+     ⚠️ 方向是 `r.roundDir`（calc.js 的 roundDirOf 读它），不是 ref —— 见 setRoundDir 注释。 */
+  applyRoundDir()
   const rows = liveRows.value
   const units = cross.value.units
   // v661：列合计 / 合计(小单位) 都带上分摊（与格内显示值、`rowBoxes` 同源）
@@ -3715,7 +3995,7 @@ const cfOn = computed(() => cfCount() > 0
   /* v673：🔴 这里与 `anyRowFilterOn`（空态判据）是**两处**必须同改的枚举 —— 漏这一处，
      点「今日下单」行真的少了、但底部汇总条还挂着「187 个商品」的不带筛选口径
      （= 数字与屏幕不同源，实测就是这样被抓到的）。 */
-  || hideZeroReport.value || brandSel.value.length > 0 || cycleSel.value.length > 0
+  || hideZeroReport.value || brandSel.value.length > 0
   || todayOnly.value)
 const footTotals = computed(() => {
   const rs = liveRows.value.filter(r => rowFilterPass(r))
@@ -3733,7 +4013,10 @@ const footTotals = computed(() => {
     boxes: rs.reduce((s, r) => s + rowBoxes(r), 0),         // 合计(箱)
     amount: rs.reduce((s, r) => s + (amountValue(r) || 0), 0),
     // v666：加单/最终下单两列原来在模板里各写一次 filter+reduce（每次重渲染两遍全表）⇒ 收到这里
-    extra: rs.reduce((s, r) => s + rowExtraQty(r), 0),
+    /* v895：加单 → 加减单，且**单位从小改箱改为小单位**。必须走 `extraShowSmall`（唯一显示值）：
+       直接累加 `rowExtraQty`（箱）会让"格里有 −5、表尾写 0"（预填没写进字段），
+       而且单位还是箱 —— 同一行表头写小单位、表尾是箱，用户拿它去对账必然对不上。 */
+    extra: rs.reduce((s, r) => s + extraShowSmall(r), 0),
     final: rs.reduce((s, r) => s + rowFinalQty(r), 0),
     sku: rs.length,
   }
@@ -3743,7 +4026,8 @@ function footNum(k) { return cfOn.value ? footTotals.value[k] : cross.value.gran
 function footUnit(ui) { return cfOn.value ? (footTotals.value.units[ui] || 0) : (cross.value.colTotals[ui] || 0) }
 /* v739：客户列名 → `cross.units` 下标。**按名字取**，不按列号算术推。
    旧写法 `(ci - 1) - visibleCols.length` 有两个前提，现在两个都不成立：
-     · 「空列不收起」（`showEmptyCols=false` 时 `colOrderList` 会比 `visibleCols` 少几列 ⇒ 下标偏）；
+     · 「列数恰好等于 visibleCols.length」（v914 前"空列自动收起"会让 `colOrderList` 少几列 ⇒
+        下标偏；该机制已删，但"按名字取"仍是唯一稳的写法 —— 列设置/权限随时能减列）；
      · 「客户列次序固定」（v739 起用户可整列拖动换位）。
    两处任一漂移的表现都是**表尾合计整列错位**，而且不报错（数还是数，只是挂错了列）。 */
 function unitIdxOf (name) {
@@ -3770,7 +4054,9 @@ function editRow(pid) {
 }
 /* v611：删掉 `delRowSoft`。它本来给查看态行尾的垃圾桶用 —— 只写内存 `_deleted` 并提示
    「点保存生效」，而查看态没有保存按钮 ⇒ 行当场消失、刷新又回来。查看态的删除入口已一并移除，
-   删除走「改单」→ 编辑网格最左 ✕（`delRow`，有确认框 + Ctrl+Z 撤销 + 真正随矩阵保存）。 */
+   删除走「改单」→ 行尾「操作」列的 ✕（`delRow`，有确认框 + Ctrl+Z 撤销）。
+   v885：该常驻按钮已按用户要求撤除（与右键菜单重复、易误删），现唯一入口是
+   右键菜单的「删除此行 / 删除选中行」（`ctxDeleteRow`）；`delRow` 作为带确认的实现保留备用。 */
 
 /* v611：查看态数量格只读 —— 原来单击/双击都会挂一个 `<input>` 直接改 `cross.rows`，
    改完只脏内存、不入库，却会立刻改写「最终下单」「页脚合计金额」，而「复制报单 → 下单数量」
@@ -3796,40 +4082,26 @@ function onCellDbl(it, col, e) {
 }
 function onCellFocus(it, ci) { if (it.kind === 'row') activeCell.value = { pid: it.r.product_id, ci } }
 
-/* v248 修正（推翻 v247 的一半）：**客户列（qty）永不收**。
-   cross.units 是跨期持久的客户名册 —— 「即使当期无报单，也保留客户列」是刻意设计
-   （载入处 L3754 注释原文），文员要按名册对照谁没报。v247 把整列空的客户列收掉，
-   用户看到「只剩东津一列」当即否决 ⇒ 客户列从空列判定里整体剔除。
-   空列判定只作用于**主档列**（保质期这类档案缺口）。
-   ⚠️ 用 flatItems（全量行）而非 vsWindow（虚拟滚动窗口）—— 窗口内恰好都空会让列
-      一闪一闪地出现/消失，判定必须稳定。
-   ⚠️ 商品名（name）与固定列永不收起；0 也算「无值」。 */
-const emptyColSet = computed(() => {
-  const rows = flatItems.value.filter(it => it.kind === 'row').map(it => it.r)
-  const s = new Set()
-  if (!rows.length) return s
-  visibleCols.value.forEach(c => {
-    if (c.key === 'name' || c.fixed) return
-    const has = rows.some(r => {
-      const v = c.fmt ? c.fmt(r) : r[c.key]
-      return v != null && v !== '' && String(v).trim() !== '' && String(v) !== '0'
-    })
-    if (!has) s.add('m:' + c.key)
-  })
-  return s
-})
-const hiddenEmptyCols = computed(() => (showEmptyCols.value ? 0 : emptyColSet.value.size))
+/* v914（2026-11-15）：`emptyColSet` / `hiddenEmptyCols` 与「空列自动收起」整条机制已删除。
+   v248 当初的设计（本段原文留档）：客户列永不收（跨期名册），只收"整列全空的主档列"。
+   删它的三条依据见模板处注释（判定漏三列 / 实测零列可收 / 改单态假旋钮）。
+   ⚠️ 别再用"某列整列空就藏起来"的思路 —— 用户看不到列会当成 bug，而 `colVis`（列设置）
+      才是唯一合法的"我要这列消失"的入口，它显式、可恢复、两态一致。 */
 
 const colOrderList = computed(() => {
   const cols = [{ type: 'seq', key: 'seq', label: '列设置' }]
   // v184：把 fixed 一并带下去 —— 查看态的冻结判定（isFrozen）与 left 计算都要读它。
   //   ⚠️ 此前这里只传 key/label/cls/fmt/deletable，fixed 到不了查看态。
-  // v248：主档空列按「显示空列」开关收起；客户列（units）**永不收** —— 跨期名册，见 emptyColSet 注释
+  // v914：主档列**全部**按 visibleCols 铺开（不再有按"空列"过滤那一层）。
   visibleCols.value.forEach(c => {
-    if (!showEmptyCols.value && emptyColSet.value.has('m:' + c.key)) return
     cols.push({ type: 'master', key: c.key, label: c.label, cls: c.cls, fmt: c.fmt, deletable: c.deletable, fixed: c.fixed })
   })
-  cross.value.units.forEach(u => cols.push({ type: 'qty', key: u.name, label: u.name }))
+  /* v2026-1112 / v928：客户列的 hidden 标记由 `unitHidden`（唯一判据）给出 ——
+     ①「仅员工报单」开启时的分销商（外部客户）列；
+     ②「仅显示有报单」开启时，在这批可见行里一个数都没报的客户列（v928 新增）。
+     ⇒ 表头 / 表体 / 表尾 / 详情行 / colgroup 一并 display:none，列真正消失且不占位。
+     🔴 不要在这里另写判据：v884 的几何事故就是「合计行与主表各算一套」闹的。 */
+  cross.value.units.forEach(u => cols.push({ type: 'qty', key: u.name, label: u.name, hidden: unitHidden(u) }))
   cols.push({ type: 'calc', key: 'qty', label: '合计(小单位)' })
   cols.push({ type: 'calc', key: 'boxes', label: '合计(箱)' })
   // v662：本列原叫「系统建议」，但它的值其实是 `_forecast_product_cached(pid, 7).forecast_total`
@@ -3837,28 +4109,22 @@ const colOrderList = computed(() => {
   //   ⇒ 用户的桶/杯/组商品该列**恒为空**（又一例「名字与口径不符」，旧注释也写错了来源）。
   //   现改为消费「补货建议」的同一份结果（按件），与弹窗、编辑态「建议(件)」列**三处同数**；
   //   未点过「补货建议」时显示「—」而不是 0（0 会被读成"不需要补"）。
+  // v880：这两列默认隐藏，由「列设置」勾选后经 calcColOn 统一放行；不 push 即表头 / 表体 /
+  //   表尾 / colgroup 四处一起少一列（本函数是查看态唯一的列顺序真源，不存在单点漏改）。
   if (showSuggest.value) cols.push({ type: 'calc', key: 'ai', label: '建议(件)' })
-  cols.push({ type: 'calc', key: 'extra', label: '加单(箱)' })
+  cols.push({ type: 'calc', key: 'extra', label: '加减单(小单位)' })
   cols.push({ type: 'calc', key: 'final', label: '最终下单(箱)' })
-  cols.push({ type: 'calc', key: 'price', label: '单价(进价/箱)' })
+  if (showPrice.value) cols.push({ type: 'calc', key: 'price', label: '单价(进价/箱)' })
   cols.push({ type: 'calc', key: 'amount', label: '下单金额(进价)' })
   return cols
 })
 
-// v573：规格 / 单位已有**独立列**（且都能在列设置里隐藏）⇒ 商品名称下方不再重复显示。
-//   用户反馈：这两项挤在品名里又白占一整行，与右侧列完全重复，纯降密度。
-//   保底：仅当对应列**没在渲染**（被列设置隐藏 / 角色无权看 / 该列被「收起空列」收起）时才补显示，
-//   避免用户一收列就把规格彻底看不见。「N 人报」不再显示 —— 那是报单聚合人数，不是商品属性。
-const _nameSubCols = computed(() => {
-  const keys = new Set(colOrderList.value.map(c => c.key))
-  return { spec: keys.has('spec'), unit: keys.has('unit') }
-})
-function nameSubline (r) {
-  const parts = []
-  if (!_nameSubCols.value.spec) parts.push(r.spec || '—')
-  if (!_nameSubCols.value.unit) parts.push(r.unit)
-  return parts.filter(Boolean).join(' · ')
-}
+/* v878（2026-11-14）：删除 v573 留下的 `nameSubline()` / `_nameSubCols` 与商品名下的 .pspec 副行。
+   v573 当初的「保底」（规格/单位列没渲染时才在品名下方补显示）实际仍会让相当一部分行多出一行：
+   列被用户/角色隐藏时（v914 前还包括"空列自动收起"），副行就冒出来，甚至显示成「— · 件」这种无信息量的占位。
+   用户明确要求：规格、单位已有独立列，品名下方不再显示、省掉这一行。
+   ⇒ 不再保留任何回退：规格/单位唯一显示入口就是各自那一列，隐藏了请用「列设置」恢复。
+   ⚠️ 同步删除 rowHeightOf() 里为副行加的 SUB_H，否则虚拟滚动 spacer 会多算 13px、底部留白且滚动跳行。 */
 function colCls(col) {
   if (col.type === 'seq') return 'seq-cell'
   if (col.type === 'master') return col.cls || ''
@@ -3874,6 +4140,15 @@ function colCls(col) {
 }
 // 列宽拖拽：列宽按关键字存入 colWidths，<colgroup> 据此渲染；拖动右侧手柄实时改宽并存 localStorage
 const colWidths = ref({})
+/* v877 → v879：全表的「按文本长度自适应默认宽度」（v877 只覆盖报单人列 / 自定义列，
+   v879 扩到静态主档列 + 汇总列表头）。
+   🔴 与 colWidths **分层**：autoColW 不进 localStorage。优先级 =
+      colWidths（用户手动拖过 / 双击自适应 / 右键设宽） > autoColW（系统按文本算的默认） >
+      colDefault（静态列预设 / 90 兜底）。⇒「重置列宽」清掉的只是用户拖拽，
+      回来的是自适应默认，而不是写死的 90px。
+   ⚠️ 用户拖过 / 设过宽的列**永远以他设的为准**（本轮刻意不改这层优先级）；
+      想让全部列回到自适应默认，点工具栏「重置列宽」即可。 */
+const autoColW = ref({})
 // v177：随五列一并移除 safety_stock / expiry_days 的默认列宽（列已不渲染，留着就是死配置）。
 /* v178：补 `barcode` —— 它此前不在这张默认表里 ⇒ colDefault 落到兜底 90px，13 位条码
    只显示得下 9 位（对账时看不全，且与「条码重复」判定直接相关：看不到全码就无法人工核对）。
@@ -3890,9 +4165,94 @@ const colWidths = ref({})
    （历史命名分裂，改名会牵动 readCellVal/导出/col_defs，本轮不动，只保证宽度一致）。 */
 /* v615：seq 46 → 76 —— 序号格前面多了一个「选行」复选框（批量上架/撤下的入口）。
    装不下就会出现「checkbox 压在数字上」，所以宽度必须一起改。 */
-const COL_DEFAULTS = { seq: 76, name: 210, arrival_lead_days: 92, order_days: 96, barcode: 132, product_code: 120, yonghui_code: 104, category: 90, brand: 90, spec: 90, unit: 70, qty: 104, boxes: 100, extra: 78, final: 78, ai: 84, amount: 104, price: 104, suggest: 80, comparePrev: 80, compareDelta: 80, spark: 92, yoyPrev: 80, yoyDelta: 80, sum: 104, op: 64 }
+const COL_DEFAULTS = { seq: 76, name: 210, arrival_lead_days: 92, order_days: 96, barcode: 132, product_code: 120, yonghui_code: 104, category: 90, brand: 90, spec: 90, unit: 70, qty: 104, boxes: 100, extra: 92, final: 78, ai: 84, amount: 104, price: 104, suggest: 80, comparePrev: 80, compareDelta: 80, spark: 92, yoyPrev: 80, yoyDelta: 80, sum: 104 }
 function colDefault(key) { return COL_DEFAULTS[key] != null ? COL_DEFAULTS[key] : (key === 'seq' ? 46 : 90) }
-function colW(key) { return colWidths.value[key] != null ? colWidths.value[key] : colDefault(key) }
+function colW(key) {
+  if (colWidths.value[key] != null) return colWidths.value[key]   // 用户拖过 / 双击自适应 → 永远优先
+  if (autoColW.value[key] != null) return autoColW.value[key]     // v879：全表按文本算的默认
+  return colDefault(key)                                          // 静态列预设 / 90 兜底
+}
+/* ---- v877 / v879：默认列宽按文本长度自适应 ----------------------------------
+   v877（用户拍板 A）：只作用于报单人列 / 自定义列，按**列名**测量。
+   v879（2026-11-14，用户「好像没完全实现」后拍板 ①）：扩到**全部静态主档列**，
+      按「表头文字 + 当前行内容」测量；汇总列只按表头文字。
+   🔴 为什么 v877 的净效果 ≈ 0（生产实测）：报单列名全是 2–4 字，量出来被 90px 下限
+      夹回 90px，与改造前兜底逐字相同；真正被截断的恰恰是 v877 排除在外的商品名称
+      （514 行：p50=20 字 / p90=28 字 / max=50 字，而 COL_DEFAULTS.name 写死 210px）
+      与规格列（90px / 最长 24 字）。
+   🔴 为什么不能改成 table-layout:auto：本表 colgroup 定宽，合计行是**独立第二张表**、
+      冻结列 left 由 colW 累加 ⇒ 自动布局会让表尾逐列错位、冻结区重叠，且拖宽 / 记忆 /
+      右键设宽 / 重置整套失效，428 行 × 40 列还会拖垮滚动。正确落点是保持 px 定宽、
+      只换「默认值」；两态与表尾仍共用同一份 colW ⇒ 零错位。
+   ⚠️ 性能纪律（v655）：watch 签名只订阅 期次 id / 行数 / 列名 / 报单人名字，
+      **不出现任何单元格内容** ⇒ 改任一格数量都不会触发整表重测。
+      函数体虽遍历 cross.rows 取文本，但它是 watch **回调**（不收集依赖）⇒ 安全；
+      每列只对「字符数最长的 3 个候选」measureText ⇒ 全表约 36 次测量，不是 5000 次。
+   ✅ 复用 v598 的 `_measureW`（canvas measureText，单一测量真源）；
+      +30 = 单元格左右内边距 16 + 改宽手柄/边框余量 14，与 autoFitCol 同口径。
+      下限 = COL_DEFAULTS 预设（静态列）/ 90（动态列）⇒ **只加宽不缩窄**；
+      上限 320 = autoFitCol 的既有上界（防止一列吃掉整屏）。
+      字体取表头输入框口径 `--fs-sm 12px / 500 / --font-sans`（v870 起两态表头同为 500）。 */
+const AUTO_FIT_FONT = '500 12px -apple-system,BlinkMacSystemFont,"SF Pro SC","SF Pro Text","PingFang SC","Helvetica Neue",Helvetica,Arial,sans-serif'
+/* 汇总/计算列不在 visibleCols 里（两态各自单独渲染），但表头文字较长 —— 按表头量一次
+   保证不折行；数据格是短数字，不参与测量。两态「同名不同 key」的历史分裂在此一次列齐。 */
+const CALC_HEAD_TEXT = {
+  qty: '合计(小单位)', sum: '合计(小单位)', boxes: '合计(箱)',
+  ai: '建议(件)', suggest: '建议(件)', extra: '加减单(小单位)', final: '最终下单(箱)',
+  price: '单价(进价/箱)', amount: '下单金额(进价)',
+  comparePrev: '上期量', compareDelta: '差异', spark: '趋势',
+  yoyPrev: '去年同期', yoyDelta: '同比'
+}
+const AUTO_SCAN_CAP = 3
+function _maxTextW (texts, font) {
+  const top = texts.filter(Boolean).sort((a, b) => b.length - a.length).slice(0, AUTO_SCAN_CAP)
+  return top.reduce((w, t) => Math.max(w, _measureW(t, font)), 0)
+}
+function refreshAutoColWidths () {
+  const m = {}
+  const put = (key, w, floor) => {
+    if (!key) return
+    const t = Math.max(floor != null ? floor : 90, Math.min(320, Math.ceil(w + 30)))
+    m[key] = Math.max(m[key] || 0, t)
+  }
+  const floorOf = key => COL_DEFAULTS[key] != null ? COL_DEFAULTS[key] : 90
+  // 报单人列：数据格是短数字，瓶颈就是列名 ⇒ 沿用 v877 的按列名测量
+  for (const u of (cross.value.units || [])) {
+    const n = u && u.name
+    if (n) put(n, _measureW(n, AUTO_FIT_FONT), 90)
+  }
+  // 静态主档列 + 自定义列：表头 + 当前行内容（跳过已删行；c.fmt 用于「下单日」等人话列）
+  const rows = (cross.value.rows || []).filter(r => r && !r._deleted)
+  for (const c of (visibleCols.value || [])) {
+    const head = String(c.label || c.key || '').replace(/\s+/g, ' ').trim()
+    const texts = [head]
+    for (const r of rows) {
+      let v
+      try { v = c.fmt ? c.fmt(r) : r[c.key] } catch (e) { v = r[c.key] }
+      if (v != null && v !== '') texts.push(String(v).replace(/\s+/g, ' ').trim())
+    }
+    put(c.key, _maxTextW(texts, AUTO_FIT_FONT), floorOf(c.key))
+  }
+  // 汇总列：只按表头（数据格是数字，量了也没意义）
+  for (const key of Object.keys(CALC_HEAD_TEXT)) {
+    put(key, _measureW(CALC_HEAD_TEXT[key], AUTO_FIT_FONT), floorOf(key))
+  }
+  autoColW.value = m
+}
+/* 签名只订阅「期次 / 行数 / 列名 / 报单人名字」，不订阅任何单元格内容。
+   ⚠️ watch 必须在 onMounted 阶段注册（由 loadColWidths 调用）—— getter 会立即求一次值，
+      那时 colOrder / visibleCols / curPeriod 均已声明；期次与列注册表是异步加载的，
+      靠签名变化自动再算一次，不另接各加载函数的回调（避免多处漂移）。
+   ⚠️ 期次 id 必须在签名里：换期次时行数可能恰好相同，只靠 rows.length 会漏算。 */
+function watchAutoColWidths () {
+  const sig = () => [
+    curPeriod.value,
+    (cross.value.rows || []).length,
+    (cross.value.units || []).map(u => u && u.name).join('\u0001'),
+    (visibleCols.value || []).map(c => c.key + ':' + (c.label || '')).join('\u0001')
+  ].join('\u0002')
+  watch(sig, refreshAutoColWidths)
+}
 // v176：序号列已冻结在 left:0，故**其后每个冻结列的 left 必须整体右移「一个序号列宽」**，
 // 否则冻结列会滑到序号列底下与之重叠（只读表的「商品名称」默认就是冻结列，必撞）。
 // 六个渲染点（只读表 thead/tbody/表尾 + 编辑表 thead/tbody/表尾）共用本函数，避免 6 份内联
@@ -3926,11 +4286,19 @@ function loadColWidths() {
      只抬窄的不压宽的：用户若已手动拉到 >76 就尊重原值。 */
   const sw = colWidths.value.seq
   if (sw != null && sw < 76) colWidths.value = { ...colWidths.value, seq: 76 }
+  /* v879：在 onMounted 阶段首次按「表头 + 当前行」算全表默认宽，并注册签名监听。
+     此刻 colOrder / visibleCols / cross / curPeriod 均已声明；首次 rows 还是空的
+     （只按表头算），异步加载回来的期次数据 / 自定义列注册表会让「期次 id / 行数 / 列名」
+     签名变化 ⇒ 自动重算一次，不需要在各加载函数里逐个补调用。 */
+  refreshAutoColWidths()
+  watchAutoColWidths()
 }
 function resetColWidths() {
   try { localStorage.removeItem('hergent-forecast-col-widths') } catch (e) {}
+  /* v879：只清用户拖拽记录；autoColW 保留 ⇒ **所有列**回到「按文本自适应」的默认
+     （静态列下限仍是 COL_DEFAULTS 预设，只加宽不缩窄），两态与表尾同源不变。 */
   colWidths.value = {}
-  toast('已恢复默认列宽', 'ok')
+  toast('已恢复默认列宽（按内容自适应）', 'ok')
 }
 function startResize(e, key) {
   e.preventDefault(); e.stopPropagation()
@@ -4041,16 +4409,22 @@ const editColKeys = computed(() => {
      v188：列名带单位（合计 → 合计(小单位)，件数(箱) → 合计(箱)），key 不变、本节结构不变。 */
   keys.push('sum')          // 合计(小单位)（= 各报单单元数量之和，紧挨报单单元）
   keys.push('boxes')        // 合计(箱) = 合计(小单位) ÷ 每箱小单位数（v207 起**可为小数**；取整只在「最终下单」）
+  // v880：与查看态 colOrderList 同一对开关；本函数驱动编辑态 <colgroup>，
+  //   改这里必须同步 thead th / ForecastRow 的 td / 表尾 td 三处（下见各处的 v-if）。
   if (showSuggest.value) keys.push('suggest')
-  keys.push('extra')        // 加单(箱)
-  keys.push('final')        // 最终下单(箱) = 取整(合计(箱), 向上) + 加单(箱)
-  keys.push('price')        // 单价(进价/箱) = 商品档案的进价本身（v223 起不再乘每箱数，见 priceAuto）
+  keys.push('extra')        // 加减单(小单位)
+  keys.push('final')        // 最终下单(箱) = 取整(合计(箱), roundDir)「+ 加减单」已含在口径内
+  if (showPrice.value) keys.push('price')  // 单价(进价/箱) = 商品档案的进价本身（v223 起不再乘每箱数，见 priceAuto）
   keys.push('amount')       // 下单金额(进价) = 最终下单(箱) × 单价(进价/箱)
   if (compareOn.value) { keys.push('comparePrev'); keys.push('compareDelta') }
   if (showSpark.value) keys.push('spark')
   if (yoyOn.value) { keys.push('yoyPrev'); keys.push('yoyDelta') }
   // v170：原此处有 keys.push('spacer')（表头「客户名」输入框的占位列），入口迁到工具行后一并撤除。
-  keys.push('op')
+  /* v885（2026-11-14）：原末尾还有 `keys.push('op')`（行尾「操作」列，唯一功能是「删除该商品行」）。
+     用户拍板撤除：① 与右键菜单「删除此行 / 删除选中行」重复；② 常驻按钮太容易误点，会删错行。
+     ⚠️ 撤列必须四处同步：本 colgroup 真源 + thead th + ForecastRow 行尾 td + 表尾 td，
+        少一处就会让 td 数 > col 数，table-layout:fixed 下整表错位（v884 刚修过几何同源）。
+     ⚠️ 不要再往本函数末尾追加任何占位列：末列已是「下单金额(进价)」，与查看态语义对齐。 */
   return keys
 })
 /* v187：加单(箱) 输入框的 `data-c` 哨兵值。
@@ -4064,6 +4438,32 @@ const editColKeys = computed(() => {
    ⚠️ 不要改成 editColKeys.indexOf('extra') - 1：那个值会随 showSuggest 开关漂移，
       且语义并不同源（calc 列压根不在这个索引空间里）。原先硬写成 visibleCols.length + units.length，
       现具名化，免得下次重排列序时误以为它需要跟着变。 */
+/* v884（2026-11-14）：主表 / 合计行「几何同源」的唯一真源 ----------------------------
+   🔴 事故：勾「仅内部员工报单」后，合计行的列整体比网格宽约 1.28 倍、越靠右偏得越多。
+      用户截图像素实测：黄色「合计(小单位)」带 1120→1420、青色「最终下单」带 1320→1700，
+      位置比 1.27~1.29。真机复现（1440 视口，把合计行容器撑到未隐藏时的 2884px）：
+      主表该列 104px、合计行同列 139px，ratio 1.281 / 1.288 —— 形态与倍数都对上。
+   🔴 根因不是列宽算错、不是 zoom 不一致，而是两张表各自依赖全局 `table.tbl{width:100%}`
+      + 本页 `.cross-tbl/.edit-tbl{min-width:100%}`：
+        · 主表在 `.cross-viewport`（overflow:auto）里，colgroup 总宽 2164px > 容器 ⇒ 撑到
+          2164px，**不会**被拉伸；
+        · 合计行是**独立第二张表**，一旦它的容器比 colgroup 总宽还宽（旧宽度未回收、
+          全屏、父级 min-content 撑开、混合产物等），`table-layout:fixed` 会把各列
+          **按比例拉伸填满容器**，主表却不跟着拉 ⇒ 合计行列变宽且逐列右移。
+   ⇒ 修法：两态四张表一律把 width / minWidth / maxWidth 锁死到「可见列 colW 累加」，
+     并共用同一个 computed style 对象。容器再宽也拉不动它，逐列永远对齐。
+   ⚠️ 只写 width 不够：`min-width:100%` 会把它重新撑回容器宽（真机注入 width!important 实测无效）。
+   ⚠️ 改单态合计行此前连 zoom 都没绑，本轮一并收口到 editTableStyle。 */
+const viewTableW = computed(() =>
+  colOrderList.value.reduce((s, c) => s + (c.hidden ? 0 : colW(c.key)), 0))
+const editTableW = computed(() =>
+  editColKeys.value.reduce((s, k) => s + (unitHiddenByName(k) ? 0 : colW(k)), 0))
+function _lockedTableStyle (w) {
+  const px = Math.max(1, w) + 'px'
+  return { zoom: gridZoom.value + '%', width: px, minWidth: px, maxWidth: px }
+}
+const viewTableStyle = computed(() => _lockedTableStyle(viewTableW.value))
+const editTableStyle = computed(() => _lockedTableStyle(editTableW.value))
 const C_EXTRA_INPUT = computed(() => visibleCols.value.length + unitCount())
 /* v190：改单网格「单价(进价/箱)」录入框的哨兵值 —— 道理同 C_EXTRA_INPUT（calc 列不在单元格
    选区索引空间内），但**故意取不同的值**：若两者同值，`selected.c` 就分不清「正在填单价」
@@ -4187,12 +4587,11 @@ function riskText(r) {
 function riskCls(r) { return riskText(r) === '正常' ? 'ok' : 'warn' }
 
 /* v581：逐行估算高度 —— 必须与模板里**真正渲染出来的块级子节点**一一对应。
-   品名下可能再叠两行：规格副行（v573 起仅在「规格」「单位」列被隐藏时才出现）
-   与系统建议行（`ai != null`），各占一整行 ⇒ 各 +SUB_H。
+   v878：品名下的「规格 · 单位」副行已删 ⇒ 品名固定只占一行，不再有第一处 +SUB_H。
+   目前唯一可能再叠一行的是系统建议行（`ai != null`）。
    多算/少算都会让 spacer 高度失真（多算=底部空白，少算=滚动跳行）。 */
 function rowHeightOf (r) {
   let h = ROW_H
-  if (nameSubline(r)) h += SUB_H
   if (r.ai != null) h += SUB_H
   return h
 }
@@ -4213,16 +4612,15 @@ const flatItems = computed(() => {
    这时绝不能落进下面那条「本期还没有商品行 · 去导入 Excel / 从上一期复制」的空态 ——
    那会让人以为数据没了，甚至真的去重新导入一遍。两者必须分开说。 */
 const anyRowFilterOn = computed(() => cfCount() > 0
-  || brandSel.value.length > 0 || cycleSel.value.length > 0 || todayOnly.value
+  || brandSel.value.length > 0 || todayOnly.value
   || !!((filterText.value || findText.value || '').trim()) || hideZeroReport.value)
 const filteredToNone = computed(() => anyRowFilterOn.value && liveRows.value.length > 0
   && !flatItems.value.some(it => it.kind === 'row'))
-/* 空态里的「清除全部筛选」必须清掉**所有**挡行的条件（列筛选之外还有品牌/到货周期/搜索/仅显示有报单），
+/* 空态里的「清除全部筛选」必须清掉**所有**挡行的条件（列筛选之外还有品牌/搜索/今日下单/仅显示有报单），
    只清列筛选会让用户点了没反应。 */
 function clearEveryRowFilter() {
   colFilters.value = {}
   brandSel.value = []
-  cycleSel.value = []
   todayOnly.value = false          // v673：今日下单也是挡行的条件之一，不清它 = 点了「清除」还剩 37 行
   filterText.value = ''
   findText.value = ''
@@ -4290,15 +4688,16 @@ watch(() => flatItems.value.length, () => {
    ② 读 `scrollEl.clientHeight`（**强制同步布局**，在滚动中等于每个事件打断一次合成）
    ③ 写 footer 的 `--foot-sl`。
    笔记本触控板一次滑动能发几十个事件 ⇒ ② 是最贵的（布局抖动），① 紧随其后。
-   现在：`--foot-sl` 仍同步写（纯样式、不读布局，跟随才能跟手），
-   其余合并到一帧一次。`viewportH` 已由 ResizeObserver（`_bindVpObserver`）在尺寸真变时更新，
-   滚动里再读一遍纯属重复。 */
+   现在把 ① 合并到一帧一次；`viewportH` 已由 ResizeObserver（`_bindVpObserver`）在尺寸真变时更新，
+   滚动里再读一遍纯属重复。
+   🔴 v917：③ **整条删了** —— 合计条已搬进滚动容器吸底，和表体在同一张滚动画布上，
+      横滚天然对齐，不需要任何像素跟随（原实现还要按 1/z 预补偿 zoom，一并作废）。
+      现在 scroll 事件里**一次布局读取都没有**，比 v652 时更轻。 */
 let _scrollRaf = 0
 let _pendScrollTop = 0
 function onScroll(e) {
   const el = e.target
   _pendScrollTop = el.scrollTop
-  if (crossFoot.value) crossFoot.value.style.setProperty('--foot-sl', -el.scrollLeft + 'px')
   if (_scrollRaf) return
   _scrollRaf = requestAnimationFrame(() => {
     _scrollRaf = 0
@@ -4307,13 +4706,22 @@ function onScroll(e) {
 }
 let _editScrollRaf = 0
 function onEditScroll(e) {
-  const sl = e.target.scrollLeft
-  if (editFoot.value) editFoot.value.style.setProperty('--foot-sl', -sl + 'px')
-  /* `syncCopyMark` 要读表格几何（`fillRectOf`）⇒ 属于布局读取，滚动里必须合并到帧。 */
+  /* `syncCopyMark` 要读表格几何（`fillRectOf`）⇒ 属于布局读取，滚动里必须合并到帧。
+     v917：原来这里还要写 `--foot-sl`，随合计条搬进容器一并删除。 */
   if (copyMark.value && !_editScrollRaf) {
     _editScrollRaf = requestAnimationFrame(() => { _editScrollRaf = 0; if (copyMark.value) syncCopyMark() })
   }
 }
+/* v917：**原 `syncFootHeight`（量合计条高度写 `--foot-h` 给垫片用）已删** ——
+   线上实测：合计条自己就占着 20px 流内高度，滚到底时它的正常位置正好贴在最后一行下方
+   （间隙 0px）。再加一块等高垫片反而在最后一行与合计条之间多出 20px 空白（实测），
+   等于用一个新毛病换掉一个已解决的问题。
+   ⇒ 结论：吸底合计条**不需要**任何 JS 高度同步，也不需要垫片节点。 */
+
+/* ⚠️ v884：重同步的 watch **必须**注册在 `gridFullscreen` / `gridZoom` 定义之后
+   （见下方缩放段）。watch 注册当场就会读取 source 数组里的每个 ref 来建立依赖，
+   放在这里会撞上 const 的暂时性死区 ⇒ setup 抛 ReferenceError ⇒ 整页白屏。
+   首版就是这样翻车的：`Cannot access 'fs' before initialization`。 */
 function scrollToIndex(ri) {
   if (!vScrollOn.value || !scrollEl.value) return
   const off = offsetOf(ri)
@@ -4394,7 +4802,13 @@ const MASTER_COL_DEFS = [
      注意它**仍然是固定列**：依旧钉在左侧、依旧不可删除（`deletable: false`），
      「可隐藏」只解掉「不可隐藏」这一条。隐藏后冻结区不留空缺 —— 偏移由 frozenLeftOf/frozenRight
      按**实际渲染的固定列**累加（见那两处注释），这也是它敢被隐藏的前提。 */
-  { key: 'arrival_lead_days', label: '到货周期', cls: 'fc-text fc-cycle', edit: 'ro', fixed: true, hideable: true, deletable: false,
+  /* v860（2026-11-13）：`edit:'ro'` → `'days'`，从「只读」放开为**可写可粘**。
+     上面那两段「网格只读、写入口只有导入和商品档案」的前提已经变了：
+     后端 `bulk_upsert` 里 `arrival_lead_days` 走「显式提供才写」守卫（v184b 已加），
+     而 `prodPayloadOf` 只在**行对象本来就带这个键**时才发 —— 两条凑齐，"假旋钮"不再成立。
+     ⚠️ 写入必须过 `parseArrivalDays`（utils/arrival.js，唯一实现）：粘进来的常是 `+3天` / `3天`，
+        后端 `normalize_arrival_days` **只认纯数字**，原样发过去会整列不写（静默丢数据）。 */
+  { key: 'arrival_lead_days', label: '到货周期', cls: 'fc-text fc-cycle', edit: 'days', fixed: true, hideable: true, deletable: false,
     fmt: r => arrivalCycleText(r.arrival_lead_days) },
   { key: 'brand', label: '品牌', cls: 'fc-text', edit: 'text', deletable: true },
   { key: 'barcode', label: '条码', cls: 'fc-code', edit: 'text', deletable: false },
@@ -4413,7 +4827,10 @@ const MASTER_COL_DEFS = [
        （正是 `factory_price`/`arrival_lead_days` 当年踩过的坑），故本列只展示不接回写。
      · `after:'product_code'`：仅在「老用户已存列配置里没有这一列」时决定首次落位
        （紧跟厂家编码）。用户自己拖过顺序后不会再被动过。 */
-  { key: 'yonghui_code', label: '永辉编码', cls: 'fc-code', edit: 'ro', after: 'product_code' },
+  /* v860：`edit:'ro'` → `'text'`，可写可粘。同时后端 `bulk_upsert` 补了
+     `yonghui_code` 的「显式提供才写」守卫，`prodPayloadOf` 只在行对象带该键时才发
+     ⇒ 不再有「不带该键的保存路径把它静默清零」的风险（下面这段 v670 的原话已过时）。 */
+  { key: 'yonghui_code', label: '永辉编码', cls: 'fc-code', edit: 'text', after: 'product_code' },
   /* v673：下单日 —— 这个品**哪天该下单**（每天 / 单号 / 双号 / 每周几 / 每月几号）。
      由来：用户「已经能给每个商品配到货周期，但下单时还是得自己算今天该下哪些」。
      · 与「到货周期」正交：到货周期 = 下单后几天到（lag），本列 = 哪天该下（cadence）。
@@ -4422,7 +4839,12 @@ const MASTER_COL_DEFS = [
        根本不含该字段 ⇒ 不存在「保存时被静默清零」的风险（v670 那族的坑）。
      · `after:'arrival_lead_days'`：紧跟到货周期落位（用户是成对看这两个值的）。
      · 文案唯一实现 = `utils/orderDays.js::orderRuleText`（与「今日下单」判定同源）。 */
-  { key: 'order_days', label: '下单日', cls: 'fc-text fc-order', edit: 'ro', after: 'arrival_lead_days',
+  /* v860：`edit:'ro'` → `'rule'`（显示人话、存紧凑串），可写可粘。
+     后端 `bulk_upsert` 补了 `order_days` 的「显式提供才写」守卫 + `normalize_order_rule`，
+     `prodPayloadOf` 只在行对象带该键时才发 ⇒ 不会把已有节奏静默清零。
+     ⚠️ 写入必须过 `orderRuleFromText`（utils/orderDays.js）：粘进来的是「单号 / 周一三五」，
+        存储列只认 `p:odd` / `w:1,3,5`，原样发过去后端认不出 ⇒ 整列不写。 */
+  { key: 'order_days', label: '下单日', cls: 'fc-text fc-order', edit: 'rule', after: 'arrival_lead_days',
     fmt: r => orderRuleText(r.order_days) },
 ]
 const COL_STORAGE_KEY = 'forecast_cols_v1'
@@ -4431,7 +4853,27 @@ const defaultColOrder = () => [{ key: 'name', label: '商品名称', fixed: true
   MASTER_COL_DEFS.map(c => ({ key: c.key, label: c.label, cls: c.cls }))
 )
 const colOrder = ref(defaultColOrder())
-const colVis = ref({ name: true })
+const colVis = ref({ name: true, suggest: false, price: false })
+
+/* ---- v880（2026-11-14）：「建议(件)」「单价(进价/箱)」改为**默认隐藏的可选列** ----
+   🔴 为什么不能塞进 colOrder：这两列是 calc 列，由两态各自的 colOrderList / editColKeys
+      单独渲染；一旦进了 colOrder，visibleCols 会把它们当主档列渲染进表头/表体（输入框、
+      右键、导出全乱），且 applySaved 的 MASTER_COL_DEFS 合并会直接把它们剔除。
+   ✅ 配置与持久化**完全复用主档列那一套**：同一个 colVis、同一个 onColCheck → toggleCol、
+      同一个 _persistCols（localStorage + 云端 ui_col_prefs）、同一份列方案与跨设备同步。
+   🔴 判据刻意与主档列相反：主档列 undefined = 显示，这两列**只有显式 true 才显示**。
+      老用户的本地存档 / 云端配置 / 已保存的列方案里根本没有这两个 key，若按 !== false
+      判就会在升级后自动冒出来 ——「从默认显示列移除」等于没做。calcColOn 是唯一判据，
+      两态列顺序表 / 表头 / 表尾 / 行组件 / 列设置复选框全部读它。
+   ⚠️ 查看态建议列 key 是 'ai'、编辑态是 'suggest'（历史分裂），但**开关只认 'suggest'**：
+      勾选一次，两态与合计行同时生效，不会出现「看得到表头却少了表体」的错位。 */
+const CALC_OPTIONAL_COLS = [
+  { key: 'suggest', label: '建议(件)' },
+  { key: 'price', label: '单价(进价/箱)' },
+]
+function calcColOn (key) { return colVis.value[key] === true }
+const showSuggest = computed(() => calcColOn('suggest'))
+const showPrice = computed(() => calcColOn('price'))
 // ── 列设置菜单定位（v401 立契约，v408 上提为共享 composable）──────────────
 // 定位从「相对工具条 absolute + 写死 top:38px」改为「相对视口 fixed + JS 算坐标」。
 // 根因：齿轮长在表格 thead 的序号列里，与 .col-config-bar 不同源，写死坐标必然错位
@@ -4439,7 +4881,77 @@ const colVis = ref({ name: true })
 // 🔴 v408：整段逻辑（placeColMenu / toggleColMenu / 滚动收起）已抽到**唯一实现**
 //   `src/composables/useColMenu.js` —— 采购单列表（/inventory/purchase）接入齿轮后成为
 //   第二个宿主页；两态（查看 / 改单）＋两页共用同一份定位契约，避免各写一份必然漂移。
-const { showColMenu, colMenuEl, colMenuStyle, toggleColMenu } = useColMenu()
+// v881：列设置改居中模态 ⇒ 不再要齿轮坐标 / 不再被页面滚动收起，但仍由它管开合与 Esc。
+const { showColMenu, colMenuEl, toggleColMenu } = useColMenu({ modal: true })
+
+/* ── v881：列设置「勾选草稿」 ───────────────────────────────────────────────
+   与全站共享组件 ColMenuPanel 用同一份 useColDraft，行为逐字一致：
+   打开拍快照 → 勾选只改草稿 → 保存时按 diff 逐项 toggleCol → 关闭即放弃。
+   ⚠️ 草稿只覆盖**显隐**。拖拽顺序 / 冻结列 / 列方案 / 增删列 / 列宽仍是即时生效的
+      结构设置，面板「视图与高级设置」区里有一行说明，不制造「关闭要不要撤销服务端
+      字段」这种歧义。
+   ⚠️ 下面函数体里引用的 colOrder / CALC_OPTIONAL_COLS / frozenExtra 等定义在文件后方，
+      但函数只在用户点齿轮（setup 已跑完）时才求值，不是 TDZ 风险。 */
+const {
+  isOn: isDraftOn, setOn: setDraftOn, toggleAll: toggleAllDraft,
+  resetToDefault: resetDraftToDefault, dirty: colDraftDirty,
+  allOn: colDraftAllOn, someOn: colDraftSomeOn,
+  changedKeys: colDraftChanged, accept: acceptColDraft,
+  discard: discardColDraft, open: openColDraft,
+} = useColDraft()
+
+/** 参与勾选的列：可见的主档列（去掉固定列 / 角色无权列）+ v880 两张计算列。 */
+function colDraftKeys () {
+  const main = colOrder.value.filter(c => canSeeCol(c.key) && !isLockedCol(c.key)).map(c => c.key)
+  return main.concat(CALC_OPTIONAL_COLS.map(c => c.key))
+}
+function colCurrentOf (k) {
+  return CALC_OPTIONAL_COLS.some(c => c.key === k) ? calcColOn(k) : (colVis.value[k] !== false)
+}
+/* 恢复默认勾选 = 主档列全显示、计算列默认隐藏（v880 起就是这个默认，无需迁移）。 */
+function colDefaultOf (k) { return !CALC_OPTIONAL_COLS.some(c => c.key === k) }
+function initColDraft () { openColDraft(colDraftKeys(), colCurrentOf, colDefaultOf) }
+function openColSettings (e) {
+  if (!showColMenu.value) initColDraft()
+  toggleColMenu(e)
+}
+function cancelColSettings () { discardColDraft(); showColMenu.value = false }
+function saveColSettings () {
+  for (const k of colDraftChanged()) toggleCol(k)
+  acceptColDraft()
+  showColMenu.value = false
+}
+function onDraftCheck (key, e) {
+  const el = e && e.target
+  setDraftOn(key, !!(el && el.checked))
+  if (el) nextTick(() => { el.checked = isDraftOn(key) })
+}
+function onDraftCheckAll (e) {
+  toggleAllDraft()
+  const el = e && e.target
+  if (el) nextTick(() => {
+    el.checked = colDraftAllOn.value
+    el.indeterminate = colDraftSomeOn.value && !colDraftAllOn.value
+  })
+}
+
+/* v881 冻结列开关：外形对齐截图，本站语义是**单选**（同一时刻只冻结一列）。
+   查看态真源 frozenKey（name / product_code / none），改单态真源 frozenExtra
+   （右键「冻结此列」用的同一个 ref）—— 两态各接各的真实状态，不摆假开关。
+   固定列在改单态本就常驻冻结区，禁止手动冻结（与 hdrFreezeCol 判据同源）。 */
+function freezeOn (key) {
+  return editMode.value ? frozenExtra.value === key : frozenKey.value === key
+}
+function freezeAvailable (key) {
+  return editMode.value
+    ? !FROZEN_COLS.includes(key) && !CALC_OPTIONAL_COLS.some(c => c.key === key)
+    : (key === 'name' || key === 'product_code')
+}
+function toggleFreezeCol (key) {
+  if (!freezeAvailable(key)) return
+  if (editMode.value) frozenExtra.value = frozenExtra.value === key ? '' : key
+  else frozenKey.value = frozenKey.value === key ? 'none' : key
+}
 
 /* ── v739：客户列（`cross.units`）的**用户顺序** ─────────────────────────────
    一句话：这一列是「客户/报单人」的列，用户可以把某一列整体拖到别人前后。
@@ -4529,8 +5041,9 @@ onMounted(() => { colPrefs.syncFromCloud() })
 /* ── v739：客户列（`cross.units`）整列拖动排序 ─────────────────────────────────
    交互契约 —— 三项都在这几个函数里落地，改任何一项先读这里：
    ① **触发**：在客户列表头（表头文字那一格）按下左键，**横向移动 ≥5px** 才算进入拖动。
-      阈值的理由：表头同一格里还挂着「筛选 / ＋ / 改宽手柄」，没有阈值时一次普通点击
-      的 1px 抖动就可能被判成拖动 ⇒ 列莫名换位，用户根本不知道是自己碰的。
+      阈值的理由：表头同一格里还挂着改宽手柄（v874 查看态、v875 改单态的「筛选 / ＋」
+      两枚按钮已全部移除），没有阈值时一次普通点击的 1px 抖动就可能被判成拖动 ⇒ 列莫名换位，
+      用户根本不知道是自己碰的。
       ⚠️ 改单态**不接**这套手势：那里表头 mousedown = 「选中整列」（`onHeadDown`），
          同一个手势不能既选整列又挪整列 —— 两件事都会做不好。
    ② **放置判定**：只跟**左右相邻列的中线**比 —— 指针越过左邻列中线 ⇒ 插到它前面；
@@ -4676,9 +5189,11 @@ function _custKey (e) {
 function onCustHeadDown (e, col) {
   if (editMode.value) return                       // 改单态：mousedown 属于「选整列」
   if (e.button !== 0 || !cross.value || !col || col.type !== 'qty') return
-  /* 表头里还有「漏斗 / ＋ / 改宽手柄」三个可点件。从它们身上按下时**不接管**手势 ——
-     `@mousedown.stop` 只挡 mousedown，挡不住 pointerdown；不显式排除的话，
-     用户想点筛选、手一抖移动 5px，列就被搬走了（而他以为自己在点按钮）。 */
+  /* v876：两态表头可点件现在只剩改宽手柄（客户列另有名称输入框；v875 的漏斗/＋、
+     v876 的客户列 ✕ 已全部移除）。从 button / .col-resizer 上按下时**不接管**手势 ——
+     `@mousedown.stop` 只挡 mousedown，挡不住 pointerdown；不显式排除的话，用户想改列宽、
+     手一抖移动 5px，列就被搬走了。`closest('button,.col-resizer')` 的 button 分支
+     保留作防御（表头里将来再放按钮时不用改这里）。 */
   if (e.target && e.target.closest && e.target.closest('button,.col-resizer')) return
   const idx = cross.value.units.findIndex(u => u.name === col.key)
   if (idx < 0) return
@@ -4813,8 +5328,13 @@ function isLockedCol(key) {
 function _colLabel(key) { return (MASTER_COL_DEFS.find(m => m.key === key) || { label: key }).label }
 function toggleCol(key) {
   if (isLockedCol(key)) { toast('「' + _colLabel(key) + '」是固定列，不能隐藏', 'warn'); return }
-  // colVis[key]: undefined/true=显示, false=隐藏。点击切换为相反态。
-  colVis.value[key] = colVis.value[key] === false ? true : false
+  /* v880：计算可选列（suggest / price）走 calcColOn 判显示 —— 老存档里这两个 key 是
+     undefined，若沿用下面「=== false ? true : false」，勾第一下会被写成 false（仍隐藏），
+     表现为「点了没反应」。主档列判据逐字不变：undefined/true=显示，false=隐藏。 */
+  const on = CALC_OPTIONAL_COLS.some(c => c.key === key)
+    ? calcColOn(key)
+    : (colVis.value[key] !== false)
+  colVis.value[key] = on ? false : true
   _persistCols()
 }
 /* 🔴🔴 v677（**第二次复发**，v669 修过一次后被回退）：列设置复选框的**唯一**入口，
@@ -5002,8 +5522,9 @@ async function enterEdit() {
      不再看角色名（旧版主管被误伤，见该常量上方注释）。 */
   if (editPermBlocked.value) { toast(editPermHint, 'warn'); return }
   if (loadingEdit.value) return
-  // 编辑网格渲染在交叉表区域内，无论从哪个视图点进来都先切到交叉表视图
-  viewMode.value = 'cross'
+  /* v912：原此处 `viewMode.value = 'cross'`（"无论从哪个视图点进来都先切到交叉表"）已删 ——
+     逐单补录下线后 viewMode 恒为 'cross'，赋值恒等于原值、纯属噪音。
+     护栏 guard:view 的 C 项要求"除初值外零赋值点"，正是靠这条判据防止视图开关被接回来。 */
   editMode.value = true
   /* v603：快捷键说明的「首次自动展开」改由 KbdHelp 组件在 onMounted 里自己判断
      （它要等页脚真实可见才弹，页脚在首屏之下时不该弹出一个无主浮层）。 */
@@ -5020,6 +5541,9 @@ async function enterEdit() {
 }
 
 async function loadEditGrid() {
+  /* v897：进入改单网格 = 换了一份行对象（服务端重造）⇒ 之前"本地未保存回填"的优先权失效。
+     必须清，否则这些 pid 会一直挡住 `applyAllocToAllRows`，连后面真正的服务端更新都进不来。 */
+  allocPendingPids.clear()
   // 编辑网格 = 全量商品主档（叠加本期预报量），让粘贴/新增的商品保存后仍在表里
   let p = null
   if (curPeriod.value) p = periods.value.find(x => Number(x.id) === Number(curPeriod.value)) || null
@@ -5042,6 +5566,10 @@ async function loadEditGrid() {
          失败由 loadValidationSpec 内部吞掉（沿用默认口径），不会让整个加载失败。 */
       loadValidationSpec(),
     ])
+    /* v927：改单态的「已报单客户」集合（唯一实现 collectReportedStores，两态共用）。
+       ⚠️ 必须在草稿合并**之前**取 —— 草稿里可能有本地新增/修改的量，
+         那不是"谁提交了报单"的事实，掺进来会让没报单的客户也冒出疑漏订角标。 */
+    reportedStores.value = collectReportedStores(d.rows)
     confirmInfo.value = (d.confirmed || null)
     /* v213-B1：记下「我打开这张矩阵时看到的版本」——保存时原样回传（见 saveEdits 的 base_rev）。
        ⚠️ 必须在这里取（进编辑态的那一刻），不能在保存前现取 —— 现取永远等于当前值，
@@ -5093,6 +5621,9 @@ async function loadEditGrid() {
         }
       })
     })
+    // v857：建外部客户列集合（仅内部员工报单开关用）。后端 summary 下发的 external_units 已按
+    // 「员工档案账号」维度算好（distributor 账号 / 无员工账号且无内部角色行），直接转 Set 供 unitHidden / 胶囊 / colgroup 判定。
+    externalSet.value = new Set((d.external_units || []))
     // 行级加单（业务经理按进度追加）：从 summary 的 extra_qty 注入每行（同商品多行时累加）
     const extraByPid = {}
     ;(d.rows || []).forEach(r => {
@@ -5131,6 +5662,7 @@ async function loadEditGrid() {
        这里是「已导入/有报单」那一支，另一支在默认行底分支（下方同款语句）。
        只喂一处 ⇒ 某些期次进编辑态后候选空着，而用户看不出「为什么这次没提示」。 */
     masterNameOptions.value = buildNameOptions(allProds)
+    prodIndex.value = buildProdIndex(allProds)   // v863：粘贴互认索引（两处赋值点缺一不可）
     const importedProducts = d.imported_products || []
     setImportNames(importedProducts)          // v673：快照名映射（编辑态赋值点）
     const importedSet = new Set(importedProducts.map(p => Number(p.id)))
@@ -5155,7 +5687,13 @@ async function loadEditGrid() {
         // v161：自定义列的值随 grid 一起回来（服务端权威，按 product_id）。
         // 放在最前，便于一眼看出"这些键不是写死的列，而是列注册表里的自定义列"。
         ...(pd.extra || {}),
-        product_id: pd.id, name: pd.name, barcode: pd.barcode || '', spec: pd.spec || '', unit: pd.unit || '件',
+        /* v865：`unit` = **报单单位**（order_unit 优先 → 档案 unit），与小程序/舟谱模板同源；
+           `arc_unit` = 档案基本单位，只给「保存商品档案」用（见 asProdRow 同一段注释）。 */
+        product_id: pd.id, name: pd.name, spec: pd.spec || '',
+        /* v867：条码与下面的 `unit` **同档**（unit → medium → large），见 barcodeForUnit。
+           `arc_barcode` 存档案主条码，只给「保存商品档案」用（同 arc_unit 的纪律）。 */
+        barcode: barcodeForUnit(pd, pd.order_unit || pd.unit || '件'), arc_barcode: pd.barcode || '',
+        unit: pd.order_unit || pd.unit || '件', arc_unit: pd.arc_unit || pd.unit || '',
         /* v222：三级单位换算随行带上 —— 它是 `perCase` 的**唯一权威数据源**。
            🔴 **两条加载路径（loadCross / 本处 loadEditGrid）都要带**：漏一处那一态的箱数就退回
               规格串解析，出现「查看态 1 箱、编辑态 0.035 箱」这种同屏两个口径。
@@ -5231,10 +5769,24 @@ async function loadEditGrid() {
           "本来就长这样" ⇒ 保存时静默漏发，用户改了名称/条码/品牌，保存完一看没生效。
        ⚠️ 只收 product_id>0 的行：无档案号 = 新增行，基线里不该有它（有就等于"已存在"，
           保存时会被判成"没改过"而漏建商品）。
-       ⚠️ 两条分支（有草稿 / 无草稿）共用这一处 —— 别再在下面那个 `cross.value = {` 前补一份。 */
-    prodBaseline.value = new Map(
-      rows.filter(r => Number(r.product_id) > 0).map(r => [Number(r.product_id), prodPayloadOf(r)])
-    )
+       ⚠️ 两条分支（有草稿 / 无草稿）共用这一处 —— 别再在下面那个 `cross.value = {` 前补一份。
+       🔴 v864（2026-11-13 真机）：**必须用全量在售档案做底**，不能只收本期网格里的行。
+          用户补录/粘贴的商品经常是「档案里有、这期还没进表」的 —— 基线里没有它，
+          `saveEdits` 就判不出脏、拿不到原值来补空，两条路都错：
+            · 判不出脏 ⇒ 用户在网格里改的规格/分销价/单价**不写档案**，刷新后回读旧值
+              （表现就是用户报的「粘了 45 个品的规格/分销价，保存后又回退了」）；
+            · 拿不到原值补空 ⇒ 直接发出去时后端字段无条件覆盖，档案被写成 0/空（v612 那个坑）。
+          prodIndex 的 `raw` 就是 grid 接口的原始档案行，字段清单与 prodPayloadOf 同源。
+          ⚠️ 先铺全量、再用本期行覆盖：本期行才是"这个网格视角下的服务端值"，优先级更高。 */
+    const _baseFull = new Map()
+    for (const rec of (prodIndex.value.all || [])) {
+      if (rec && rec.pid && rec.raw && !_baseFull.has(rec.pid)) _baseFull.set(rec.pid, prodPayloadOf(rec.raw))
+    }
+    for (const r of rows) {
+      const pid = Number(r.product_id)
+      if (pid > 0) _baseFull.set(pid, prodPayloadOf(r))
+    }
+    prodBaseline.value = _baseFull
     /* v598（D1）：**改过角标的基线** —— 必须与 prodBaseline 同一时点（草稿合并之前）。
        时序就是语义：基线 = 「服务端已保存的内容」。若挪到草稿合并之后，草稿里那些
        **还没保存**的改动会被当成基线 ⇒ 角标全灭，用户以为"这轮什么都没改"。
@@ -5305,6 +5857,16 @@ async function loadEditGrid() {
           DRAFT_MASTER_KEYS.forEach(k => {
             if (d[k] !== undefined && d[k] !== '' && String(d[k]) !== String(r[k])) { r[k] = d[k]; touched = true }
           })
+          /* v897：门店列的叠加层（`allocByStore`）也要随草稿恢复 —— 否则刷新后
+             「加减单列有值、门店列却没分摊」，两处对不上（它不在 DRAFT_MASTER_KEYS 里，
+             因为那是**对象**，进白名单会被 `String(x)` 判成 `[object Object]` 而永远"相等"）。
+             它同时是「本地有未保存回填」的证据 ⇒ 登记 pending，防止随后的 loadPtGap
+             用服务端空快照把它擦掉 —— 与同会话内那个"闪一下又没了"是同一个根因。 */
+          if (d.allocByStore && !r.allocByStore) {
+            r.allocByStore = d.allocByStore
+            const _p = Number(r.product_id) || 0
+            if (_p) allocPendingPids.add(_p)
+          }
           if (touched) restoredMaster++
         }
       })
@@ -5439,6 +6001,11 @@ async function loadEditGrid() {
 function leaveEdit() {
   clearPasteLand()       // v787/v790：取消改单 / 退出编辑态时主色框一起收起（否则下次进编辑态会重现上次的框）
   editMode.value = false
+  /* v950：「取整方式」面板只在改单态有意义，退出时**必须收起**。
+     面板渲染在页面顶层（两态共用一份，不随工具栏 v-if 一起被摘掉）⇒ 不显式关掉的话，
+     点了「取消」回到查看态，那个面板还浮在只读表上，而且此刻触发器已经是灰的、
+     用户连"关它的按钮"都点不动，只能点空白遮罩 —— 这是纯人祸，一句话解决。 */
+  roundPopOpen.value = false
   loadingEdit.value = false
   errListOpen.value = false   // v174：退出编辑态收起查错面板（否则下次进入会先闪一屏旧结果）
   clearCopyMark()          // v597：蚂蚁线只在编辑网格里有意义，退出即清（否则回到只读还挂一圈虚线）
@@ -5496,31 +6063,51 @@ function rowSumOf(r) {
   return hit === undefined ? rowSum(r) : hit
 }
 
+/* v859（2026-11-13）：新增 / 插入商品行后的**唯一收尾实现**。
+   🔴 用户报障原话：「在 173 行下面增加了一行，但无法进入编辑态进行补录，根本看不到光标」。
+      根因 = **两套实现**：工具条「补录商品」走 `addRow`（有 selectCell/focusCell/scrollRowIntoView），
+      右键「在上方/下方插入行」走 `ctxInsertRow`（只 splice 一行、随后 closeCtx，**什么都不做**）
+      ⇒ 行进了数据但没有任何代码去点光标；且它没标 `_new`，保存时也不会进本期商品清单。
+      本仓铁律「第二份拷贝必然漂移」的又一例。现两条路径共用本函数，判据只有一处。
+   职责：
+     ① 标 `_new` —— 保存时据此进本期商品清单（后端 `_sync_period_product_list` 的 is_new 分支）；
+     ② 让行**可见** —— 品牌筛选单值时继承品牌；被任何行级筛选藏起来时**明确说是哪个筛选**；
+     ③ 选中并把光标落到「商品名」格 —— data-c=0 是 visibleCols 的第一列（商品名）。
+        ⚠️ 序号格只有 `data-r`、没有 `data-c` 也没有 input，`focusCell` 是靠
+           `input[data-r][data-c]` 查元素的 ⇒ 传错列号就**静默查不到、没有光标**；
+     ④ 滚到视口中央 —— 在 173 行插入时，视口外的行等于没加。 */
+function afterRowInserted(ri) {
+  const nr = (cross.value.rows || [])[ri]
+  if (!nr) return
+  nr._new = true
+  const bs = brandSel.value || []
+  /* v607：只筛 1 个品牌 ⇒ 新行直接继承该品牌（报单本来就是按品牌逐个填的）；
+     筛多个品牌 ⇒ 不猜用户要给哪个品牌，提示他自己填或清筛选。 */
+  if (bs.length === 1 && !String(nr.brand || '').trim()) nr.brand = bs[0]
+  /* 新增行 = 零数量 + 无名 + 无品牌 ⇒ 任何行级筛选都会把它藏起来（v-show）。
+     藏起来还硬聚焦，用户看到的就是「点了没反应」——必须画像说清是哪个筛选。 */
+  const why = []
+  if (bs.length > 1) why.push(`品牌筛选（已选 ${bs.length} 个品牌，本行品牌为空）`)
+  if (hideZeroReport.value) why.push('「仅显示有报单」')
+  if ((filterText.value || '').trim()) why.push('搜索/筛选文本')
+  if (todayOnly.value) why.push('「今日下单」')
+  if (why.length || !rowBaseShown(ri)) {
+    toast(`第 ${ri + 1} 行已插入，但当前${why.length ? '' : '筛选条件'}把它隐藏了（${why.join('、') || '当前筛选'}）。请先清掉筛选再补录，或直接在这行填入数量`, 'warn')
+    return
+  }
+  nextTick(() => { selectCell(ri, 0); focusCell(ri, 0, { select: true }); scrollRowIntoView(ri) })
+}
 function addRow() {
   snapshot()
-  const nr = blankRow()
-  nr._new = true                       // Q9：新增行标识（保存后清除）
-  /* v607：品牌筛选激活时新行必须能看见（品牌判据刚接进 rowBaseShown，新行 brand 为空）。
-     - 只筛 1 个品牌 ⇒ 新行直接继承该品牌（报单本来就是按品牌逐个填的）；
-     - 筛多个品牌 ⇒ 不猜用户要给哪个品牌，提示他自己填或清筛选。
-     否则症状就是「点新增一行 → 表格纹丝不动」，与 Q4 那个「有报单筛选下新行被隐藏」同型。 */
-  const bs = brandSel.value || []
-  const brandHidden = bs.length > 1
-  if (bs.length === 1) nr.brand = bs[0]
-  cross.value.rows.push(nr)
-  const ri = cross.value.rows.length - 1
-  /* Q4：原实现把新行 push 到 428 行末尾却既不滚动也不聚焦，
-     若开着「仅显示有报单」新行 rowSum=0 还会被直接隐藏 → 用户以为功能坏了。 */
-  if (!brandHidden) nextTick(() => { selectCell(ri, 0); focusCell(ri, 0, { select: true }); scrollRowIntoView(ri) })
-  if (brandHidden) {
-    /* v608：品牌胶囊筛选条已撤除 ⇒ 引导改指「品牌」按钮面板（内含「清空」），
-       不能再让用户去点一个不存在的 ×。 */
-    toast(`新行已添加，但当前按品牌筛选了 ${bs.length} 个品牌、本行品牌为空 ⇒ 暂不显示。请在「品牌」列填一个被筛的品牌，或点工具栏「品牌」→「清空」取消筛选`, 'warn')
-  } else if (hideZeroReport.value) {
-    toast('新行已添加（当前开启「仅显示有报单」，填入数量前它属于零报单行）', 'warn')
-  }
+  const ri = cross.value.rows.length
+  cross.value.rows.push(blankRow())
+  afterRowInserted(ri)
 }
 
+/* v885：本函数原由行尾「操作」列的 ✕ 调用，现该列已撤除 ⇒ 当前没有 UI 调用点。
+   刻意保留（不删）：它是全表唯一「带二次确认 + 焦点归还 + 重算合计」的单行删除实现，
+   日后若要给右键菜单的「删除此行」补确认层，直接挂回即可，不必重新造一份。
+   右键菜单当前走 `ctxDeleteRow`（行选区批量语义、snapshot + Ctrl+Z 撤销、无二次确认）。 */
 async function delRow(ri) {
   const r = cross.value.rows[ri]
   // Q3：原实现无确认直接 splice，误点即丢一行（虽有撤销但用户常不知道）
@@ -5533,7 +6120,7 @@ async function delRow(ri) {
   // v189：splice 后必须重算 —— 原实现漏了这一步（delRowSoft 有调、delRow 没调），
   //   删行后 grand 会僵在删前的值：同屏「行没了、合计没变」。
   recomputeTotals()
-  /* 🔴 v606：把焦点交回表格。删除按钮就在被删的那一行里 ⇒ 点完它，按钮连同焦点一起消失，
+  /* 🔴 v606：把焦点交回表格。原先删除按钮就在被删的那一行里 ⇒ 点完它，按钮连同焦点一起消失，
      `activeElement` 变成 BODY；而 Ctrl+Z / 方向键 / Delete 全挂在 `<table @keydown>` 上
      ⇒ 上面那个确认弹窗里明明写着「可用 Ctrl+Z 撤销」，实际按下去毫无反应。
      （与 v597「拖框选后快捷键全灭」是同一个病根：只看 activeElement 在不在表格里。） */
@@ -5609,8 +6196,9 @@ function renameCol(ui, newName) {
 /* v197（P1-2c）：客户列是这张表**唯一**的「下单对象」维度 —— 删到一列不剩，
    保存载荷的 customers 就成了 `[]`（`saveEdits` 里 `cross.value.units.map(u => u.name)`），
    后端 save_matrix 与小程序报单都会拿到一张「有商品、没有客户」的行集。
-   拦在**唯一的删列漏斗**上：三处入口（模板表头 × @899 / 右键菜单 ctxDeleteCol @4116 /
-   表头菜单 hdrDeleteCol @4621）全都调本函数 ⇒ 拦一处即全覆盖，这也是不写三份重复判定的原因。
+   拦在**唯一的删列漏斗**上：v876 起两处入口（单元格右键 ctxDeleteCol / 表头右键
+   hdrDeleteCol）都调本函数 ⇒ 拦一处即全覆盖。客户列表头的 ✕ 已移除（误删风险高），
+   但删列功能一条没少，仍是这两处右键菜单。护栏本身（至少留一列）继续生效。
    ⚠️ 顺带补越界守卫：若调用方传进来的 ui 已失效（例如菜单是上一帧渲染的、期间数组被改过），
      `cross.value.units[ui]` 是 undefined，下一行 `u.name` 直接抛异常 —— 而 snapshot() 已经压栈，
      用户按 Ctrl+Z 会撤销掉一个「什么都没发生的快照」，看起来像系统自己乱改数据。 */
@@ -5864,6 +6452,10 @@ function pasteColName (c) {
     const col = visibleCols.value[c]
     return (col && (col.label || col.key)) || ('第 ' + (c + 1) + ' 列')
   }
+  /* v860：计算列里有两格**带输入框**（加单 / 单价），粘贴现在够得着它们 ——
+     落点提示必须说得出名字，否则只报「第 25 列」，用户对不上是哪一格。 */
+  if (c === C_EXTRA_INPUT.value) return '加减单(小单位)'
+  if (c === C_PRICE_INPUT.value) return '单价(进价/箱)'
   const u = (cross.value.units || [])[c - visibleCols.value.length]
   return (u && u.name) || ('第 ' + (c + 1) + ' 列')
 }
@@ -6238,19 +6830,22 @@ async function saveEdits(opts = {}) {
          保存时被当成"新商品"发给 `/api/products/bulk-upsert` —— 而它那边的字段是
          **无条件覆盖**（缺省写 0）⇒ 这个商品档案的 规格/单位/售价/进价/保质期 被整行清零，
          全程无提示。用户看到的是"我只加了个报单商品，怎么金额列没价了"。
-       ✅ 这里在提交前按「条码 → 名称」把档案号认回来，并把**行里还空着**的字段补成档案值：
+       ✅ 这里在提交前按「条码 → 厂家编码 → 名称」把档案号认回来，并把**行里还空着**的字段补成档案值：
           行与档案一致 ⇒ 既不会被当脏行重发（不写放大），网格上也能立刻看到正确的规格/单位/价格。
        ⚠️ 只在「行里空着」时补（`_blank`），用户手填过的值一律不覆盖。
        ⚠️ 名称/条码不补：它们正是匹配依据，补了等于把用户的输入改掉。 */
     const _prodByBarcode = new Map()
-    const _prodByName = new Map()
     for (const o of masterNameOptions.value) {
       if (!o.id) continue
       const pid0 = Number(o.id) || 0
       if (!pid0) continue
       if (o.c && !_prodByBarcode.has(String(o.c))) _prodByBarcode.set(String(o.c), pid0)
-      if (o.v && !_prodByName.has(String(o.v))) _prodByName.set(String(o.v), pid0)
     }
+    /* v863：**再补一张「厂家编码」表**。生产库实测 `barcode` 是 13 位 EAN、`product_code`
+       才是 8 位厂编码（50006974 这一族）；而下单表导出给用户的恰恰是厂编码，人也都管它叫"条码"。
+       只按条码认 ⇒ 这批行认不回来，又被当新商品建一遍（重复建档）。 */
+    const _prodByCode = new Map()
+    for (const [k, rec] of prodIndex.value.byCode) if (rec && rec.pid && !_prodByCode.has(k)) _prodByCode.set(k, rec.pid)
     const _blank = (r, k) => {
       const v = r[k]
       if (k === 'unit') return !v || v === '件'      // blankRow 的默认单位是「件」⇒ 与"没填"同义
@@ -6258,25 +6853,51 @@ async function saveEdits(opts = {}) {
         'safety_stock', 'expiry_days', 'dist_price'].includes(k)) return !Number(v)
       return !String(v == null ? '' : v).trim()
     }
-    /* 认回档案的行 ⇒ **一律不发 bulk-upsert**。理由：
-       ① 它们的档案本来就存在，没有任何要写的东西；
-       ② 基线（prodBaseline）只含**本期网格里**的行，不含"档案里有、这期没进表"的商品
-          ⇒ 拿不到基线就判不出脏，会被当成"新商品"发出去，而后端字段**无条件覆盖**
-          ⇒ 把规格/单位/售价/进价整行写成 0（v612 首轮真机实测就是这个：候选商品
-             pid=1614 保存后 spec='' / unit='件' / sale_price=0）。
-       ③ 用户在这一行改的是**本期**的数量/加单/单价，本来就不进商品档案。 */
-    const _adopted = new Set()
+    /* ── v864（2026-11-13 真机）：认回档案后**照常参与脏行判定**，不再一律跳过 ────────
+       🔴 用户报障原话：「我粘了 45 个品，规格/分销价/单价我都粘贴了，但保存后又回退了，
+          是不是系统只认商品档案里的数据，保存时没有先更新商品档案，把档案原来的数据又回填了」
+       —— 判断完全正确。v612 当时为了防「拿不到基线 ⇒ 当新商品发 ⇒ 后端无条件覆盖把档案清零」，
+          干脆把认回的行**整行排除**在 bulk-upsert 之外。副作用是：用户在这一行粘的规格/分销价/
+          单价（那是**改档案**的动作，不是本期数量）全被丢掉，刷新后从档案回读旧值 = 回退。
+       ✅ 现在两条一起修：
+          ① 基线换成**全量在售档案**（见 loadEdits），任何 pid 都拿得到原值 ⇒ 不会再清零；
+          ② 认回的行补齐空字段后照常比基线 ⇒ 用户改过的字段真正写回档案。
+       ⚠️ 补齐的键**必须覆盖 prodPayloadOf 输出的全部档案字段**（含 moq/lead_days）：
+          漏一个，该字段在行里仍是 0/空，判脏后就会被后端「无条件覆盖」写成 0。 */
+    const _adopted = new Map()          // pid → 行（仅用于提示与条码保护）
+    const _barcodeFix = new Map()       // pid → 档案条码（认回行**不走**行里的条码覆盖档案）
     usable.forEach(r => {
       if (Number(r.product_id)) return
       const bc = String(r.barcode || '').trim()
-      const pid0 = (bc && _prodByBarcode.get(bc)) || _prodByName.get(String(r.name || '').trim()) || 0
+      const pc = String(r.product_code || '').trim()
+      let pid0 = (bc && (_prodByBarcode.get(bc) || _prodByCode.get(bc)))   // v863：条码列里放的可能就是厂编码
+        || (pc && _prodByCode.get(pc))
+        || 0
+      /* v864：名称这一路改走 prodIndex 的完整规则（全等 → 归一化 → 数字边界前缀 → 剥前导编码）。
+         原来只用 `_prodByName` 的**原始全等**，而厂家下单表的「简称」是档案名**截断**的
+         （实测 `…100g*3` vs 档案 `…100g*3杯*12组`）⇒ 一条都认不回 ⇒ 45 行里 8 行被重复建档。 */
+      if (!pid0) {
+        const hit = resolveArchiveByName(String(r.name || '').trim())
+        pid0 = (hit && hit.rec && Number(hit.rec.pid)) || 0
+      }
       if (!pid0) return                                  // 真是新商品 ⇒ 照旧走 bulk-upsert 建档
       r.product_id = pid0
-      _adopted.add(pid0)
+      _adopted.set(pid0, r)
       const b = base && base.get(pid0)
       if (!b) return
-      for (const k of ['spec', 'unit', 'barcode', 'sale_price', 'purchase_price', 'factory_price',
-        'safety_stock', 'expiry_days', 'product_code', 'dist_price', 'brand']) {
+      /* 条码单独保护：行里粘的是厂家台账上的 EAN，常与档案差末位（实测 6941704426403 /
+         6941704426410）。条码是扫码/发货的身份字段，改错代价比"认不出"大得多
+         ⇒ 这一列**只提示、不回写档案**，要改请去商品档案页（那里有字段级留痕）。 */
+      const rb = String(r.barcode || '').trim()
+      /* v867：行上的条码已按**报单单位**取（组码/件码），与档案主条码（杯码）不同是**正常的**。
+         只有「不属于该商品任何一档条码」的码才算用户换了码 ⇒ 才回写档案主条码保护。
+         不改这条判据的后果：每期保存都误报「N 行条码与档案不一致」。 */
+      const _own = rb ? lookupByCode(rb) : null
+      const _isOwnCode = !!(_own && _own.rec && Number(_own.rec.pid) === pid0)
+      if (rb && b.barcode && rb !== String(b.barcode) && !_isOwnCode) _barcodeFix.set(pid0, String(b.barcode))
+      for (const k of ['spec', 'unit', 'sale_price', 'purchase_price', 'factory_price',
+        'safety_stock', 'expiry_days', 'product_code', 'dist_price', 'brand',
+        'arrival_lead_days', 'yonghui_code', 'order_days', 'moq', 'lead_days']) {
         if (!_blank(r, k)) continue
         if (b[k] === undefined || b[k] === '' || b[k] === null) continue
         if (typeof b[k] === 'number' && !b[k]) continue
@@ -6287,14 +6908,29 @@ async function saveEdits(opts = {}) {
        原实现 `.filter(...).map(prodPayloadOf)` 只剩载荷，回填时无法定位到是哪一行。 */
     const prodPairs = force ? [] : usable.filter(r => {
       const pid = Number(r.product_id) || 0
-      if (pid && _adopted.has(pid)) return false              // v612：认回档案的行不发（见上）
       if (!pid) return true                                   // 新增行：档案里还没有它
       const b = base && base.get(pid)
       if (!b) return true                                     // 基线没有 ⇒ 当新行发
       const now = prodPayloadOf(r)
-      return Object.keys(now).some(k => String(now[k]) !== String(b[k]))
+      /* 认回行的条码差异**不算脏**（见上：条码不回写档案）。※ 其余字段一律照比。 */
+      const keys = _adopted.get(pid) === r ? Object.keys(now).filter(k => k !== 'barcode') : Object.keys(now)
+      return keys.some(k => String(now[k]) !== String(b[k]))
     })
-    const prodRows = prodPairs.map(prodPayloadOf)
+    const prodRows = prodPairs.map(r => {
+      const pl = prodPayloadOf(r)
+      const pid = Number(r.product_id)
+      const ab = _barcodeFix.get(pid)
+      if (ab) pl.barcode = ab                                 // 认回行用档案条码落库，不让新 EAN 覆盖档案
+      /* 🔴 v864：**截断名不回写档案**。厂家下单表的「简称」是档案名截断的产物
+         （`…100g*3` vs 档案 `…100g*3杯*12组`），一旦原样写回去，档案里那个能看出包装规格的
+         完整名就永久丢了 —— 而且用户下次在档案页会以为"名字本来就该这么短"。
+         判据：档案名以行名开头 ⇒ 视为截断，保留档案完整名；**其它情况照写**
+         （真是手改名字，就该生效）。 */
+      const b = base && base.get(pid)
+      if (b && b.name && pl.name && String(b.name) !== String(pl.name)
+        && String(b.name).startsWith(String(pl.name))) pl.name = b.name
+      return pl
+    })
     if (prodRows.length) {
       /* v196（P0-3）：给这一步单独的**较长**超时（默认 20 秒，见 client.js:184）。
          P0-1 修好后这条正常根本用不到（实测 0.17 秒）；留着是防"某天又慢下来"时，
@@ -6384,7 +7020,13 @@ async function saveEdits(opts = {}) {
               只是让后端把它从清单里摘掉 ⇒ 已报数量 / 加单 / 手工单价一个字不动。
            后端判据：`rem = 清单 − keep` ∪ `keep 里 list_del=True 的`（见 _sync_period_product_list）。 */
         list_del: !!r._listDel,
-        extra_qty: Number(r.extraQty) || 0,
+        /* v895：加减单列改成**小单位**录入后，这一格不能再直接传 `r.extraQty`。
+           两个后果，任一个都会让"屏幕上有数、库里没有"：
+             · 系统预填是**派生值**（从不写进 r.extraQty）⇒ 传 0，定稿/分摊全部落空；
+             · 手工值在小单位与箱之间要换算 ⇒ 传小单位会差 pc 倍（−5 瓶变 −5 箱）。
+           `extraSaveBox()` 是这条换算的**唯一出口**：有手工值原样（已是箱）、
+           否则把当前显示值（含预填）÷ pc。见 calc.js 同名函数注释。 */
+        extra_qty: extraSaveBox(r),
         /* v190：本期手工单价（元/箱）→ 后端落 `forecast_extra_qty.case_price`。
            未录入传 null（**不传 0**：前端判据是「> 0 才算手工录入」，传 0 会让两边判据
            出现「0 vs null」的表述差，虽然结果一样、但读代码的人要重新推一遍）。
@@ -6433,7 +7075,11 @@ async function saveEdits(opts = {}) {
     const _lr = Number(r.list_removed) || 0
     const _lTip = (_la || _lr) ? `　· 小程序商品清单：新增 ${_la} 个 / 移除 ${_lr} 个` : ''
     const _adjTip = _adj ? `　· 其中 ${_adj} 行按减单处理（低于门店自报量）` : ''
-    toast(`已保存：${r.saved_customers} 个客户 · ${r.saved_items} 条商品明细${prodMsg}${_lTip}${_adjTip}${_ceTip}`,
+    /* v864：认回行里粘的条码与档案不一致时**必须回执** —— 用户会以为「我粘的条码怎么没生效」。
+       实际是刻意不覆盖（条码是扫码/发货的身份字段，见上方 `_barcodeFix` 注释）。 */
+    const _bcN = _barcodeFix.size
+    const _bcTip = _bcN ? `　· ${_bcN} 行条码与档案不一致，已保留档案条码（要改条码请到「商品档案」页）` : ''
+    toast(`已保存：${r.saved_customers} 个客户 · ${r.saved_items} 条商品明细${prodMsg}${_lTip}${_adjTip}${_ceTip}${_bcTip}`,
           r.closed_edit ? 'warn' : 'ok')
     /* 清单同步失败（后端已单独 catch，报单本身是存上的）⇒ **必须**单独说一句：
        否则用户以为小程序能看到新商品，明天销售报单时才发现搜不到。 */
@@ -6458,12 +7104,18 @@ async function saveEdits(opts = {}) {
       const _ppl = new Set()
       _eaKeys.forEach(k => (_ea[k].rows || []).forEach(o => _ppl.add(o.employee_id)))
       const _short = _eaKeys.filter(k => !_ea[k].fully_applied).length
-      toast(`已按目标占比分配：${_eaKeys.length} 个商品 · 合计${_tot >= 0 ? '加' : '减'} `
+      /* v916：减单不再产生分摊（v915 口径）⇒ 回执只可能是「加」；
+         `没分满` 的成因也少了一类（"减单时有人报量不够被夹断"已不存在）。 */
+      toast(`已按目标占比分配加单：${_eaKeys.length} 个商品 · 合计加 `
             + `${fmt(Math.abs(_tot))} 箱 · 涉及 ${_ppl.size} 人`
             + (Number(r.notified) ? ` · 已发 ${r.notified} 条通知` : '')
-            + (_short ? `　⚠️ ${_short} 个商品没分满（占比合计不足 100%，或减单时有人报量不够），详情见「加单(箱)」列角标` : ''),
+            + (_short ? `　⚠️ ${_short} 个商品没分满（占比合计不足 100%，或有人的报单量不够承接），详情见「加减单(小单位)」列角标` : ''),
             _short ? 'warn' : 'ok')
     }
+    /* v897：保存成功 ⇒ 服务端 `forecast_extra_alloc` 已是本次的真实结果（上面的回执
+       `ptAlloc` 也已同步），本地"未保存回填"的优先权到此为止，交回服务端为准。
+       ⚠️ 只在这条**成功**分支清：409/网络失败时服务端没写进去，清了就会被旧快照擦掉。 */
+    allocPendingPids.clear()
     clearDraft(true)          // Q11：静默清除草稿，不再弹「已放弃草稿」
     /* v201：记下保存时刻，并把状态条置回「干净」—— 这是让用户**看见**「已经存进去了」的唯一信号。
        ⚠️ `hour12:false` 显式给定：中文 locale 默认可能带「上午/下午」，与 24 小时制混排很啰嗦。 */
@@ -6756,9 +7408,21 @@ function onPaste(e) {
     return
   }
   const HEADER_KEYS = {
-    '名称': 'name', '商品名称': 'name', '货品': 'name', '条码': 'barcode', '条形码': 'barcode',
-    '厂家编码': 'product_code', '永辉代码': 'product_code', '客户代码': 'product_code', '产品编码': 'product_code', '货号': 'product_code',
+    '名称': 'name', '商品名称': 'name', '货品': 'name', '品名': 'name', '条码': 'barcode', '条形码': 'barcode',
+    /* 🔴 v860 修正：`永辉代码 / 永辉编码` 原本被映射到 `product_code`（厂家编码）—— 那是**错的**。
+       v670 已明确二者是两套体系（厂家下单系统认 product_code，永辉门店/分销系统认 yonghui_code，
+       由「厂家下单模板」的「永辉代码」列回填）。映射错 = 粘完把永辉编码写进厂家编码列，
+       两种编码在同一个字段里互相覆盖，下游对账全乱。现各归各位。 */
+    '厂家编码': 'product_code', '客户代码': 'product_code', '产品编码': 'product_code', '货号': 'product_code',
+    '永辉代码': 'yonghui_code', '永辉编码': 'yonghui_code',
     '规格': 'spec', '单位': 'unit', '售价': 'sale_price', '单价': 'sale_price', '销售价': 'sale_price',
+    /* v860：带括号的「单价（进价/箱）」是页面上那一列的头（全角/半角括号都收）。
+       它必须命中 `factory_price` 而**不是** `sale_price` —— 这一格参与下单金额。 */
+    '单价(进价/箱)': 'factory_price', '单价（进价/箱）': 'factory_price',
+    '进价/箱': 'factory_price', '进价(元/箱)': 'factory_price', '进价（元/箱）': 'factory_price',
+    /* v860：v673 的两列（原来只读、表头也认不出，粘进来会被整列丢掉）。 */
+    '到货周期': 'arrival_lead_days', '到货天数': 'arrival_lead_days', '到货周期(天)': 'arrival_lead_days',
+    '下单日': 'order_days', '下单节奏': 'order_days',
     '分销价': 'dist_price', '分销价格': 'dist_price', '批发价': 'dist_price',
     /* 🔴 v226b：此处原为 `'进价': 'purchase_price'` —— 与「商品档案页的进价输入框 / 导入模板 /
        后端 import_router 的「进价」列」指向了**不同的物理列**（同一个词、两个列）。后果是
@@ -6784,6 +7448,11 @@ function onPaste(e) {
     headerMap = ['name', 'barcode', 'spec', 'unit', 'sale_price', 'dist_price', 'product_code', 'factory_price', 'safety_stock', 'expiry_days']
   }
   let added = 0, skipped = 0
+  /* v860：`到货周期 / 下单日 / 永辉编码` 三列**只在这期数据真的带了该列、且该格非空时**才写进行对象。
+     为什么必须"没带就不写"：`prodPayloadOf` 只在行对象带这个键时才发键 ⇒ 不带键就不会覆盖档案里的旧值。
+     否则「粘一份只有名称+数量的清单」会把已有商品配好的到货周期/下单日**全部清零**
+     （v157 进价、v184b 到货周期已经踩过这一族的坑，见 prodPayloadOf 注释）。 */
+  let badVal = 0
   snapshot()
   for (let i = startIdx; i < lines.length; i++) {
     const cells = lines[i].split('\t')
@@ -6793,6 +7462,22 @@ function onPaste(e) {
     headerMap.forEach((key, ci) => {
       if (!key) return
       const v = (cells[ci] || '').trim()
+      /* 这三列的空格**不算写入**：留空 = 这期没提这件事，不等于"清空档案里的值"。 */
+      if (key === 'arrival_lead_days') {
+        if (!v) return
+        const a = parseArrivalDays(v)
+        if (a.ok) row.arrival_lead_days = a.value
+        else badVal++
+        return
+      }
+      if (key === 'order_days') {
+        if (!v) return
+        const r = orderRuleFromText(v)
+        if (r == null) badVal++
+        else row.order_days = r
+        return
+      }
+      if (key === 'yonghui_code') { if (v) row.yonghui_code = v; return }
       if (key === 'sale_price' || key === 'factory_price' || key === 'safety_stock' || key === 'expiry_days' || key === 'dist_price') row[key] = parseNumInput(v)
       else row[key] = v
     })
@@ -6804,8 +7489,9 @@ function onPaste(e) {
   if (added || skipped) {
     toast(`已从 Excel 粘贴 ${added} 行商品`
       + (skipped ? `，跳过 ${skipped} 行（缺少商品名称或条码）` : '')
+      + (badVal ? `，${badVal} 格的到货周期/下单日认不出（已按未设置处理，可在表里手改）` : '')
       + (added && brandSel.value.length ? '，品牌筛选生效中，品牌为空的新行暂不显示' : '')
-      + '（改完点「保存」）', skipped ? 'warn' : 'ok')
+      + '（改完点「保存」）', (skipped || badVal) ? 'warn' : 'ok')
   }
 }
 const savingEdit = ref(false)
@@ -6825,7 +7511,7 @@ const matrixBy = ref('')   // 最后写入人显示名
 const conflictInfo = ref(null)  // 409 冲突详情：{by, at, current_rev, items}（null = 无冲突）
 
 /* ---- Excel 式交互（单元格选中 / 方向键导航 / 右键行列菜单 / 填充柄） ---- */
-// 选中单元格坐标：r=行索引, c=统一列索引（主档列 0..n-1，客户列 n..n+m-1；操作列不参与导航）
+// 选中单元格坐标：r=行索引, c=统一列索引（主档列 0..n-1，客户列 n..n+m-1；计算列与已撤除的操作列都不参与导航）
 const selected = ref({ r: -1, c: -1 })
 /* v210（2026-09-20 用户拍板）：单元格**两态模型**。
    用户诉求是两条：「① 单击单元格应选中所有内容，便于快速修改已有内容」「② 要支持键盘方向键在
@@ -7028,63 +7714,19 @@ const brandAllOn = computed(() => brandCandidates.value.length > 0 && brandSel.v
 const brandSomeOn = computed(() => !brandAllOn.value && brandSel.value.length > 0)
 function toggleBrandAll (on) { brandSel.value = on ? brandCandidates.value.slice() : [] }
 
-/* ===================== v616：按「到货周期」筛行 =====================
-   用户场景（原话）：「不同到货周期下单时间不一样，比如今天下 +3 订单，需要快速把 +3 订单筛出来，
-   修改后复制商品编码粘贴到蒙牛系统，然后再粘一次数量。」
-   ⇒ 需要的是「一键只看某一档」+「复制只复制这一档」，两者缺一不可
-     （只加筛选不改复制 = 屏幕上是 +3、粘贴进厂家系统的是全表，直接下错单）。
-
-   🔴 数据源 = 每行的 `products.arrival_lead_days`（= 下单后第 N 天到货，0 = 未设置）。
-      两条加载路径都已带：`loadEditGrid` 的显式映射 + `asProdRow` 的显式白名单
-      （后者漏列会让停用商品的这一列恒显示「—」，v184 已踩过）。展示统一走 `arrivalCycleText`。
-      ⚠️ 三个「天数」不是一个东西，别互相顶替：
-         · 本处 `arrival_lead_days` = 下单后第几天到（单品维度）；
-         · `products.lead_time_days` = 补货算法的提前期（默认 7，进安全库存公式）；
-         · `rebate_target_rules.arrival_cadence_days` = 每几天到一次货的**频率**（品牌维度）。
-       今天要按「+N 到货」分批下单，用的是第一个。
-
-   为什么不做成本地持久化（品牌筛选是持久的）：到货周期**每天要换**（今天 +3、明天 +2），
-   记住上次的选择 = 第二天打开就停在一个不完整的集合上、且毫无提示 ⇒ 会漏单。
-   品牌是长期稳定的视角，两者语义不同，故这里刻意每次进入都是「全部」。 */
-const cycleSel = ref([])                       // number[]；空 = 不过滤；0 = 未设置
-const cycleSelSet = computed(() => new Set(cycleSel.value || []))
+/* 单品行「下单后第几天到」= `products.arrival_lead_days`（0 = 未设置）。
+   ⚠️ 三个「天数」不是一个东西，别互相顶替：
+      · `products.arrival_lead_days`   = 下单后第几天到（**单品维度**，本函数读的就是它）；
+      · `products.lead_time_days`      = 补货算法的提前期（默认 7，进安全库存公式）；
+      · `rebate_target_rules.order_lead_days` = 品牌维度的「报单日 + N 天到货」（v932 面板用）。
+   消费面：表格「到货周期」列（`arrivalCycleText`）、「批量设置到货周期」弹窗（rowCyc*）、
+          列头排序（`cycleSort`）。
+   🔴 v934（2026-11-16）：原来的「按到货周期筛行」工具栏按钮（v616）**已下线**。
+      用户原话：「有『今日下单』按钮后，『到货周期』这个按钮我觉得用不上，请评估一下」
+      ⇒ 实测两者筛的是同一批商品（+3天 45 行里 37 行是单号下单、+4天 22 行里 18 行是双号），
+        且 195 行里 100 行没设周期 —— 一筛就藏掉一半，还要靠一条黄条兜底。
+      ⇒ **只删筛子**：字段、列、批量设置全保留，`rowCycle` 因此也必须留着。 */
 function rowCycle(r) { return Number(r && r.arrival_lead_days) || 0 }
-/* 候选档位 + 每档行数：行数是这个控件的**核心信息** —— 「+3天 18 个」才是今天要下多少 SKU。
-   0（未设置）永远排最后：它是「没归类」的桶，不该混在真实天数中间。 */
-const cycleCandidates = computed(() => {
-  const m = new Map()
-  ;(cross.value.rows || []).forEach(r => {
-    const d = rowCycle(r)
-    m.set(d, (m.get(d) || 0) + 1)
-  })
-  return [...m.entries()]
-    .sort((a, b) => (a[0] === 0 ? 1 : b[0] === 0 ? -1 : a[0] - b[0]))
-    .map(([days, n]) => ({ days, n, label: days > 0 ? '+' + days + '天' : '未设置' }))
-})
-/* ---- v671：到货周期筛选面板的全选三态（空集 = 不过滤，同品牌面板） ---- */
-const cycleAllOn = computed(() => cycleCandidates.value.length > 0 && cycleSel.value.length === cycleCandidates.value.length)
-const cycleSomeOn = computed(() => !cycleAllOn.value && cycleSel.value.length > 0)
-function toggleCycleAll (on) { cycleSel.value = on ? cycleCandidates.value.map(c => c.days) : [] }
-/* 按钮自己说出当前状态（不另加 chip 复述 —— v608 的教训：触发器能表达的就别再出一个徽标）。
-   单选时直接写档位（「到货周期 +3天」），多选写档数。 */
-const cycleBtnLabel = computed(() => {
-  const s = cycleSel.value || []
-  if (!s.length) return '到货周期'
-  if (s.length === 1) return s[0] > 0 ? '到货周期 +' + s[0] + '天' : '到货周期 未设置'
-  return '到货周期 ' + s.length + ' 档'
-})
-const cycleSelText = computed(() => (cycleSel.value || [])
-  .map(d => (d > 0 ? '+' + d + '天' : '未设置')).join('、'))
-/* 筛选激活时被藏起来的「未设置」行数 —— 面板与复制确认里要显式报出来。
-   理由：本期 294 个商品里 238 个没设周期（含刚报过单的那 3 个）。只要用户一筛 +3，
-   这 238 个就整体消失。不报数 = 用户以为「本期只有 18 个商品」，直接漏单。 */
-const cycleUnsetHidden = computed(() => {
-  if (!cycleSel.value.length) return 0
-  if (cycleSelSet.value.has(0)) return 0
-  let n = 0
-  ;(cross.value.rows || []).forEach(r => { if (rowCycle(r) === 0) n++ })
-  return n
-})
 /* ===================== v673：按「下单日」筛行（今日下单） =====================
    用户场景（原话）：「已经能给每个商品配到货周期，但下单的时候还是得自己算今天该下哪些单品；
    用户点今日下单即可筛出今天可以下单的单品，再通过筛品牌把某品牌今日下单的筛出来，
@@ -7143,7 +7785,7 @@ const todayToggleTitle = computed(() => {
    真实原因是他上次在「品牌」面板勾过品牌，而**品牌筛选会被持久化**
    （BRAND_SEL_KEY，见 brandRestored 的恢复逻辑）⇒ 下次进页面直接带着筛。
    当时汇总条只说「筛选后 177 / 共 187 行」，**不说是谁筛的** ⇒ 看着像数据丢了。
-   ⇒ 把挡行的四类条件（品牌 / 到货周期 / 列筛选 / 搜索·仅显示有报单）显式报出来，
+   ⇒ 把挡行的四类条件（品牌 / 今日下单 / 列筛选 / 搜索·仅显示有报单）显式报出来，
      并在同一格给「清除」，一键回全期。
    ⚠️ 判据必须与 `rowFilterPass` 一一对应：新增一种筛选就加一条，否则汇总条又会「少说不说清」。 */
 const rowFilterSourceList = computed(() => {
@@ -7153,7 +7795,6 @@ const rowFilterSourceList = computed(() => {
     const total = brandCandidates.value.length
     out.push(bn >= total ? `品牌全选（${total} 个）` : `品牌 ${bn}/${total} 个`)
   }
-  if (cycleSel.value.length) out.push('到货周期 ' + cycleSelText.value)
   // v673：与 rowFilterPass 一一对应 —— 新增一种筛选就必须在这里加一条
   if (todayOnly.value) out.push('今日下单（' + todayText.value + '）')
   if (cfCount() > 0) out.push('列筛选 ' + cfCount() + ' 项')
@@ -7162,7 +7803,12 @@ const rowFilterSourceList = computed(() => {
   if (hideZeroReport.value) out.push('仅显示有报单')
   return out
 })
-const rowFilterSources = computed(() => rowFilterSourceList.value.join(' · '))
+/* v928：短文案（汇总条那一行）**不加**列数 —— 1440 下合计行已经挤到只剩百来像素，
+   加一句「另收 15 个无报单客户列」会把整条顶成两行。列数只进 title（长文案）。 */
+const rowFilterSources = computed(() => {
+  const extra = hiddenUnitCount.value ? `（另收起 ${hiddenUnitCount.value} 个无报单客户列）` : ''
+  return rowFilterSourceList.value.join(' · ') + extra
+})
 /* 汇总条那一行横向很挤：只显示第一项 + 「等 N 项」，完整来源放 title。 */
 const rowFilterShort = computed(() => {
   const l = rowFilterSourceList.value
@@ -7392,7 +8038,7 @@ function colStatVal(r, desc) {
     case 'amount': { const av = amountValue(r); return av != null ? av : null }
     case 'qty': return Number(r.total || 0)
     case 'boxes': return Number(rowBoxes(r))
-    case 'extra': return rowExtraQty(r)
+    case 'extra': return extraShowSmall(r)   // v895：列的统计基准也得是小单位（含预填），否则统计值与格子对不上
     case 'final': return rowFinalQty(r)
     case 'ai': return r.suggestAudited ? Number(r.suggest || 0) : null
     case 'suggest': return Number(r.suggest || 0)
@@ -7495,7 +8141,18 @@ const selStats = computed(() => {
 function prodPayloadOf(r) {
   const x = r || {}
   return {
-    name: x.name || '', barcode: x.barcode || '', spec: x.spec || '', unit: x.unit || '件',
+    /* 🔴 v865：这里写的是**档案基本单位**（`arc_unit`），不是行上的「报单单位」。
+       本对象是「保存商品档案」的载荷 —— 行单位已是 order_unit（组），若原样写回
+       `products.unit`，档案的小单位就被改成「组」，medium_ratio/large_ratio 的层级
+       整条错位（舟谱模板、箱数换算、价格档位全部跟着错），且**不可逆**。
+       `arc_unit` 为空（历史行/新增行）时回退 `unit`，存量行为不变。 */
+    name: x.name || '',
+    /* 🔴 v867：条码同理写**档案主条码**（`arc_barcode`），不写行上那个「按单位取的码」。
+       行上的 barcode 已按报单单位换成组码（…933），若原样写回 `products.barcode`，
+       档案主条码就被改成组码（杯码丢失），扫码/收货/历史对账全部错位。
+       `arc_barcode` 为空（历史行/新增行）时回退 `barcode`，存量行为不变。 */
+    barcode: x.arc_barcode || x.barcode || '',
+    spec: x.spec || '', unit: x.arc_unit || x.unit || '件',
     sale_price: x.sale_price || 0, purchase_price: x.purchase_price || 0,
     /* 🔴 v226b：补齐 `factory_price`（元/箱 进价）—— 此前本映射**漏了它**，后果是
        「在预报页粘贴带进价的表 → 那列写进了行对象 → 保存时载荷不带它 → 静默不落库」，
@@ -7507,6 +8164,18 @@ function prodPayloadOf(r) {
     safety_stock: x.safety_stock || 0, expiry_days: x.expiry_days || 0,
     product_code: x.product_code || '', dist_price: x.dist_price || 0,
     brand: x.brand || '',
+    /* v860：下面三列由「只读」放开为可写（用户 2026-11-13）。**条件带键**，判据是
+       「行对象本来就定义了这个键」，不是"值非空"：
+         · 行对象来自产品主档（loadEdits / loadCross 都赋过这三个键）⇒ 一定带键；
+           用户在网格里把到货周期改成 0、把下单日清空，都是**明确动作**，必须发得出去；
+         · 行对象来自 blankRow / 只粘了名称数量的主档粘贴 ⇒ 键未定义 ⇒ 不发，
+           不会把档案里已有的值清零（后端这三列都是「显式提供才写」守卫，见 data.py::bulk_upsert）。
+       ⚠️ 不能写成 `x.arrival_lead_days || undefined`：0 是**合法值**（= 取消设置），
+          用真值判断会把"显式取消"静默吞掉 —— 与后端 `is not None` 的口径必须一致。 */
+    ...(x.arrival_lead_days !== undefined && x.arrival_lead_days !== null
+      ? { arrival_lead_days: Number(x.arrival_lead_days) || 0 } : {}),
+    ...(x.yonghui_code !== undefined ? { yonghui_code: String(x.yonghui_code || '') } : {}),
+    ...(x.order_days !== undefined ? { order_days: String(x.order_days || '') } : {}),
     moq: x.moq || 0, lead_days: x.lead_days || 0,
   }
 }
@@ -7514,9 +8183,11 @@ function prodPayloadOf(r) {
    保存时只把「与基线不同」的行发出去 —— 此前每次保存都无脑 upsert 全部 ≈154 行。 */
 const prodBaseline = ref(null)
 function blankRow() {
-  return { product_id: 0, name: '', barcode: '', spec: '', unit: '件',
+  /* v895：新行必须带上当前取整方向 —— 否则用户在「向上取整」下粘贴/新增的行
+     会静默按向下算（roundDirOf 的默认值），同一张表出现两种口径，且零报错。 */
+  return { product_id: 0, name: '', barcode: '', arc_barcode: '', spec: '', unit: '件', arc_unit: '',
     sale_price: 0, factory_price: 0, purchase_price: 0, safety_stock: 0, expiry_days: 0, product_code: '', dist_price: 0,
-    price: 0, qtyByUnit: {}, ai: null }
+    price: 0, qtyByUnit: {}, ai: null, roundDir: roundDir.value }
 }
 function selectCell(r, c) {
   /* v377：键盘导航 / 单击单元格一律回到单元格轴。不在这里复位就会出现
@@ -8041,7 +8712,7 @@ function applySelFill() { fillSelectionWith(ctxFillVal.value) }
 function closeCtx() { ctxMode.value = 'menu'; ctxFillVal.value = ''; ctx.value.show = false }
 // 表体任意位置右键统一入口（table 级冒泡）：
 //  - 数据格（td[data-r][data-c]）→ 单元格菜单（master/qty）
-//  - 行号 / 只读计算列 / 操作列（仅 data-r）→ 表体菜单（保留当前选中，供全选/复制/清空选区）
+//  - 行号 / 只读计算列（仅 data-r）→ 行菜单（含「删除选中行」，v885 起也是删行的唯一入口族）
 function onTbCtx(e) {
   if (!editMode.value) return
   const t = e.target
@@ -8054,12 +8725,21 @@ function onTbCtx(e) {
   const ri = parseInt(rAttr, 10)
   if (Number.isNaN(ri) || !cross.value.rows[ri]) return
   const cAttr = td.getAttribute('data-c')
-  const ci = cAttr != null ? parseInt(cAttr, 10) : SEQ_CI
+  /* 🔴 v861：`data-c` 不一定挂在 `<td>` 上 —— 两个计算输入列（加单 / 单价）是挂在**格内 `<input>`** 上
+     （哨兵列号 `C_EXTRA_INPUT` / `C_PRICE_INPUT`，见 ForecastRow 的 `.calc.extra` / `.calc.price`）。
+     只读 td 属性会拿到 null ⇒ 被下面 `ci < 0` 那条判成「非输入格」推给行菜单
+     ⇒ 这两列右键**没有「粘贴」**（用户实际碰到的就是这一条）。
+     回退顺序：`td[data-c]` → 格内 `input[data-c]`。 */
+  let ci = cAttr != null ? parseInt(cAttr, 10) : SEQ_CI
+  if (cAttr == null && t && t.closest) {
+    const inp = t.closest('input[data-c]')
+    if (inp) { const a = inp.getAttribute('data-c'); if (a != null) ci = parseInt(a, 10) }
+  }
   /* ================= v377 右键路由（唯一判定处）=================
      <th> 表头                     → 列菜单（hdrCtx），本函数不参与
      ① 列轴选中 且 该格在列区间内   → 列菜单（同一个 hdrCtx，只是锚在表体）
      ② 行轴选中 且 该行在行区间内   → 行菜单
-     ③ 非输入格（行号 / 计算列 / 操作列）→ 行菜单（并把选区迁到该行）
+     ③ 非输入格（行号 / 只读计算列）→ 行菜单（并把选区迁到该行）
      ④ 其余                        → 原有单元格菜单
      注：列轴下点「非输入格」仍走列菜单（①优先），否则同一屏里「选中整列后右键」
      会因为点到的格子类型不同而弹出两个不同菜单，用户完全猜不到规律。 */
@@ -8068,8 +8748,8 @@ function onTbCtx(e) {
   if (ci < 0 || !isInputColIdx(ci)) { openRowCtx(e, ri, ci); return }
   openCtx(e, ri, ci, ci < visibleCols.value.length ? 'master' : 'qty')
 }
-/* v377：原「表体级菜单」入口 openBodyCtx 已被 openRowCtx 取代 —— 行号 / 只读列 /
-   操作列右键现在都归行轴菜单（带整行选中语义），不再需要一个「什么都不选」的空壳菜单。
+/* v377：原「表体级菜单」入口 openBodyCtx 已被 openRowCtx 取代 —— 行号 / 只读列
+   右键现在都归行轴菜单（带整行选中语义），不再需要一个「什么都不选」的空壳菜单。
    删除而不是留着：留一个没有调用点的入口，下次改菜单时很容易误以为它还在生效。 */
 // 右键菜单「复制选区」：关闭菜单后复制当前选区（保留拖选区域）
 function ctxCopy() { closeCtx(); copyRegion() }
@@ -8092,9 +8772,15 @@ async function ctxPaste() {
 }
 function ctxInsertRow(above) {
   snapshot()
-  const at = above ? ctx.value.r : ctx.value.r + 1
+  /* v859：插入位置必须夹在 [0, 行数] 内 —— 右键可能落在 -1（表头/空白）或已被筛选/删除
+     改过的旧下标上；越界时 splice 会静默追加到末尾，随后 afterRowInserted 取不到行 ⇒ 又是"没反应"。 */
+  const raw = above ? Number(ctx.value.r) : Number(ctx.value.r) + 1
+  const at = Math.max(0, Math.min(Number.isFinite(raw) ? raw : cross.value.rows.length, cross.value.rows.length))
   cross.value.rows.splice(at, 0, blankRow())
   closeCtx()
+  /* v859：原实现到此为止（不聚焦/不滚动/不标 _new）⇒ 用户「看不到光标」。
+     收尾统一走 afterRowInserted（与工具条「补录商品」同一份实现）。 */
+  afterRowInserted(at)
 }
 /* v377：删除行为**行轴感知** —— 在行选区里右键就删整段（一次 snapshot = 一次撤销可回），
    否则仍是原来的「删这一行」。看不见的行（被筛选隐藏的）也在这个区间里，删了就删了，
@@ -8306,7 +8992,16 @@ function hdrGoEditForStructural () {
   closeHdrCtx()
   if (!editMode.value) enterEdit()
 }
-/* ===== v666：Excel 式筛选面板（表头漏斗 / 右键「筛选此列…」都进这里，只有一份 UI） =====
+/* v874：查看态右键「新增一列…」—— 接住被移除的查看态列头 ＋ 按钮。
+   🔴 单一实现纪律：**不另写**一套「先进改单再弹表单」，直接复用 quickAddCol ——
+      期次闸门 / 权限闸门 / 内联新增表单 / 插入后聚焦新列全走同一条链，两处不会漂移。
+   传菜单项的点击坐标（菜单本身已在视口内，重开的内联表单不会被屏幕边缘切掉）；
+   极端情况（无事件对象）退回菜单自身坐标。 */
+function hdrAddColFromCtx (e) {
+  const { key, type, x, y } = hdrCtx.value
+  quickAddCol(e && Number.isFinite(e.clientX) ? e : { clientX: x, clientY: y }, key, type)
+}
+/* ===== v666 → v875：Excel 式筛选面板（两态列头漏斗已移除，统一由右键「筛选…」进入，只有一份 UI） =====
    面板内三件事：值清单多选（含搜索、全选、清空、空白项）+ 条件筛选（包含/等于/大于/介于…，二级折叠）。
    v667：**勾选即生效**（Excel 交互，无「应用」按钮），条件区仍要填值后确认。
    `fxOp === 'in'` 时值清单生效，选了任何条件运算符则值清单让位（Excel 同语义：值是「∈」，条件是判据）。 */
@@ -8352,10 +9047,6 @@ function fxInit(key, type) {
   fxB.value = f ? (f.b ?? '') : ''
   fxSearch.value = ''
   fxCondOpen.value = !!(f && f.op !== 'in')   // 条件型筛选打开面板时先展开，否则用户看不到「为什么筛成这样」
-}
-function openColFilter(key, type) {
-  fxInit(key, type)
-  hdrCtx.value.mode = 'excel'
 }
 function fxAllOn() { return fxChecked.value.length === fxVals.value.length }
 /* v705（合并）：`SelectAllCheckbox` 的 `@toggle` 直接把目标态传进来（true=全选），
@@ -8424,29 +9115,16 @@ function clearThisColFilter() {
   fxA.value = ''; fxB.value = ''
 }
 // 表头右键 → 筛选面板（保留旧函数名，菜单两处入口都指向它）
+/* v875：查看态（v874）+ 改单态（v875）列头漏斗都已移除 ⇒ 这是筛选面板的**唯一入口**：
+   master/qty 分支与系统列分支的两条菜单项都指向它，面板本身仍是唯一一份 UI。
+   筛选是纯视图操作（不写数据、不进改单）⇒ 只读态直接可用，不需要 enterEdit。
+   锚点仍由 openHdrCtx 的落点决定（菜单在列头附近，不会被视口边缘切掉）。
+   随按钮一起删掉的 quickOpenColFilter 原本负责「贴列头下沿 + 同列再点收起」，
+   那套坐标/收起逻辑只服务漏斗，无按钮后无调用点 ⇒ 不留死代码。 */
 function startHdrFilter() {
   const { key, type } = hdrCtx.value
   fxInit(key, type)
   hdrCtx.value.mode = 'excel'
-}
-/* v666：列头漏斗的入口。
-   与「＋」不同，筛选是**纯视图操作**（不写数据、不进改单）⇒ 只读态直接可用，不需要 enterEdit。
-   v667：面板锚在**列头正下方、左边缘对齐**，不再跟随鼠标落点 —— 漏斗贴在列头最右侧，
-   按落点定位会把 268px 宽的面板整体右推，值清单被屏幕边缘切掉。Excel 也是贴着列头掉下来的。
-   再点一次同一个漏斗 = 收起（Excel 同）。 */
-function quickOpenColFilter(e, key, type) {
-  if (hdrCtx.value.show && hdrCtx.value.mode === 'excel' && fxKey.value === key && fxType.value === type) {
-    closeHdrCtx(); return
-  }
-  openHdrCtx({ clientX: e.clientX, clientY: e.clientY }, key, type,
-    type === 'qty' ? cross.value.units.findIndex(u => u.name === key) : -1)
-  const th = e && e.currentTarget && e.currentTarget.closest ? e.currentTarget.closest('th') : null
-  if (th) {
-    const r = th.getBoundingClientRect()
-    hdrCtx.value.x = Math.round(r.left)
-    hdrCtx.value.y = Math.round(r.bottom + 2)
-  }
-  startHdrFilter()
 }
 // ===================== 右键增强功能 =====================
 // A. 让 AI 分析这一行（调用 Hermes 副驾）
@@ -8737,20 +9415,17 @@ function applyHdrRename() {
   }
   closeHdrCtx()
 }
-/* ===== v654：表头悬停「＋」快捷插入列 =====
-   为什么加：插入列原本只有两条路 —— 列头右键菜单（得先想到去右键）、或单元格右键（得先想到点格子）。
-   用户反复问「怎么插一列」，缺的不是能力而是**看得见的入口**：鼠标划过列头就出现。
+/* ===== v654 → v875：插入列的唯一实现（现在只由右键菜单调用）=====
+   历史：v654 加表头悬停「＋」是为了让「怎么插一列」看得见；v874 查看态、v875 改单态
+   两枚按钮先后移除，入口统一收进列头右键菜单（查看态「新增一列…」经 hdrAddColFromCtx，
+   改单态「← 在左侧 / → 在右侧插入列」经 startHdrAdd）。
+   🔴 quickAddCol 仍是**查看态新增列的唯一实现**：负责先 enterEdit、再按点击坐标
+     openHdrCtx、最后 startHdrAdd('right')；改单态菜单不经过它（本来就在改单态，
+     直接 startHdrAdd(side)），两条链各自成立、不重复。删按钮 ≠ 删函数。
    ⚠️ 只读态点它会先 `enterEdit()`（自带「定稿期次 / 无进行中期次 / 无写权限」三条拦截与提示），
-     被拦住就停在那里并说明原因 —— 不做「点了没反应」的假按钮。 */
-function qaTitle(label, key) {
-  /* 冻结列区由 visibleCols 在渲染期强制归位（见 addCustomMasterCol 注释）⇒ 插入点实际落在
-     冻结区之后。菜单里对冻结列的措辞本来就是「新增列（冻结列之后）」，这里保持同一口径，
-     不承诺插不到的位置。 */
-  if (FROZEN_COLS.includes(key)) return '新增列（冻结列之后）'
-  return editMode.value
-    ? `在「${label || '这一列'}」右侧插入一列`
-    : `在「${label || '这一列'}」右侧插入一列（会先进入改单）`
-}
+     被拦住就停在那里并说明原因 —— 不做「点了没反应」的假按钮。
+   qaTitle（按钮 title 文案）随按钮一起删除：冻结列措辞已由菜单「新增列（冻结列之后）」
+   承担，不需要第二处口径。 */
 async function quickAddCol(e, key, type) {
   // 先快照坐标：下面可能 await 一整轮 editGrid 加载，事件对象届时的坐标已不代表「刚才点在哪」
   const x = e.clientX, y = e.clientY
@@ -9021,6 +9696,128 @@ function numCommit(e, obj, key) {
   obj[key] = parseNumInput(el ? el.value : obj[key])
   onCellChange()
 }
+
+/* 审核台「定稿量」专用提交（2026-11-17 代码审查中-新-1）：
+   与 numCommit 唯一差别 = **清空写 null（未定）而不是 0**。
+   ⚠️ 为什么不复用 numCommit：它内部 `parseNumInput('')` → 0，而 doAdopt 的
+      `a.final_qty ?? a.suggested_qty` 对 0 不生效 ⇒ 该 SKU 被定成 0，
+      等于替用户宣布"这行订 0"（正是 v948 注释明令避免的）。
+   🔴 必须先 `_numFlush` 作废防抖 pending：Chrome 事件序 input→change→blur→focusout(cap)，
+      不 flush 的话这里写进去的 null 会被随后 focusout 刷回的 '' 覆盖（与 onCasePriceChange 同坑）。
+      正常数字照 `parseNumInput` 收敛（"12." → 12），不收敛会被后端 _NUM_RE 判非数字拒收。 */
+function auditFinalQtyCommit(e, obj, key) {
+  if (obj && typeof obj !== 'function') _numFlush(obj, key)
+  const raw = e && e.target ? e.target.value : obj[key]
+  obj[key] = String(raw).trim() === '' ? null : parseNumInput(raw)
+}
+
+/* ── v895：「加减单(小单位)」两格的专用输入/提交 ──────────────────────────────
+   为什么不能复用 numInput/numCommit：那两个函数**原样写回 `row[key]`**，而这一列
+   显示的是小单位、`row.extraQty` 存的是箱（库表/后端/分摊全是箱）。照搬就会把
+   "−5 瓶"写成 "−5 箱"——差 24 倍，而且界面上那个数看起来还挺对。
+
+   ① 输入中（每键，防抖）：**不取整**，只把"小单位 ÷ pc"写进行字段，让最终下单随打随变；
+   ② 提交（失焦/回车）：按「意图就近整箱」对齐（用户 2026-11-15 拍板），
+      并把输入框**改写成对齐值** + 提示一次 —— 否则用户填 +10、行里存 +19，
+      下次进来数字自己变了，他会以为"保存把我的数改了"。
+   ⚠️ pc 缺失（缺规格）时不换算、不对齐，原样按箱存：换算不出来就不装作算得出，
+      与 `boxMissing` 同一纪律（宁可显示「缺规格」，不给一个差 24 倍的假数）。 */
+function _extraPc(row) { return perCase(row && row.spec, row && row.unit, row) }
+/* 🔴 为什么需要 `extraEdit` 这个"正在输入的原串"缓冲：
+   本格是**受控输入**（`:value` 绑到派生值）。直接用 `:value="显示值"` 会出两种鬼打墙：
+     · 用户敲 "-" 或 "12." —— 解析不成数字 ⇒ 模型没变 ⇒ 下一次重渲染把输入框**改回去**；
+     · 用户删空想"不要这个减量" —— 清空 ⇒ 模型 0 ⇒ 预填值又冒出来，看起来"删不掉"。
+   缓冲只在"这一格正在打字"期间生效（按 `ri` 认格），提交/换格即失效 ⇒ 显示值仍是唯一口径，
+   输入过程中的中间态不污染 model。与数量格那套（numInput 防抖写 model）不同 ——
+   那里写进去的数就是显示的数，这里中间要过一次"÷ pc + 整箱对齐"，不能边打边算。 */
+const extraEdit = ref({ ri: -1, txt: '' })
+function extraCellValue(row, ri) {
+  if (extraEdit.value.ri === ri) return extraEdit.value.txt
+  const v = extraShowSmall(row)
+  return v ? String(v) : ''
+}
+function onExtraInput(e, row, ri) {
+  const el = e && e.target
+  if (!el || e.isComposing) return
+  const s = toHalfNum(el.value)
+  if (s !== el.value) el.value = s
+  extraEdit.value = { ri, txt: s }
+  const v = parseNumInput(s)
+  const pc = _extraPc(row)
+  /* 只在"能解析成数字"时写 model —— 让「最终下单」随打随变（这是用户要的即时反馈），
+     但中间态（"-"、"12."）一个字节都不写，免得把上一笔真值冲掉。 */
+  if (typeof v !== 'number') return
+  if (!(pc > 0)) { row.extraQty = v; return }
+  row.extraQty = v ? v / pc : 0
+  /* v923：空格子悬停不再弹说明（0 不弹）；但**一旦在这一格敲出数字**，就该立刻看到
+     「这一格会分给谁各多少」的预演 —— 鼠标还停在本格上时补弹一次。
+     `:hover` 交给浏览器判，不自己维护"是不是还在格里"的标志（滚动/失焦时它天然正确）。 */
+  if (el.matches && el.matches(':hover')) openPtTip(row, { currentTarget: el }, true)
+}
+function onExtraCommit(e, row, ri) {
+  const el = e && e.target
+  const pc = _extraPc(row)
+  const v = parseNumInput(el ? el.value : '')
+  extraEdit.value = { ri: -1, txt: '' }
+  // 解析不了（如「12箱」以外的怪串）：回写当前真实值，不动 model —— 绝不静默清成 0
+  if (typeof v !== 'number') {
+    if (el) el.value = String(extraShowSmall(row) || '')
+    return
+  }
+  if (!(pc > 0)) { row.extraQty = v; onCellChange(); return }
+  if (!v) {
+    row.extraQty = 0
+    /* 清空 = **回到系统预填**（不是"填了个 0"）—— 见 calc.js::extraAlignSmall 的口径。
+       所以不能把输入框留成空：预填还在，下一次渲染又会把它写回来，用户会看到
+       "我删了它自己又冒出来"。这里直接把即将显示的预填值写回去，行为就是所见即所得。 */
+    const back = extraShowSmall(row)
+    if (el) el.value = back ? String(back) : ''
+    onCellChange()
+    return
+  }
+  const aligned = extraAlignSmall(row, v)
+  row.extraQty = aligned / pc
+  if (el) el.value = aligned ? String(aligned) : ''
+  if (aligned !== v) {
+    const unit = (row.unit || '小单位')
+    const box = rowFinalQty(row)
+    toast(`已按整箱对齐：${v > 0 ? '+' : ''}${v} → ${aligned > 0 ? '+' : ''}${aligned} ${unit}`
+          + `（最终下单 ${fmt(box)} 箱 —— 厂家只能按整箱发货）`, 'warn')
+  }
+  onCellChange()
+}
+
+/* ===== v860：到货周期（`edit:'days'`）/ 下单日（`edit:'rule'`）两格的手输提交 =====
+   这两列原来都是 `edit:'ro'`（只读），本轮放开成可写 + 可粘贴。共同的纪律：
+     ① 输入框里显示**人话**（`+3天` / `单号`），行对象里存**存储格式**（`3` / `p:odd`）；
+     ② 解析失败**不改值也不清值**：把输入框恢复成当前真实值并提示 —— 绝不静默写成 0/空
+        （那等于用户打错一个字就把配置清空了）。
+   解析一律复用唯一实现：`parseArrivalDays`（utils/arrival.js）/ `orderRuleFromText`（utils/orderDays.js）。 */
+function ruleCellText(row) { return orderRuleText(row && row.order_days) }
+function onDaysCommit(e, row, key) {
+  const el = e && e.target
+  const r = parseArrivalDays(el ? el.value : row[key])
+  if (!r.ok) {
+    toast('「到货周期」只认天数：3 / +3 / 3天 都行；认不出就不改（留空 = 未设置）', 'warn')
+    if (el) el.value = row[key] || ''
+    return
+  }
+  row[key] = r.value
+  if (el) el.value = r.value || ''
+  onCellChange()
+}
+function onRuleCommit(e, row, key) {
+  const el = e && e.target
+  const r = orderRuleFromText(el ? el.value : row[key])
+  if (r == null) {
+    toast('认不出这个下单日。可用：每天 / 单号 / 双号 / 周一三五 / 每月3、7、11号（留空 = 未设置）', 'warn')
+    if (el) el.value = orderRuleText(row[key])
+    return
+  }
+  row[key] = r
+  if (el) el.value = orderRuleText(r)
+  onCellChange()
+}
 /* ref 场景的 setter 集合 —— 模板里 ref 会被**自动解包**，没法把 ref 对象本身传给 `numInput`
    （传进去的是解包后的值，写回无效）。故给每个需要全角容错的 ref 包一层 setter。
    ⚠️ reactive 对象（`suggRecipe` / `calFactors` / `softWarnCfg` / `ref({})` 解包出的 `batch`）
@@ -9080,7 +9877,14 @@ function cellDirty(rw, cid) {
 // 填充柄：从选中单元格拖拽，复制填充到矩形范围（兼容主档列 + 客户数量列）
 function readCellVal(r, c) {
   const rw = cross.value.rows[r]; if (!rw) return ''
-  if (c < visibleCols.value.length) { const k = visibleCols.value[c].key; return rw[k] ?? '' }
+  if (c < visibleCols.value.length) {
+    const col = visibleCols.value[c]
+    /* v860：下单日存的是紧凑串（`p:odd` / `w:1,3,5`），但**读路径**（复制 / 导出 / 向下填充）
+       必须给人话（「单号」/「周一三五」）—— 否则导出到 Excel 的是一串机器码。
+       粘回来有 `orderRuleFromText` 兜底（'p:odd' 与 '单号' 都认），不会因为改成文案而失配。 */
+    if (col.edit === 'rule') return orderRuleText(rw.order_days)
+    return rw[col.key] ?? ''
+  }
   const ui = c - visibleCols.value.length
   if (ui < unitCount()) return rw.qtyByUnit[cross.value.units[ui].name] || 0
   /* v377：两个 calc 输入格（加单 / 单价）此前对读路径是越界值 ⇒ 复制 / CSV / 向下填充
@@ -9132,6 +9936,23 @@ function writeCellVal(r, c, v) {
        没有这道闸门时「到货周期」会被邻居列的数量文案覆盖，而它又存不回去（写入口是导入）
        ⇒ 界面上留下一个假的、刷新即消失的值。 */
     if (col.edit === 'ro') return false
+    /* v860：新放开的两类列必须**先解析成存储格式**再落行对象（理由见 MASTER_COL_DEFS 各列注释）：
+       · `days`（到货周期）：`+3天` / `3天` / `3` → 整数；认不出 return false。
+       · `rule`（下单日）：`单号` / `周一三五` / `每月3、7、11号` → 紧凑串；认不出 return false。
+       ⚠️ 认不出**绝不能**退化成"写 0 / 写空" —— 那等于静默清空用户已有配置，
+          而这正是本轮要治的病。调用方（pasteRegion / batchWrite）据 false 计「没写入」并报数。 */
+    if (col.edit === 'days') {
+      const a = parseArrivalDays(v)
+      if (!a.ok) return false
+      rw[col.key] = a.value
+      return true
+    }
+    if (col.edit === 'rule') {
+      const r = orderRuleFromText(v)
+      if (r == null) return false
+      rw[col.key] = r
+      return true
+    }
     rw[col.key] = col.edit === 'num' ? parseNumInput(v) : (v == null ? '' : String(v))
     return true
   }
@@ -9490,13 +10311,17 @@ function batchWrite(val) {
      ⚠️ 同一个坑 **v184 已经在「清空」上踩过并修掉**（见 clearRange 的注释），
         这里当时漏了 —— 典型的「同一条规则两处实现、只修一处」。两处现在同口径。 */
   let n = 0
+  /* v860：同 pasteRegion —— 没写进去的格也要报数，不能再出现「说写了 12 格、其实只动 4 格」。 */
+  let skip = 0
   for (let ri = r0; ri <= r1; ri++)
-    for (let ci = c0; ci <= c1; ci++) { if (writeCellVal(ri, ci, val)) n++ }
+    for (let ci = c0; ci <= c1; ci++) { if (writeCellVal(ri, ci, val)) n++; else skip++ }
   /* v756：单值铺满选区也是**粘贴的一条路**（剪贴板恰好 1×1 + 已框选一片，见 pasteRegion 的 v598 分支），
      用户感受与区块粘贴完全一样 ⇒ 落点反馈必须同款，否则「有的粘贴有框、有的没有」更难理解。 */
   ensureRowsRendered(r1)
   markPasteLand(r0, c0, r1, c1)
-  toast(pasteCellEmpty(val) ? `已清空 ${n} 个单元格` : `已批量写入 ${n} 个单元格`, 'ok')
+  toast((pasteCellEmpty(val) ? `已清空 ${n} 个单元格` : `已批量写入 ${n} 个单元格`)
+    + (skip ? `，${skip} 格没写入（该列不可写，或内容对它不合法）` : ''),
+    skip ? 'warn' : 'ok')
 }
 // 批量清除：清空选区（或单格）内容（Delete / Backspace，非编辑态）
 function clearRange() {
@@ -9567,14 +10392,13 @@ function copyScopeText() {
   const parts = []
   if (todayOnly.value) parts.push('今日下单：' + todayText.value)
   if (brandSel.value.length) parts.push('品牌：' + brandSel.value.join('、'))
-  if (cycleSel.value.length) parts.push('到货周期：' + cycleSelText.value)
   return parts.length ? `（${parts.join('；')}）` : ''
 }
 // 复制厂家编码（按当前可见行序；与「下单数量」逐行对应）
 function copyCodes() {
   const rows = copyRows()
   if (!rows.length) {
-    toast((brandSel.value.length || cycleSel.value.length || todayOnly.value) ? '当前筛选下没有可复制的厂家编码' : '本期没有可复制的厂家编码（最终下单为空）', 'warn')
+    toast((brandSel.value.length || todayOnly.value) ? '当前筛选下没有可复制的厂家编码' : '本期没有可复制的厂家编码（最终下单为空）', 'warn')
     return
   }
   _copyText(rows.map(r => _rowCode(r)).join('\n'), 'codes', `已复制 ${rows.length} 个厂家编码${copyScopeText()}`)
@@ -9583,7 +10407,7 @@ function copyCodes() {
 function copyQty() {
   const rows = copyRows()
   if (!rows.length) {
-    toast((brandSel.value.length || cycleSel.value.length || todayOnly.value) ? '当前筛选下没有可复制的下单数量' : '本期没有可复制的下单数量（最终下单为空）', 'warn')
+    toast((brandSel.value.length || todayOnly.value) ? '当前筛选下没有可复制的下单数量' : '本期没有可复制的下单数量（最终下单为空）', 'warn')
     return
   }
   _copyText(rows.map(r => String(rowFinalQty(r))).join('\n'), 'qty', `已复制 ${rows.length} 条下单数量${copyScopeText()}`)
@@ -9632,6 +10456,9 @@ function displayPrice(r) {
   const v = factoryPrice(r)
   return v > 0 ? v : null
 }
+/* ⚠️ v900：模板里**已经不再调用** displayPrice —— 原来两处调用（报单数字悬停的「按行单价估算」、
+   明细展开行的「各单元 ¥」）都是「小单位数量 × 元/箱」，单位不成立，已整段删除。
+   行金额的唯一口径是 `amountValue()`（最终下单箱 × 元/箱），别再拿本函数去乘小单位数量。 */
 // 筛选（商品名）
 const filterText = ref('')
 /* v377：把「为什么这行看不见」拆成两段 —— 前三条是**筛选类**（用户主动把行筛掉了）；
@@ -10351,10 +11178,11 @@ function inRange(r, c) {
 let _pendingCell = null
 function onFocusCell(r, c, e) {
   selectCell(r, c)
-  /* v212（P2-1）：**聚焦的那一格**决定候选内容（单实例 datalist，见 syncQtyCellOptions）。
-     放在这里而不是 onCellDown：键盘跳格（方向键 / Tab / Enter）**只走 focus**、不走 mousedown，
-     挂在 mousedown 上会让「键盘跳过去的那一格没有候选」，两种进格方式行为不一致。 */
-  syncQtyCellOptions(r, c)
+  /* v895：焦点离开加减单格 ⇒ 丢掉那一格的"正在输入原串"缓冲。
+     不清的话：用户在某格敲了 "-" 就点走，用方向键再回到同一格会看到那个半截字符串，
+     而模型里其实是预填值 —— 屏幕与数据不一致。 */
+  if (c !== C_EXTRA_INPUT.value && extraEdit.value.ri >= 0) extraEdit.value = { ri: -1, txt: '' }
+  /* v892：此处原来调 `syncQtyCellOptions(r, c)` 给聚焦格挂候选 datalist（P2-1），已下线。 */
   /* v210 缺陷修复（与需求①②同路径，一并改）：_pendingCell 必须**每格一套**。
      🔴 原写法是 `if (!_pendingCell)`，有个完全静默的后果：焦点在**没有改动**的格子之间连续移动时
         （从前靠鼠标逐格点，v210 起方向键跳格会让它变成**常态**），_pendingCell 会一直停在**第一个**格子上；
@@ -10414,7 +11242,7 @@ function copyRegion() {
    选区统计、CSV / Markdown 这些下游**一行都不用改**就同时支持行 / 列粒度。
    该不变式只有两个维护点：`setAxisRange()` 与 `clampSelection()`。
    =================================================================== */
-const SEQ_CI = -1                  // 哨兵：没有统一列号的格（行号格 / 计算列 / 操作列）
+const SEQ_CI = -1                  // 哨兵：没有统一列号的格（行号格 / 只读计算列）
 let _dragAxis = 'cell'             // 本次拖拽锁定的轴 —— 中途经过别的格也**不换轴**
 
 function gridMaxR() { return cross.value.rows.length - 1 }
@@ -10427,7 +11255,18 @@ function gridMaxC() { return visibleCols.value.length + unitCount() - 1 }
 function isInputColIdx(ci) {
   if (ci < 0) return false
   const n = visibleCols.value.length
-  if (ci < n) { const e = visibleCols.value[ci].edit; return e === 'text' || e === 'num' }
+  if (ci < n) {
+    /* 🔴 v861：判据必须与真正的写入口 `writeCellVal` **同源** —— 那边认的是
+       「`edit !== 'ro'` 就能写」（见 writeCellVal 第一道闸门），不是一份手写白名单。
+       这里原先写死 `edit === 'text' || 'num'`，于是两类列必然漏掉：
+         · `name`（商品名称）**根本没有 edit 字段**（列定义见 defaultColOrder）⇒ 永远判 false；
+         · `days`（到货周期）/ `rule`（下单日）是 v860 才放开的**新类型** ⇒ 白名单没跟着长。
+       后果一致且很难自证：这些格**能打字、能 Ctrl+V 粘**，但右键被路由到「行菜单」
+       ⇒ 菜单里没有「粘贴」，用户只能猜「是不是这列不让粘」。
+       一份判据只能有一个定义处，别再往这里补枚举。 */
+    const col = visibleCols.value[ci]
+    return !!col && col.edit !== 'ro'
+  }
   if (ci < n + unitCount()) return true
   return ci === C_EXTRA_INPUT.value || ci === C_PRICE_INPUT.value
 }
@@ -10440,7 +11279,7 @@ function calcInputKey(c) {
   if (c === C_PRICE_INPUT.value) return 'casePrice'
   return ''
 }
-const CALC_INPUT_LABEL = { extraQty: '加单(箱)', casePrice: '单价(进价/箱)' }
+const CALC_INPUT_LABEL = { extraQty: '加减单(小单位)', casePrice: '单价(进价/箱)' }
 
 function clearSel() { selRange.value = null; selAxis.value = 'cell' }
 /* 行轴 / 列轴的**唯一写入口**。a0 = 锚点（拖选起点），a1 = 当前指针端（可为反向）。 */
@@ -10551,7 +11390,7 @@ function _beginCellDrag(ri, ci, e, wasFocus) {
   if (e.shiftKey && selected.value.r >= 0) extendSelTo(ri, ci)
   else selectCell(ri, ci)
 }
-/* 行号格 / 计算列 / 操作列（没有统一列号的格）→ 行轴。
+/* 行号格 / 只读计算列（没有统一列号的格）→ 行轴。
    这些格里的按钮与图标角标要**放行**，不抢它们的点击（角标自己还 stop 了 mousedown）。 */
 function onRowDown(ri, e) {
   if (e.button === 2) return
@@ -10564,7 +11403,7 @@ function onCellOver(ri, ci) {
   /* v377：行轴拖动**只动行**。轴在 mousedown 那一刻就锁定 —— 中途越过输入格、或左右横扫，
      都不会把行选区「变形成」矩形选区（那是最容易让人觉得「表格乱选」的失败模式）。 */
   if (_dragAxis === 'row') { _dragMoved = true; setAxisRange('row', selAnchor.value.r, ri); return }
-  /* v377：行号格 / 计算列 / 操作列没有统一列号（传进来的是 `SEQ_CI = -1`）。单元格轴拖动
+  /* v377：行号格 / 只读计算列没有统一列号（传进来的是 `SEQ_CI = -1`）。单元格轴拖动
      横扫过它们时，-1 会被写进 `selected.c` 和选区左端 ⇒ 「当前列」变成一个不存在的列，
      随后方向键 / 填充 / 右键「此列统计」全都指向空格（不报错、就是不对）。
      这些格在单元格轴里只该贡献**行**：列沿用锚点列。 */
@@ -10603,6 +11442,11 @@ function onCellUp() {
    ⚠️ Shift+单击用**当前焦点列**做锚点（跨轴转换时锚点取 selected.c 才有意义）。 */
 function onHeadDown(ci, e) {
   if (e.button === 2) return
+  /* v948（全站扫描发现的同类缺陷）：表头里的**输入框**自己就是编辑控件，不许被"选整列"抢走焦点。
+     原实现无条件 `preventDefault()` + `focusGrid()` ⇒ 客户列改名框（v876 之后客户列表头只剩它
+     和改宽手柄）**点不动**：mousedown 的默认动作被吃掉、焦点被拽到网格，看起来能点、实际打不进字。
+     判据用 tagName，不用 class —— 手柄 `.col-resizer` 自己 stop 了事件，不会走到这里。 */
+  if (e.target && e.target.tagName === 'INPUT') return
   if (!editMode.value) return
   commitPendingEdit()
   dragging.value = true
@@ -10760,6 +11604,98 @@ function relaxBrandFilterForPaste(touchedRows) {
   return true
 }
 
+/* v863：粘「条码」带「名称」、粘「名称」带「条码」，并顺手把档案里的规格/单位/价格补到空格上。
+   🔴 用户诉求（2026-11-13）原话：「我如果先粘条码，如果商品档案里已有该商品，是否能把商品名称
+      先带出，反过来如果先粘商品，如果商品名称一致能否把对应条码带出，再粘商品名称或条码时
+      商品档案里有的商品不重复建档，商品档案里没有的商品自动建档。」
+      ⇒ 前半句（互带）在这里做；后半句（不重复建档 / 自动建档）由保存环节的「认回档案」保证
+        （见 saveEdits 里 v612 那一段 + 后端 bulk_upsert 按 barcode→name 命中就不新建）。
+        本函数只**补空**，绝不覆盖用户刚粘的值 —— 单一职责，避免"粘贴改了我没输的东西"。
+   ⚠️ 一律只补**空**字段（`_autoBlank`），且跳过用户明确粘空的格（`clears`）。
+      规则与保存环节的 `_blank` 同口径：`unit === '件'` 视同没填（blankRow 的默认值）。
+   ⚠️ 已绑定档案号的行（product_id>0）整行跳过：那是从档案铺下来/已认回的行，
+      多补一个字都可能让"脏行判定"误判，进而多写一次档案。 */
+function _autoBlank(rw, k) {
+  const v = rw[k]
+  if (k === 'unit') return !v || v === '件'
+  if (typeof v === 'number') return !v
+  return !_s(v)
+}
+function autoFillFromArchive(writes, clears) {
+  const st = { hit: 0, miss: 0, norm: 0, nameOut: 0, codeOut: 0, codeFixed: 0, noCode: 0, missNames: [] }
+  if (!writes || !writes.length) return st
+  const nameOf = new Map()    // r → 粘进「商品名称」的原值
+  const codeOf = new Map()    // r → { v, colKey } 粘进「条码 / 厂家编码」的原值
+  for (const w of writes) {
+    const col = visibleCols.value[w.c]
+    if (!col) continue
+    if (col.key === 'name') nameOf.set(w.r, w.v)
+    else if (col.key === 'barcode' || col.key === 'product_code') codeOf.set(w.r, { v: w.v, colKey: col.key })
+  }
+  if (!nameOf.size && !codeOf.size) return st
+  const cleared = new Set()
+  for (const k of (clears || [])) {
+    const col = visibleCols.value[k.c]
+    if (col) cleared.add(k.r + '\u0000' + col.key)
+  }
+  const rowsAll = new Set([...nameOf.keys(), ...codeOf.keys()])
+  for (const r of rowsAll) {
+    const rw = cross.value.rows[r]
+    if (!rw || Number(rw.product_id)) continue
+    const codeHit = codeOf.get(r)
+    const nameV = nameOf.get(r)
+    /* 认档案：先按编码（用户最常粘的就是码），认不到再按名称。 */
+    let res = codeHit ? resolveArchiveByCode(codeHit.v) : null
+    if (!res && nameV !== undefined) res = resolveArchiveByName(nameV)
+    if (!res) {
+      st.miss++
+      const lab = _s(nameV !== undefined ? nameV : (codeHit && codeHit.v))
+      if (lab) st.missNames.push(lab)
+      continue
+    }
+    st.hit++
+    /* v864：`name-norm`（去括号/空格同名）、`name-prefix`（档案名是源表名的截断）、
+       `name-strip-code`（名称前粘着厂家编码）都是**推断**认到的 —— 都算 norm，
+       提示里统一说「按名称近似认到，请核对」。宁可多说一句，也不要让用户以为 100% 精确。 */
+    if (res.how === 'name-norm' || res.how === 'name-prefix'
+      || res.how === 'name-skel' || res.how === 'name-strip-code') st.norm++
+    const rec = res.rec
+    /* ① 名称：只有「这次没粘名称」时才带出（粘了就以用户为准） */
+    if (nameV === undefined && !_s(rw.name) && rec.name && !cleared.has(r + '\u0000name')) {
+      rw.name = rec.name; st.nameOut++
+    }
+    /* ② 条码：粘的是**厂家编码**却落在「条码」列时，把它挪回「厂家编码」列、
+       并把档案里的**真条码**填进条码列 —— 否则这一列从此存着厂编码，
+       扫码/发货按条码查全都查不到（生产库里 barcode 是 13 位 EAN，product_code 才是 8 位厂编码）。 */
+    if (codeHit && codeHit.colKey === 'barcode' && res.how === 'code') {
+      if (_autoBlank(rw, 'product_code') && !cleared.has(r + '\u0000product_code')) rw.product_code = _s(codeHit.v)
+      /* v867：换进来的条码必须与**本行单位**同档（组→组码、件→件码）。写死 `rec.barcode`
+         会让「单位=组」的行被塞进杯码，导出又要再洗一次（且用户看到的是错的）。 */
+      const _bcU = barcodeForUnit(rec, rw.unit || rec.order_unit || rec.unit)
+      if (_bcU && !cleared.has(r + '\u0000barcode')) { rw.barcode = _bcU; st.codeFixed++ }
+      else { st.noCode++ }
+    } else {
+      if (codeHit && codeHit.colKey === 'product_code' && !_s(rw.product_code)) rw.product_code = _s(codeHit.v)
+      if (codeHit === undefined) {
+        const _bcU2 = barcodeForUnit(rec, rw.unit || rec.order_unit || rec.unit)
+        if (!_bcU2) st.noCode++
+        else if (!_s(rw.barcode) && !cleared.has(r + '\u0000barcode')) { rw.barcode = _bcU2; st.codeOut++ }
+      }
+    }
+    /* ③ 描述 / 价格：只补空，不覆盖（手填过的值一律保留） */
+    const _fill = [['spec', rec.spec], ['unit', rec.unit], ['brand', rec.brand], ['yonghui_code', rec.yonghui_code],
+      ['sale_price', rec.sale_price], ['purchase_price', rec.purchase_price],
+      ['factory_price', rec.factory_price], ['dist_price', rec.dist_price],
+      ['safety_stock', rec.safety_stock], ['expiry_days', rec.expiry_days]]
+    for (const [k, val] of _fill) {
+      if (val === '' || val === 0 || val == null) continue
+      if (!_autoBlank(rw, k)) continue
+      if (cleared.has(r + '\u0000' + k)) continue
+      rw[k] = val
+    }
+  }
+  return st
+}
 function pasteRegion(text) {
   /* v785：parseTSV 保留全部行（含空白行）后，整段空白粘贴 = 逐格覆盖清空，
      这正是「空白也覆盖」语义，且 toast 会明确报数，不静默；故此处**不拦空**，
@@ -10769,13 +11705,62 @@ function pasteRegion(text) {
   /* v785：列数取「全块最大列数」而非首行列数 —— 空白行常被 Excel 压成 ''（长度 1），
      若按首行取列数，后续多列的数据行只写第一列 ⇒ 静默丢列。缺失的格按空白占位覆盖清空。 */
   const rows = block.length
-  const cols = block.reduce((m, r) => Math.max(m, r.length), 0)   // reduce 而非展开，超长粘贴不爆栈
+  let cols = block.reduce((m, r) => Math.max(m, r.length), 0)   // reduce 而非展开，超长粘贴不爆栈
   if (!cols) return
+  /* v862（用户 2026-11-13）：**剥掉「整列全空白」的尾列**。
+     症状：只复制了 Excel 的「简称」一列，粘进来却是 2 列 —— 一列有值、一列空白。
+     根因：不少复制源（WPS 智能表格 / 网页里的表格预览 / 选中了「值列 + 紧邻空列」）会在每行
+     末尾多带一个 `\t` ⇒ `'值\t'` 拆出 `['值','']` ⇒ 整块最大列数算成 2。这多出来的一列
+     不含任何数据，唯一效果是把**右边那一列**（如「到货周期」）当成"要清空"去覆盖，
+     于是界面上多出一个空列、右边的配置被误清。
+     ⚠️ 只剥**尾列**且必须**所有行都空白** —— 中间的空列（用户真的要清某列）照旧按位置覆盖；
+        真正的"清空某一列"请选中该列按 Delete（clearRange），语义比粘一列空白更明确。
+     剥了几列会在提示里报出来，不静默改口径。 */
+  const colsRaw = cols
+  /* v868（用户 2026-11-14）：**「幽灵列」回位** —— 只复制 Excel 一列却粘成 2 列的第二种成因。
+     症状：45 行商品名称粘进来成了 45×2，绿色落点框画成两列，第二列落在「到货周期」，
+     toast 报「1 格没写入」。根因不是 v862 那个「每行末尾多一个 \t」，而是**源表里某个
+     商品名称单元格以制表符开头**（本次是 `\t新希望牛角包椰椰牛乳200G*16`）：
+     Excel 复制时单元格内的 \t 与列分隔符无法区分 ⇒ 那一行拆成 ['', '名称']，其余行
+     是 ['名称']（或 ['名称','']）。整块最大列数被抬成 2，且尾列**不是全空白**（那一行有值）
+     ⇒ 躲过了 v862 的「全空白才剥」判据，整列错位，那行的商品名还被自己清成空。
+     处理：尾列只有极少数行非空时仍判为幽灵列并剥掉；把这些被挤到右边的值**移回本行
+     最左侧的空位**（典型就是前导 \t 造成的 ['', '名称'] ⇒ ['名称']），而不是丢弃。
+     ⚠️ 阈值刻意保守：非空行数 ≤ max(3, 10%) 且不到半数。真正粘了 2 列数据的块不受影响。
+     ⚠️ 整行没有空位可接时不动它、只报数，绝不静默丢用户数据。 */
+  let ghostFixed = 0, ghostDropped = 0
+  while (cols > 1) {
+    const nonBlank = block.reduce((n, r) => n + (!pasteCellEmpty((r || [])[cols - 1]) ? 1 : 0), 0)
+    const tolerate = nonBlank > 0 && nonBlank <= Math.max(3, Math.floor(rows * 0.1)) && nonBlank < rows / 2
+    if (nonBlank !== 0 && !tolerate) break
+    if (tolerate) {
+      for (let i = 0; i < rows; i++) {
+        const r = block[i] || []
+        const v = r[cols - 1]
+        if (pasteCellEmpty(v)) continue
+        let at = -1
+        for (let j = 0; j < cols - 1; j++) if (pasteCellEmpty(r[j])) { at = j; break }
+        if (at >= 0) { r[at] = v; ghostFixed++ } else ghostDropped++
+        r[cols - 1] = ''
+      }
+    }
+    cols--
+  }
+  const droppedCols = colsRaw - cols
   let sr, sc
   if (selRange.value) { sr = selRange.value.r0; sc = selRange.value.c0 }
   else { sr = selected.value.r; sc = selected.value.c }
   if (sr < 0 || sc < 0) return
-  const maxC = visibleCols.value.length + unitCount() - 1
+  /* v860：可写列上限不再死钉在「最后一个客户列」。
+     问题（用户 2026-11-13 原话）：「单价（进价/箱）这一列不能批量粘贴」——
+     该格本来就有输入框（v190），`writeCellVal` 也支持写 `casePrice`，
+     但上限只到最后一个客户列 ⇒ 粘这一列时 `useCols` 算成 0，报「选区右侧没有可写入的列」。
+     现按**落点/选区实际触及的列**决定上限，最多放到 `单价(进价/箱)`。
+     ⚠️ 只在粘贴确实触及计算列时才放开：从客户列横扫时上限仍是最后一个客户列，
+        避免「一片数量」被顺手写进单价/加单（那会直接污染下单金额）。 */
+  const _unitEnd = visibleCols.value.length + unitCount() - 1
+  const _reach = Math.max(sc, selRange.value ? selRange.value.c1 : sc)
+  const maxC = _reach > _unitEnd ? Math.min(_reach, C_PRICE_INPUT.value) : _unitEnd
   let useCols = cols, truncated = false
   if (sc + cols - 1 > maxC) { useCols = Math.max(0, maxC - sc + 1); truncated = true }
   if (useCols <= 0) { toast('选区右侧没有可写入的列', 'warn'); return }
@@ -10801,12 +11786,23 @@ function pasteRegion(text) {
   const writes = []   // 非空单元格（含 "0"）：真正改值
   const clears = []   // 源表空白单元格：覆盖清空原值（qty→0、文本/计算列→空）
   let blankRows = 0   // 源数据中整行空白的行数（同样占位，用于提示回执）
+  /* v862：**空白格不覆盖「配置列」**（到货周期 / 下单日）。
+     这两列是商品档案上的**配置**，不是本期报单载荷 —— 源表里这一格空，含义是"这份表没带这个字段"，
+     绝不是"把它清成未设置"。而 `parseArrivalDays('')` 恰好返回 `{ok:true, value:0}`
+     ⇒ 空白会被当成"设成 0"，整列配置被静默清空（用户 2026-11-13 的"多出一列空白"就是它：
+     复制源每行末尾多带一个 `\t`，第二列落在「到货周期」上，整列被刷成 '—'）。
+     真要把某列清成未设置：选中那几格按 Delete（clearRange），或直接在格子里按回车清空。 */
+  const _isCfgCol = (c) => {
+    if (c < 0 || c >= visibleCols.value.length) return false
+    const e = visibleCols.value[c].edit
+    return e === 'days' || e === 'rule'
+  }
   for (let i = 0; i < rows; i++) {
     let rowAllBlank = true
     for (let j = 0; j < useCols; j++) {
       const v = (block[i] || [])[j]
       const R = sr + i, C = sc + j
-      if (pasteCellEmpty(v)) { clears.push({ r: R, c: C }); continue }
+      if (pasteCellEmpty(v)) { if (!_isCfgCol(C)) clears.push({ r: R, c: C }); continue }
       rowAllBlank = false
       writes.push({ r: R, c: C, v })
     }
@@ -10819,11 +11815,16 @@ function pasteRegion(text) {
   snapshot()
   // Q13：粘贴后立即统计非法格，不再等到「保存」才告诉用户埋了雷
   let bad = 0
+  /* v860：**没写进去的格**数。以前 `writeCellVal` 的返回值被丢掉，于是只读列 / 认不出的值
+     被静默跳过，提示却照样说「逐行全覆盖」—— 用户看到的是「粘了但没生效」。 */
+  let skipped = 0
   /* v791：负数单独计数 —— 「N 格不合法」太笼统，用户根本想不到是负号（尤其源表里那格
      看着像 0 或空）。粘贴**当场**说清「其中 N 格是负数」，比等到点保存被拦更有用。 */
   let negN = 0
   for (const w of writes) {
-    writeCellVal(w.r, w.c, w.v)
+    /* v860：接住返回值 —— 认不出的值必须**报数**（到货周期写 'abc'、下单日写 '随便'
+       都会返回 false）。不接返回值就会出现「一边说逐行全覆盖、一边整列没动」。 */
+    if (!writeCellVal(w.r, w.c, w.v)) { skipped++; continue }
     if (cellInvalid(w.r, w.c)) {
       bad++
       if (errKindOf(cellIssue(w.r, w.c)).k === 'neg') negN++
@@ -10832,7 +11833,10 @@ function pasteRegion(text) {
   /* v785：空白格逐格全覆盖清空 —— 行已按总行数撑够，不再有「越界跳过」；
      0 走 writes 写 0、空白走 clears 写空，两者都能覆盖目标位置原有旧值。 */
   let cleared = 0
-  for (const k of clears) { writeCellVal(k.r, k.c, ''); cleared++ }
+  for (const k of clears) { if (writeCellVal(k.r, k.c, '')) cleared++ }
+  /* v863：**粘条码带名称 / 粘名称带条码**（详见 autoFillFromArchive 注释）。
+     放在 clears 之后跑：用户明确粘空的格不再被回填，否则会出现"清了又自己长回来"。 */
+  const _af = autoFillFromArchive(writes, clears)
   /* v784：受粘贴影响的行若是被品牌筛选藏住的，自动取消筛选，避免"看得见才以为粘进去了"。 */
   const _touched = []
   for (const w of writes) _touched.push(w.r)
@@ -10843,13 +11847,24 @@ function pasteRegion(text) {
   const _span = (rows > 1 || useCols > 1)
     ? `「${pasteRowName(sr)}」·「${pasteColName(sc)}」→「${pasteRowName(_rEnd)}」·「${pasteColName(_cEnd)}」`
     : `「${pasteRowName(sr)}」·「${pasteColName(sc)}」`
-  toast(`已粘贴 ${rows} 行 × ${useCols} 列（逐行全覆盖）→ 落点 ${_span}（已用主色框标出）`
+  toast(`已粘贴 ${rows} 行 × ${useCols} 列${skipped ? '' : '（逐行全覆盖）'} → 落点 ${_span}（已用主色框标出）`
     + (blankRows ? `，其中 ${blankRows} 行空白也占位清空` : '')
     + (truncated ? '（右侧列超出表格已截断）' : '')
+    + (droppedCols ? `，已忽略源表末尾 ${droppedCols} 个空白列（避免误清右边的列）` : '')
+    + (ghostFixed ? `，已把 ${ghostFixed} 个被 Tab 挤到右边的商品名移回本行（源表单元格内含制表符）` : '')
+    + (ghostDropped ? `，${ghostDropped} 个错位值无空位可放、已忽略，请核对源表` : '')
+    + (skipped ? `，${skipped} 格没写入（到货周期只认天数、下单日只认「每天/单号/双号/周一三五/每月N号」，或该列不可写）` : '')
+    /* v863：互认结果必须**说清楚**，否则用户无法判断"这几行会不会又建一遍档案" */
+    + (_af.hit ? `，${_af.hit} 行在商品档案里认到`
+      + (_af.nameOut ? `（带出名称 ${_af.nameOut} 行）` : '')
+      + (_af.codeOut + _af.codeFixed ? `（带出/校正条码 ${_af.codeOut + _af.codeFixed} 行）` : '') : '')
+    + (_af.noCode ? `，其中 ${_af.noCode} 行档案里没填条码` : '')
+    + (_af.miss ? `，${_af.miss} 行档案里没有（保存时会自动建档）` : '')
+    + (_af.norm ? `；其中 ${_af.norm} 行是按名称近似认到的（去括号/源表简称是档案名截断/名称前带编码），请核对` : '')
     + (cleared ? `，清空 ${cleared} 个空白格` : '')
     + (bad ? `，其中 ${bad} 格不合法（已标红，需修正后才能保存）` : '')
     + (negN ? `，其中 ${negN} 格是负数（源表里那一格带负号/破折号）` : '')
-    + (_relaxed ? '；已自动取消品牌筛选以便查看全部' : ''), bad ? 'warn' : 'ok')
+    + (_relaxed ? '；已自动取消品牌筛选以便查看全部' : ''), (bad || skipped || _af.norm) ? 'warn' : 'ok')
   /* v756：**标出来 + 滚到眼前**（原来只有上面那条数字 toast）。
      三件事缺一不可：
        ① `ensureRowsRendered` —— 改单态分批挂载（v666），落点行没渲染时 DOM 里没有那个 td，
@@ -11048,7 +12063,7 @@ function filteredRowsForExport() {
 
 /* ===== P3-P4 增强 ===== */
 // P3-1 配方化建议引擎（策略可配置；契合「业务规则通过配方可配置」战略；后端 /api/forecast/recipe 就绪钩子）
-const showSuggest = ref(true)
+// v880：showSuggest / showPrice 已上移到「列配置」区（与 colVis 同源），这里不再是恒 true 的死开关。
 const SUGGEST_RECIPE_KEY = () => 'forecast_suggest_recipe_' + (auth.user?.id || 'default')
 const suggestPanel = ref(false)
 const recipePick = ref('')
@@ -11109,9 +12124,20 @@ function adoptSuggestion(ri) {
     return
   }
   snapshot()
-  /* 写「加单(箱)」而不是 `units[0]`（门店列）—— 建议量是整行总量，
-     落到某一个门店会把归属算错（旧实现 `qtyByUnit[units[0].name] += s` 就是这个错）。 */
-  r.extraQty = Math.round(((Number(r.extraQty) || 0) + cases) * 10) / 10
+  /* 写「加减单」而不是 `units[0]`（门店列）—— 建议量是整行总量，
+     落到某一个门店会把归属算错（旧实现 `qtyByUnit[units[0].name] += s` 就是这个错）。
+     🔴 v895：改列成小单位后，**不能**再简单 `extraQty += cases` —— 加减单是"整箱对齐差额"，
+        不是自由量。直接加 2 箱到一个本来有零头的行（报 77 瓶 = 3.208 箱）会得到
+        (77+48)/24 = 5.208 ⇒ 就近对齐成 5 箱 ⇒ 实际只加了 43 瓶，用户点的"采纳 +2 箱"被静默吃掉 5 瓶。
+        正确做法：**在当前最终下单的基础上 +N 箱**，再反推差额 ⇒ 恒等，且再点一次仍是 +N 箱。 */
+  const _pc = perCase(r.spec, r.unit, r)
+  if (_pc > 0) {
+    const want = rowFinalQty(r) + cases
+    const wantSmall = Math.round(want * _pc - rowSumAll(r))
+    r.extraQty = Math.round(wantSmall / _pc * 1e6) / 1e6
+  } else {
+    r.extraQty = Math.round(((Number(r.extraQty) || 0) + cases) * 10) / 10
+  }
   r.suggest = 0; r.suggestCases = 0
   saveDraftNow()
   toast('已采纳 +' + cases + ' 件（写入加单）', 'ok')
@@ -11214,6 +12240,193 @@ function prevQty(r) { const v = prevMap.value[r.name]; return v != null ? v : nu
 function deltaQty(r) { const p = prevQty(r); if (p == null) return null; return rowSum(r) - p }
 function deltaClass(r) { const d = deltaQty(r); if (d == null) return ''; return d > 0 ? 'up' : d < 0 ? 'down' : '' }
 
+/* ==== v927（2026-11-16）：「疑漏订」角标的**前置条件** —— 该客户本期到底报没报单 ====
+   用户原话：「角标在用户尚未提交报单时也会出现，导致满屏角标、纯噪音、起不到提醒作用。
+   请改为：仅当用户已提交报单且存在漏单时才显示，未提交报单的情况一律不显示。」
+
+   🔴 病根不在阈值，在**主语搞错了**：`softOfRow` 原来的快路径是 `rowTotal > 0`
+      （= 本**商品**行有任一客户报了量），于是只要一个客户报了单，
+      同一行里其余「没报单」的客户列只要上期有量，就**全部**被打上「疑漏订」。
+      线上实证（tenant_1，2026-11-16 08:10，只读 summary）：
+        · 客户列 **21** 个，本期真正提交过报单的只有 **3** 个 ⇒ **18 个根本还没报**
+        · 编辑态视口内 `.cell-soft-dot.soft-miss` **212 个**，全部来自这 18 个未报列
+      ⇒ 角标表达的不是"你漏订了"，而是"你还没报"，后者本来就是**待办状态**，
+        每格标一次等于把待办画成错误，用户只能全部无视。
+
+   ⇒ 判据改成**按客户列**：该客户（unit）本期有报单来源（`sources` 里出现过），
+     才可能"漏"；没报单的客户报 0 是**正常**，不是漏。
+   ⚠️ 为什么用 `sources` 判"已报单"而不是"该格 qty > 0"：两者不等价 ——
+      报了单但**没订这个商品**的客户，在这一行没有来源明细，恰恰是最该提醒的情形（真漏单）。
+      所以取"该客户在本期**任何商品**上出现过"这一全局事实。
+   ⚠️ 两条加载路径（loadCross 查看态 / loadEditGrid 改单态）都要填 —— 漏一处，
+      那一态的角标就退回满屏（与 v222/v670 那条"两条加载路径缺一不可"同一纪律）。 */
+function collectReportedStores(rows) {
+  const s = new Set()
+  ;(rows || []).forEach(r => (r.sources || []).forEach(x => {
+    const name = x.store || x.store_name || ''
+    if (name) s.add(name)
+  }))
+  return s
+}
+const reportedStores = ref(new Set())
+
+/* ══ v931（2026-11-16）：本期须知 —— 按钮 + 居中面板 ══════════════════════
+   用户需求：电脑端点开本期预报就要能看到「这期该报哪些品牌、什么时候下单」，
+   对标小程序填报页顶部那条横幅。拍板结论：做成按钮（不占版面），点开居中面板；
+   报单进度保留、不能报的品牌也露出、按钮带红点、标题就叫「本期须知」。
+
+   🔴 数据有三个来源，各管一件事，互不顶替：
+      ① `brand-window` 端点（**与小程序横幅同一个**）：每个品牌的可报状态 / 下单日 /
+         下次可报日。判定与星期运算**一律来自后端** —— 本项目反复栽过"前端自己推星期"，
+         2 天/期 与 7 天/周 互质，凭直觉必错。
+      ② 本期清单的品牌与商品数：`cross.rows` + `rowBrand()`，与「品牌筛选」同口径
+         （后端 `period_brands()` 也按清单算，但它只下发整句 banner，不拆结构）。
+      ③ 报单进度：`reportedStores`（v927 那套「已提交报单的门店」，与疑漏订角标同源）。
+      ④ 品牌级**到货日**（v932）：同一个 `brand-window` 端点的 `brand_arrivals` ——
+         到货日 = 该品牌在「目标与返利 → 新增品牌目标」里配的「报单日 + 提前天数」，
+         各品牌各算各的（用户原话：「不同品牌到货日不一样…请在那个里面取数」）。
+
+   ⚠️ 面板挂在行组件外侧、`Teleport to="body"`（组件内部），与列设置同一层次 —— 否则会被
+      `.grid-area.is-fs` 的层叠上下文和 `.cross-card{overflow:hidden}` 裁掉。 */
+const noticeOpen = ref(false)
+const bwCtx = ref(null)          // brand-window 原始返回；null = 还没取到 / 取失败
+const bwLoading = ref(false)
+const bwErr = ref('')
+const bwForPeriod = ref(0)       // 已经为哪个期次取过（免得每次刷新都重复请求）
+
+/* 品牌名对齐：后端 `normalize_brand()` 只做「去括号备注 + 压空白」两件事，前端这份
+   **只是为了把两个来源的数据对到同一行**，不参与任何判定 ——
+   `orderable` / `weekdays_label` / `next_date` 全部照抄后端返回值。 */
+function normBrandKey(s) {
+  const t = String(s || '').replace(/[(（][^()（）]*[)）]/g, '').replace(/\s+/g, '').trim()
+  return t || String(s || '').trim()
+}
+
+/* 本期清单里的品牌 → 商品数 + 后端判定的可报状态。
+   排序**按商品数降序**（与后端 `period_brands()` 一致），不把不可报的排到末尾：
+   「简爱 51 个商品本期报不了」这条信息越靠前越有用（今天它占清单的四分之一）。 */
+const noticeBrands = computed(() => {
+  const cnt = new Map()
+  ;(cross.value.rows || []).forEach(r => {
+    const b = rowBrand(r)
+    if (!b) return
+    const k = normBrandKey(b)
+    if (!k) return
+    const cur = cnt.get(k)
+    if (cur) cur.n += 1
+    else cnt.set(k, { name: b, n: 1 })
+  })
+  const judged = new Map()
+  const raw = (bwCtx.value && bwCtx.value.brands) || {}
+  Object.keys(raw).forEach(k => judged.set(normBrandKey(k), raw[k] || null))
+  /* v932：品牌级到货日（用户 2026-11-16：「不同品牌到货日不一样，在『目标与返利』
+     新增品牌目标时有设置到货日，请在那个里面取数」）。
+     `arrival` / `source` 全部照抄后端 `brand_arrivals`，前端一个字都不算日期 ——
+     「报单日 + 提前天数」是星期运算，本项目踩过（2 天/期 与 7 天/周 互质）。
+     🔴 后端还没升级 / 取不到时 `source` 落空 ⇒ 面板退到「期次到货日」（= v931 行为），
+        不会因为一个新字段把整列变成空白。 */
+  const arr = new Map()
+  const rawArr = (bwCtx.value && bwCtx.value.brand_arrivals) || {}
+  Object.keys(rawArr).forEach(k => arr.set(normBrandKey(k), rawArr[k] || null))
+  const out = []
+  cnt.forEach((v, k) => {
+    const j = judged.get(k) || null
+    const a = arr.get(k) || null
+    out.push({
+      name: v.name,
+      n: v.n,
+      orderable: j ? !!j.orderable : true,          // 取不到 = 可报（与后端 fail-open 同向）
+      weekdays: (j && j.weekdays_label) || '',
+      next: (j && j.next_date) || '',
+      arrival: (a && a.arrival_date) || '',
+      arrivalSource: (a && a.source) || '',
+      arrivalLead: (a && Number(a.lead_days)) || 0,
+    })
+  })
+  return out.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'zh'))
+})
+
+/* 报单进度：分母 = 客户列名册（跨期持久名册，本期没报单的也在），分子 = 其中已提交报单的。
+   ⚠️ 不拿 `cross.rows` 数门店 —— 同一家店出现在每一行，会数成 N 倍。
+   v949（2026-11-17）：多返一个 `unreported` 名单（用户：「把具体有哪几家门店没报单加上」）。
+   🔴 名单必须与 done/left **同一次过滤**算出来 —— 分开两处写迟早出现
+      「说还差 3 家、名单只列 2 家」，而这种不一致主管会当成系统算错。
+   🔴 顺序沿用 `cross.units`（= 后端 apply_unit_order 的事业顺序），不在这里按拼音重排：
+      催人时按他熟悉的顺序扫，比按字母排好找。 */
+const noticeProgress = computed(() => {
+  const all = [...new Set((cross.value.units || []).map(u => u && u.name).filter(Boolean))]
+  const rep = reportedStores.value
+  const done = all.filter(n => rep.has(n)).length
+  const unreported = all.filter(n => !rep.has(n))
+  return { total: all.length, done, left: Math.max(0, all.length - done), unreported }
+})
+
+/* 红点「已读」记忆（v933，用户 2026-11-16：「为该红点添加点击交互——当用户点击『本期须知』
+   按钮后，红点应被移除并持久保存状态，避免用户再次进入时重复显示」）。
+   🔴 按**期次**记，不是全局永久静音：红点说的是「本期有品牌报不了 / 本期还有门店没报」，
+      换一期就是另一件事 —— 永久关掉会把下一期的真问题一起吞了，而这条提示存在的意义
+      恰恰就是拦住那类问题。存最近 20 期，够覆盖「来回翻历史期次」。
+   🔴 localStorage 不可用（隐私模式 / 存储写满）时**静默退化成不记忆**：红点会重新亮，
+      但整个页面不许因为一个提示的记忆失败而报错（同 `cc_tip_dismissed` 的写法）。 */
+const NOTICE_SEEN_KEY = 'hergent_forecast_notice_seen'
+const noticeSeenIds = ref([])
+try {
+  const rawSeen = JSON.parse(localStorage.getItem(NOTICE_SEEN_KEY) || '[]')
+  if (Array.isArray(rawSeen)) noticeSeenIds.value = rawSeen.map(String)
+} catch (e) { noticeSeenIds.value = [] }
+
+const noticePid = computed(() => String((cross.value.period && cross.value.period.id) || ''))
+const noticeSeen = computed(() => !!noticePid.value && noticeSeenIds.value.includes(noticePid.value))
+
+function markNoticeSeen() {
+  const pid = noticePid.value
+  if (!pid || noticeSeenIds.value.includes(pid)) return
+  noticeSeenIds.value = noticeSeenIds.value.concat(pid).slice(-20)
+  try { localStorage.setItem(NOTICE_SEEN_KEY, JSON.stringify(noticeSeenIds.value)) } catch (e) {}
+}
+
+/* 红点判据（用户 2026-11-16：「红点吧」）—— 只在这两种情况下亮，报完了就灭：
+   ① 有品牌本期**报不了**（这是最容易出错的地方，且光看表格看不出来）；
+   ② 本期还开着、并且还有门店一家都没报（主管据此去催人）。
+   期次关闭后第 ② 条不再亮：那时没报就是没报，红点只会变成永久噪音。
+   🔴 v933：**点开过一次就灭**（用户：「当用户点击『本期须知』按钮后，红点应被移除并
+      持久保存状态，避免用户再次进入时重复显示」）。这条必须排在两条判据**之前**短路，
+      否则面板看过了、红点还在闪，提示就变成了纯噪音。 */
+const noticeDot = computed(() => {
+  if (noticeSeen.value) return false
+  if (noticeBrands.value.some(b => !b.orderable)) return true
+  const pr = noticeProgress.value
+  return !periodClosed.value && pr.total > 0 && pr.left > 0
+})
+
+async function loadBrandWindow(pid, force) {
+  const id = Number(pid || 0)
+  if (!id) { bwCtx.value = null; bwErr.value = ''; return }
+  if (!force && bwForPeriod.value === id && bwCtx.value) return
+  bwLoading.value = true
+  bwErr.value = ''
+  try {
+    bwCtx.value = await api('/api/forecast/brand-window?period_id=' + id)
+    bwForPeriod.value = id
+  } catch (e) {
+    /* 取不到就整块按「都能报」显示（后端同样是 fail-open）—— 须知面板不许因为
+       一个附加信息把报单这事挡住。 */
+    bwCtx.value = null
+    bwErr.value = '品牌报单日读取失败'
+  } finally {
+    bwLoading.value = false
+  }
+}
+
+function openNotice() {
+  noticeOpen.value = true
+  /* v933：点开即算「看过」—— 红点当场灭掉并写进 localStorage，刷新 / 下次进来都不再亮。
+     放在打开的同时而不是关闭时：用户已经看到内容了，这时红点继续闪只会让人以为漏看了什么。 */
+  markNoticeSeen()
+  const pid = Number((cross.value.period && cross.value.period.id) || 0)
+  if (pid) loadBrandWindow(pid)
+}
+
 /* ==== v212（P2-1 + P2-2）：**上一期「按客户」的数量** —— 一个数据源，喂两个功能 ====
    · 用途①「数量格候选」：点进数量格时给「上期这客户订了多少」（P2-1）。
    · 用途②「软警告分级」：本格 vs 上期同格 ⇒ 疑「超放量」/ 疑「漏订」（P2-2）。
@@ -11228,6 +12441,7 @@ function deltaClass(r) { const d = deltaQty(r); if (d == null) return ''; return
    ⚠️ 失败**静默降级**（prevUnitMap 留空 ⇒ 候选少一类、软警告不亮），绝不 toast 报错：
       这是**增益信息**；新建期次第一次用时它天然为空，报错就是纯噪音。
    ⚠️ 调用处**不 await**：进编辑网格不该为参考数据多等一次往返。 */
+
 const prevUnitMap = ref({})        // { product_id: { 客户名: 上期数量和 } }
 const prevUnitsLoaded = ref(false)  // 已尝试加载（含「加载过但为空」）—— 防重复请求
 const prevUnitsPeriod = ref('')    // 上期名字，候选/角标文案里要说明「这些数从哪来」
@@ -11263,67 +12477,15 @@ function prevUnitQty(r, unitName) {
   return v == null ? null : v
 }
 
-/* ---- P2-1：数量格「上期值 / 常用值」候选 ----
-   候选来源（按优先级）：
-     ① **上期同格**（同商品 × 同客户）—— 报单是周期性重复动作，这条命中率最高，
-        也是「一键落数」真正省事的一条。
-     ② **本期同商品、其它客户列已经填过的值**（纯本地、零请求）—— 同一商品铺货常是同一个量；
-        排除 0（0 在这里的意思是「还没填」而不是「填了 0」），按出现次数降序取前 3。
-
-   🔴 为什么是「单实例 datalist + 强制重建」，而不是每格一个：
-      数量格有 `行数 × 客户列数` 个（生产实测 158 行 × 21 列 ≈ 3300）。每格自带一份 option
-      ⇒ 点击展开直接卡死标签页（v211 商品名补全那段注释里实测过同类做法，428×行数 就够卡死）。
-      ⇒ 全局只保留**一个** `#opt-qty`，靠 `:key="qtyOptKey"` 在换格时**销毁重建**：
-        · 节点数永远 = 当前格的候选数（通常 1~4 个，不是 3300 个）；
-        · 「重建」是刻意的 —— 只改 <option> 内容、不换节点的话，`input.list` 的惰性解析
-          可能沿用旧候选，用户会看到**上一格的**候选（这是本设计唯一的真实风险点，真机验过）。
-   ⚠️ 只有「当前聚焦的那一格」的 input 才带 `list` 指向它（靠 `qtyOptKey` 比对），
-      其它格不带 —— 否则多格共享一个内容会变的 datalist，会互相看到对方的候选。 */
-const qtyCellOptions = ref([])
-const qtyOptKey = ref('')   // `${ri}-${ui}`；空串 = 没有任何格在聚焦（datalist 不渲染）
-function buildQtyCellOptions(ri, ui) {
-  const r = cross.value.rows[ri]
-  const u = cross.value.units[ui]
-  if (!r || !u) return []
-  const out = []
-  const seen = new Set()
-  const pv = prevUnitQty(r, u.name)
-  if (pv != null && pv > 0) {
-    out.push({ v: String(pv), l: '上期 ' + fmt(pv) + (prevUnitsPeriod.value ? '（' + prevUnitsPeriod.value + '）' : '') })
-    seen.add(String(pv))
-  }
-  const tally = {}
-  cross.value.units.forEach(x => {
-    if (x.name === u.name) return
-    const q = parseInt(r.qtyByUnit[x.name]) || 0
-    if (q > 0) tally[q] = (tally[q] || 0) + 1
-  })
-  Object.keys(tally).map(Number)
-    .sort((a, b) => tally[b] - tally[a] || a - b)
-    .slice(0, 3)
-    .forEach(q => {
-      const k = String(q)
-      if (seen.has(k)) return
-      seen.add(k)
-      out.push({ v: k, l: '本期其它客户填 ' + fmt(q) + '（' + tally[q] + ' 个客户）' })
-    })
-  return out
-}
-
-/* 换格时同步候选。`qtyOptKey` 同时干两件事：① datalist 的 `:key`（强制销毁重建）
-   ② 只有 key 匹配的那一格才带 `list` 属性（见模板）。
-   ⚠️ 非数量格（主档列 / 计算列）必须把 key 清空 —— 否则上一个数量格的 datalist 还挂着，
-      用户切到主档列后那个 `#opt-qty` 依然在 DOM 里，属于「看不见但还在」的残留状态。 */
-function syncQtyCellOptions(r, c) {
-  const vm = visibleCols.value.length
-  const ui = c - vm
-  if (ui < 0 || ui >= unitCount()) { qtyOptKey.value = ''; qtyCellOptions.value = []; return }
-  const key = r + '-' + ui
-  if (key === qtyOptKey.value) return
-  qtyCellOptions.value = buildQtyCellOptions(r, ui)
-  qtyOptKey.value = key
-}
-function qtyListFor(ri, ui) { return (editMode.value && qtyOptKey.value === (ri + '-' + ui)) ? 'opt-qty' : null }
+/* ---- v892：P2-1 数量格候选 datalist 已下线 ----
+   原实现在数量格上挂 `:list="opt-qty"`，浏览器每次点击/聚焦该格都自动展开一个下拉面板
+   （候选 =「上期 96」「本期其它客户填 24（3 个客户）」）。用户 2026-11-14 反馈：
+   逐格录数时这个面板反复弹出、压住相邻行，**明确要求删除**。
+   ⇒ 这里原有的 qtyCellOptions / qtyOptKey / buildQtyCellOptions / syncQtyCellOptions /
+     qtyListFor 全部撤掉；`.vue` 组件 ForecastQtyOptions 同时删除。
+   ⚠️ `prevUnitMap` / `loadPrevUnits`（上期同格数量）**保留** —— 它们还供「疑漏订/疑超放量」
+      软警告（softOfRow）与 `prevQty` 列使用，与本次删除无关。
+   ⚠️ 不要再加回「聚焦即展开」的候选：那是本功能的原始设计，也正是被否掉的那一点。
 
 /* ---- P2-2：软警告分级 —— 「黄 = 疑」 ----
    红框（`cellIssue`）管的是**一定错**：非数字 / 负数 / 非整数 / 超上限 / 条码重复。
@@ -11365,21 +12527,30 @@ function softRatio() { const n = Number(softWarnCfg.overRatio); return n >= 2 ? 
    （读 `softAt.value`），则「任何一格变 ⇒ 全表 Map 换新 ⇒ 所有行重渲染」，拆组件白拆。
    故把判据抽成本纯函数：父级用来组装全表 Map（其他消费方继续用），行组件只算自己那一行。
    ⚠️ 不要在两个地方各写一套判据 —— 阈值/快路径/优先级（over 先于 miss）都只在这里。 */
-function softOfRow(r, units, cfg, ratio, prevMap) {
+/* v927：`reportedSet` = 本期**已提交报单的客户名**集合（见 collectReportedStores 注释）。
+   🔴 它只约束 `miss`（疑漏订），不约束 `over`（疑超放量）：超放量的前提是「本期有量」，
+     而那本身就说明这个客户报过单（或被人手工补录过），不存在"还没报就提示超放量"的噪音。
+   ⚠️ 不传（undefined）= 空集合 = 不标任何漏订 —— 宁可少标也不退回满屏，
+      这正是用户这次要的方向（误标的代价 >> 漏标）。 */
+const EMPTY_REPORTED = new Set()
+function softOfRow(r, units, cfg, ratio, prevMap, reportedSet) {
   const m = new Map()   // ui → 'miss' | 'over'
   if (!r || !units.length) return m
   const b = prevMap[Number(r.product_id) || 0]
   if (!b) return m
+  const reported = reportedSet || EMPTY_REPORTED
   // 本行本期报单合计 —— 同时是 miss 判据的前提，也是本行的快路径开关
   let rowTotal = 0
   for (let ui = 0; ui < units.length; ui++) rowTotal += parseInt(r.qtyByUnit[units[ui].name]) || 0
   if (rowTotal <= 0) return m
   for (let ui = 0; ui < units.length; ui++) {
-    const pv = b[units[ui].name]
+    const name = units[ui].name
+    const pv = b[name]
     if (pv == null || pv <= 0) continue
-    const cur = parseFloat(r.qtyByUnit[units[ui].name]) || 0
+    const cur = parseFloat(r.qtyByUnit[name]) || 0
     if (cfg.overOn && cur > 0 && cur >= pv * ratio) m.set(ui, 'over')
-    else if (cfg.missOn && cur === 0) m.set(ui, 'miss')
+    // v927：只有**已提交报单**的客户才谈得上「漏」；没报单的客户报 0 是正常待办，不是漏。
+    else if (cfg.missOn && cur === 0 && reported.has(name)) m.set(ui, 'miss')
   }
   return m
 }
@@ -11388,9 +12559,9 @@ const softAt = computed(() => {
   if (!softWarnCfg.missOn && !softWarnCfg.overOn) return m
   const rows = cross.value.rows, units = cross.value.units
   if (!rows.length || !units.length) return m
-  const ratio = softRatio(), prev = prevUnitMap.value
+  const ratio = softRatio(), prev = prevUnitMap.value, reported = reportedStores.value
   for (let ri = 0; ri < rows.length; ri++) {
-    softOfRow(rows[ri], units, softWarnCfg, ratio, prev)
+    softOfRow(rows[ri], units, softWarnCfg, ratio, prev, reported)
       .forEach((kind, ui) => m.set(ri + '-' + ui, kind))
   }
   return m
@@ -11406,7 +12577,7 @@ function cellSoftMsg(ri, ui) {
   const cur = parseFloat(r.qtyByUnit[u.name]) || 0
   const src = prevUnitsPeriod.value ? '「' + prevUnitsPeriod.value + '」' : '上一期'
   if (kind === 'miss') {
-    return `疑漏订：${u.name} 在${src}报了 ${fmt(pv)}，本期还是 0（同商品其它客户已报 ${fmt(rowSum(r))}）。确认不订可忽略。`
+    return `疑漏订：${u.name} 本期已提交报单，但这一项还是 0（${src}报了 ${fmt(pv)}）。确认不订可忽略。`
   }
   return `疑超放量：本期 ${fmt(cur)} 是${src}的 ${fmt(pv)} 的 ${(cur / pv).toFixed(1)} 倍，请确认是否促销 / 新增渠道。`
 }
@@ -11416,7 +12587,7 @@ function toggleSoftWarn(which) {
   else softWarnCfg.overOn = !softWarnCfg.overOn
   saveSoftWarnCfg()
   closeCtx()
-  toast('软警告「' + (which === 'miss' ? '疑漏订' : '疑超放量') + '」已'
+  toast('软警告「' + (which === 'miss' ? '疑漏订（只判已报单的门店）' : '疑超放量') + '」已'
     + ((which === 'miss' ? softWarnCfg.missOn : softWarnCfg.overOn) ? '开启' : '关闭'), 'ok')
 }
 
@@ -11578,7 +12749,6 @@ function printGrid() {
   // v666：列筛选可多列并存 ⇒ 说「哪几列」而不是笼统一句「列筛选」（老板拿打印件对账时要能复现）
   if (cfCount()) filt.push('列筛选（' + Object.keys(colFilters.value).map(k => colLabel(colFilters.value[k].key, colFilters.value[k].type, -1)).join('、') + '）')
   if (brandSel.value.length) filt.push('品牌')
-  if (cycleSel.value.length) filt.push('到货周期')
   // v673：打印件同样要自证「今日下单」—— 一张看着像全部、其实只是今天该下的单子，拿去对账就出事
   if (todayOnly.value) filt.push('今日下单（' + todayText.value + '）')
   if (hideZeroReport.value) filt.push('仅显示有报单')
@@ -11653,7 +12823,7 @@ const healthIssues = computed(() => {
     if (avg > 0 && qty > 0 && qty < avg * 0.5) issues.push({ ri, sev: 'warn', msg: `「${r.name}」订量 ${qty} 暴跌（均值 ${Math.round(avg)}）` })
     if (safety > 0 && qty > safety * 3) issues.push({ ri, sev: 'warn', msg: `「${r.name}」订量 ${qty} 超安全库存 3 倍（${safety * 3}），注意积压/货损` })
     const lw = lossWarn(r); if (lw === 'risk') issues.push({ ri, sev: 'risk', msg: `「${r.name}」${lossTip(r)}` })
-    const mw = moqWarn(r); if (mw === 'below') issues.push({ ri, sev: 'info', msg: `「${r.name}」未达 MOQ ${rowMoq(r)}（当前 ${qty}）` })
+    const mw = moqWarn(r); if (mw === 'below') issues.push({ ri, sev: 'info', msg: `「${r.name}」未达起订量 ${rowMoq(r)}（当前 ${qty}）` })
   })
   const order = { risk: 0, warn: 1, info: 2 }
   return issues.sort((a, b) => order[a.sev] - order[b.sev])
@@ -11726,6 +12896,11 @@ watch(gridZoom, () => {
      否则缩到 50% 后首批 24 行只占半屏（与只读态 vsWindow 同源的坑）。 */
   nextTick(() => _topUpEditRowsForZoom())
 })
+/* v917：原来这里挂着一个「量化合计条高度」的 watch（源 = 列宽/缩放/全屏/切态）。
+   垫片方案作废后它没有消费方，一并删除 —— 留着一个只为写死变量的 watch 就是死代码。
+   ⚠️ 但那条教训仍然有效：凡是要读 `viewTableW` / `editTableW` 的 watch，**必须**在
+      onMounted 里注册（setup 期裸注册会撞 TDZ ⇒ 整页白屏，v884 实测）。 */
+
 function toggleGridFullscreen() {
   gridFullscreen.value = !gridFullscreen.value
   if (!gridFullscreen.value) gridZoom.value = 100
@@ -11860,15 +13035,18 @@ onBeforeUnmount(() => window.removeEventListener('resize', recalcHeights))
    下一帧再跳小，用户看到的正是「进出编辑态表格跳一下」。 */
 watch(editMode, (v) => { nextTick(() => { recalcHeights(); requestAnimationFrame(recalcHeights) }) })
 watch(gridFullscreen, () => nextTick(() => recalcHeights()))
-/* v667（B 线并入）：视图切换 —— `.cross-area` 是 v-if，逐单补录视图下表体根本不在 DOM 里，
-   不重算就会在切回汇总表时沿用上一次的旧上限。 */
+/* v667（B 线并入）：视图切换 —— `.cross-area` 是 v-if，切走再回来时表体曾不在 DOM 里，
+   不重算就会沿用上一次的旧上限。
+   ⚠️ v912：逐单补录下线后 `.cross-area` **恒在**（`viewMode` 恒 'cross'、零赋值点），
+      这个 watch **永远不会触发**。刻意保留不删 —— 它是「视图切换需要重新量高度」这个事实的
+      唯一记录点，将来若恢复多视图可直接复用；删了没有任何收益，反而会让下一个人重踩同一个坑。 */
 watch(viewMode, () => nextTick(() => recalcHeights()))
 /* v667（B 线并入）：查看态数据从骨架换成真表格后才量得到高度（骨架期间 `.cross-viewport`
    不在 DOM 里，量出来是 0 ⇒ 内联 max-height 缺失、表格按 72vh 兜底）。 */
 watch(crossLoading, () => nextTick(() => requestAnimationFrame(recalcHeights)))
 /* 三个筛选开关会让工具行的徽标出现/消失 ⇒ `.grid-ctl-row` 可能 flex-wrap 折成两行 ⇒
    表格整体下移 32px。`nextTick` 时 flex 还没重排完，必须再等一帧 rAF 才是最终几何。 */
-watch([hideZeroReport, showAllProducts, showEmptyCols], () => {
+watch([hideZeroReport, showAllProducts], () => {
   nextTick(() => requestAnimationFrame(recalcHeights))
 })
 /* 审批状态徽标（「已确认 · 审批人」/「待审核」）是接口回来的，晚到 ⇒ 主工具栏可能从单行变两行
@@ -11910,8 +13088,10 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKbdShortcuts) })
       漏掉 `!crossLoading` 会造出**死按钮**：重新加载期间 .grid-area 整块被骨架替换、全屏层随之消失，
       此时若主工具栏那份已经让位，屏幕上就一个「改单」都没有 —— 点了没反应，且**不报任何错**。
       （这类「一个状态两种含义」的失效形态在本项目已多次复现，故此处显式写死三条件。）
-   ⚠️ viewMode 也要判：表格工具行只在汇总表视图里存在（.cross-area 是 v-if），
-      逐单补录视图下它不在 DOM 中 —— 若那时仍让位，同样是无入口。 */
+   ⚠️ viewMode 也留在判据里（v912 起恒为 'cross'、零赋值点 ⇒ 该项恒真）。
+      历史上它是必要的：逐单补录视图下表格工具行不在 DOM 中，若那时仍让位就是无入口。
+      视图下线后这条已无判别力，但**保留不删** —— 它保证「表格工具行是否存在于 DOM」
+      这个前提被人改动时，这里不会静默失效（宁可多一道恒真判据，也不要少一道真判据）。 */
 const fsRowHosting = computed(() => gridFullscreen.value && viewMode.value === 'cross' && !crossLoading.value)
 
 // P6-8 企微/飞书推送快照（后端就绪 /api/forecast/push；失败降级复制）
@@ -11924,7 +13104,7 @@ async function pushForecast() {
   //   标签「箱」是错的（同「规格 ≠ 1 时件数错」同一个病）。推送是给审批人看的一句话，
   //   口径必须自证：改标「合计(箱)」并用箱口径 editTotalBoxes（= Σ(行小单位 ÷ 行规格)）。
   // v207：箱数改走 fmtBox —— 它可能是**小数**（如 0.125），`${数字}` 直接插值位数不可控。
-  const summary = `【预报单待审批】${p.name}\nSKU ${liveRows.value.length} · 合计(箱) ${fmtBox(editTotalBoxes.value)} · 下单金额(进价) ¥${fmt(editTotalAmount.value)}\n风险项 ${riskN} 条 · 生成于 ${new Date().toLocaleString()}`
+  const summary = `【预报单待审批】${p.name}\n商品 ${liveRows.value.length} 个 · 合计(箱) ${fmtBox(editTotalBoxes.value)} · 下单金额(进价) ¥${fmt(editTotalAmount.value)}\n风险项 ${riskN} 条 · 生成于 ${new Date().toLocaleString()}`
   pushing.value = true
   try {
     await forecastApi.push({ period: p.name, summary, total_sku: cross.value.rows.length, total_qty: editTotalQty.value, total_amount: editTotalAmount.value })
@@ -11953,7 +13133,7 @@ function buildSuggestBook() {
   const warn = healthIssues.value.filter(x => x.sev === 'warn')
   const top = healthIssues.value.slice(0, 6).map(x => '· ' + x.msg).join('\n')
   let t = `【${p ? p.name : '本期'} 订货下单说明】\n`
-  t += `共 ${liveRows.value.length} 个 SKU，合计(箱) ${fmtBox(editTotalBoxes.value)}，下单金额(进价) ¥${fmt(editTotalAmount.value)}\n`
+  t += `共 ${liveRows.value.length} 个商品，合计(箱) ${fmtBox(editTotalBoxes.value)}，下单金额(进价) ¥${fmt(editTotalAmount.value)}\n`
   if (!healthIssues.value.length) t += '体检：未发现明显异常，可放心定稿。\n'
   else {
     t += `风险提示（${risk.length} 项高危 / ${warn.length} 项注意）：\n${top}\n`
@@ -11961,7 +13141,7 @@ function buildSuggestBook() {
   const lossN = cross.value.rows.filter(r => lossWarn(r) === 'risk').length
   if (lossN) t += `货损：${lossN} 个短保商品订量超安全库存，建议下调或加快周转。\n`
   const moqN = cross.value.rows.filter(r => moqWarn(r) === 'below').length
-  if (moqN) t += `MOQ：${moqN} 个商品未达起订量，建议凑单或调起订量。\n`
+  if (moqN) t += `起订量：${moqN} 个商品未达起订量，建议凑单或调起订量。\n`
   t += '\n（系统建议，最终以人定稿为准）'
   return t
 }
@@ -12030,8 +13210,24 @@ const { schemes, schemeName, schemeSaveName, loadSchemes, saveScheme, applySchem
 const trailOpen = ref(false)
 const auditTrail = ref([])
 const auditGlobal = ref([])       // 与期次无关的全局操作（后端 audit:0）
-const atGlobalOpen = ref(false)   // 全局区默认折叠，避免喧宾夺主盖过「本期」这条主线
-const auditTrailLoading = ref(false)
+const auditTrailLoading = ref(false)   // v945：保留加载态标志（原面板未用，弹窗沿用）
+
+/* v945：规范化成公共日志弹窗的行契约。
+   本期在前（新→旧由后端保证），全局操作随后、事件加「全局·」区分；
+   前端构建号作为末行「系统信息」保留 —— 它是部署后排障唯一能一眼确认浏览器
+   是否跑着最新代码的入口，不能因为换弹窗而丢掉。 */
+const auditRows = computed(() => {
+  const toRow = (a, global) => ({
+    who: a.by || '系统',
+    at: fmtAuditAt(a.at),
+    event: (global ? '全局·' : '') + auditActionLabel(a.action),
+    detail: a.detail || ''
+  })
+  const rows = (auditTrail.value || []).map(a => toRow(a, false))
+  for (const a of (auditGlobal.value || [])) rows.push(toRow(a, true))
+  rows.push({ who: '系统', at: '—', event: '系统信息', detail: '前端构建号 ' + hgBuild })
+  return rows
+})
 
 // 动作码 → 业务话术：raw 的 'submission.revise' 这类点号码对非技术老板没有意义
 const AUDIT_ACTION_LABEL = {
@@ -12143,16 +13339,6 @@ const exportBtn = ref(null)
 // 品牌筛选下拉
 const brandBtn = ref(null)
 const brandPopOpen = ref(false)
-/* v616：「到货周期」筛选下拉 —— 与品牌完全同构（同一个 popStyle 定位、同一套 .pop-overlay 互斥），
-   不另起一套定位代码。两态工具栏各一份按钮、共用这一个开关（v-if/v-else 保证同时只有一份存在）。 */
-const cycleBtn = ref(null)
-const cyclePopOpen = ref(false)
-function toggleCyclePop() {
-  const open = !cyclePopOpen.value
-  _closePopPanes(open ? 'cycle' : '')
-  cyclePopOpen.value = open
-  if (open) nextTick(() => positionTbPop(cycleBtn.value))
-}
 // 工具行「新增客户」下拉（v170）：从表头那一格迁来的入口，参与同一套弹层互斥
 const addColBtn = ref(null)
 const addColPopOpen = ref(false)
@@ -12169,10 +13355,10 @@ function _closePopPanes(except) {
   if (except !== 'adv') advToolsOpen.value = false
   if (except !== 'export') exportMenuOpen.value = false
   if (except !== 'brand') brandPopOpen.value = false
-  if (except !== 'cycle') cyclePopOpen.value = false
   if (except !== 'copy') copyMenuOpen.value = false
   if (except !== 'addcol') addColPopOpen.value = false
   if (except !== 'batch') batchMenuOpen.value = false
+  if (except !== 'round') roundPopOpen.value = false   // v918：取整下拉（面板在本页顶部）
 }
 /* v615：「批量操作」下拉。面板高度（两条动作 + 说明）约 220px，positionTbPop 的 estH=320
    对它偏保守，但只影响「下方空间不足时翻到按钮上方」的判断点 —— 宁可早翻，不压出视口。 */
@@ -12880,6 +14066,11 @@ function onAllocApplied(payload) {
   const row = allocRow.value
   if (row && payload) {
     row.extraQty = Number(payload.extraQty) || 0
+    /* v897：登记「这一行有本地未保存的回填」—— 随后的 loadPtGap() 不得用服务端旧值覆盖它。
+       ⚠️ 必须**先登记再叠加**：`applyAllocToRow` 本身不触发 `applyAllocToAllRows`，
+          但 loadPtGap 是异步的，顺序反过来会出现"登记比覆盖晚到"的窗口。 */
+    const _pid = Number(row.product_id) || 0
+    if (_pid) allocPendingPids.add(_pid)
     /* v661：把这次分摊的结果**当场**叠到各门店列 —— 不能只等 `loadPtGap()`（那是异步的），
        否则用户点完保存、关窗那一刻门店列还是旧数，观感就是"又没回填"。
        `payload.allocs` 由弹窗直接带出来（比再读一次接口更准：那是他刚确认过的那一版）。 */
@@ -12937,11 +14128,6 @@ function onPeriodChange() {
   if (viewMode.value === 'cross') { if (editMode.value) loadEditGrid(); else loadCross() }
 }
 
-function switchView(m) {
-  viewMode.value = m
-  if (m === 'cross') loadCross()
-}
-
 function onViewHistory(row) {
   curPeriod.value = row.id
   viewPeriod.value = row
@@ -12952,7 +14138,7 @@ function onViewHistory(row) {
      走 `setTab` 会一并写 URL（默认子页不写 tab ⇒ 地址变 `/forecast`），
      标签栏随即按"打开过的页"累积出「本期预报」这一条（v396 语义）。 */
   setTab('summary')
-  viewMode.value = 'cross'
+  /* v912：原此处 `viewMode.value = 'cross'` 已删（理由同 enterEdit）。 */
   editMode.value = false
   loadCross()
 }
@@ -13134,6 +14320,19 @@ async function onHistoryPush (row) {
    ══════════════════════════════════════════════════════════════════════════ */
 const ptGap = ref({})      // product_id → avg-target 的 item（gap_total_box / operators / achieved_*）
 const ptAlloc = ref({})    // product_id → extra-alloc 的 item（total_delta / rows）
+/* v897：本地刚回填、**还没保存到服务端**的商品（product_id 集合）。
+   🔴 为什么需要它（2026-11-15 用户反馈「点『保存本期占比并回填』后，回填的数据只闪了
+      几秒就恢复原样；但点保存后又成功回填」）：
+      ① 点回填 ⇒ 父级 `onAllocApplied` 当场把结果叠到门店列（这一步是对的，立刻可见）；
+      ② 紧接着 AllocPanel 的 `finally` 调 `loadPtGap()` 刷新角标 ⇒ 重新拉 `/extra-alloc`；
+      ③ **服务端此刻还没有这批数据**（用户还没点「保存」）⇒ `applyAllocToAllRows` 按服务端
+         旧值（或空表）覆盖 `allocByStore` ⇒ 刚叠上去的当场被擦掉 —— 这就是"闪一下又没了"；
+      ④ 点「保存」后后端 `plan_extra_allocs` 真写库 ⇒ 再拉就是对的 ⇒ "保存后又成功回填"。
+   ⇒ 纪律：**本地未保存的回填优先于服务端快照**。保存成功后清除，交回服务端为准
+      （见 saveEdits 成功分支；换期次 / 重进网格也清，见 loadCross / loadEditGrid 开头）。
+   ⚠️ 声明位置必须在 `onAllocApplied` **之前**：本仓的 SFC 符号检查器按声明顺序静态解析，
+      前置引用会被判成"未定义"而把基线打红。 */
+const allocPendingPids = new Set()
 /* ── v657：**报单对象候选池**（avg-target 的 `alloc_candidates`）─────────────────
    用户 2026-10-24 拍板：加单分摊的候选池 = **报单对象名册**（启用中的 report_mapping
    别名、按员工去重；停用与外部客户按 v342/v343 既有口径排除，后端唯一实现
@@ -13169,7 +14368,18 @@ async function loadPtGap() {
     const a = await productTargetsApi.extraAlloc(pid)
     const m = {}
     const items = (a && a.items) || {}
-    Object.keys(items).forEach(k => { m[Number(k)] = items[k] })
+    Object.keys(items).forEach(k => {
+      const v = items[k]
+      /* 🔴 v915（2026-11-15 用户拍板）：**减单不分摊** —— 服务端若还留着"总额为负"的分摊结果
+         （生产期次 46/47 共 301 行负数分摊，是旧规则写下的），这里**一律不认**：
+           · 门店列保持报单原值（不再被减掉零头）；
+           · 「已分」绿勾 / 角标不再宣称"这笔减单已经分到门店头上"（它本来就不该分）。
+         判据看**总额符号**而不是逐行 alloc_box：一行内部正负混号不属于正常输出，
+         逐行过滤会把"总额为负但个别格为正"这种脏数据切成半截。
+         ⚠️ 别在这里顺手删库里的旧行 —— 历史数据留痕，本层只是"不再执行"。 */
+      if (!(Number(v && v.total_delta) > 1e-9)) return
+      m[Number(k)] = v
+    })
     ptAlloc.value = m
   } catch (e) {}
   /* v661：分摊结果一到就叠到各门店列上（含刷新/换期次/重进页面）——
@@ -13188,14 +14398,27 @@ async function loadPtGap() {
       换算，绝不用别的系数（两处系数一旦不一致，门店列加起来就≠合计箱）。 */
 function buildAllocMap(r, allocs) {
   const pc = perCase(r.spec, r.unit, r) || 0
-  const map = {}
-  ;(Array.isArray(allocs) ? allocs : []).forEach(x => {
+  const list = (Array.isArray(allocs) ? allocs : []).map(x => {
     const sn = String((x && x.store_name) || '').trim()
     const ab = Number(x && x.alloc_box) || 0
-    if (!sn || !ab) return
     const small = pc > 0 ? ab * pc : ab      // 缺规格 ⇒ 按 1:1（与 boxesOf 的降级一致）
-    map[sn] = Math.round(small * 1000) / 1000
-  })
+    return { sn, small }
+  }).filter(o => o.sn && Math.abs(o.small) > 1e-9)
+  /* v896：小单位**不可再拆**（瓶/组/袋没有半份）—— 后端按箱浮点分出来的量，
+     在这里一次修匀成整数（最大余数法，见 calc.js::intAllocSmall）。
+     🔴 这是**唯一收口**：面板回填（onAllocApplied）与本页装载（applyAllocToAllRows）
+        都走它 ⇒ 屏幕上看到的一组整数，与网格、合计、悬停说明永远是同一份，不会再分叉。 */
+  const ints = intAllocSmall(list.map(o => o.small))
+  /* 🔴 v915（2026-11-15 用户拍板）：**减单不分摊** —— 只叠加 > 0 的分摊量。
+     理由：减单多半是"仓库有货所以少向厂家订"，若把它摊到门店头上，等于把门店的提货单
+     也减了 ⇒ 仓库那批货永远分不出去。⇒ 门店列只加工单，绝不做减法。
+     这一行同时兜住了三类历史/旁路来源：
+       · 期次 46/47 已落库的 301 行负数分摊（不再把门店列压下去）；
+       · 老客户端/深链仍可能提交负数的面板；
+       · 后端万一还返回负数（本版后端已改成只对加单生成分摊行）。
+     ⚠️ 别改成"负数取绝对值再叠加" —— 那是把减单变成加单，方向反了。 */
+  const map = {}
+  list.forEach((o, i) => { if (ints[i] > 0) map[o.sn] = ints[i] })
   return map
 }
 function applyAllocToRow(r, allocs) {
@@ -13210,14 +14433,18 @@ function applyAllocToRow(r, allocs) {
 /* 全表重算（装载完 ptAlloc / 刷新角标时调用一次，不是每格） */
 function applyAllocToAllRows() {
   const rows = (cross.value && cross.value.rows) || []
-  if (!rows.length || !Object.keys(ptAlloc.value || {}).length) {
-    // 本期没有分摊 ⇒ 把残留的叠加层清掉（否则清除占比后门店列还挂着旧量）
-    rows.forEach(r => { if (r.allocByStore) r.allocByStore = null })
-    return
-  }
+  if (!rows.length) return
   const m = ptAlloc.value || {}
+  const _noAlloc = !Object.keys(m).length     // 本期服务端一条分摊都没有
   for (const r of rows) {
-    const it = m[Number(r && r.product_id)]
+    const pid = Number(r && r.product_id)
+    /* v897：**本地未保存的回填优先** —— 服务端快照不得覆盖它。
+       （否则 applied 后的 loadPtGap 会把刚叠上去的门店列擦掉，见 allocPendingPids 注释） */
+    if (pid && allocPendingPids.has(pid)) continue
+    /* 本期没有分摊 ⇒ 把残留的叠加层清掉（否则清除占比后门店列还挂着旧量）。
+       ⚠️ 这条必须在 pending 判断**之后**：它清的是全表，会把未保存的回填一起擦掉。 */
+    if (_noAlloc) { if (r.allocByStore) r.allocByStore = null; continue }
+    const it = m[pid]
     applyAllocToRow(r, (it && it.rows) || [])
   }
 }
@@ -13230,6 +14457,76 @@ function qtyCellShown(r, store) {
   if (!add) return (raw == null || raw === '') ? '' : (parseInt(raw) || 0)
   const base = parseInt(raw || 0) || 0
   return Math.round((base + add) * 1000) / 1000
+}
+/* v925（用户 2026-11-16）：「编辑态下网格里报单数量为 0 的格子还显示 0，请与查看态一致 ——
+   0 时不显示数字，让人一眼分出哪些商品已有报单」。
+   🔴 线上实测依据（不是凭感觉）：
+      · 查看态 861 个报单格，文本 "0" **0 个**、空 823 个、有数字 38 个
+        —— 后端对未报单的单位给 null/''，所以查看态本来就是空的；
+      · 编辑态 `input.cell-qty` 里 `value === "0"` 的有 **4000 个**（总共 4290 个）
+        —— 满屏 0 把"有报单"的那 110 格彻底淹没，这正是用户说的"分不出来"。
+   ⇒ 只在**显示层**转空。`qtyCellShown` 的口径一个字没改（合计 / 列合计 / 保存 / 分摊 /
+     导出 / 复制全走它），所以录入、修改、保存行为零变化。
+   ⚠️ 「用户正在敲 0 时不能被抹成空框」这件事**不在这里解决**（v925 曾用 `focused` 硬显示 0，
+      反而把空格子点成 "60"）—— 现由 ForecastRow 的 `qtyTyping` 原串缓冲负责，见下面 v947。
+   ⚠️ 不要图省事写成 `!v`：空值是 `''`（未报单）、0 是数字 0，虽然都能过，
+      但混在一起以后没法区分"没填"与"填了零"（导出/核对时口径不同）。 */
+/* 🔴 v947（用户 2026-11-16「空格子敲 6 变成 60」）：**这里不再有 `focused` 参数**。
+   v925 曾在「这一格正在编辑」时照常显示 0，为的是用户敲 "0" 时不被抹成空框 ——
+   但那个分支的副作用是：**空格子点进去先冒出 "0"**（光标被挤到 0 位），
+   再敲 6 就拼成 "60"，失焦存成 60。真机取证：`聚焦后 value="0" caret=0` → `敲 6 后 "60"`。
+   ⇒ 现在改为：显示层永远「0 就是空」；"正在输入的原串"由 ForecastRow 内的 `qtyTyping`
+      缓冲负责（编辑中的那一格显示用户自己敲的字，失焦即回到本函数）。
+   ⚠️ 别把 focused 参数加回来 —— 那等于把「点一下凭空多一个 0」重新塞回渲染里。 */
+function qtyCellDisplay(r, store) {
+  const v = qtyCellShown(r, store)
+  if (v === '' || v == null) return ''
+  return Number(v) === 0 ? '' : v
+}
+/* v896（用户 2026-11-15 需求③）：分摊回填的着色与悬停说明。
+   · 着色：**加单绿 / 减单红**（用户拍板）。只在真分摊了才上色 —— 原报未动的格子
+     保持中性，否则整表染色就成了噪音；`allocOfStore` 已处理「用户接管」，
+     手改过那格返 0 ⇒ 自动褪色，屏幕数字与颜色不会打架。
+   · 悬停：原报 → 加减单 → 定稿 三段。整箱时附箱数（业务按箱下单），带零头不附
+     ——「25.333 箱」这种话没人这么讲。 */
+function qtyAllocCls(r, store) {
+  const d = allocOfStore(r, store)
+  if (!d) return ''
+  return d > 0 ? 'alloc-up' : 'alloc-down'
+}
+/* v903（用户 2026-11-15「网格里的悬浮弹窗样式好像不一样」）——
+   门店报单格的悬停说明改走**自绘浮层**，与加减单格同一套外观；返回值从"一行字符串"
+   改成**行数组**（三段推理各占一行）。
+   旧版把 31 个字用全角空格拼成一行塞进原生 `title`：系统框不换行、不能加粗、~1 秒延迟，
+   与相邻的加减单格（白底浮层、分段加粗）并排出现，一眼就是两套东西。
+   空数组 = 本格没有悬停内容（`tip-wrap` 的虚线下划线仍按 `.length` 判，同一把尺子）。 */
+function qtyAllocTipLines(r, store) {
+  const d = allocOfStore(r, store)
+  if (!d) return []
+  const raw = (r && r.qtyByUnit) ? r.qtyByUnit[store] : undefined
+  const base = parseInt(raw || 0) || 0
+  const u = (r && r.unit) || '小单位'
+  const pc = perCase(r.spec, r.unit, r) || 0
+  const box = (v) => {
+    if (!(pc > 0)) return ''
+    const b = v / pc
+    return Math.abs(b - Math.round(b)) < 1e-6 ? `（${Math.round(b)} 箱）` : ''
+  }
+  return [
+    `原报 ${base} ${u}${box(base)}`,
+    `${d > 0 ? '＋ 加单' : '− 减单'} ${Math.abs(d)} ${u}${box(Math.abs(d))}`,
+    `⇒ 定稿 ${base + d} ${u}${box(base + d)}`
+  ]
+}
+
+/* v903：「最终下单为负」的悬停说明 —— 原是原生 title 里一句 60 字的长话，
+   与门店报单格那三行属于同一族（都是"这格数字是怎么来的"），统一走浮层。 */
+function finalNegTipLines(r) {
+  if (rowFinalQty(r) >= 0) return []
+  return [
+    '最终下单为负：加减单的负数比「合计(箱)」还大。',
+    '厂商不拆零发货，负数量无法下单 —— 请核对加减单。'
+  ]
 }
 /* 门店格被手动编辑 ⇒ 该格视为"用户接管"，此后不再叠加分摊（否则用户填 60，界面会显示 60+分摊）。
    ⚠️ 只标这一格，不影响同一行别的门店 —— 用户常常只调一个店。 */
@@ -13258,7 +14555,55 @@ function onQtyCellCommit(e, r, store) {
      🔴 判据用 `fully_applied === false`（**严格等于 false**），不用 `!fully_applied`：
         旧版后端响应里没有这个键 ⇒ `!undefined` 为真 ⇒ 会对每一行都误报 ⚠。
         严格比对让「后端还没上线」这一态自然降级为「不显示告警」。 */
-function ptExtraMark(r) {
+/* v895：后端下发的量全是**箱**（gap_total_box / alloc_box / final_box…），但「加减单」列
+   从 v895 起说**小单位**。悬停与角标若还写「6 箱」，用户会拿着格子里的「-144 组」对不上，
+   于是以为系统算错了。⇒ 所有露在界面上的箱数都过这一个换算。
+   ⚠️ 只用于**展示**；落库/接口仍走箱（别拿它的输出当参数传回去）。
+
+   🔴 v898（用户 2026-11-15 报障：「保存分摊后，有减单的那一行显示『减4组 -4组』」）——
+      这里原来是 `Math.round(v*pc*100)/100`（**两位小数**），于是：
+        · 后端 `total_delta` 是箱级浮点（−0.335 箱）× 12 = **−4.02 组**，
+          原样印在角标上；而同一格的输入框里是 **−4** ⇒ 一格里两个数看着互相矛盾；
+        · 更糟：`short_box` 的浮点噪声（0.0017 箱 × 12 = 0.02 组）**凭空造出**一条
+          「⚠差0.02 组」的"分不满"告警（真机取证：减19.99 杯、减9.99 瓶 ⚠差0.02 瓶）。
+      v895/v896 已定「小单位不许再拆」⇒ 露在界面上的小单位一律**取整**，
+      不足半个小单位按 0。所有消费者（角标/悬停/判据）都走 ptSmallInt，只有一处。
+      ⚠️ 箱级（pc ≤ 1）仍保留两位小数 —— 那是**箱**不是小单位，取整会篡改真实值。 */
+function ptSmallInt(r, box) {
+  const pc = perCase(r && r.spec, r && r.unit, r)
+  const v = Number(box) || 0
+  return pc > 0 ? Math.round(v * pc) : Math.round(v)
+}
+function ptSmallTxt(r, box) {
+  const pc = perCase(r && r.spec, r && r.unit, r)
+  if (!(pc > 0) || pc === 1) return fmt(Math.round((Number(box) || 0) * 100) / 100) + ' 箱'
+  return fmt(ptSmallInt(r, box)) + ' ' + String((r && r.unit) || '小单位')
+}
+/* v899：这一行的分摊**是否已经落下**（编辑态「分摊」按钮据此改文案/改色，查看态据此出绿勾）。
+   🔴 三源取或，缺一个就会说假话：
+     ① `ptAlloc` 有分配行 —— 已存到服务端（点过汇总表「保存」之后）；
+     ② `r.allocByStore` —— 分摊面板「保存本期占比并回填」刚回填、**还没保存**（v897 那一态：
+        门店列已经染色了，按钮若还说"没分"就是自相矛盾）；
+     ③ `allocPendingPids` 里还挂着 —— 回填过、服务端快照尚未刷新（v897 的本地优先）。
+   ⚠️ 不要只看 ①：v897 的事故正是"本地已回填、服务端还没有"，那一瞬间按钮会闪回「分摊」。 */
+function allocApplied(r) {
+  const pid = Number(r && r.product_id)
+  if (!pid) return false
+  const a = ptAlloc.value[pid] || null
+  if (a && (a.rows || []).length) return true
+  if (r && r.allocByStore && Object.keys(r.allocByStore).length) return true
+  return allocPendingPids.has(pid)
+}
+/* 已落地的分摊挂在几个人/门店头上（按钮悬停用）。三源同上，取能拿到的那一个。 */
+function allocLandedCount(r) {
+  const pid = Number(r && r.product_id)
+  const a = pid ? (ptAlloc.value[pid] || null) : null
+  const rows = (a && (a.rows || []).length) || 0
+  if (rows) return rows
+  if (r && r.allocByStore) return Object.keys(r.allocByStore).length
+  return 0
+}
+function ptExtraMark(r, viewOnly) {
   const pid = Number(r && r.product_id)
   if (!pid) return null
   const g = ptGap.value[pid] || null
@@ -13277,17 +14622,44 @@ function ptExtraMark(r) {
   }
   if (!hasAlloc && !(ops.length && gap > 0)) return null
   if (hasAlloc) {
-    // 已分配 ⇒ 角标改为**结果**（经理要知道自己那一笔最终落了什么）
+    /* 已分配 ⇒ 角标说**结果**（经理要知道自己那一笔最终落了什么）。
+       🔴 v898：**结果与格子里的数相同时不出角标**（用户 2026-11-15 报障：
+           「保存分摊数据后，加减单列有减单的那一行显示『减4组 -4组』」——
+           前半是它、后半是输入框，两个数本来就相等：分摊会把合计写回整行）。
+           角标的职责只有两条：**有没有落上**、**差多少**。与格子重复时信息量为 0，
+           一格里并排两个数反而让人以为其中一个是错的（尤其浮点会让它显示成 4.02）。
+           ⚠️ 只删「文本」，返回对象仍要给 —— 悬停那张「分给谁各多少」的表靠它挂着
+           （见模板 `v-if="ctx.ptExtraMark(row)"`）；文本为空时绝对定位的空 `<b>` 不占位。 */
     const d = Number(a.total_delta) || 0
-    const short = Number(a.short_box) || 0
-    const notFull = a.fully_applied === false && short > 0
+    const shortS = ptSmallInt(r, a.short_box)          // 小单位整数：不足半个 = 没差
+    const notFull = a.fully_applied === false && shortS > 0
+    const got = Math.abs(ptSmallInt(r, d))             // 实际分出去多少（小单位）
+    const own = Math.round(Math.abs(extraShowSmall(r)))
+    /* ⚠️ `got === own` 在「已分摊」时几乎恒成立（`extraShowSmall` 本身就是 allocSum，
+       见 calc.js 的 B4 优先级）⇒ done 态**不再重复数字**。
+       分不满时走 ⚠差；`got === 0`（分出去的是 0）也不许拼「减0」出来。
+       🔴 v899（用户拍板）：**编辑态由「已分」按钮承载状态，角标留空**；
+          查看态没有按钮 ⇒ 角标给一个绿色 `✓`。同一件事永远只有一个通道，
+          这正是 v898「按钮 + 角标同时说一句」的解法。
+          ⚠️ 但还有一种"没有按钮的编辑格"：**只有 1 个人可承接**（分摊是恒等映射，
+              v336 起刻意不出按钮）或已被分过而名册变了。那里按钮不存在 ⇒ 角标照出 ✓，
+              否则「已分摊」在这些行上彻底静默。判据就是"按钮在不在"，不另立规则。 */
+    if (!notFull && (got === own || got === 0)) {
+      const showTick = !!viewOnly || !hasAllocTarget(r)
+      return { kind: 'done', text: showTick ? '✓' : '', gap, alloc: a, short: 0 }
+    }
     return {
       kind: notFull ? 'short' : 'done',
-      text: (d >= 0 ? '加' : '减') + fmt(Math.abs(d)) + (notFull ? ' ⚠差' + fmt(short) : ''),
-      gap, alloc: a, short: notFull ? short : 0
+      /* v898：文案去掉单位、且「分不满」只报**缺口** —— 总量就在左边输入框里。
+         旧文案 `减9.99 瓶 ⚠差0.02 瓶` 实测宽 118.8px，比格子（112px）还宽 ⇒ 溢出压到
+         「最终下单」列上。现在 `减4` / `⚠差3` / `缺4` 都在 32px 内，与右对齐的数字不撞。 */
+      text: notFull
+        ? '⚠差' + fmt(shortS)
+        : (d >= 0 ? '加' : '减') + fmt(got),          // got 为 0（纯浮点残留）= 只剩符号，不出
+      gap, alloc: a, short: notFull ? a.short_box : 0
     }
   }
-  return { kind: 'gap', text: '缺' + fmt(gap), gap, alloc: null, short: 0 }
+  return { kind: 'gap', text: '缺' + fmt(ptSmallInt(r, gap)), gap, alloc: null, short: 0 }
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -13298,7 +14670,8 @@ function ptExtraMark(r) {
 
    🔴 为什么**不用红色**（这是本轮唯一需要解释的设计取舍）：
       红色在本汇总表已被三处占用且语义已固定 ——
-        · `.cell-minus`（加单格**填了负数**= 减单）：红字 + 加粗 + 红框；
+        · `.cell-minus`（加单格**填了负数**= 减单）：红字 + 加粗（v904 起去掉了那圈 1px 红框，
+          见 CSS 里 `.cell-input.cell-minus` 上方那段）；
         · 单元格硬错角标 `.cell-err-dot`（重复条码 / 超上限…）；
         · `.final-neg`（最终下单被减成负数 = **真的算不通**）。
       再给红色加上「没人可分」这一义，用户就会「看到红就以为这一格填错了」——
@@ -13335,13 +14708,20 @@ function allocBasis(r) {
      'void'  —— **无人可分**：这笔加单不会有任何落点（必须显式告知）
      'short' —— 已保存且有分配行，但**没分满**（说加 9 实际加了 6） */
 function ptExtraAlert(r) {
-  const eq = Number(r && r.extraQty) || 0
-  if (Math.abs(eq) < 1e-9) return ''                  // 没填 ⇒ 无事发生
+  /* v895：判据取**显示值**（含系统预填）—— 预填不写字段，读 r.extraQty 会让
+     「预填了 −8 瓶、但一个人都分不到」的行完全静默（正是 v336 修过的那个病）。 */
+  const eq = extraShowSmall(r)
+  /* v916：**减单不参与这套告警** —— 减单按口径不分摊（v915 用户拍板），
+     所以「一个人都分不到」「分不满」这两件事对它根本不成立。
+     旧判据用 `Math.abs(eq)`，减单行会被标成「悬空」+ 红竖条，悬停还指路"让人报单 / 建目标"，
+     等于拿一条已经不存在的规矩报警 ⇒ 只有**加单**才谈得上"分没分出去"。 */
+  if (!(eq > 0.5)) return ''                          // 没有量、或本行是减单 ⇒ 无事发生
   const a = ptAlloc.value[Number(r.product_id)] || null
   if (a && (a.rows || []).length) {
     // 已有分配结果 ⇒ 按**实际结果**判（与角标同源判据）
-    const short = Number(a.short_box) || 0
-    return (a.fully_applied === false && short > 0) ? 'short' : ''
+    // v898：门槛按小单位整数 —— `short_box` 的浮点残留（0.0017 箱 × 12 = 0.02 组）
+    //   曾被判成「分不满」，于是整格挂上红虚线竖条 + 「⚠差0.02 组」，凭空报警。
+    return (a.fully_applied === false && ptSmallInt(r, a.short_box) > 0) ? 'short' : ''
   }
   // 还没有分配结果 ⇒ 只有「**一个人都分不到**」才是真问题（保存后也不会有落点）
   // ── v657：判据加一层「候选池也为空」—— 名册里有人时这不是死路：点本格右下角
@@ -13425,72 +14805,77 @@ function unmappedFixLine(g) {
   return '要让它生效：去「报单配置」' + need.join('，或') + '。'
 }
 
-/* 加单格的悬停说明 —— 直接回答用户那一问：**「这个数是怎么来的 / 到底加没加上」** */
-function ptExtraInputTitle(r) {
-  const eq = Number(r && r.extraQty) || 0
-  if (Math.abs(eq) < 1e-9) return '可填负数 = 减单'
+/* 加减单格的悬停说明 —— 直接回答用户那一问：**「这个数是怎么来的 / 到底加没加上」**
+   v895：整段从小单位重写。三个必须说清的层次（少一层就会出现"我看得见数、不知道是谁给的"）：
+     ① 这个数是**系统预填**还是**你填的**（判据 extraIsAuto）；
+     ② 预填的算法（合计多少小单位 → 最终下单几箱 → 差多少）；
+     ③ 这个量分到谁头上（沿用 v336/v657 的原算路，只把单位换成小单位）。 */
+/* v903：改单态**专有**的一段 —— 这一格填了之后会分给谁各多少（**预演，不是结果**）。
+   分工：`ptExtraTip` 讲"差额怎么来的 / 已经分到谁"；这里只讲"还没分的话会怎么分"。
+   查看态不显示（那里没有输入框，"你填的"是假话）；已分配时也不显示（`ptExtraTip`
+   已经给了**实际**落账明细，再给一份预演就是同屏两个同名数）。
+   这段原先在 `ptExtraInputTitle` 里，连同"分不到人"那几条一起挂在 input 的原生 title 上
+   —— 而同一个 input 还挂着 `.tip-portal` 浮层 ⇒ 悬停一次弹两个框（v903 用户报"样式不一样"）。 */
+function ptExtraPreviewLines(r) {
+  if (allocApplied(r)) return []
+  /* v916：**减单不做预演** —— v915 起减单不分摊，而这段是"保存时会怎么分"的预告。
+     旧版对减单行照样逐人列出「⇒ 减 1.07 组」，读起来正好是系统准备把门店提货量减掉，
+     与实际行为（门店列一个字不动）完全相反。只有加单才谈得上"分给谁"。 */
+  if (!(extraShowSmall(r) > 0.5)) return []
   const mem = allocMembers(r)
-  const L = ['本格：' + (eq > 0 ? '加' : '减') + ' ' + fmt(Math.abs(eq)) + ' 箱']
-  if (!mem.length) {
-    // v336b：与 `ptExtraTip`（本行加单格悬停）**同源分支** —— 同一件事只能有一个说法，
-    //   否则「悬停说 A、格内提示说 B」。`unmapped_box` > 0 = 报单列头没接上报单人。
-    // v342：**成因分类**说清（旧版一律赖到「报单配置没对应」上 —— 对分销商列头是假话），
-    //   分类判据与文案共用 `unmappedCauseLines` / `unmappedFixLine`，两处不再各写一遍。
-    const g = ptGap.value[Number(r && r.product_id)] || null
-    const _unm = Number(g && g.unmapped_box) || 0
-    // ── v657：候选池有人 ⇒ **不是死路，是还没勾选** ────────────────────────────
-    //   老文案在这里一律说「分不到任何人头上」，而名册里明明有人可勾 ——
-    //   那是假话，会把经理引去"让业务员补报"这件未必需要做的事。
-    if (allocPool.value.length) {
-      L.push('本期没有人报过这个商品、该商品也没有启用目标（或目标没填承接人）'
-             + '⇒ 需要**手动勾选承接人**。')
-      L.push('点本格右下角的「分摊」，从**报单对象名册**（' + allocPool.value.length
-             + ' 人）里勾选谁承接这 ' + fmt(Math.abs(eq)) + ' 箱，保存汇总表后落到他头上。')
-      if (_unm > 0) unmappedCauseLines(g).forEach(x => L.push(x))
-      return L.join('\n')
-    }
-    L.push('⚠ 这 ' + fmt(Math.abs(eq)) + ' 箱**分不到任何人头上** —— '
-           + (_unm > 0 ? '该商品的报单有一部分没接上人' : '本期没有人报过这个商品')
-           + '，也没有商品目标（或目标没填承接人）。')
-    unmappedCauseLines(g).forEach(x => L.push(x))
-    L.push('保存汇总表后，同样不会有任何人的量被调整。')
-    if (_unm > 0) {
-      const _fix = unmappedFixLine(g)
-      if (_fix) L.push(_fix)
-    } else {
-      L.push('要让它生效：先让业务员在「报单」里报这个商品，'
-             + '或在「商品目标」里建目标并填承接人。')
-    }
-    return L.join('\n')
-  }
+  if (!mem.length) return []
+  const pc = perCase(r && r.spec, r && r.unit, r)
+  const U = (r && r.unit) || '小单位'
+  const eq = extraShowSmall(r)
   const _bs = allocBasis(r)
-  L.push('按' + (_bs === 'override'
+  const L = ['按' + (_bs === 'override'
                  ? '**本期临时占比**（只影响本期，未改商品目标档案）'
                  : (_bs === 'reported'
                     ? '**本期各人报单量**（原本自动推导；可在「分摊」里改成本期专用占比）'
                     : '**商品目标分解占比**（档案配置，改了全期生效）'))
-         + '分给 ' + mem.length + ' 个门店/人：')
+         + '分给 ' + mem.length + ' 个门店/人：']
   mem.forEach(m => {
     // v658：分摊对象是**门店**（可能同一员工多门店）⇒ 名字优先显示门店
     const nm = m.store_name || m.employee_name || ('员工' + m.employee_id)
     const al = eq * (Number(m.ratio) || 0) / 100
+    /* v895：这一段必须与上面同一个单位（小单位），否则同一条悬停里"减 2 瓶"与
+       "报 12 箱"并排出现，用户没法把两个数连起来算。 */
+    const rep = pc > 0 ? Math.round((Number(m.reported_box) || 0) * pc) : 0
     L.push('· ' + nm + '：占比 ' + fmt(m.ratio) + '% ⇒ '
-           + (al >= 0 ? '加' : '减') + ' ' + fmt(Math.abs(al)) + ' 箱'
-           + '（本期报 ' + fmt(m.reported_box) + ' 箱）')
+           + (al >= 0 ? '加' : '减') + ' ' + fmt(Math.abs(al)) + ' ' + U
+           + '（本期报 ' + fmt(rep) + ' ' + U + '）')
   })
+  /* v899：按钮文案分二态，指引里必须写对那两个字 */
   L.push(mem.length === 1
     ? '只有 1 人可承接 ⇒ 保存汇总表时**自动全部给他**，不必手动分摊。'
-    : '保存汇总表时自动生效；要调占比，点本格右下角的「分摊」。')
-  return L.join('\n')
+    : `保存汇总表时自动生效；要调占比，点本格右侧的 ${allocApplied(r) ? '「已分」' : '「分摊」'}。`)
+  return L
 }
 
-/* 「分摊」按钮的悬停说明 —— 依据必须说清（两种来源改不改得动完全不同） */
-function ptAllocBtnTitle(r) {
+/* 「分摊」按钮的悬停说明 —— 依据必须说清（两种来源改不改得动完全不同）。
+   v903：与其它长文案一起改走自绘浮层 ⇒ 返回**行数组**（一句一行，别再用一行塞满）。 */
+function ptAllocBtnTipLines(r) {
   const _bs = allocBasis(r)
   const src = _bs === 'override' ? '本期临时占比（只影响本期）'
     : (_bs === 'reported' ? '本期各人报单量（该商品本月没有目标；改动会存成本期专用占比）'
                           : '商品目标分解占比')
-  return '把这个加单/减单分到各业务员：按「' + src + '」分；可在此直接改占比或加单量'
+  const eq = extraShowSmall(r)
+  const U = (r && r.unit) || '小单位'
+  /* v899：按钮文案二态（分摊 / 已分），悬停必须跟着改 ——
+     已分时再说「把这一行的加减单分到各门店」是假话（已经分过了）。 */
+  if (allocApplied(r)) {
+    const n = allocLandedCount(r)
+    return [
+      `已分摊：按「${src}」分给 ${n} 个门店/人`,
+      '点开可改占比或重新分摊（改占比只影响本期还是全期，见面板内提示）'
+    ]
+  }
+  /* v916：按钮**只在加单行出现**（`hasAllocTarget` 判 eq > 0.5）⇒ 这里不必再分「加/减」，
+     旧文案的 `eq > 0 ? '加' : '减'` 是死分支，且会让读到"减"的人以为减单也能分。 */
+  const head = eq > 0.5
+    ? `把这一行的加单（+${fmt(eq)} ${U}）分到各门店`
+    : '把这一行的加单分到各门店'
+  return [head, `按「${src}」分；可在此直接改占比或加单量`]
 }
 
 /* v318 起：本行**能不能打开「按比例分摊」**。
@@ -13506,12 +14891,28 @@ function ptAllocBtnTitle(r) {
    v657（2026-10-24 用户拍板）：**再放宽一层** —— 本期一个自然承接人都没有时，
       只要**候选池有人**（报单对象名册）且本行**填了加单量**，按钮也出现：
       点开进入**勾选模式**（从名册里挑承接人，默认全不勾）。
-      ⚠️ 刻意**不**放宽「只有 1 个自然承接人」—— v336 方案 B 拍板过那是恒等映射。 */
+      ⚠️ 刻意**不**放宽「只有 1 个自然承接人」—— v336 方案 B 拍板过那是恒等映射。
+
+   v895（2026-11-15 用户拍板）：**只在这两种情况下出按钮** ——
+      ① 系统为了凑整箱，在「加减单」里预填了数（向下取整的零头）；② 用户自己填了加减单。
+      ⇒ 判据从「有人可分」改成「**先有量、再有人**」：
+        `|加减单(小单位)| < 0.5` 时一律不出 —— 没东西可分，按钮只会占地方。
+      旧实现只要有两个报单人就把按钮铺满整张表（用户原话：「只要有报单就出现」）。
+      ⚠️ 判据取 `extraShowSmall`（含**预填**）而不是 `r.extraQty` —— 预填是派生值、
+         从不写进字段；读 `r.extraQty` 会让"预填了但没手填"的行永远不出按钮，
+         而那恰恰是新流程下的**主要**场景。 */
+/* v915（2026-11-15 用户拍板）：**减单不分摊，只有加单才分摊**。
+   老板原话：「减单很大一部分原因是仓库有货才减单，但如果做成分摊把提货单减掉，
+   那么仓库里的货永远分不出去」。
+   ⇒ 减单只减「向厂家订的量」（最终下单），**不动门店提货量**（门店列 = 报单原值）。
+     所以减单行根本没有"分摊"这件事可做 —— 按钮不该出现（出现就是引导用户去做错的事）。
+   ⚠️ 判据是 `extraShowSmall(r) > 0.5`（小单位整数，不足半个 = 没有），
+      不是 `!== 0` —— 老实现是 `Math.abs(...) < 0.5` 取反，把负的减单也算进来了。 */
 function hasAllocTarget(r) {
-  if (allocMembers(r).length >= 2) return true
-  return allocMembers(r).length === 0
-    && Math.abs(Number(r && r.extraQty) || 0) > 1e-9
-    && allocPool.value.length > 0
+  if (!(extraShowSmall(r) > 0.5)) return false
+  const mem = allocMembers(r).length
+  if (mem >= 2) return true
+  return mem === 0 && allocPool.value.length > 0
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -13532,18 +14933,54 @@ function hasAllocTarget(r) {
 
 /* 悬停说明 = 「这一格加单量是怎么来的」的完整算路：差额怎么算 → 是否已按占比分到人。
    返回字符串数组（多行），模板里逐行渲染。**不在这里做任何运算**，只做文案。 */
-function ptExtraTip(r) {
+/* v916：减单行唯一那句解释（悬停与面板说同一件事，不再各写一遍）。
+   用户原话：「减单很大一部分原因是仓库有货才减单，如果分摊把提货单减掉，
+   那么仓库里的货永远分不出去」⇒ 必须说清"少订的量去哪了"，
+   否则减单行右下角没有「分摊」按钮，用户会以为系统把这一笔弄丢了。 */
+function negNoAllocLine(eq, U) {
+  return `减单 ${fmt(Math.abs(eq))} ${U} —— **不分摊**：只减「向厂家订的量」（最终下单），`
+    + `门店提货量保持报单原值，差额由仓库现货顶上。`
+}
+function ptExtraTip(r, editable) {
   const pid = Number(r && r.product_id)
   const g = ptGap.value[pid] || null
   const a = ptAlloc.value[pid] || null
   const _void = ptExtraAlert(r) === 'void'
-  if (!g && !a && !_void) return []
+  const U = (r && r.unit) || '小单位'
+  const eq = extraShowSmall(r)
+  /* v903：**「系统预填是什么」与「这一格怎么填」并进这一份文案** ——
+     它们原先挂在改单态 input 的原生 `title`（`ptExtraInputTitle`）上，而同一个 input
+     还挂着本浮层 ⇒ **同一格弹两个框**；更糟的是原生框不吃 `\n`，几百字挤成一坨。
+     现在两态共用这一个来源，`editable` 只决定"能不能填"那几句给不给
+     （查看态说了是假话：那里根本没有输入框）。 */
+  const _auto = extraIsAuto(r) && !rowHasAlloc(r)
+  /* v923：原来这里有个 `_idle`（改单态 + 本格为 0 ⇒ 教一遍「可填负数」）。
+     现在入口 `openPtTip` 就把「0 不弹」拦掉了 ⇒ 这一支永远进不来，删掉。
+     那句「可填负数 = 减单」没有丢：它属于**列级口径**，已由表头「加减单(小单位)」的
+     「?」口径说明（`amtNote`）与工具栏「取整」弹层承担，不该在每一行重复。 */
+  /* v916：本行是减单 —— 必须有一条常驻解释，否则用户填完发现右下角没有「分摊」按钮，
+     会以为入口丢了。口径：减单不分摊（v915 用户拍板）。 */
+  const _neg = eq < -0.5
+  if (!g && !a && !_void && !_auto && !_neg) return []
   const L = []
+  if (_auto) {
+    const _dir = roundDirOf(r) === 'up' ? '向上' : '向下'
+    L.push(`系统预填（${_dir}取整）：合计 ${fmt(rowSumAll(r))} ${U} ≈ ${fmt(rowBoxes(r))} 箱`
+           + ` ⇒ 最终下单 ${fmt(rowFinalQty(r))} 箱 ⇒ ${eq > 0 ? '多订' : '少订'} ${fmt(Math.abs(eq))} ${U}`)
+    if (editable) {
+      L.push(`想改成"${_dir === 'down' ? '零头也订一箱' : '零头不订'}"：点工具栏「取整」切到`
+             + `${_dir === 'down' ? '向上' : '向下'}，或直接在格子里填数。`)
+    } else {
+      L.push('斜体 = 系统算的，不是你填的；进「改单」手填后自动转成你的数。')
+    }
+    if (_neg) L.push(negNoAllocLine(eq, U))
+  } else if (_neg) {
+    L.push(negNoAllocLine(eq, U))
+  }
   // ── v336：**悬空**（本行填了加单，但一个人都分不到）—— 放在最前，因为它最要紧 ────
   // 此前这一类**完全静默**：角标不出现、零报错，用户无从知道「到底加没加上」。
   if (_void) {
-    const eq = Number(r && r.extraQty) || 0
-    L.push(`本商品本期${eq > 0 ? '加' : '减'} ${fmt(Math.abs(eq))} 箱 —— **分不到任何人头上**`)
+    L.push(`本商品本期加 ${fmt(eq)} ${U} —— **分不到任何人头上**`)
     // v336b：成因有两类，**必须分开说** —— 否则「有人报过、只是报单列头没接上员工」
     //   会被说成「本期没有人报过这个商品」（**假话**），经理会去查一个不存在的问题。
     //   判据取自后端下发的 `unmapped_box`（>0 才下发）：报单列头在「报单配置」里
@@ -13566,24 +15003,25 @@ function ptExtraTip(r) {
   // ── v657：**候选池有人、但还没勾选** —— 指路，不贴「悬空」标签 ──────────────
   //   `_void` 为假（名册里有人可勾）但也没自然承接人 ⇒ 这笔量**还没有落点**，
   //   只是出路在「分摊」弹窗里。悬停必须说清下一步，否则用户以为已经生效了。
-  if (!_void && !allocMembers(r).length && allocPool.value.length) {
-    const eq2 = Number(r && r.extraQty) || 0
-    L.push(`本商品本期没有人报过、也没有启用目标 —— 这 ${fmt(Math.abs(eq2))} 箱`
+  /* v916：只对**加单**说这句 —— 减单没有落点问题（不分摊），指路只会把人引去干无用的事。 */
+  if (!_void && eq > 0.5 && !allocMembers(r).length && allocPool.value.length) {
+    const eq2 = extraShowSmall(r)
+    L.push(`本商品本期没有人报过、也没有启用目标 —— 这 ${fmt(Math.abs(eq2))} ${(r && r.unit) || '小单位'}`
            + '**还没有落点**，需要手动勾选承接门店。')
-    L.push('点本格右下角的「分摊」打开**报单门店名册**（默认全不勾；「平均分配」一键全勾均分），'
+    L.push('点本格右侧的「分摊」打开**报单门店名册**（默认全不勾；「平均分配」一键全勾均分），'
            + '应用占比后，还要点汇总表**右上角「保存」**才真正落到各门店名下。')
   }
   if (g && (g.operators || []).length) {
     const avg = Number(g.avg_box) || 0
-    L.push(`差额合计 ${fmt(g.gap_total_box)} 箱 —— 均单目标 ${fmt(avg)} 箱，`
+    L.push(`差额合计 ${ptSmallTxt(r, g.gap_total_box)} —— 均单目标 ${ptSmallTxt(r, avg)}，`
            + `逐人算「均单 − 本人本期报单」，只累计不足的（超报不抵扣别人的缺口）`)
     ;(g.operators || []).forEach(o => {
       // v658：逐门店差额（同一员工两门店各占一行）⇒ 名字优先显示门店
       const nm = o.store_name || o.employee_name || ('员工' + o.employee_id)
-      const rb = fmt(o.reported_box)
+      const rb = ptSmallTxt(r, o.reported_box)
       const gp = Number(o.gap_box) || 0
-      L.push(`· ${nm}（占比 ${fmt(o.ratio)}%）：报 ${rb} 箱` +
-             (gp > 0 ? ` ⇒ 差 ${fmt(gp)} 箱` : ` ⇒ 已达标`))
+      L.push(`· ${nm}（占比 ${fmt(o.ratio)}%）：报 ${rb}` +
+             (gp > 0 ? ` ⇒ 差 ${ptSmallTxt(r, gp)}` : ` ⇒ 已达标`))
     })
     if (Number(g.target_box)) {
       L.push(`月目标 ${fmt(g.target_box)} 箱 · 本月已达成 ${fmt(g.achieved_box)} 箱`
@@ -13602,15 +15040,15 @@ function ptExtraTip(r) {
       : (a.basis === 'reported'
         ? '按**本期各人报单量**推导的占比（该商品本月没有商品目标）'
         : '按**商品目标分解占比**（档案配置）')
-    L.push(`已分配（保存汇总表时生效）：本商品共${d >= 0 ? '加' : '减'} ${fmt(Math.abs(d))} 箱`
-           + `　＝ ${_basisTxt} × ${fmt(Math.abs(d))} 箱`
+    L.push(`已分配（保存汇总表时生效）：本商品共${d >= 0 ? '加' : '减'} ${ptSmallTxt(r, Math.abs(d))}`
+           + `　＝ ${_basisTxt} × ${ptSmallTxt(r, Math.abs(d))}`
            + (a.operator ? `　· 操作人：${a.operator}` : ''))
     ;(a.rows || []).forEach(o => {
       // v658：落账明细按**门店**展示（`store_name` 由后端保证非空，退回员工名）
       const nm = o.store_name || o.employee_name || ('员工' + o.employee_id)
       const al = Number(o.alloc_box) || 0
-      L.push(`· ${nm}：占比 ${fmt(o.ratio)}% ⇒ ${al >= 0 ? '加' : '减'} ${fmt(Math.abs(al))} 箱；`
-             + `原报 ${fmt(o.reported_box)} ⇒ 定稿 ${fmt(o.final_box)} 箱`)
+      L.push(`· ${nm}：占比 ${fmt(o.ratio)}% ⇒ ${al >= 0 ? '加' : '减'} ${ptSmallTxt(r, Math.abs(al))}；`
+             + `原报 ${ptSmallTxt(r, o.reported_box)} ⇒ 定稿 ${ptSmallTxt(r, o.final_box)}`)
     })
     L.push('减单时某人的报量不足会被夹到 0，缺口再分给还有余量的人（保证「说减多少就真减多少」）')
     /* v318：分不满必须**当面说清缺口来自哪** —— 否则经理只看到「我说加 60、实际只加了 54」，
@@ -13618,22 +15056,167 @@ function ptExtraTip(r) {
          · 占比合计不足 100% ⇒ 去改商品目标的分解占比；
          · 减单时有人报量不够被夹断 ⇒ 那是数据事实，不是配置错，改占比也没用。 */
     const _short = Number(a.short_box) || 0
-    if (a.fully_applied === false && _short > 0) {
+    /* v898：门槛按**小单位整数**（与角标、格内红虚线同源）—— 否则会出现
+       「还差 0 组」这种自相矛盾的悬停（浮点残留 0.02 组）。 */
+    if (a.fully_applied === false && ptSmallInt(r, _short) > 0) {
       // 🔴 v336：成因必须**按依据分支** —— `'reported'`（按报单量推导）的占比合计
       //   **恒等于 100%**，不可能出现"占比缺口"。照旧文案会指着一个根本不存在的
       //   配置错误让用户去改（改了也没用），还会让人怀疑系统算错了。
       const _why = a.basis === 'reported'
         ? '缺口只可能来自「减单时有人报量不够被夹到 0」（按报单量推导的占比合计恒为 100%）'
         : '缺口来自「该商品目标分解的占比合计不足 100%」或「减单时有人报量不够被夹到 0」'
-      L.push(`⚠ 分不满：经理填的是 ${fmt(a.requested_box)} 箱，实际只分出去 ${fmt(Math.abs(d))} 箱，`
-             + `还差 ${fmt(_short)} 箱 —— ${_why}。（点「改单」进入编辑态后，本格会出现「分摊」按钮，`
+      L.push(`⚠ 分不满：经理填的是 ${ptSmallTxt(r, a.requested_box)}，实际只分出去 ${ptSmallTxt(r, Math.abs(d))}，`
+             + `还差 ${ptSmallTxt(r, _short)} —— ${_why}。（点「改单」进入编辑态后，本格会出现「分摊」按钮，`
              + `可打开「按比例分摊」核对）`)
     }
   } else if (g && (g.operators || []).length) {
-    L.push('尚未按占比分配 —— 在下方「加单(箱)」填好总量后点保存，系统才会分到各人。')
+    L.push('尚未按占比分配 —— 在下方「加减单(小单位)」填好总量后点保存，系统才会分到各人。')
   }
   return L
 }
+
+/* v902b：悬停文案里写了大量 markdown 强调（`**还没有落点**` / `**报单门店名册**`），
+   而渲染层是**纯文本插值** `<i>{{ L }}</i>` ⇒ 用户看到的是字面星号（2026-11-15 截图取证：
+   「这 0 桶**还没有落点**，需要手动勾选承接门店」）。`.tip-portal b{color:var(--p-ink)}`
+   这条加粗主色样式**本来就备着** —— 说明原意就是要强调，只是渲染丢了。
+   这里在**渲染层**做极轻量分段，**不用 v-html**：文案里会拼进门店名 / 商品名 / 操作人名，
+   innerHTML 等于给自己开一个注入面。分段是纯数据，模板用 `<b>` / 文本各渲染一段。 */
+function tipSegs(s) {
+  const str = String(s == null ? '' : s)
+  const out = []
+  const re = /\*\*([^*]+)\*\*/g
+  let last = 0, m
+  while ((m = re.exec(str))) {
+    if (m.index > last) out.push({ b: false, t: str.slice(last, m.index) })
+    out.push({ b: true, t: m[1] })
+    last = m.index + m[0].length
+  }
+  if (last < str.length) out.push({ b: false, t: str.slice(last) })
+  return out.length ? out : [{ b: false, t: str }]
+}
+
+/* ===================== v901：加减单格的悬停说明（Teleport + fixed 浮层）==========
+   用户 2026-11-15：「表格网格中悬停弹窗被表头截断 —— 靠近表头的行上，弹窗应完整显示」。
+   原实现是 td 里的 `position:absolute;bottom:calc(100% + 6px)`，两个毛病叠在一起：
+     ① **裁剪**：`.cross-viewport{overflow:auto}`（表格滚动容器）与 `.cross-card{overflow:hidden}`
+        都会裁掉绝对定位后代。它**向上开** ⇒ 第一行直接顶到容器上沿被切掉；滚到中间反而正常，
+        所以观感是"有时好有时坏"。
+     ② **层级**：`thead th` 是 `position:sticky` 且自带 z-index ⇒ 自成层叠上下文，弹窗与表头
+        重叠时被压在表头下面（看起来像"钻到表头里去了"）。
+   ⚠️ 这两个都不可能靠调 `.tip` 的 z-index 解决：裁剪是 overflow 造的，z-index 管不到。
+   ⇒ 与页面里其它"要跨出表格"的浮层（右键菜单 / 工具条弹层 / 拖拽幽灵）同一路子：
+     Teleport 到 body + position:fixed，位置由锚点矩形算。
+     · 上方放不下（< 8px）就翻到**下方** —— 这就是"靠近表头那一行"的解法；
+     · 左右夹进视口（8px 边距），不会横向出界；
+     · 滚动/缩放时**跟着锚点重新贴**（capture 监听，表格内部滚动也收得到）；锚点被滚出
+       视口就直接收掉，不留一个浮在半空的框。
+   ⚠️ 内容仍只有 `ptExtraTip(r)` 一个来源（查看态 / 改单态同一份文案），不另造。 */
+const ptTipOpen = ref(false)
+const ptTipLines = ref([])
+const ptTipEl = ref(null)
+/* 初始放屏幕外：等量完真实宽高再落位 ⇒ 不会在左上角闪一下 */
+const ptTipStyle = ref({ left: '-9999px', top: '-9999px' })
+let ptTipAnchor = null
+const PT_TIP_GAP = 6
+const PT_TIP_PAD = 8
+
+function placePtTip() {
+  const el = ptTipAnchor
+  if (!el || !ptTipOpen.value) return
+  const box = ptTipEl.value
+  const a = el.getBoundingClientRect()
+  const vw = window.innerWidth || document.documentElement.clientWidth
+  const vh = window.innerHeight || document.documentElement.clientHeight
+  const w = box ? box.offsetWidth : 360
+  const h = box ? box.offsetHeight : 140
+  let top = a.top - h - PT_TIP_GAP          // 默认贴在格子上方
+  if (top < PT_TIP_PAD) top = a.bottom + PT_TIP_GAP   // 上边放不下 ⇒ 翻到下方
+  if (top + h > vh - PT_TIP_PAD) top = Math.max(PT_TIP_PAD, vh - h - PT_TIP_PAD)
+  const left = Math.max(PT_TIP_PAD,
+    Math.min(a.left + a.width / 2 - w / 2, vw - w - PT_TIP_PAD))
+  ptTipStyle.value = { left: Math.round(left) + 'px', top: Math.round(top) + 'px' }
+}
+
+/* v903：浮层的**通用入口** —— 任何"长文案"悬停都用它，不再只服务加减单格。
+   `lines` 是**已拆好的行数组**（`**加粗**` 交给渲染层的 `tipSegs` 解析）。
+   🔴 为什么要通用入口：此前网格里并存两套悬停提示 —— 本浮层（白底/圆角/阴影/多行/可加粗）
+     与浏览器**原生 title**（系统灰框/单行/不吃 `\n`/样式不可控）。最刺眼的一对就在相邻两列：
+     加减单格走浮层、门店报单格走原生 title，而那是同一件事的两半（v896 同一批需求）。
+     真机取证 `v903-tooltip-style-audit.mjs`：网格内 **165 个元素**用原生 title、1 处用浮层。 */
+function openPtTipLines(ev, lines) {
+  const el = (ev && (ev.currentTarget || ev.target)) || null
+  if (!el) return
+  const L = (lines || []).filter(x => x)
+  if (!L.length) return
+  ptTipAnchor = el
+  ptTipLines.value = L
+  ptTipOpen.value = true
+  /* 必须等浮层渲染出来再量宽高：翻上/翻下的判据要用**真实高度**，否则长文案会翻错方向 */
+  nextTick(placePtTip)
+}
+/* 加减单格：文案只有 `ptExtraTip(r, editable)` 一个来源。
+   `editable` 只决定"能不能填"那几句给不给（查看态不能填，说了是假话）。
+   🔴 v923：**这一格没有数字就不弹**（用户 2026-11-15：「鼠标悬停到每一行都有提示弹窗出现，
+      这是纯噪音，弹窗只应该在有加减单数字时才需要出现，当数字是0时不要出现」）。
+      改前判据在 `ptExtraTip` 里：只要本行挂了商品目标（`ptGap`）或系统预填，就有话可说
+      ⇒ 网格里 **每一行** 悬停都弹一段「差额合计…/逐人占比…」。那是把**列级口径**按行重复，
+      而列级说明本来就有两处（表头「加减单(小单位)」旁的「?」口径说明、工具栏取整弹层），
+      逐行再讲一遍既不看、又挡住表体。
+      ⇒ 门槛放在入口这里（两态共同入口），`Math.abs(加减单) < 1e-9` 直接 return。
+        注意判据用**显示值** `extraShowSmall`（含系统预填），不是 `r.extraQty`（库里存的箱）。
+   🔴 v924：光拦"弹什么"不够，还得拦"暗示可弹"（用户 2026-11-15：「现在无悬浮弹窗了，
+      但在查看态鼠标悬停还是会出现一个❓的标志」）。
+      那个 ❓ 不是画出来的图标，是 `.tip-wrap` 带来的 `cursor:help` —— **macOS 上 help 光标
+      本身就是「箭头旁边带一个小问号」**。而 `.tip-wrap` 原来是无条件挂在每个加减单格上的，
+      于是值为 0 的行鼠标一进去就冒 ❓，点又什么都没有（纯误导）。
+      线上实测确认：`cursor=help`、`border-bottom: dashed 1px`，值 "0" 的格子同样挂着；
+      页面上**没有任何** ❓ 字符元素（`querySelectorAll` 扫全文为 0 命中）。
+      ⇒ 判据收敛成下面这一个 `ptTipable`，**模板挂类**与**入口早退**共用它：
+        有数字 ⇒ 挂 `tip-wrap`（help 光标 + 虚线下划线 + 可弹）；没数字 ⇒ 三样一起消失。
+        这样永不会出现「有光标没内容」或「有内容没光标」两种半截状态。 */
+function ptTipable(r) {
+  return Math.abs(extraShowSmall(r)) >= 1e-9
+}
+function openPtTip(r, ev, editable) {
+  const _el = (ev && (ev.currentTarget || ev.target)) || null
+  if (!ptTipable(r)) {
+    /* 悬停的正是这一格、而值被清空（改单态常见的"删掉减单"）⇒ 旧框要收掉，不然挂着过期数字 */
+    if (_el && ptTipAnchor === _el) closePtTip()
+    return
+  }
+  const L = ptExtraTip(r, editable)
+  /* 改单态再追加"预演"段：这一格填了会分给谁各多少（查看态没有输入框，不给）。 */
+  if (editable) L.push(...ptExtraPreviewLines(r))
+  openPtTipLines(ev, L)
+}
+
+function closePtTip() {
+  ptTipOpen.value = false
+  ptTipAnchor = null
+}
+
+function onPtTipScroll() {
+  if (!ptTipOpen.value) return
+  const el = ptTipAnchor
+  if (!el || !el.isConnected) { closePtTip(); return }
+  const a = el.getBoundingClientRect()
+  if (a.bottom < 0 || a.top > (window.innerHeight || 0)) { closePtTip(); return }
+  placePtTip()
+}
+function onPtTipKey(e) { if (e && e.key === 'Escape') closePtTip() }
+
+onMounted(() => {
+  /* capture=true：scroll 不冒泡，但**捕获**阶段会从 window 一路下来 ⇒ 表格自己的
+     `.cross-viewport` / `.edit-grid-wrap` 滚动也能收到（否则一滚就停在不该在的位置）。 */
+  window.addEventListener('scroll', onPtTipScroll, true)
+  window.addEventListener('resize', onPtTipScroll)
+  document.addEventListener('keydown', onPtTipKey)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', onPtTipScroll, true)
+  window.removeEventListener('resize', onPtTipScroll)
+  document.removeEventListener('keydown', onPtTipKey)
+})
 
 /* 加单格是不是负数（= 需求 5/6 的「减单」）。判据与 `parseNumInput` 同源：
    先 `toHalfNum`（折全角/数学减号）再 `Number`，否则 `－6`、`−6` 这两种手写负号不会被认出。
@@ -13646,6 +15229,9 @@ function isMinus(v) {
 }
 
 async function loadCross() {
+  /* v897：只读汇总表完全由服务端重造 ⇒ 本地"未保存回填"的优先权到此失效。
+     （回填只发生在改单网格里，所以这一清不会误伤任何用户正在看的东西。） */
+  allocPendingPids.clear()
   /* v267：无汇总权限时**直接停在无权限态、一个请求都不发**。
      为什么要在最前面拦（而不是让它 403 再靠 catch 兜）：
        · 省掉一次**注定失败**的请求（业务员每次进页都白打一条 403，网络面板一片红）；
@@ -13681,6 +15267,11 @@ async function loadCross() {
       forecastApproveApi.summary('', p.order_start || '', p.order_end || '', p.id || 0),
       fetchProductsGrid(),
     ])
+    /* v927：查看态的「已报单客户」集合 —— 与 loadEditGrid 同源同函数（两条加载路径缺一不可）。 */
+    reportedStores.value = collectReportedStores(d.rows)
+    /* v931：本期须知面板的品牌可报状态（与小程序填报页横幅同一端点）。
+       不 await、失败静默 —— 这是附加信息，不许拖慢也不许挡住报单主流程。 */
+    loadBrandWindow(p.id)
     confirmInfo.value = (d.confirmed || null)
     const meta = {}
     ;(prods.items || []).forEach(pd => { meta[pd.id] = { category: pd.category || '', brand: pd.brand || '' } })
@@ -13700,6 +15291,8 @@ async function loadCross() {
        `units` 的下标算：先排好，后续一切（表尾列合计、格内数量、导出、复制报单）天然同序，
        不会出现"列动了、合计还是老顺序"。 */
     const units = orderedUnits([...unitMap.values()])
+    // v857：建外部客户列集合（仅内部员工报单开关用），与 loadEdits 同源（后端 external_units）。
+    externalSet.value = new Set((d.external_units || []))
     // 2026-09-13：后端汇总已把名称/规格/单位对齐商品主档，同一 product_id 正常只返回一行。
     //   此处仍做「合并而非覆盖」的防御性聚合 —— 此前 sumById[pid]=r 是单键赋值，
     //   同商品多行时后一行直接覆盖前一行，导致数量静默丢失（实测 pid=1537 的 12 件被 300 件吞掉）。
@@ -13737,6 +15330,7 @@ async function loadCross() {
        这里是「已导入/有报单」那一支，另一支在默认行底分支（下方同款语句）。
        只喂一处 ⇒ 某些期次进编辑态后候选空着，而用户看不出「为什么这次没提示」。 */
     masterNameOptions.value = buildNameOptions(allProds)
+    prodIndex.value = buildProdIndex(allProds)   // v863：粘贴互认索引（两处赋值点缺一不可）
     const importedProducts = d.imported_products || []
     setImportNames(importedProducts)          // v673：快照名映射（从品名识别用）
     const importedSet = new Set(importedProducts.map(p => Number(p.id)))
@@ -13749,6 +15343,10 @@ async function loadCross() {
     rowBaseOrder.value = rowBase.map(p => Number(p.id))
     const matrixRows = rowBase.map(pd => {
       const r = sumById[pd.id]
+      /* v865：本态（查看/只读汇总表）的单位必须与编辑态、小程序、舟谱模板同一个口径 ——
+         `order_unit`（报单单位）优先，空则回退档案 `unit`。写成局部常量，
+         让「合计(箱)」的换算基准与「单位」列显示**不可能分叉**。 */
+      const _u = pd.order_unit || pd.unit || '件'
       const qtyByUnit = {}
       let total = 0, amount = 0, price = null, boxes = null
       let ai = null, aiMethod = null, people = 0, stores = 0, final_qty = null, decided = false, extra_qty = 0
@@ -13761,13 +15359,13 @@ async function loadCross() {
         amount = r.total_amount || 0
         price = total ? amount / total : null
         // v207：与 rowBoxes 同源（不取整）—— 只读汇总表这一列此前也在这里被 Math.round 抹成 0。
-        boxes = total ? boxesOf(total, pd.spec, pd.unit, pd) : null
+        boxes = total ? boxesOf(total, pd.spec, _u, pd) : null
         ai = r.ai_suggested_qty; aiMethod = r.ai_method; people = r.people || 0; stores = r.stores || 0
         final_qty = r.final_qty != null ? r.final_qty : null; decided = !!r.forecast_decided
         extra_qty = r.extra_qty || 0
       }
       return {
-        product_id: pd.id, name: pd.name, spec: pd.spec, unit: pd.unit,
+        product_id: pd.id, name: pd.name, spec: pd.spec, unit: _u, arc_unit: pd.arc_unit || pd.unit || '',
         /* v222：三级单位换算随行带上（同 loadEditGrid —— **两条加载路径缺一不可**）。
            本处是**查看态（只读汇总表）**的数据源：不带它，「合计(箱)」与「下单金额(进价)」
            就会按规格串解析算，与编辑态/保存时看到的不一致。 */
@@ -13775,7 +15373,10 @@ async function loadCross() {
         medium_unit: pd.medium_unit || '', medium_ratio: Number(pd.medium_ratio) || 0,
         // v240：报单默认单位随行带上（同 loadEditGrid —— 两条加载路径缺一不可）。
         order_unit: pd.order_unit || '',
-        barcode: pd.barcode || '', product_code: pd.product_code || '', dist_price: pd.dist_price || 0,
+        /* v867：条码与上面 `_u` 同档（同 loadEditGrid —— 两条加载路径缺一不可，
+           漏一处就会出现「查看态显示组码、编辑态显示杯码」这种同屏两个条码）。 */
+        barcode: barcodeForUnit(pd, _u), arc_barcode: pd.barcode || '',
+        product_code: pd.product_code || '', dist_price: pd.dist_price || 0,
         // v670：永辉编码随行带上（与 loadEditGrid 同一纪律：两条加载路径缺一不可）。
         yonghui_code: pd.yonghui_code || '',
         sale_price: pd.sale_price || 0, purchase_price: pd.purchase_price || 0,
@@ -13854,143 +15455,12 @@ async function loadCross() {
   }
 }
 
-const searchQ = ref('')
-const searchResults = ref([])
-
-/* 别名配置 */
-const aliasOpen = ref(false)
-const aliasTarget = ref(null)
-const aliasForm = ref('')
-
-function openAlias(p) {
-  aliasTarget.value = p
-  aliasForm.value = p.alias || ''
-  aliasOpen.value = true
-}
-
-async function saveAlias() {
-  try {
-    const d = await auditApi.setAlias(aliasTarget.value.id, aliasForm.value.trim())
-    aliasTarget.value.alias = d.alias
-    toast('别名已保存，员工搜索即生效', 'ok')
-    aliasOpen.value = false
-  } catch (e) { toast(e.message || '保存失败', 'err') }
-}
+/* v912：逐单补录视图已下线 ⇒ `searchQ` / `searchResults` / 别名弹窗三个 ref 与
+   `openAlias` / `saveAlias` / `onSearch` / `doSearch` 一并删除。
+   ⚠️ `draft` 与 `loadOrders` **刻意保留**：它们是「小程序录单」(P16-10) 的展示底层，
+      属另一条链路（生产同样 0 行），要清另行评估，不在本次范围。 */
 const draft = ref([])
-const auditing = ref(false)
-const auditResults = ref([])
 const rebateSummary = ref([])
-
-let searchTimer = null
-
-function onSearch() {
-  clearTimeout(searchTimer)
-  searchTimer = setTimeout(doSearch, 300)
-}
-
-async function doSearch() {
-  const q = searchQ.value.trim()
-  if (!q) { searchResults.value = []; return }
-  try {
-    const data = await auditApi.searchProducts(q)
-    // D11 (2026-07-24)：后端改为 {items, total} 结构（total 供分页计数），兼容旧数组形态
-    searchResults.value = data.items || data.products || data.data || data || []
-  } catch (e) { /* 静默 */ }
-}
-
-/* Q1：逐单补录与编辑网格此前完全割裂——草稿里加的商品切到编辑网格后「消失」，
-   用户以为数据丢了。这里提供显式的单向同步入口（不自动同步，避免意外覆盖）。 */
-async function syncDraftToGrid() {
-  if (!draft.value.length) { toast('草稿为空，先搜索加入商品', 'warn'); return }
-  const ok = await store.confirm(`把草稿中的 ${draft.value.length} 个商品带入编辑网格？\n\n`
-    + '说明：草稿不区分客户（只有一个总需求量），带入后数量会填入「加单」列，'
-    + '你需要在网格里再分配到各客户列，最后点「保存」。')
-  if (!ok) return
-  if (!editMode.value) {
-    await enterEdit()
-    if (!editMode.value) return
-  }
-  snapshot()
-  let added = 0, updated = 0
-  draft.value.forEach(d => {
-    let r = cross.value.rows.find(x => Number(x.product_id) === Number(d.product_id) && d.product_id)
-    if (!r) {
-      r = { ...blankRow(), product_id: d.product_id || 0, name: d.name || '', spec: d.spec || '', unit: d.unit || '件', _new: true }
-      cross.value.rows.push(r)
-      added++
-    } else updated++
-    const q = Number(d.requested_qty || d.suggested_qty || 0) || 0
-    if (q > 0) r.extraQty = (Number(r.extraQty) || 0) + q
-  })
-  toast(`已带入编辑网格：新增 ${added} 个 · 更新 ${updated} 个（数量已填入「加单」列，请在网格内分配到各客户后保存）`, 'ok')
-}
-
-function addToDraft(p) {
-  if (draft.value.find(d => d.product_id === p.id)) {
-    toast('已在草稿中', 'info')
-    return
-  }
-  draft.value.push({
-    product_id: p.id,
-    name: p.name,
-    spec: p.spec,
-    unit: p.unit,
-    requested_qty: 1,
-    current_stock: p.current_stock ?? null,
-    avg_daily_sales: p.avg_daily_sales ?? null,
-    suggested_qty: null,
-    verdict: '',
-  })
-  searchQ.value = ''
-  searchResults.value = []
-}
-
-async function runAudit() {
-  if (!draft.value.length) return
-  auditing.value = true
-  try {
-    const items = draft.value.map(d => ({ product_id: d.product_id, requested_qty: d.requested_qty }))
-    const res = await auditApi.compute(items)
-    const results = res.data || res.results || res || []
-    auditResults.value = results
-    // 合并结果回草稿
-    for (const r of results) {
-      const d = draft.value.find(x => x.product_id === r.product_id)
-      if (d) {
-        d.suggested_qty = r.suggested_qty
-        d.verdict = r.verdict
-        d.current_stock = r.current_stock
-        d.avg_daily_sales = r.avg_daily_sales
-        d.days_of_cover = r.days_of_cover
-        d.safety_stock = r.safety_stock
-        d.lead_time_days = r.lead_time_days
-        d.coverage_days = r.coverage_days
-        d.required_stock = r.required_stock
-      }
-    }
-    toast('智能审核完成', 'success')
-  } catch (e) {
-    toast('审核失败: ' + (e.message || ''), 'error')
-  } finally {
-    auditing.value = false
-  }
-}
-
-async function saveDraft() {
-  // Q15：按钮原为 :disabled="!auditResults.length" 且无任何说明，
-  // 用户填完数量发现按钮点不动、不知道要先审核。改为可点击 + 明确引导。
-  if (!auditResults.value.length) {
-    toast('请先点「智能审核」，审核通过后再保存草稿', 'warn')
-    return
-  }
-  try {
-    const items = draft.value.map(d => ({ product_id: d.product_id, requested_qty: d.requested_qty }))
-    await auditApi.save({ submitter_name: store.user.name || '系统', items })
-    toast('草稿已保存', 'success')
-  } catch (e) {
-    toast('保存失败: ' + (e.message || ''), 'error')
-  }
-}
 
 async function createPeriod() {
   // v803：名称由「下单截止 + 预计到货」派生，提交时取同一个 computed；
@@ -14007,6 +15477,11 @@ async function createPeriod() {
     //    「新建完表格是空的，到底建成功没有 / 怎么没自动带出来」。
     const _copied = Number((r && r.copied) || 0)
     const _src = (r && r.src_name) || ''
+    // v908（2026-11-15）：后端复制清单时还会**另补**「上一期清单定格之后新建的在售商品」
+    //   （`origin='seeded-new'`，判据 = (源清单最后导入, 源期次截止日]）。
+    //   必须说明，否则那几个多出来的品会被当成串期；而"新品漏掉"正是这一版要根治的病。
+    const _newN = Number((r && r.copied_new) || 0)
+    const _newTip = _newN > 0 ? `，另补入 ${_newN} 个清单后新建的商品` : ''
     // 四种结局要能分开说（`src_name` 非空 = **确实存在**上一期）：
     //   ① 没勾沿用              → 空白期次，是用户的选择
     //   ② 勾了、带过来 N 个      → 正常
@@ -14021,9 +15496,13 @@ async function createPeriod() {
     if (!b.seed_from_prev) {
       toast('期次已创建（本期商品清单为空，可直接导入或手填）', 'success')
     } else if (_copied > 0) {
-      toast(`期次已创建，已沿用「${_src}」的 ${_copied} 个商品`, 'success')
+      toast(`期次已创建，已沿用「${_src}」的 ${_copied} 个商品${_newTip}`, 'success')
     } else if (_warn) {
       toast(_warn, 'warn')
+    } else if (_newN > 0) {
+      // v908：源清单一个都没带（全被幂等跳过 / 源本身为空），但**补入了新建商品** ⇒
+      //   不能落到下面那句「上一期里也没有商品清单」，否则用户会以为清单是空的。
+      toast(`期次已创建，已补入 ${_newN} 个清单后新建的商品（上一期清单本身没有可沿用的行）`, 'success')
     } else if (_src) {
       // 兜底（后端 `carry_warn` 理论上已覆盖这一支）：仍然用 warn 色，不再报「一切正常」
       toast(`期次已创建（上一期「${_src}」里也没有商品清单）`, 'warn')
@@ -14221,10 +15700,14 @@ async function seedFromPrev() {
     const r = await forecastApi.seedPeriod(src.id, { target_period_id: cur })
     // v282（2026-09-26）：填入 0 个时**必须给出原因** —— 用户点完看到还是空表格，
     //   只回一句「填入 0 个商品」等于把「源期次本身是空的」这件事又藏起来。
-    if (Number(r.added || 0) === 0) {
+    // v908：判据要把 `added_new`（清单定格后新建商品的补入）算进去 ——
+    //   否则「源清单全被跳过、但补进了 2 个新品」会被误报成"该期清单是空的"。
+    const _newN2 = Number(r.added_new || 0)
+    const _newTip2 = _newN2 > 0 ? `，另补入 ${_newN2} 个清单后新建的商品` : ''
+    if (Number(r.added || 0) + _newN2 === 0) {
       toast(String(r.carry_warn || `「${r.src_name}」里没有可复制的商品（该期清单是空的）`), 'warn')
     } else {
-      toast(`已从「${r.src_name}」填入 ${r.added} 个商品`
+      toast(`已从「${r.src_name}」填入 ${r.added} 个商品${_newTip2}`
         + (r.skipped ? `（跳过 ${r.skipped} 个本期已有的）` : ''), 'success')
     }
     // 🔴 `loadPeriods()` 会把 curPeriod 重设成**后端默认期次**（`forecast_period_default()`，
@@ -14372,24 +15855,6 @@ async function loadRebate() {
   } catch (e) { /* 静默 */ }
 }
 
-function suggestedClass(d) {
-  if (d.suggested_qty == null) return ''
-  if (d.requested_qty > d.suggested_qty * 1.2) return 'val-warn'
-  if (d.requested_qty < d.suggested_qty * 0.8 && d.suggested_qty > 0) return 'val-bad'
-  return 'val-ok'
-}
-function verdictTag(v) {
-  if (v.includes('积压') || v.includes('高于')) return 'warn'
-  if (v.includes('缺货') || v.includes('低于')) return 'bad'
-  if (v.includes('吻合')) return 'ok'
-  return 'info'
-}
-function coverClass(days) {
-  if (days == null) return ''
-  if (days < 3) return 'cover-danger'
-  if (days < 7) return 'cover-warn'
-  return 'cover-ok'
-}
 
 /* P1-4 下单主体徽标配色：把主体名稳定散列到 6 色色板（oe-c0..oe-c5）。
    不针对任何具体主体名做特判 —— 主体由租户在「报单配置」里自己定义，
@@ -14462,10 +15927,16 @@ onMounted(async () => {
 const rowCtx = reactive({
   /* —— 状态（低频变化；变则全表重渲染，这是正确语义）—— */
   cross, visibleCols, selected, selAxis, selRange, editMode, condWarnOn, frozenExtra,
-  hsMap, snapCompare, compareOn, showSuggest, showSpark, yoyOn, namePh, flashCell,
+  hsMap, snapCompare, compareOn, showSuggest, showPrice, showSpark, yoyOn, namePh, flashCell,
+  /* v2026-1112：「仅内部员工报单」开关 + 单点判据，下放给 ForecastRow（编辑网格表体）隐藏分销商列。 */
+  internalOnly, isHiddenUnit: unitHidden,
   /* v756：粘贴落点矩形（低频变化：v786 起只在粘贴后置位、保存成功后清空 —— 符合 ctx「不放会因别的行变化而变化的东西」铁律）。 */
   pasteLand, pasteLandCls,
   softWarnCfg, prevUnitMap,
+  /* v927：本期「已提交报单的客户」集合 —— 行组件调 softOfRow 时作为 miss 的前置条件。
+     放进 ctx 不违反 v654 铁律：它是**低频变化**（只在整表加载时换一次 Set 引用），
+     不随某一格的数量变化而变化。 */
+  reportedStores,
   C_EXTRA_INPUT, C_PRICE_INPUT, SEQ_CI,
   /* —— 行级判据（只读本行 / 只读低频全局）—— */
   cellIssue, isFlash, inRange, inColSpan, frozenLeftOf, frozenRight,
@@ -14476,33 +15947,53 @@ const rowCtx = reactive({
      父模板不读它（parentRenders=0 不回归），且槽位级读取让 Vue 3.5 的
      「值不变不通知」自动剪掉与自己无关的重渲染。 */
   aggTotals,
-  moqWarn, heatOf, qtyListFor, cellDirty, cellDiff,
+  /* v892：`qtyListFor` 随 P2-1 候选 datalist 一起撤下（数量格不再挂 list）。 */
+  moqWarn, heatOf, cellDirty, cellDiff,
   cellSoftMsg, softOfRow, softRatio,
   lossWarn, lossTip, rtBadge, rtBadgeTip, rowNote, setRowNote,
-  ptExtraCellCls, ptExtraAlert, ptExtraInputTitle, hasAllocTarget, ptAllocBtnTitle,
+  ptExtraCellCls, ptExtraAlert, hasAllocTarget, ptAllocBtnTipLines,
   ptExtraMark, ptExtraTip,
+  /* v903：长文案悬停一律走这一个入口（`openPtTipLines(ev, lines)`），文案各自成函数。
+     删掉的三项：`ptExtraInputTitle`（内容并入 `ptExtraTip` 的 `_auto` 分支）、
+     `ptAllocBtnTitle`→`ptAllocBtnTipLines`、`qtyAllocTitle`→`qtyAllocTipLines`。 */
+  openPtTipLines,
+  /* v901：悬停说明改由 body 上的 fixed 浮层承载 ⇒ 两态共用这一对开关
+     （改单态由 ForecastRow 的 td 调用，必须经 ctx 下发）。 */
+  openPtTip, closePtTip,
+  /* v899：分摊是否已落地 —— 「分摊 / 已分」两态按钮的唯一判据（三个来源，见函数注释） */
+  allocApplied, allocLandedCount,
+  /* v895：加减单格（小单位）。**必须走 ctx** —— ForecastRow 是纯展示叶子，
+     它自己不 import calc.js（否则"显示口径"会在两个文件里各写一遍，迟早分叉）。 */
+  extraShowSmall, extraIsAuto, extraCellValue, onExtraInput, onExtraCommit,
   prevQty, deltaClass, deltaQty, sparkPoints, sparkColor, yoyQty, yoyPct,
   rowWarn,
   /* —— 交互（全是不依赖其它行的命令式函数）—— */
   adoptSuggestion, autoFillDown, delRow,
   isMinus, namePadStyle, nameSugKey, nameSugClose, onNameInput,
   numInput, numCommit, onCasePriceChange, onCellChange,
+  /* v860：到货周期 / 下单日 两格（本轮从只读放开）的显示文案与提交。 */
+  ruleCellText, onDaysCommit, onRuleCommit,
   /* v661：门店列的分摊叠加（显示值 / 接管标记）—— 见 applyAllocToRow 注释 */
-  qtyCellShown, onQtyCellInput, onQtyCellCommit,
+  qtyCellShown, qtyCellDisplay, onQtyCellInput, onQtyCellCommit,
+  /* v896：分摊回填的着色（加单绿/减单红）；v903 起悬停说明（原报→加减单→定稿）
+     也走浮层，返回值是**行数组**（`qtyAllocTipLines`）。 */
+  qtyAllocCls, qtyAllocTipLines,
   onCellDown, onCellOver, onFocusCell, onRowDown,
   openAlloc, showCellErr, showCellSoft, startFill, toggleRowSel,
-  /* 🔴 v655：数量格候选 datalist 的 `qtyOptKey` / `qtyCellOptions` 原在父模板里被读
-     （`<datalist v-if="editMode && qtyOptKey" :key="qtyOptKey">` + `<option v-for="o in qtyCellOptions">`），
-     导致父组件 render effect 订阅这两个随换格变化的 ref ⇒ 改一格/换格时父整模板重渲染。
-     下放到 ForecastQtyOptions 子组件（从该 ctx 读），父模板不再碰这两个值。 */
-  qtyOptKey, qtyCellOptions,
+  /* v892：`qtyOptKey` / `qtyCellOptions` 随 P2-1 候选 datalist 下线一并从 ctx 撤下。 */
   /* 🔴 v655：表头单元格抽到 ForecastHeadCell 子组件（从 ctx 读选区判据），父模板不再读
      `isCurColHd`（它内部读 selected）⇒ 聚焦换格只重渲染那一个表头格，父组件 0 次重渲染。 */
-  isCurColHd, onHeadDown, onHeadOver, openHdrCtx, startResize, renameCol, delCol,
-  /* v705：列头漏斗 / 快捷插列 的判据与动作（改单网格表头下沉到 ForecastHeadCell 后，
-     这些原本在父模板里直接读的函数也要一并下放，否则组件内拿不到）。
-     —— 与 view 态表头（仍内联）共用同一套函数，口径零变化。 */
-  cfHas, cfGet, cfText, quickOpenColFilter, qaTitle, quickAddCol,
+  isCurColHd, onHeadDown, onHeadOver, openHdrCtx, startResize, renameCol,
+  /* v875：v705 曾把「列头漏斗 / 快捷插列」的一组判据与动作下发给 ForecastHeadCell，
+     专供表头那两枚 14px 按钮。v874（查看态）+ v875（改单态）按钮全部移除后，子组件
+     已无任何读取点 ⇒ 从 rowCtx 撤下这 6 个键，不再挂无人消费的下发。
+     ⚠️ 撤的是**下发**，不是功能：cfHas/cfGet/cfText 仍被本页筛选胶囊与右键文案使用，
+       quickAddCol 仍是查看态右键「新增一列…」的唯一实现（hdrAddColFromCtx 调它）；
+       只有 quickOpenColFilter / qaTitle 两个纯按钮函数随按钮一起删除（见各自位置）。
+     ⚠️ 其余键（onHeadDown / openHdrCtx / startResize / renameCol 等）仍在
+       ForecastHeadCell 模板里被读，一条都不能动。
+     ⚠️ v876：客户列表头 ✕ 移除 ⇒ `delCol` 也从这个下发里撤下（子组件已无读取点）；
+       函数本体**保留**，仍是表头右键 hdrDeleteCol 与单元格右键 ctxDeleteCol 的唯一删列漏斗。 */
 })
 provide(FC_ROW_CTX, rowCtx)
 /* 🔴 v655：返利冲刺摘要 `sprintSummary` 原被父模板直接读（工具栏 `v-if="sprintVisible"` +
@@ -14674,10 +16165,8 @@ provide('sprintSummary', sprintSummary)
   background-repeat:no-repeat;background-position:right var(--sp-1) center;text-overflow:ellipsis;white-space:nowrap}
 
 /* ---- P0-1 交叉表视图 ---- */
-/* v621：视图切换整行撤销 —— 组件化到 components/forecast/ViewSeg.vue（骨架 + 提示浮层 + 样式
-   全在那儿，两个落点共用一份）。这里只留「报单草稿卡标题栏」那一份的定位微调：
-   卡片标题栏是 .panel-hd，右侧 .ph-actions 靠 margin-left:auto 推右，切换器就贴在计数后面。 */
-.draft-seg{margin-left:var(--sp-1)}
+/* v912：`.draft-seg`（原 ViewSeg 在「报单草稿卡标题栏」那一份的定位微调）已随面板删除。
+   `.ph-actions` 保留 —— 它还有别的宿主（面板标题栏右侧动作组通用类）。 */
 .ph-actions{margin-left:auto;display:inline-flex;gap:var(--sp-2)}
 /* 2026-08-27 期次确认徽标（经理保存汇总表=审批定稿） */
 .confirm-badge{display:inline-flex;align-items:center;gap:var(--sp-1);font-size:var(--fs-sm);padding:3px var(--sp-h10);border-radius:var(--radius-sm);font-weight:500;white-space:nowrap}
@@ -14697,7 +16186,9 @@ provide('sprintSummary', sprintSummary)
    连浅青底也去掉 —— 用户要求"不要跟旁边不一样"，那就一个像素都不差）。
    动作分别是：取消勾选「仅显示有报单」/ 勾上「显示空列」/ 勾上「显示全部商品」，
    也就是 title 里一直写着的那个手工动作 —— 现在直接点它就做了。
-   ⚠️ 这三处在只读与改单两个分支各出现一次，模板必须同步改（否则改单里还是旧形态）。 */
+   ⚠️ 这三处在只读与改单两个分支各出现一次，模板必须同步改（否则改单里还是旧形态）。
+   ⚠️ v914（2026-11-15）：「已收起 N 个空列」这个徽标随「显示空列」开关一并删除，现只剩两个
+      （「已隐藏 N 个零报单」/「另有 N 个在售商品未显示」），本段几何规则对它们仍然生效。 */
 .confirm-badge.filter.filter-act{
   height:32px;padding:0 var(--sp-3);font-size:var(--fs-base);font-weight:500;
   background:transparent;color:var(--t1);
@@ -14724,29 +16215,26 @@ provide('sprintSummary', sprintSummary)
    现在：垂直 padding 归零（只留 1px 顶留白凑出与合计行同高的 22px）、行高取 --fc-cell、
    表头内的齿轮/输入框一并压到 20px 内容盒 ⇒ 表头 = 合计 = 22px。
    ⚠️ 表头里的任何子元素高过 20px 都会重新把整行撑高（见下面 .col-cfg.gear / .cell-input 两条）。 */
-.cross-tbl thead th{position:sticky;top:0;z-index:5;background:var(--bg3);border-bottom:1px solid var(--bd);font-weight:500;color:var(--t2);padding:1px 7px 0;line-height:var(--fc-cell,20px);white-space:nowrap}
-/* v666：表头两枚 14px 小按钮 —— 右：漏斗（筛选）；左：＋（插入列）。
-   ⚠️ 尺寸纪律同 v654：表头行高 20px，**流内**子元素一高就撑整行 ⇒ 一律绝对定位、不参与行盒。
-   `right:8px` 让开右边缘的 `.col-resizer`（right:-3px / width:9px）。
-   v667：漏斗改为**常显**（淡到 30% 不抢眼，悬停/已筛选才实心高亮）——
-         Excel 的筛选入口是常驻的，藏在 hover 里等于让人猜「这表能不能筛」。
-         「＋」是结构编辑、不是高频动作，仍只在悬停时露出。 */
-.cross-tbl thead th .th-qa,.cross-tbl thead th .th-funnel{position:absolute;top:1px;z-index:6;
-  align-items:center;justify-content:center;width:14px;height:14px;padding:0;
-  border:1px solid transparent;border-radius:var(--radius-2xs);background:transparent;color:var(--t2);
-  cursor:pointer;line-height:var(--lh-none)}
-.cross-tbl thead th .th-funnel{right:8px;display:inline-flex;opacity:.3}   /* 常显 = Excel 习惯 */
-.cross-tbl thead th .th-qa{right:26px;display:none}
-.cross-tbl thead th:hover .th-qa{display:inline-flex}
-.cross-tbl thead th:hover .th-funnel,.cross-tbl thead th .th-funnel:focus-visible{opacity:1}
-.cross-tbl thead th:hover .th-funnel{border-color:var(--bd);background:var(--bg3)}
-/* 🔴 已筛选的列：漏斗**实心 + 主题色 + 常显**。靠悬停才看得见 = 用户不知道哪列在筛，
-   而 Excel 的第一可读性就是「哪个漏斗是亮的」。 */
-.cross-tbl thead th .th-funnel.on{display:inline-flex;opacity:1;color:var(--p-ink);border-color:var(--p);background:var(--p-bg)}
-.cross-tbl thead th .th-qa:hover{color:var(--p-ink);border-color:var(--p);background:var(--p-bg)}
-.cross-tbl thead th .th-funnel:hover{color:var(--p-ink);border-color:var(--p);background:var(--p-bg);opacity:1}
-/* 全局 `.ico{16px}` 会盖掉 svg 的 width 属性 ⇒ 尺寸只能在这里定，Icon.vue 的 size 参数不管用 */
-.cross-tbl thead th .th-qa .ico,.cross-tbl thead th .th-funnel .ico{width:10px;height:10px}
+/* v870（2026-11-14）：网格文字黑度统一到「商品名称」基准 --t1（#1d1d1f，白底 16.8:1）。
+   原表头 / 主档数据列 / 数量格 / 只读格走 --t2|--t3（浅色下同为 #6a6a70，仅 5.4:1），
+   主管反馈「除商品名称外都偏浅、看不清」。本次只把**有值文字**提到基准，字重同基准 500。
+   ⚠️ 范围纪律：全局 `table.tbl td.seq-cell`（variables.css:1424）保持 --t3 不动，
+      序号列改由本页 :deep 规则单点覆盖 ⇒ 不外溢到采购单等其它页面。
+   ⚠️ 刻意不纳入：空值占位（· / —）、规格副行、明细标签、加载提示（它们代表「没有数」），
+      以及合计暖棕 / 最终下单深青 / 警示红 / 热力等语义色（改成纯黑会丢掉口径自证）。
+   ⚠️ 只动 color + font-weight：字号、行高、列宽、底色、边框、选中态、数据一律不变。 */
+.cross-tbl thead th{position:sticky;top:0;z-index:5;background:var(--bg3);border-bottom:1px solid var(--bd);font-weight:500;color:var(--t1);padding:1px 7px 0;line-height:var(--fc-cell,20px);white-space:nowrap}
+/* 序号列（查看态 + 改单态共用）：特异性 (0,3,1) 稳压全局 (0,2,2)，仅本网格生效。
+   选中行 `.row-sel .seq-num` 走 --p-ink / 600，作用在更内层 span 上，优先级更高 ⇒ 状态色保留。 */
+:deep(.cross-tbl td.seq-cell){color:var(--t1);font-weight:500}
+/* v875：v666/v667 的两枚列头小按钮（漏斗 / ＋）样式已整体删除 ——
+   查看态 v874、改单态 v875 先后移除按钮，两态表头现在都只剩标题文字 + .col-resizer
+   （查看态另有序号列的列设置齿轮）。原 9 条规则全是 .th-qa / .th-funnel 的专属尺寸、
+   hover / 已筛选高亮 / 10px 图标覆盖，没有任何其它元素复用 ⇒ 一并清掉，不留死样式。
+   ⚠️ 已筛选列的**表头高亮**随之消失：筛选生效仍由顶部 .filter-row 胶囊、底部
+      「筛选后 N / 共 M 行」、右键「修改筛选…」三处自证，功能不丢。
+   ⚠️ 表头行高 20px 的成因不在这里（是 .th-in 与 .sort-ind 的 12px inline-flex 规则，
+      见下方 v579 注释）⇒ 删按钮样式不改变行高 / 列宽 / 命中区。 */
 /* v579：排序箭头的 svg 是 inline-block + `vertical-align:middle` ⇒ 它按基线对齐会给行盒
    额外顶出 2px（实测 .th-in 从 20 → 22、整行 24）。改成 12px 高的 inline-flex「盒子」后
    svg 不再参与基线计算 ⇒ 行盒回到 20px、整行 **22px = 合计行**，且箭头视觉上更居中。
@@ -14768,9 +16256,12 @@ provide('sprintSummary', sprintSummary)
    ⚠️ 别把 min-width 写回模板的 inline style：inline 优先级最高，会盖掉这条。 */
 :deep(.cross-tbl .frozen.fc-cycle){min-width:88px}
 :deep(.cross-tbl thead .frozen){background:var(--bg3)}
-:deep(.fc-code){min-width:96px;font-variant-numeric:tabular-nums;color:var(--t2);font-size:var(--fs-xs)}
-:deep(.fc-num){min-width:72px;text-align:right;font-variant-numeric:tabular-nums;color:var(--t2)}
-:deep(.fc-text){min-width:70px;color:var(--t2)}
+/* v870：查看态主档数据列（条码 / 厂家编码 / 永辉编码 / 品牌 / 规格 / 单位 / 分销价 / 到货周期 / 下单日 / 自定义列）
+   原先统一 --t2 ⇒ 与同排商品名称（--t1）差 11.4:1 对比度，是「只有品名够黑」的直接来源。
+   改单态这些 td 里是 input（自带 --t1），颜色不受影响；这里的 font-weight 同样由 .cell-input 单独下发。 */
+:deep(.fc-code){min-width:96px;font-variant-numeric:tabular-nums;color:var(--t1);font-weight:500;font-size:var(--fs-xs)}
+:deep(.fc-num){min-width:72px;text-align:right;font-variant-numeric:tabular-nums;color:var(--t1);font-weight:500}
+:deep(.fc-text){min-width:70px;color:var(--t1);font-weight:500}
 :deep(.fc-name){min-width:200px}
 
 /* ---- 列配置条 + 菜单 ---- */
@@ -14791,7 +16282,7 @@ provide('sprintSummary', sprintSummary)
    ⚠️ 改这个值等于同时改两态 + 表头 + 合计栏，不要再给某一种状态单独写高度。
    ⚠️ 16px 是下限：错误/疑点角标 13×11、改过角标 6px 三角、填充柄 9px，再压会互相压边。
    🔴 **行高真凶往往不是这个变量** —— v606 之前编辑态一直是 31px（18+2 之外又多 9px），
-      根因是操作列 `.btn-del` 30×30 + `inline-flex` **按基线参与行盒**（与 v579 表头齿轮同款）。
+      根因是当时行尾操作列 `.btn-del` 30×30 + `inline-flex` **按基线参与行盒**（与 v579 表头齿轮同款，v885 已随该列撤除）。
       所以：**行比预期高一截时，先逐格量 td 高度、再量格内子元素的 display/vertical-align**。 */
 /* v592：`--cell-pad-h` = 单元格**横向**留白，与密度档同步（舒适 8 / 紧凑 6，见下方
    `[data-density="compact"] .cross-tbl tbody td`）。编辑框靠它出血铺满整格，
@@ -14817,14 +16308,17 @@ provide('sprintSummary', sprintSummary)
 .qty-th{text-align:center;min-width:52px}
 /* ── v739：客户列整列拖动 ───────────────────────────────────────────────
    反馈分三层，缺一层用户就会怀疑"到底动了没"：
-     ① 源列表头 `is-drag-src`：半透明 + 青框 ⇒ 一眼看到"我现在搬的是这一列、它落在哪"；
+     ① 源列表头 `is-drag-src`：浅青底 + 青框 ⇒ 一眼看到"我现在搬的是这一列、它落在哪"。
+        🔴 v883：原先用整格 `opacity:.45` 做「半透明」—— 但它是 sticky 表头，整体降透明度
+        会让滚过去的数据行透上来（与 .calc-th.final 同一个缺陷）。改成不透明底 + 浅青叠层，
+        保留青框，去掉 opacity；拖拽反馈不丢，遮挡能力恢复。
      ② 真实让位：被搬的列**已经**在数组里换过位置了（表格当场重排）⇒ 不是虚影；
      ③ 跟手胶囊 `.cust-drag-ghost`：写得下客户名，横向滚很远也不会忘记在搬谁。
    ⚠️ `touch-action:pan-y` 而不是 `none`：横向手势留给拖动（否则触屏上按下就被浏览器
       当成横向滚动，永远等不到 pointermove）；纵向仍可滚页面。 */
 .cross-tbl thead th.cust-col{cursor:grab;touch-action:pan-y}
 .cross-tbl thead th.cust-col:active{cursor:grabbing}
-.cross-tbl thead th.is-drag-src{opacity:.45;background:var(--p-bg);box-shadow:inset 0 0 0 2px var(--p)}
+.cross-tbl thead th.is-drag-src{background:var(--bg3);background-image:linear-gradient(var(--p-bg),var(--p-bg));box-shadow:inset 0 0 0 2px var(--p)}
 body.cust-col-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 body.cust-col-dragging .cross-tbl thead th.cust-col{cursor:grabbing}
 body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
@@ -14836,11 +16330,26 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
    扫读成本最低。
    ⚠️ 只动数量列（`.qty-cell` 及其输入框）。商品名/规格/条码仍居中或左对齐 —— 那是文本列，
       文本右对齐会让人找不到行首。 */
-:deep(.qty-cell){text-align:right;color:var(--t3)}
+/* v870：数量格未命中 `.has` 时原为 --t3 ⇒ 有数的格看起来像「没数」。提到基准 --t1 / 500。
+   ⚠️ 热力色由 heatOf() 内联写在 .qty-num / td 上，语义警示优先，这里不覆盖它。 */
+:deep(.qty-cell){text-align:right;color:var(--t1);font-weight:500}
 .qty-cell.has{color:var(--t1);font-weight:500}
 .calc-th{text-align:right}
 .calc-th.sum{background:var(--sum-bg);color:var(--sum-txt)}
-.calc-th.final{background:var(--p-bg);color:var(--p-ink)}
+/* 🔴 v883（2026-11-14）：**所有 sticky 表头必须不透明** —— 不透明底写在 background /
+   background-color，语义浅染改走 background-image 叠层（与 v871 列纹、v873 定位指示同一轴）。
+   根因（真实 Chrome 取证）：「最终下单」表头原写 `background:var(--p-bg)` =
+   rgba(15,118,110,.10)，只有 10% 浓度。sticky 表头 z-index:7 本来就正确压在表体之上
+   （elementFromPoint 命中 TH，不是层级倒挂），但**半透明底挡不住底下滚过去的数据行** ⇒
+   向上滚时表体的「最终下单」数字透到表头文字上，视觉上像「数字盖在表头之上」。
+   洋红探针取证：把数据行滚到表头正下方，现状表头格透出 36 个数据像素，改后 0 个。
+   ⇒ 不抬 z-index（抬了也挡不住透明底），靠「遮挡面必须不透明」。
+   ⚠️ 表体 `.calc.final` 数据格**仍保持半透明** —— 它要透出 v738 的行斑马纹，且不是遮挡面；
+      下面只给 thead 里的表头格补不透明底。两条选择器分别对应改单态 `.calc-th.final`
+      与查看态 `colCls('final') = 'num calc final'`，后者必须带 thead 前缀才压得住
+      `:deep(.calc.final)` 的 (0,2,1)。 */
+.calc-th.final{background:var(--bg3);background-image:linear-gradient(var(--p-bg),var(--p-bg));color:var(--p-ink)}
+:deep(.cross-tbl thead th.calc.final){background:var(--bg3);background-image:linear-gradient(var(--p-bg),var(--p-bg))}
 .calc-th.final .th-sub{font-weight:400;font-size:var(--fs-xs);opacity:.7}
 /* 表体优化 P1/P2/P3：斑马纹/排序/分组/吸底合计 */
 /* 🔴 v738：行底色**唯一源 = `--row-bg`**。这里只负责"这一行是什么色"，冻结列负责"照着刷"。
@@ -14851,9 +16360,128 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 .tb-toolbar .hint{color:var(--t3);font-size:var(--fs-sm)}
 :deep(.cross-tbl tbody tr.data-row){--row-bg:var(--bg)}
 :deep(.cross-tbl tbody tr.data-row.zebra){background:var(--bg2);--row-bg:var(--bg2)}
-:deep(.cross-tbl tbody tr.data-row:hover){background:var(--bg3);--row-bg:var(--bg3)}
+/* ── v935：整行悬停高亮（查看态 / 改单态各一条，色值同源 `--row-hover`） ──────
+   用户 2026-11-16：「鼠标悬停某一网格时，会高亮该网格所在的整行。目前该高亮在查看态和编辑态下
+   几乎不可见，请优化……同时补充深色模式样式」。
+   🔴 病根是**色阶选错了**，不是选择器没命中（实测两态都确实在变，只是变了没人看得出）：
+      · 旧值 `--bg3`：浅色 #fafafa 对白底只差 **5/255 ≈ 2%**，肉眼等于没变；
+        对**斑马行** --bg2 #f5f5f7 它反而是**变亮** 5 ⇒ 奇偶两行的反馈方向相反，
+        一深一浅，看起来像"这一行高亮被取消了"。深色 #3a3a3c 对斑马 #2c2c2e 也只差 14。
+      · 200 行 × 40+ 列的宽表，视线常常落在中间某列 —— 底色必须够一档，才能把"同一行"横着串起来。
+   ⇒ 改用专用 token `--row-hover`（浅色 #e7ebec、深色 #3f4746，取值理由见 variables.css）：
+      浅色对白差 24 / 对斑马差 14（两档同向变深），深色对 bg 差 33+ / 对斑马差 17+（两档同向变亮）。
+   🔴 必须**同时**下发 `--row-bg`：`.frozen`（商品名称冻结列）与 `.seq-cell`（序号列）是
+      不透明 sticky 遮挡面，它们读 `--row-bg` 刷自己的底（v738）。只改 tr 的 background 会让
+      左侧两列停在旧色、右侧变新色 —— 整行从中间断开，比不高亮更难看。
+   ⚠️ 只动 background，不动 border / padding / width / position：行高、列宽、虚拟滚动
+      （ROW_H 等常量）与选择/框选/错误行等状态一律不受影响。语义色优先级仍高于悬停：
+      `.selected`（品牌色 10%，特异性更高）、`.row-error`（写在本条之后）都照旧压住悬停色。
+   🔴 v936：以上只解决了"整行变不变色"，没解决"变成**几个色**" —— 列斑马纹 + 口径色让同一条带子
+      深浅相间。悬停行的统一涂色见下面 v936 条。 */
+:deep(.cross-tbl tbody tr.data-row:hover){background:var(--row-hover);--row-bg:var(--row-hover)}
 .cross-tbl.edit-tbl :deep( tbody tr:nth-child(even)){background:var(--bg2);--row-bg:var(--bg2)}
-.cross-tbl.edit-tbl :deep( tbody tr:hover){background:var(--bg3);--row-bg:var(--bg3)}
+/* 改单态：行是 ForecastRow 渲染的，**没有** `data-row` 类，斑马纹来自上面那条 nth-child(even)；
+   本条与它同特异性（各 3 类 2 元素）、且写在它之后 ⇒ 悬停时覆盖斑马色，奇偶行统一成同一个悬停色。 */
+.cross-tbl.edit-tbl :deep( tbody tr:hover){background:var(--row-hover);--row-bg:var(--row-hover)}
+/* ── v871：按列交替的斑马纹（叠在既有行斑马纹之上） ───────────────────────
+   用户 2026-11-14：40+ 列「看不清是哪一列、容易填错单元格」。
+   ① 为什么用 background-image 而不是 background：
+      行纹的唯一源是 tr 的 background(--row-bg)，冻结列 / 序号列又各自刷了一层不透明底
+      （v738）。列纹若也写 background-color，会整片盖掉行纹、冻结列再脱节一次。
+      background-image 走独立轴：半透明叠在 tr 底色 / td 底色之上 ⇒ 行纹与列纹相乘，
+      「白 / 行灰 / 列灰 / 行列叠加」四档都在。与 v756 粘贴落点同一手法。
+   ② 为什么按「可见列」计数：v-show 隐藏的列（列设置、仅内部员工报单）仍留在 DOM 里，
+      直接 :nth-child(even) 会在隐藏列分散时出现连续两列同色 ⇒ 用
+      :nth-child(even of td:not([style*="display: none"])) 只数真实可见的 td。
+      隐藏/显示列、拖动列、条件列开关后相位自动重排，零 JS、零模板改动。
+   ③ 状态可区分（不依赖、也不新增 !important）：
+      · 表头 thead：规则只挂 tbody，表尾表本就无 thead ⇒ 天然不染；
+      · 选中格 / 框选 / 错误格 / 条件告警 / 整行选中 / 热力 / 手工价：它们用 background
+        简写（内联或 !important），简写会把 background-image 复位为 none ⇒ 语义色原样保留；
+        这里再显式 :not() 一遍，防止将来有人把状态改成 background-color 长属性时被列纹抢色；
+      · .cur-col-hd / .cur-row-hd 的「定位指示」同为 background-image（v873 换浅青叠层后仍同属此轴）：
+        前者在 th（不染），后者在第 1 列 seq-cell（可见列序号 1 = odd，不染）⇒ 两条轴互不抢占；
+      · td.sel-col 的 inset 巨幅阴影本就在背景之上，仍显式排除，列选中态更干净。
+   ④ 强度 rgba(var(--t3-rgb),.08)：浅色比原底暗约 12/255、深色比原底亮约 11/255，
+      与既有行纹（白 ↔ #f5f5f7，差 10）同量级；--t3-rgb 两套主题各自定义，深浅自动换向，
+      零裸色值。文字 --t1 在最深叠加格上仍 ≥14:1（浅色）/ ≥11:1（深色）。
+   ⑤ 只改背景：不动 border / padding / width / position / 交互 / 数据；不加列分隔线，
+      沿用 P1-②「表体去线」的既有决定。
+   ⑥ v872（用户 2026-11-14「斑马纹要延伸到合计行」）：表尾是**独立第二张 table**
+      （v580 粘性底栏约束下 <tfoot> / sticky;bottom 都不可靠），但它的 td 序列、
+      v-show 隐藏方式、colCls 语义类（.sum / .final）与表体数据行**完全同源**：
+      查看态 `tr.col-total` 用 `v-for col in colOrderList`，改单态 `tr.foot-row` 用
+      visibleCols + cross.units + 条件列，隐藏列一律 `style="display: none"`。
+      ⇒ 只需把 `.col-total-bar` 加进容器 :is()，竖条即接到最后一行，且按「可见列」
+      计数与上方数据列逐格对齐；隐藏/拖动/条件列开关后表体与表尾**一起**重排，零 JS。
+      ⚠️ 表尾 td 自带 background **简写**（.col-total td / .foot-row td /
+      .col-total-bar .frozen → v873 起 --bg4）会把 background-image 复位为 none；本规则
+      特异性远高于它们 ⇒ 简写照旧负责灰底、列纹只叠半透明层，两者不互抢、合计行
+      仍靠 --bg4 + 加粗与数据行区分。.calc.sum(暖棕) / .calc.final(深青) 继续由
+      :not() 排除，口径色一眼可辨（v936 起**悬停行**例外：那一行统一涂 --row-bg，见下面 v936 条，
+      否则悬停带会被这两块色挖断成三截）；表头仍不染（列纹从表头下方贯通到表尾）。 */
+:is(.cross-viewport,.edit-grid-wrap,.col-total-bar) :deep(.cross-tbl tbody tr:not(.row-error):not(.row-disabled):not(.row-sel):not(.cond-warn):not(.selected):not(:hover):not(.cur-row-hd) > td:nth-child(even of td:not([style*="display: none"])):not(.selected):not(.cell-active):not(.range-sel):not(.invalid):not(.paste-land):not(.sel-col):not(.row-bad):not(.sum):not(.final):not(.warn-low):not(.warn-short)){
+  background-image:linear-gradient(rgba(var(--t3-rgb),.08),rgba(var(--t3-rgb),.08))
+}
+/* 兜底：不支持 :nth-child(An+B of S) 的旧浏览器（Chrome <111 / Firefox <113）。
+   退化为按 DOM 列序交替 —— 隐藏列分散时相位可能不齐，但列纹不会整片消失。 */
+@supports not selector(td:nth-child(2n of td)){
+:is(.cross-viewport,.edit-grid-wrap,.col-total-bar) :deep(.cross-tbl tbody tr:not(.row-error):not(.row-disabled):not(.row-sel):not(.cond-warn):not(.selected):not(:hover):not(.cur-row-hd) > td:nth-child(even):not(.selected):not(.cell-active):not(.range-sel):not(.invalid):not(.paste-land):not(.sel-col):not(.row-bad):not(.sum):not(.final):not(.warn-low):not(.warn-short)){
+  background-image:linear-gradient(rgba(var(--t3-rgb),.08),rgba(var(--t3-rgb),.08))
+}
+}
+/* ── v936：悬停整行必须是一条「同色等高的直线」──────────────────────────────
+   用户 2026-11-16：「现在看上去不是一条直线，在深色的单元格收窄了、在浅色的单元格放宽了」。
+   🔴 病根**不是**悬停色值，而是**同一条带子里有三种底色在打架**（v935 只换了色值，没治分层）：
+      ① 列斑马纹 `background-image`（8% --t3，按可见列交替，v871）—— 隔一列一条深色竖杠；
+         实测浅色 231,235,236 ↔ 221,225,226（差 10），深色 63,71,70 ↔ 72,79,78（差 9）。
+      ② 口径色：`.calc.sum`（暖底实色 #fffbe6）、`.calc.final`（10% 主色）—— 在带子里挖出
+         一个米黄块 + 一个青绿块，横看就是断成三截。
+      ③ 冻结列 / 序号列各自刷 `--row-bg`（v738），与 ①② 再叠加一次。
+   ⇒ 治法：悬停时**整行每个 td 统一涂 `--row-bg` 并清掉 background-image**，一次抹平 ①②③。
+      · 用 `background` 简写（不是 background-color）：简写才会把列斑马纹的 background-image 复位；
+      · 用 `--row-bg` 而不是 `--row-hover`：选中行 / 悬停选中行的 `--row-bg` 是 10%/14% 品牌色
+        （v883），这样选中行悬停时整条带子同样是一个色，不会被这里"洗白"；
+      · 列斑马纹那条规则同时加了 `:not(:hover)` —— 双保险，且省得靠特异性硬拼
+        （那边 `:not()` 有 15 个，硬拼会写成怪物）；
+      · **不覆盖**真正的状态色：选中格 / 框选 / 无效格 / 粘贴落点 / 列选中 / 行内告警
+        （.warn-low/.warn-short 本就是 !important）/ 错误行 / 新增行（.new-row 有自己的品牌底）。
+        这些是"这一格有问题"的信号，被悬停色盖住就是骗人。
+   ⚠️ 只动 background / background-image，不动 border / padding / width / position / 行高。
+   ⚠️ 代价（有意的取舍）：悬停那一行看不到口径底色了。但 `.calc.sum/.calc.final` 的**字色**
+      仍是暖棕 / 深青（--sum-txt / --p-ink），列身份靠字色 + 表头照旧可辨；指针移开立刻还原。
+
+   ── v937：底色加深 + 行内次要文字同时提亮 ─────────────────────────────────
+   用户 2026-11-16（v936 上线当天）：「悬停高亮我用了两下现在又没有了，选中高亮还有」。
+   实测规则**没坏**（连续悬停 6 行、虚拟滚动往返、点格/点行之后均正常命中，本行底色恒为 1 种），
+   真正原因是**强度**：v935 的 --row-hover 对白底只差 9.4%、对斑马行只差 5.7% —— 斑马行本来就是灰的，
+   整片 5% 的灰人眼两三次扫视就适应了；而选中行是品牌青（有色相），所以"选中还看得见、悬停没了"。
+   ⇒ 底色加深到 Δ33 / Δ23（见 variables.css），**同时**把悬停行内的 `--t2` 提到 `--t1`：
+      底色压深会把次要数字（--t2 #6a6a70）的对比度从 4.5 压到 3.8，提亮文字正好抵回来 ——
+      悬停行反而更"聚焦"，不是"变糊"。`--t3` 不动：它只用于空值破折号（本身 opacity .55）与占位符。
+   ⚠️ 只重定义**变量**，不写 color 属性 ⇒ 状态色（--danger/--sum-txt/--p-ink…）全部不受影响。 */
+:is(.cross-viewport,.edit-grid-wrap) :deep(.cross-tbl tbody tr:not(.row-error):not(.row-disabled):not(.row-sel):not(.cond-warn):not(.new-row):hover > td:not(.selected):not(.cell-active):not(.range-sel):not(.invalid):not(.paste-land):not(.sel-col):not(.row-bad):not(.warn-low):not(.warn-short)){
+  background:var(--row-bg,var(--row-hover));background-image:none;--t2:var(--t1)
+}
+/* ── v940→v941：编辑态「点格子 → 当前行整行亮，与勾选同色」 ────────────────────────────
+   用户 2026-11-16 先拍板「需要点格子也整行亮」，再拍板「点格子要跟勾选一个色」。
+   这条推翻 v378/v939 的「定位指示永不进数据区」半条约束 —— 但只推翻这一半，另一半仍成立且更关键：
+     ✅ 与勾选**同一个 token** --row-selected（浅 #bad7d5 / 深 #42605f）—— v941 取消原 --row-focus
+        独立档（浅 Δ42 / 深亮 48）。直接复用选中色，两处永远同步，点格子与勾选视觉一致。
+        悬停仍是更轻的 --row-hover ⇒ 保留「扫过轻 / 选中（含点格）重」的层级。
+     ✅ 列指示 cur-col-hd **仍只在表头** —— 数据区只有整行亮，不会出现 v378 老坑的
+        "点一格整行整列都像被选中"（那个老坑的病根是定位+选中共用一个强通道 sel-col）。
+     ✅ 真选中（row-sel 拖行号 / pick-sel 勾选）在 tr 级被 :not() 排除 —— 同色后这些行本来就已亮，
+        排除是避免重复叠层；两种交互视觉一致，但状态语义仍分开。
+   实现与 v936/v938 同构：tr 级下发 --row-bg（冻结列/序号列是不透明 sticky 面，必须跟着走 —— v738 老坑），
+   td 级用 background **简写**统一涂色并 background-image:none（简写才清得掉列斑马纹那层）。
+   同时列斑马纹两条规则加 :not(.cur-row-hd)（与 :not(:hover) 并列）—— 双保险，不靠特异性硬拼。
+   ⚠️ 只动 background / background-image 与 --t2（底色压深后提亮次要数字，抵回对比度），
+      不动 border / padding / width / position / 行高；状态色（无效/告警/当前格/错误行）一律不覆盖。 */
+:deep(.cross-tbl.edit-tbl tbody tr.cur-row-hd:not(.row-error):not(.row-disabled):not(.row-sel):not(.pick-sel):not(.cond-warn):not(.new-row)){--row-bg:var(--row-selected);--t2:var(--t1)}
+:is(.cross-viewport,.edit-grid-wrap) :deep(.cross-tbl.edit-tbl tbody tr.cur-row-hd:not(.row-error):not(.row-disabled):not(.row-sel):not(.pick-sel):not(.cond-warn):not(.new-row) > td:not(.selected):not(.cell-active):not(.range-sel):not(.invalid):not(.paste-land):not(.sel-col):not(.row-bad):not(.warn-low):not(.warn-short)){
+  background:var(--row-bg,var(--row-selected));background-image:none;--t2:var(--t1)
+}
 :deep(th.sortable){cursor:pointer;user-select:none}
 :deep(th.sortable:hover){color:var(--p-ink)}
 .sort-ind{font-size:var(--fs-xs);margin-left:var(--sp-h2);color:var(--p-ink)}
@@ -14875,7 +16503,9 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
    `left:var(--sidebar-w)` 让开左侧栏（该变量由 Shell 写在 documentElement 上，
    且侧栏可拖拽调宽 ⇒ 跟随自动生效）。
    `z-index:40` > 粘性列的 6；又远低于各类浮层（ctx-menu 1091 / modal 1130），不抢层级。 */
-.sel-stat{display:flex;align-items:center;gap:var(--sp-4);padding:7px var(--sp-4);background:var(--bg3);border-top:1px solid var(--bd);font-size:var(--fs-sm);color:var(--t2);position:fixed;left:var(--sidebar-w,248px);right:0;bottom:0;z-index:40;box-shadow:0 -2px 8px rgba(0,0,0,.07)}
+/* v873（方案二）：选区统计条与「当前选区/当前列」呼应 —— 沿用既有浅青底 + 淡青描边。
+   只换底色与边线；label(--t1) / 数值(--p-ink) / 关闭按钮仍各自既有色，文字不整条变色。 */
+.sel-stat{display:flex;align-items:center;gap:var(--sp-4);padding:7px var(--sp-4);background:var(--p-bg);border-top:1px solid var(--p-border);font-size:var(--fs-sm);color:var(--t2);position:fixed;left:var(--sidebar-w,248px);right:0;bottom:0;z-index:40;box-shadow:0 -2px 8px rgba(0,0,0,.07)}
 /* 全屏层 `.grid-area.is-fs` 是 `position:fixed;inset:0`，把整个视口（含侧栏位）都占了
    ⇒ 那里必须让统计条铺满全宽，否则左边缘会凭空缺一块。 */
 .grid-area.is-fs .sel-stat{left:0}
@@ -14954,14 +16584,14 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
       🔴 v738：体不能用 `var(--bg)` 写死 —— 那会把 `<tr>` 的斑马纹整块盖成纯白（同 .frozen 的缺陷）；
    ③ 行状态优先级更高、**自动生效无需在此重复**：条件告警行 `.cond-warn>td` 带 !important；
       错误行 `.td.seq-cell.row-bad`(0,3,0) > 本规则(0,2,0)；键盘选中 `.cross-tbl td.cell-active`(0,2,1) 亦然；
-      两个表尾的底色由下面第 3 行单独兜回 var(--bg3)，否则会被第 1 行（0,2,0 > .col-total td 的 0,1,1）染白；
+      两个表尾的底色由下面第 3 行单独兜回 var(--bg4)（v873 与结果条同档），否则会被第 1 行（0,2,0 > .col-total td 的 0,1,1）染白；
    ④ z-index：单元格 6（与 .frozen 同级）、表头 **9** —— 表头必须高于既有 thead th(7) 与 th.frozen(8)，
       否则横向滚过来的普通表头会盖在序号表头上（同为 sticky，z 相同时后出现者胜）；
    ⑤ 权威列宽是 <colgroup> 的 colW('seq')（.cross-tbl/.edit-tbl 为 table-layout:fixed）；
       冻结列的右移量见 v184 的 frozenLeftOf()。 */
 .cross-tbl .seq-th, :deep(.cross-tbl .seq-cell){position:sticky;left:0;background:var(--row-bg,var(--bg));z-index:6}
 .cross-tbl thead .seq-th, :deep(.cross-tbl thead .seq-cell){background:var(--bg3);z-index:9}
-:deep(.cross-tbl .col-total .seq-cell), :deep(.cross-tbl .foot-row .seq-cell){background:var(--bg3)}
+:deep(.cross-tbl .col-total .seq-cell), :deep(.cross-tbl .foot-row .seq-cell){background:var(--bg4)}
 /* v408：`.gear` 已上提全局（variables.css「列设置」段），此处不再保留副本。 */
 /* v580：合计从「浮层」改回「表格的最后一行」（用户选 A：Excel 心智）。
    结构上它**必须**是滚动容器外的独立表（虚拟滚动 vs-spacer + zoom + 冻结列 translateX
@@ -14971,14 +16601,41 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
    ② 原来 2px 粗线 + 上投影是「浮起来」的暗示，一并去掉，只留 1px 分隔；
    ③ 表内 `.col-total td` / `.foot-row td` 自己的 2px 上边框同时降为 0 —— 否则与容器这条
       叠加成 4px 双线，断开感反而更重。
-   合计行仍靠 `--bg3` 灰底 + 加粗与数据行区分，不依赖那道线。 */
-.col-total-bar{position:relative;z-index:9;background:var(--bg3);border-top:1px solid var(--bd);flex:0 0 auto;width:100%;min-width:0;max-width:100%}
+   合计行仍靠灰底 + 加粗与数据行区分，不依赖那道线。
+   v873（方案二「结果条」）：灰底从 `--bg3` 换到既有更沉一档 `--bg4`（浅 #f0f0f2 / 深 #444446），
+   并同步下方 6 处同源底色（容器 / 冻结列 / 序号列 / 两种表尾 td / 全屏汇总条），否则接缝断层。
+   ⚠️ 实测文字对比度：浅色 14.79:1、叠列纹 13.39:1；深色 8.92:1、叠列纹 7.75:1（仍 > 7:1）。 */
+/* ── v917：合计条 = 滚动容器内的「粘性底行」 ─────────────────────────────────
+   用户 2026-11-15：「左右滚动条现在在合计行上方，把合计行和表体分开了」。
+   滚动条永远属于滚动容器、贴在它底边 ⇒ 合计条只要在容器外，就必然落在滚动条**下面**。
+   搬进容器 + `sticky bottom:0` 后顺序变成「表体 → 合计条 → 横向滚动条」。
+   🔴 三条配套（少一条就换一种毛病）：
+     ① `width:max-content` —— 必须与表体同宽。只写 100% 时它是 1246px，横滚后留在原地，
+        整条列位全错；
+     ② `.col-total-vp` **不许** `overflow:hidden` —— 它会变成 sticky 的包含块，
+        合计条里冻结的序号/商品名列就粘不住（实测错位 1675px，正是首版翻车的点）；
+     ③ **不要**再加等高垫片。线上实测：合计条自己占着 20px 流内高度，滚到底时它的正常
+        位置正好贴在最后一行下方（间隙 0px）；加垫片反而多出 20px 空白。
+        ⇒ 整体不需要任何 JS 高度同步（`syncFootHeight` 因此已删）。
+   ⚠️ 不再需要 `--foot-sl` / translateX 跟随：两行现在在同一张滚动画布上，横滚天然对齐
+      （实测 scrollLeft=700 与最右，表头↔合计格列位误差均 0px）。v884 那个 1/z 缩放预补偿
+      也随之作废 —— 它本来只是为了抵消 translateX 被 zoom 放大。 */
+.col-total-bar{position:sticky;bottom:0;z-index:9;background:var(--bg4);border-top:1px solid var(--bd);
+  width:max-content;min-width:100%;max-width:none}
+/* 🔴 v923：合计条自己的「同色裙边」—— 盖住滚动条盒子顶部那条没被涂到的带子。
+   表体是按**边框盒**裁剪的（所以那条带子里真的有行在画），而滚动条只在中间一段上色
+   ⇒ 合计条往下延伸 4px 同色，任何一套滚动条绘制（胶囊 / 经典 / 叠加式）都盖得住。
+   层级：合计条 z-index 9 > 表体（单元格 6）；滚动条 UI 永远在最上层 ⇒ 不会挡住滑块。
+   边缘情况：滚到最底时合计条已在流末尾，这条裙边正好落在滚动条轨道上（同色，看不见）；
+   浏览器用**叠加式滚动条**（无占位）时它被容器裁掉，也无副作用。 */
+.col-total-bar::after{content:'';position:absolute;left:0;right:0;top:100%;height:4px;
+  background:var(--bg4);pointer-events:none}
 /* v582：横向裁剪下沉到内层 —— 合计栏自身必须 overflow:visible，否则口径说明浮层
-   向上展开时会被它裁掉（浮层以合计栏为定位锚点，bottom:100%）。 */
-.col-total-vp{overflow:hidden;width:100%;min-width:0;max-width:100%}
-.cross-viewport+.col-total-bar,
-.edit-grid-wrap+.col-total-bar{margin-top:-10px}
-.col-total-vp>table{transform:translateX(var(--foot-sl,0));will-change:transform}
+   向上展开时会被它裁掉（浮层以合计栏为定位锚点，bottom:100%）。
+   v917：内层**不再裁剪**（原来那道 overflow:hidden 是配 `--foot-sl` 位移用的），
+   否则冻结列粘不住；横向裁剪改由滚动容器负责。 */
+.col-total-vp{width:100%;min-width:0}
+.col-total-vp>table{will-change:transform}
 .caliber-q{display:flex;align-items:center;justify-content:center;width:16px;height:16px;padding:0;margin:0 auto;
   border:0;border-radius:var(--radius-circle);background:none;color:var(--t3);cursor:pointer;vertical-align:middle}
 .caliber-q:hover{color:var(--p-ink);background:var(--bg2)}
@@ -14991,28 +16648,33 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 .caliber-pop-hd{font-weight:600;color:var(--t1);margin-bottom:var(--sp-1)}
 /* v247：档案列空值（—）淡显，与数量格空格子同一套语言 */
 .cell-dash{color:var(--t3);opacity:.55}
-:deep(.col-total-bar .frozen){background:var(--bg3)}
-/* 表尾「冻结列」反向同步（v176，与序号列冻结同批）：
-   表尾是**另一张 table**，靠 `--foot-sl` 整体位移跟随表体（它自己不滚动，所以 sticky 在里面无效）。
-   位移对冻结列一视同仁 ⇒ 横向滚动时表尾的「合计」标签会滑出左边界，冻结列下方反而显示**别的列**的表尾格
-   （2026-09-16 实测 scrollLeft=600：冻结列下方是 标准售价 / 进价 / 分销价 三格）。
-   给冻结格反向位移一份即对齐。⚠️ `--foot-sl=0` 时本规则为 **no-op** ⇒ 不滚动时静态外观零变化。 */
-:deep(.col-total-bar .frozen), :deep(.col-total-bar .seq-cell){transform:translateX(calc(-1 * var(--foot-sl,0px)))}
+:deep(.col-total-bar .frozen){background:var(--bg4)}
+/* v917：原「表尾冻结列反向位移」规则已删。
+   它存在的前提是「表尾自己不滚动、靠 `--foot-sl` 整体位移跟随」，而冻结列需要抵消一份位移
+   才不滑出左边界（2026-09-16 实测 scrollLeft=600 时冻结列下方是别的列）。
+   现在合计条已在滚动容器内，`.frozen` 的 `position:sticky;left:…` 直接生效，反向位移会
+   把冻结格再推走一份 ⇒ **绝不能再加回来**。 */
 :deep(.miss-price){color:var(--danger-txt);font-weight:500}
 /* v207：表尾/汇总条里「有几行没被算进合计(箱)」的补充说明。
    小字 + 警示色，挂在主数字**之后** —— 不抢主数字，但也不允许静默省略。
    （单元格级的「缺规格」直接复用上面的 .miss-price —— 同一个视觉语言：「数据缺」，不另立类。） */
 .box-miss{margin-left:var(--sp-1);font-size:var(--fs-xs);font-weight:400;color:var(--war)}
 .calc-th.amount{min-width:80px}
-:deep(.calc){text-align:right;font-variant-numeric:tabular-nums}
-:deep(.calc.sum){background:var(--sum-bg);color:var(--sum-txt);font-weight:500}
+/* v870：计算列（合计/箱数/建议/加单/最终下单/金额/上期量/差异/同比/表尾）颜色本就继承 --t1，
+   只把字重从 400 提到与商品名称一致的 500。
+   v873（方案二「录入 vs 计算手感差」）：计算列整体提到 600；可录入格（.cell-input / .qty-cell /
+   .fc-* 一族）仍 500 ⇒ 一眼分得清「要我填的」和「系统算出来的」，零新颜色、零新元素。
+   ⚠️ .calc.final(600) / .calc.amount(600) / .col-total td(600) 本就 600；.calc.sum 同步 600；
+      两列语义色仍靠深棕 / 深青文字自证，不因字重变化改色。 */
+:deep(.calc){text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+:deep(.calc.sum){background:var(--sum-bg);color:var(--sum-txt);font-weight:600}
 :deep(.calc.final){background:var(--p-bg);color:var(--p-ink);font-weight:600}
 :deep(.calc.amount){font-weight:600}
 /* v580：分隔线画在容器上（横贯全宽、不随 `--foot-sl` 位移），td 只补 1px 上内边距
    ⇒ 合计行内容盒仍是 20px + 1 = 21px，与数据行同高、与表头 22px 目视齐平。
    ⚠️ 必须带 `.cross-tbl tbody` 前缀：`.cross-tbl tbody td{padding:0 8px}` 是 (0,2,2)，
       只写 `.col-total td` 的 (0,2,1) 会输（v571 同款特异性坑）。 */
-.col-total :deep( td){background:var(--bg3);font-weight:600}
+.col-total :deep( td){background:var(--bg4);font-weight:600}
 .cross-tbl tbody .col-total :deep( td), .cross-tbl tbody .foot-row :deep( td){padding-top:1px}
 :deep(.col-total .calc.sum){background:var(--sum-col-bg)}
 :deep(.col-total .calc.final){background:var(--final-bg)}
@@ -15039,16 +16701,42 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
      这样 JS 算出的真值与首帧值几乎相等，用户看不到"先撑高再塌"。 */
   max-height:min(calc(72vh + 119px), calc(100vh - 300px));overflow:auto;position:relative}
 /* v454：交叉表横向滚动条加粗 + 显眼，方便鼠标点中拖动（特别是横向滚动） */
+/* 🔴 v923：合计条与横向滚动条之间那条「3px 文字」的真凶 = `scrollbar-color` 的**绘制方式**
+   （v922 只把轨道改成实色，治的是另一种表现：半透明轨道把底色透出来）。
+   实证（用户两张截图 + 线上注入）：
+     · 写了 `scrollbar-color` 之后，Chrome 走 fluent 绘制 —— 轨道与滑块都是
+       **内缩 + 圆角** 的胶囊，滚动条盒子 17px 里真正被涂的只有中间 11~15px
+       ⇒ 盒子**上沿**留出一条没被涂的带子（2~3px），下层表体就从那里透出来，
+         恰好是合计条下沿，于是看起来"合计条没盖住商品名"。
+       · 而滚动的内容被裁在**边框盒**（不是 17px 的内边距盒）⇒ 那条带子里确实有行在画。
+   治法：把 `scrollbar-color` 交回 `auto`，改用 `::-webkit-scrollbar-*` 伪元素。
+     伪元素的轨道是**满铺矩形**（不是胶囊），盒子被涂满 ⇒ 不存在"没涂到的带子"。
+     ⚠️ 这两条是互斥的：**只要 `scrollbar-color` 有值，Chrome 就忽略全部 webkit 伪元素**
+        （v922 实测过，`!important` 也没用）—— 所以 v454 想加的 `height:18px` 此前从未生效。
+        设成 `auto` 之后它才真正生效（线上实测占位 17 → 18，滑块铺满 18px）。
+   🔴 以后要调这条滚动条：**只能改下面这四条伪元素规则**，别再加 `scrollbar-color` 的颜色值。
+   📏 尺寸取 15px 而不是 v454 写的 18px：v922 那种 fluent 绘制下，17px 的盒子里真正被涂的
+      约 15px（上下各留 1px 不涂）—— 也就是说**「占位」一直按 17px 在啃表体高度**。
+      这里 15px + 容器上下各 1px 边框 = 占位 17px，与改前**完全一致** ⇒ 一屏行数不变
+      （实测 1600×1000 完全可见 35 行，与 v922 相同）。
+      想加粗到 18px 会再吃掉 3px ⇒ 一屏少一行，那是另一次取舍，得先问老板，别顺手改。 */
 .cross-viewport::-webkit-scrollbar,
-.edit-grid-wrap::-webkit-scrollbar{height:18px;width:14px}
+.edit-grid-wrap::-webkit-scrollbar{height:15px;width:15px;background:var(--bg4)}
+/* 滑块用「透明边框 + background-clip:content-box」做内缩胶囊 —— 视觉与系统胶囊一致，
+   但轨道仍由上面那条满铺实色打底 ⇒ 既有留白好看，又不会在接缝处露出表体。 */
 .cross-viewport::-webkit-scrollbar-thumb,
-.edit-grid-wrap::-webkit-scrollbar-thumb{background:var(--scroll-thumb);border-radius:var(--radius-sm);min-height:44px}
+.edit-grid-wrap::-webkit-scrollbar-thumb{background:var(--scroll-thumb);border:4px solid transparent;
+  background-clip:content-box;border-radius:var(--radius-sm);min-height:44px}
 .cross-viewport::-webkit-scrollbar-thumb:hover,
-.edit-grid-wrap::-webkit-scrollbar-thumb:hover{background:var(--scroll-thumb-hover)}
+.edit-grid-wrap::-webkit-scrollbar-thumb:hover{background:var(--scroll-thumb-hover);background-clip:content-box}
 .cross-viewport::-webkit-scrollbar-track,
-.edit-grid-wrap::-webkit-scrollbar-track{background:var(--scroll-track)}
-/* Firefox：交叉表滚动条可见配色 */
-.cross-viewport,.edit-grid-wrap{scrollbar-color:var(--scroll-thumb) var(--scroll-track)}
+.edit-grid-wrap::-webkit-scrollbar-track{background:var(--bg4)}
+.cross-viewport::-webkit-scrollbar-corner,
+.edit-grid-wrap::-webkit-scrollbar-corner{background:var(--bg4)}
+/* 关键的一条：交回伪元素控制（`auto` = 不用 fluent 胶囊绘制）。
+   Firefox 不认 webkit 伪元素，`auto` 下用它自己的默认滚动条 —— 可接受，
+   这条页面本来就是 Chromium 在做（老板的电脑 + 生产环境实测）。 */
+.cross-viewport,.edit-grid-wrap{scrollbar-color:auto}
 /* 表体全屏按钮：尺寸/图标/颜色/圆角/悬停态与 AI 副驾 .cp-icon-btn 全屏按钮完全对齐 */
 /* v628：冲刺看板的零布局宿主（见模板里那段注释）—— 它是页脚胶囊/悬停浮层的数据来源，
    组件照常挂载、computed 照常求值、summary 照常 emit，只是不参与布局。
@@ -15069,7 +16757,24 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 .grid-area.is-fs .cross-viewport,
 .grid-area.is-fs .edit-grid-wrap{flex:0 1 auto;min-height:0;max-height:none}
 /* 表体控制条：筛选开关 + 行尾「缩放 + 全屏」整合为一行，置于表体上方（flex 流），与表格主体保持间距、互不遮挡（非全屏/全屏均成立） */
-.grid-ctl-row{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-2);min-height:30px;padding:1px 0}
+.grid-ctl-row{display:flex;align-items:center;flex-wrap:nowrap;gap:var(--sp-h6);min-height:30px;padding:1px 0}
+/* v2026-1113：筛选开关 + 徽标 + 弹层按钮包进 .tb-filters（内部可折行），.grid-tail（缩放 + 全屏）
+   钉在第一行右侧，不再因徽标出现/消失被挤到第二行。 */
+.grid-ctl-row>.tb-filters{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-h6);flex:1 1 auto;min-width:0}
+/* ===== v913：把「复制报单」并上第一行（1600 宽）=====
+   问题（实测 1600）：第一行 8 个控件宽合计 871 + 7 个 gap 56 = 927，最右到 1212；
+   `.tb-filters` 右边界 1268 ⇒ 只剩 56px，而「复制报单」需要 8(gap) + 102 = 110px，**差 54px**。
+   措施（三处纯收紧，不动控件数量、不改结构）：
+     ① 行/组间距 8 → 6（7 个 gap 省 14px）；
+     ② 本行控件横向内边距 12 → 10（4 个勾选框 + 4 个按钮 + 取整 2 档，省约 40px）；
+     ③ 文案「仅内部员工报单」→「仅员工报单」（见模板，省 26px）。
+   合计省约 80px ⇒ 需求 927+110=1037，可用 983，改后约 957，**富余 26px**。
+   🔴 1440 及以下**仍然两行，且不可能一行**：9 个控件合计约 1146px、可用仅 823px（差 323px），
+      这不是间距能救的量级。谁想"再收一档"就别在这几个像素上抠了，得动控件数量。
+   🔴 用后代选择器命中「本行内」的控件，不碰全局 `.btn-sm` / `.tb-toggle`（其它工具栏、弹层面板
+      里的按钮一个像素都不变）。全屏态仍由下面 `.grid-area.is-fs` 那条 9px 覆盖，优先级 4>3。 */
+.grid-ctl-row>.tb-filters .btn-sm{padding-left:var(--sp-h10);padding-right:var(--sp-h10)}
+.grid-ctl-row>.tb-filters .tb-toggle{padding-left:var(--sp-h10);padding-right:var(--sp-h10)}
 /* v631：行尾视图组。
    成因：全屏按钮原先是 `position:absolute;top:8px;right:8px` 的**浮空元素**，靠本行 padding-right
    留洞避让 —— 那种写法有两个隐性代价：① 洞的宽度是猜的（留 46px 时按钮左缘在视口−40px，靠人工对数字）；
@@ -15176,8 +16881,37 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
       两个值写两遍就会漂，这里要的就是**一个值两处用**。
       同时这也是唯一能过 `check-tokens` 的写法：裸 hex 会被护栏当场拦下（已实测）。
    （`--danger-bg` 本身不透明，直接下发即可。） */
-:deep(.cross-tbl tr.data-row.selected){--row-bg:color-mix(in srgb,var(--p) 10%,var(--bg));background:var(--row-bg)}
-:deep(.cross-tbl td.cell-active){outline:2px solid var(--p);outline-offset:-2px;background:var(--p-bg);z-index:4}
+/* 🔴 v939：选择器**必须带 tbody** —— 原写法 `.cross-tbl tr.data-row.selected` 是 (0,3,1)，
+   压不住斑马行 `.cross-tbl tbody tr.data-row.zebra` 的 (0,3,2) ⇒ 深色（斑马）行选中后一移开鼠标，
+   --row-bg 就被斑马规则抢回 --bg2，整行选中色消失（用户 2026-11-16 实测）。
+   补 tbody 后两者同为 (0,3,2)，本条写在后面 ⇒ 稳赢；浅色行本来就正常，这次一并统一。 */
+:deep(.cross-tbl tbody tr.data-row.selected){--row-bg:var(--row-selected);background:var(--row-bg);--t2:var(--t1)}
+/* ── v935：**选中行**悬停时保住选中色，不让它被普通的悬停灰吃掉 ─────────────────────────
+   特异性账（这是本条唯一存在的理由）：`.data-row.selected` = 3 类 1 元素，
+   而悬停规则 `.data-row:hover` = 3 类 2 元素 ⇒ **悬停本来就压过选中**。
+   旧悬停色是 #fafafa 那种"几乎等于白"的色，压上去也看不出来，所以这个洞一直没人踩到；
+   v935 悬停色变明显之后，选中的行只要鼠标扫过就变成一片中性灰 —— 看起来像"选中被取消了"。
+   ⇒ 悬停时把选中色**加深一档**（10% → 14%）而不是抹掉：既是"我还选中着"的确认，也仍然看得出悬停。
+   🔴 仍走 `--row-bg` 实色下发（不写半透明）：`.frozen` / `.seq-cell` 靠它挡横滚内容，见上面 v883。 */
+:deep(.cross-tbl tbody tr.data-row.selected:hover){--row-bg:var(--row-selected-hover);background:var(--row-bg);--t2:var(--t1)}
+
+/* ── v938：选中行**静止时**也要整行同色（用户：「选中一行后，把鼠标移到别处，填色就消失了」） ──
+   🔴 病根与 v936 悬停那次一模一样，只是发生在"移开鼠标"：选中色只涂在 `<tr>` 上，
+      而每个 `<td>` 各有自己的底 —— 列斑马纹（background-image 8% --t3）、合计列米黄实底、
+      最终下单列 10% 青绿、未上色的透明格 —— 四层一起把 tr 的淡青切碎。
+      悬停时有 v936 的整格涂色兜着，所以"看着有"；移开后整格规则失效，淡青被切散 ⇒ 像没选中。
+   ⇒ 给 `.selected` 也补一条同样的整格涂色：读 `--row-bg`（= --row-selected 两层实色）+ 清 background-image。
+      排除清单与 v936 完全一致；`--t2` 提亮仍只改变量，不动任何状态色。
+      与 v936 悬停规则都写 `var(--row-bg)`，谁后写结果都一样，不靠特异性硬拼。 */
+:is(.cross-viewport,.edit-grid-wrap) :deep(.cross-tbl tbody tr.selected > td:not(.selected):not(.cell-active):not(.range-sel):not(.invalid):not(.paste-land):not(.sel-col):not(.row-bad):not(.warn-low):not(.warn-short)){
+  background:var(--row-bg,var(--row-selected));background-image:none;--t2:var(--t1)
+}
+/* v883：选中态浅青改走 background-image 叠层，不再用 `background` 简写把底色洗成透明。
+   原因：`.frozen` / `.seq-cell` 是 sticky 遮挡面，靠 `var(--row-bg)` 的不透明底挡住横滚内容；
+   `background` 简写会把这层底一并复位成透明 ⇒ 选中一格冻结列时，横滚内容会透出来。
+   叠层覆在原来的不透明底之上，视觉浓度与改前一致（同样是 10% 主色压在行底色上），
+   且与 v871 列纹、v873 定位指示共用同一条「背景图像轴」，不互相清洗。 */
+:deep(.cross-tbl td.cell-active){outline:2px solid var(--p);outline-offset:-2px;background-image:linear-gradient(var(--p-bg),var(--p-bg));z-index:4}
 .cross-tbl :deep( td:focus){outline:2px solid var(--p);outline-offset:-2px}
 :deep(.cross-tbl tr.data-row.row-loading){opacity:.6}
 .cross-tbl tr.data-row.row-loading .pname::after{content:' 加载中…';font-size:var(--fs-xs)}
@@ -15188,9 +16922,9 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
    原为 display:inline-block 的 span，而紧跟的 .pname 是块级 div ⇒ 块级强制换行，
    箭头自占一整行，把只读行高从 ~37px 顶到 ~55px（这是「只读比编辑还高」的第二层原因）。
    改为 float:left：箭头与品名同行（.pname 是 overflow:hidden 的 BFC，会自动绕开浮动，
-   省略号仍正常工作）；.pspec 在浮动下方本就与 16px 无重叠，故补左内边距保持两行左对齐。 */
+   省略号仍正常工作）；副行（.ai-hint）在浮动下方本就与 16px 无重叠，故补左内边距保持两行左对齐。
+   v878：原与 .ai-hint 并列的选择器 `.pspec` 已随规格副行一起删除。 */
 .exp-chev{float:left;cursor:pointer;color:var(--p-ink);width:14px;line-height:var(--lh-none);user-select:none;margin:1px var(--sp-h2) 0 0}
-.cross-tbl td.fc-name>.pspec,
 .cross-tbl td.fc-name>.ai-hint{padding-left:var(--sp-4)}
 .row-ops{position:absolute;top:1px;right:4px;display:none;gap:var(--sp-h2);z-index:5}
 .cross-tbl tr.data-row:hover .row-ops{display:flex}
@@ -15228,14 +16962,35 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
    而 line-height 一直**继承 body 的 1.6**（12px→19.2、11px→17.6），再加 td 上下各 7px：
    单行实测约 52px，比**编辑态**（1 行输入框 26px ⇒ 约 40px）还高 12px —— 只读反而更费屏，违反直觉。
    收紧到 1.25 / 1.2 并去掉 1px 外边距后：紧凑档约 36px、舒适档约 42px，且与编辑态基本齐平。
-   ⚠️ 别再退回 1.6：这是**行内文本**不是正文段落，1.6 是给长文阅读留的，网格里只会把行撑高。 */
+   ⚠️ 别再退回 1.6：这是**行内文本**不是正文段落，1.6 是给长文阅读留的，网格里只会把行撑高。
+   v878：规格·单位副行已整体取消 ⇒ 上段描述的是历史状态；现在品名恒定一行，只有建议行可能再叠一行。 */
 .pname{font-weight:500;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:var(--fc-cell,20px)}
-.pspec{color:var(--t3);font-size:var(--fs-xs);margin-top:0;line-height:var(--lh-title)}
 .ai-hint{color:var(--p-ink);font-size:var(--fs-xs);margin-top:1px;font-weight:500;line-height:var(--lh-title)}
 .tip-wrap{position:relative;cursor:help;border-bottom:1px dashed var(--bd)}
-:deep(.tip){display:none;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--bg);color:var(--t1);font-size:var(--fs-xs);padding:7px var(--sp-h10);border:1px solid var(--bd);border-radius:var(--radius-sm);white-space:nowrap;z-index:20;box-shadow:var(--shadow-md)}
-.tip :deep( b){color:var(--p-ink)}
-:deep(.tip-wrap:hover .tip){display:block}
+/* ── v901：加减单格的悬停说明 = **Teleport 到 body 的 fixed 浮层** ────────────────
+   原来它是 `position:absolute;bottom:calc(100% + 6px)` 的 `.tip`，长在 td 里，两个毛病：
+     · **被裁**：它**向上开** ⇒ 靠近表头那几行直接顶出滚动容器，被
+       `.cross-viewport{overflow:auto}` 裁掉（外层 `.cross-card` 还有一道 `overflow:hidden`）；
+       滚到中间反而正常 ⇒ 用户看到的是"时好时坏"。
+     · **被压**：`thead th` 是 `position:sticky` 且自带 z-index ⇒ 自成层叠上下文，
+       与表头重叠时弹窗钻到表头底下。
+   ⚠️ 这两条都不是 z-index 能解决的：裁剪是 overflow 造的，z-index 管不到它。
+   ⇒ 与右键菜单 / 工具条弹层 / 拖拽幽灵同一路子：挪到 body 上 + `position:fixed`，
+     定位（含"上方不够就翻到下方"、左右夹进视口）由 JS 的 `placePtTip()` 算。
+   观感与旧 `.tip` 完全一致（同底色/描边/圆角/阴影），只是不再受容器约束。
+   ⚠️ `pointer-events:none` 是**必须**的：否则鼠标移到浮层上会触发 td 的 mouseleave ⇒ 闪。
+   🔴 v902：层级取 `--z-page-tip`(1117)，**不是** `--z-popover`(1010) —— 工具条触发按钮
+     `.tb-pop`（品牌 / 到货周期 / 复制报单 / 导出）是 `--z-page-trigger`(1101)，1010 会被它们
+     整片压住（用户复报「品牌/到货周期按钮渲染在弹窗之上」）。为什么能放到工具弹层 1116 之上：
+     本浮层不吃指针，不会劫持点击（v705 的教训针对的是"可点元素互相遮挡"）。详见 variables.css。 */
+.tip-portal{position:fixed;z-index:var(--z-page-tip);pointer-events:none;
+  max-width:430px;min-width:240px;white-space:normal;text-align:left;
+  background:var(--bg);color:var(--t1);font-size:var(--fs-xs);
+  line-height:var(--lh-normal);padding:7px var(--sp-h10);
+  border:1px solid var(--bd);border-radius:var(--radius-sm);box-shadow:var(--shadow-md)}
+.tip-portal i{display:block;font-style:normal}
+.tip-portal i+i{margin-top:var(--sp-h2)}
+.tip-portal b{color:var(--p-ink)}
 /* ── v277（需求 4 / 需求 6）：「加单(箱)」列的角标 + 多行悬浮算路 ──
    · 角标（`pt-xm-b`）是**纯提示、不可点**：编辑格里它压在 input 的右上角，
      若可点会把「点进这一格输数字」挡住（那是这一列最常用的动作）⇒ 只给视觉，
@@ -15244,26 +16999,67 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 :deep(.pt-xm-b){font-size:var(--fs-xs);font-weight:600;line-height:var(--lh-none);letter-spacing:-.2px}
 :deep(.pt-xm .pt-xm-b){vertical-align:super;margin-left:var(--sp-h2)}
 :deep(.pt-xm.has-gap .pt-xm-b){color:var(--warn-amber)}
-:deep(.pt-xm.has-done .pt-xm-b){color:var(--p-ink)}
+/* v899：查看态「已分摊」的绿勾（编辑态那种情况由「已分」按钮说，角标留空）。
+   绿用 --ok-green（语义绿），与按钮同色 ⇒ 同一个事实在两种模式下同一个颜色。 */
+:deep(.pt-xm.has-done .pt-xm-b){color:var(--ok-green)}
 .pt-xm.has-gap{border-bottom-color:var(--warn-amber)}
 .pt-xm.has-done{border-bottom-color:var(--p-dark)}
 :deep(.pt-xmtd){position:relative}
-:deep(.pt-xm-abs){position:absolute;top:0;right:1px;z-index:3;pointer-events:none}
-:deep(.pt-tip){white-space:normal;text-align:left;max-width:430px;min-width:240px;line-height:var(--lh-normal);font-size:var(--fs-xs)}
-.pt-tip :deep( i){display:block;font-style:normal}
-.pt-tip :deep( i+i){margin-top:var(--sp-h2)}
-/* 编辑格里 tip 挂在 td 上（不在 `.tip-wrap` 内）⇒ 悬停面自己声明；定位沿用 `.tip` 本体 */
-.pt-xmtd:hover :deep( .pt-tip-abs){display:block}
+/* v898（用户 2026-11-15：「『减4组』这个文案还有些错位」）——
+   真机取证 `.workbuddy/tools/v898-badge-geometry-probe.mjs`（斜杠 112px 格）：
+     · 有「分摊」按钮时角标 `left:2px; top:0` ⇒ 宽 49.2px 紧贴数字起点，且**贴上沿**、
+       数字**垂直居中** ⇒ 一格里两行字的错觉，读成「减4组 -4组」；
+     · 没有按钮时右锚 `right:1px` ⇒ 直接盖在右对齐的数字上（-6 的「6」被压住）。
+   ⇒ 一律**贴左 + 与数字同基线**（数字右对齐，padding-right 32 是留给按钮的），
+     不再按「有无按钮」分两套锚点 —— 那套分法正是错位来源。
+     文案同步精简（`减4` / `⚠差3` / `缺4` / `悬空`，均 ≤32px），不会再溢出到下一列。 */
+:deep(.pt-xm-abs){position:absolute;top:50%;left:3px;right:auto;transform:translateY(-50%);z-index:3;pointer-events:none;white-space:nowrap}
+/* v901：`.pt-tip` / `.pt-tip-abs` 两条样式随"浮层搬到 body"一起删掉 ——
+   悬停说明现在只有一个实现 `.tip-portal`（上面那段），不再有"格内 absolute" 那一路。
+   ⚠️ 别再往这里加 `.tip` 的 hover 规则：那等于把浮层重新关回表格里，裁剪就回来了。 */
 /* ── v318（一键分摊 + 分不满点名）────────────────────────────────────────────
    · 「分摊」入口刻意**不复用角标**：角标压在 input 的右上角且 `pointer-events:none`
      （见上一段注释：它不能挡住"点进这一格输数字"这个最常用动作）。
-     新按钮放**右下角**，与角标不重叠、也不压输入区；只在"该商品本月有目标"时才渲染。
    · 第四态角标 `has-short`（**分不满** = 经理填的 > 实际分出去的）用危险色：
-     它是**要人去处理的告警**，不是"已完成"那种回执，两者必须一眼能分开。 */
-:deep(.pt-alloc-btn){position:absolute;bottom:0;right:1px;z-index:4;
-  font-size:var(--fs-xs);line-height:var(--lh-none);padding:1px 3px;letter-spacing:-.2px;
+     它是**要人去处理的告警**，不是"已完成"那种回执，两者必须一眼能分开。
+
+   🔴 v886（2026-11-14 用户报障：「分摊」按钮遮挡了加单数量）——
+     原实现 `bottom:0;right:1px` + `padding:1px 3px`，真机实测 **29.6×15px**，占 78px 格子的 38%；
+     而数字右对齐 ⇒「0」的右边界 2848 落在按钮 [2823.4, 2853] 之内，**整格只看得到「分摊」两字**。
+   ⇒ 改为**格内两段式**：右侧固定 26px 操作带（按钮），左侧全部留给数字。
+      · 按钮 26×16、垂直居中、贴右 2px ⇒ 占位区间 [右-28, 右-2]；
+      · 输入框右侧留 32px ⇒ 数字右边界恒在「右-32」，与按钮保留 **4px 间隙**；
+      · 列默认宽 78 → 92（COL_DEFAULTS.extra）⇒ 数字可用区 54px，6~7 位（含负号）。
+   ⚠️ 这三个数是配套的：改 width / right 必须同步下面 `.pt-xmtd .cell-input.cell-qty` 的
+      padding-right，护栏 V30 会算这笔账（padding-right ≥ width + right + 4）。
+   ⚠️ 不要改回 `padding` 简写：按钮内边距必须为 0，宽度才能稳定 26px。 */
+:deep(.pt-alloc-btn){position:absolute;top:50%;right:2px;transform:translateY(-50%);z-index:4;
+  width:26px;height:16px;padding:0;box-sizing:border-box;
+  display:flex;align-items:center;justify-content:center;
+  font-size:var(--fs-xs);line-height:var(--lh-none);letter-spacing:-.2px;
   border:1px solid var(--bd);border-radius:var(--radius-2xs);background:var(--bg);color:var(--t3);cursor:pointer}
 :deep(.pt-alloc-btn:hover){border-color:var(--p-dark);color:var(--p-ink);background:var(--p-bg)}
+/* ── v899（用户 2026-11-15 拍板）：按钮 = 状态 ────────────────────────────────
+   · 未分摊 ⇒ 「分摊」**琥珀**（待办）。为什么不用红：这一列的红字已经铺满
+     「负数=减单」（期次47 实测 29 个有值格全是负数），红按钮混在红数字里反而跳不出来；
+     橙是这一格唯一的橙，待办一眼可见。红色继续专属「填错 / 算不通 / 负量」。
+   · 已分摊 ⇒ 「已分」**绿**（--ok-green，语义绿不是品牌青绿 —— 品牌色已经在
+     悬停、选中上用得很多，再用它说"完成"会读成"可点"）。
+   · 语义色成对用（字色 + 浅底 + 同色边框），深色主题在 variables.css 里有各自覆盖值，
+     这里**不要写死 hex**。 */
+:deep(.pt-alloc-btn.pt-alloc-todo),
+:deep(.pt-alloc-btn.pt-alloc-todo:hover){border-color:var(--warn-amber);color:var(--warn-amber);background:var(--warn-amber-bg);font-weight:600}
+:deep(.pt-alloc-btn.pt-alloc-done),
+:deep(.pt-alloc-btn.pt-alloc-done:hover){border-color:var(--ok-green);color:var(--ok-green);background:var(--ok-green-bg);font-weight:600}
+/* 悬停反馈：只加一圈同色外环（box-shadow 不占布局，不会挤到数字；间隙有 4px） */
+:deep(.pt-alloc-btn.pt-alloc-todo:hover){box-shadow:0 0 0 2px var(--warn-amber-bg)}
+:deep(.pt-alloc-btn.pt-alloc-done:hover){box-shadow:0 0 0 2px var(--ok-green-bg)}
+/* v886：数字让位（见上）。只加 padding、不动 width —— width 是 `calc(100% + pad*2)` 出血铺满整格，
+   改它会把输入框右边缘从 td 边界缩回来，与其它列的出血口径不一致。 */
+.cross-tbl :deep(.pt-xmtd .cell-input.cell-qty){padding-right:var(--sp-7)}
+/* v898：原来这里按「有没有分摊按钮」把角标推到左上角（`right:auto;left:2px`）——
+   正是错位来源，已并入上面 `.pt-xm-abs` 的一条规则（一律贴左 + 同基线）。
+   别按按钮在不在再分两套锚点。 */
 .pt-xm-b.has-short{color:var(--danger-txt)}
 :deep(.pt-xm.has-short .pt-xm-b){color:var(--danger-txt)}
 .pt-xm.has-short{border-bottom-color:var(--danger-txt)}
@@ -15283,11 +17079,49 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 .pt-xm-b.has-void, :deep(.pt-xm.has-void .pt-xm-b){color:var(--warn-amber)}
 /* ── v318：一键分摊弹窗（预演台） ── */
 /* v277（需求 5/6）：加单填负数 = 减单，必须一眼能认出来（否则会被当成手误删掉）。
-   与「单价」列手工录入的红字口径一致：变色 + 加粗，不改数字本身。 */
-.cross-tbl :deep(.cell-input.cell-minus){color:var(--danger-txt);font-weight:600;box-shadow:inset 0 0 0 1px var(--danger-txt)}
+   与「单价」列手工录入的红字口径一致：变色 + 加粗，不改数字本身。
+   🔴 v904（用户 2026-11-15：「加减单定稿后会给有加减单数据那个单元格加个红框，
+      我感觉很丑，也不协调」）—— **去掉原来那条 `box-shadow: inset 0 0 0 1px` 红框**。
+      取证 `.workbuddy/tools/v904-minus-frame-probe.mjs`（期次 11-14、改单态）：
+        有值格 29 个，**28 个带红框**，只有 1 个系统预填格无框（v895 已降档）。
+      四条理由：
+        ① 表格本身有网格线，再叠一层 1px 内描边 = 「框里套框」，视觉发脏；
+        ② 28/29 格有框 ⇒ 判别力为零（v895 注释里那句「被铺满之后等于没有语义」应验了）；
+        ③ 红框的语义在本表已被 `invalid` 占用（真填错：2px 红框 + 淡红底 + 红字），
+           1px 红框会与"填错"混淆 —— 而减单是**合法业务**（向下取整的零头 / 分摊砍量），
+           它不该长得像一条报错；
+        ④ 红字 + 加粗已经是这一格唯一的红，足够承载"少了"这一层信息。
+      对比取样 `.workbuddy/tools/v904b-minus-frame-visual.mjs`（A=去框 / B=改淡红底）：
+      淡红底会在「合计」列的淡黄底之外引入第三种底色、且破坏斑马线 ⇒ 不采用。
+      ⚠️ 别再把它加回来：唯一能加框的文字级告警是 `invalid`（真填错），
+         这条规则现在只负责「颜色 + 字重」。 */
+.cross-tbl :deep(.cell-input.cell-minus){color:var(--danger-txt);font-weight:600}
+/* ── v895：系统预填的负数**降一档**（红字保留，但改斜体 + 常规字重）──────────────
+   为什么必须分两档：向下取整后**几乎每一行**都有预填负数（期次 47 实测 169 行）。
+   若与"手工减单"那档同权重渲染，整张表的分量感会被抹平，扫不出"哪个是我填的"。
+   现在：预填 = 斜体红字（能扫出来、不抢眼）；你填的/分摊的 = 正体红字 + 加粗。
+   （v904 起两档都不再有框 —— 这一条的 `box-shadow:none` 留着当**防回归保险**：
+     将来若有人给 `.cell-minus` 加回框，预填格也不该跟着有。）
+   ⚠️ 选择器要带 `input.` 前缀并按优先级压过上面那条（同权重靠顺序，这里显式加长选择器）。 */
+.cross-tbl :deep(.cell-input.cell-qty.extra-auto.cell-minus){
+  font-weight:400;font-style:italic;box-shadow:none
+}
+/* v895：**只读表**的同一档语义（那一列没有 input，样式挂在 span 上）。
+   只读态不出现红框（本来就是只读），所以只需两件事：负数红、预填斜体降一档。 */
+.pt-xm .extra-num.neg-num{color:var(--danger-txt)}
+.pt-xm .extra-num.extra-auto{font-style:italic;font-weight:400;color:var(--t2)}
+.pt-xm .extra-num.extra-auto.neg-num{color:var(--danger-txt)}
 /* v277：最终下单被减成负数 —— 这是**真的算不通**（厂商不拆零发货），必须显式标红；
    不做静默夹断（夹了用户就不知道自己的加单量超过了合计）。 */
 .final-neg{color:var(--danger-txt)}
+/* v896（用户 2026-11-15 需求③）：分摊回填到**门店列**的数字 —— 加单绿、减单红。
+   语义与「加减单」列一致：减单是"被砍掉的量"（红色警示），加单是"多要的"（绿色）。
+   ⚠️ 只在真分摊了的格子出现（`qtyAllocCls` 返空串时没有这两个类），原报未动保持
+      中性色 —— 整表染色等于没染色。查看态（`.qty-num`）与改单态（`input`）都要覆盖。 */
+.cross-tbl :deep(.cell-input.cell-qty.alloc-up),
+.cross-tbl .qty-num.alloc-up{color:var(--st-ok-txt)}
+.cross-tbl :deep(.cell-input.cell-qty.alloc-down),
+.cross-tbl .qty-num.alloc-down{color:var(--danger-txt)}
 /* v668：汇总条整条瘦身（用户：「合计(小单位) 570 · 合计(箱) 62.833 这些字体过大，调小一点省一点行高」）。
    原来主数字 18px、上间距 14 + 内上边距 12 ⇒ 这一条实测占 42px 高 + 14px 外边距，
    在笔记本视口下刚好把表格挤掉一行半。
@@ -15345,7 +17179,7 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 /* 全屏：汇总条紧贴合计栏下方（与 v580「合计接回表格」同一口径）—— margin -10 抵消 gap，
    同底色 bg3 连成一整条，不再出现 26px 断口 + 多一条分隔线。 */
 .grid-area.is-fs>.pin,
-.grid-area.is-fs>.edit-summary{margin-top:-10px;padding:var(--sp-h6) var(--sp-2);border-top:0;background:var(--bg3)}
+.grid-area.is-fs>.edit-summary{margin-top:-10px;padding:var(--sp-h6) var(--sp-2);border-top:0;background:var(--bg4)}
 
 /* ---- 交叉表编辑模式 ---- */
 .edit-tbl{min-width:100%}
@@ -15356,7 +17190,7 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
    以免暗示「这里能改」。它只出现于编辑网格的只读列；查看态走 masterVal 的纯文本路径。 */
 /* v575：只读列（edit:'ro'）也必须落在同一个内容盒 20px 内 —— 原来它靠 padding 撑
    （2px 上下 + 继承的 20.8px 行高 = 24.8px），比旁边 20px 的输入框高，会把整行顶到 30px。 */
-:deep(.cell-ro){display:block;height:var(--fc-cell,20px);line-height:calc(var(--fc-cell,20px) - 4px);box-sizing:border-box;padding:var(--sp-h2) var(--sp-h6);color:var(--t2);font-size:var(--fs-sm);text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+:deep(.cell-ro){display:block;height:var(--fc-cell,20px);line-height:calc(var(--fc-cell,20px) - 4px);box-sizing:border-box;padding:var(--sp-h2) var(--sp-h6);color:var(--t1);font-weight:500;font-size:var(--fs-sm);text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
 /* 🔴 v575：输入框高度 = 行高唯一源 `--fc-cell`（见 `.cross-tbl{--fc-cell:20px}` 段注释）。
    原来这里写死 26px，而全局紧凑档 `[data-density=compact] table.tbl input{height:24px}`
    特异性 (0,2,2) 压过本条的 (0,2,0) ⇒ 实际渲染 24px，与只读态的 20.8px 文本行**不相等**，
@@ -15374,7 +17208,9 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
      · 高度仍取 `--fc-cell`（行高唯一源，见 v575 段注释），不影响 21px 行高。
    ⚠️ 出血量必须由 `--cell-pad-h` 推导（舒适 8 / 紧凑 6），不能写死 -8px：
       紧凑档 td 是 `padding:0 6px`，写死 8 会让输入框**外溢 2px 盖到邻格**（v592 实测）。 */
-:deep(.cross-tbl .cell-input){height:var(--fc-cell,20px);padding:0 var(--sp-h6);margin:0 calc(-1 * var(--cell-pad-h, 8px));width:calc(100% + var(--cell-pad-h, 8px) * 2);border:0;border-radius:0;background:transparent;color:var(--t1);font-size:var(--fs-sm);outline:none;display:block;min-width:0;box-sizing:border-box;text-align:center}
+:deep(.cross-tbl .cell-input){height:var(--fc-cell,20px);padding:0 var(--sp-h6);margin:0 calc(-1 * var(--cell-pad-h, 8px));width:calc(100% + var(--cell-pad-h, 8px) * 2);border:0;border-radius:0;background:transparent;color:var(--t1);font-weight:500;font-size:var(--fs-sm);outline:none;display:block;min-width:0;box-sizing:border-box;text-align:center}
+/* v870：input 的 UA `font` 简写会盖掉继承 ⇒ 字重必须在此显式下发，光改 td 的 font-weight 不生效。
+   `.cell-name`(500) 同值；手工价 / 负数 / 校验失败(600) 与选中态由更高特异性规则保留。 */
 /* v597（B2）：数量 / 加单这类**纯数字**输入框右对齐，与单元格本身、与 Excel 一致。
    特异性 (0,3,0) > 上面 `.cross-tbl .cell-input` 的 (0,2,0)，不需要 !important。
    `tabular-nums` 让 1 和 7 同宽 —— 否则右对齐后小数点位仍在跳。 */
@@ -15382,10 +17218,27 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 /* v579：表头里的**客户名列输入框**与数据行取同一个内容盒（--fc-cell=20px）。
    原来写死 24px ⇒ 那一列表头比其它表头高、整行被顶到 47px。现在表头 = 合计 = 22px。
    特异性 (0,3,1) / (0,4,0) 都高于全局紧凑档 (0,2,2)，写多少就是多少。 */
-/* v592：**表头的客户名输入框例外** —— 它不是"格内编辑"，而是表头里一个可改的名字。
-   表头底色本身就是 `--bg3`，若也做成无框，用户完全看不出「这列名字能改」⇒ 这里保留方框外观。
+/* ── v905（用户 2026-11-15）：「编辑态报单人被一层胶囊包裹着，能不能改成跟网格里
+      数据填报输入框一样的模式」—— 去掉 v592 那套「1px 边框 + 8px 圆角 + 白底」。
+   v592 当初的理由是「表头底色就是 --bg3，若做成无框，用户完全看不出『这列名字能改』」。
+   实测代价不划算（`.workbuddy/tools/v905-head-pill-probe.mjs`，编辑态 20 个客户列）：
+     · 每个名字被一个 **76×18 的白胶囊**裹住（`1px #E5E5EA` + `radius 8px` + 不透明白底）；
+       8px 圆角落在 18px 高的框上 ≈ 半高 ⇒ 就是一颗药丸。20 颗并排，
+       表头读起来像一排「表单输入框」，与下面的网格线互相打架（用户说的"不协调"）；
+     · 同一屏里「表头有框、数据格无框」，反而暗示"表头能编辑、数据不能"——正好说反；
+     · 🔴 白底是**不透明**的，把 `th.cur-col-hd`（当前列的浅青叠层）整个盖住 ⇒
+       编辑态点进某个门店列时，该列表头**没有任何"当前列"指示**（这条一起修掉）。
+   ⇒ 常态完全扁平（无框 / 无圆角 / 透明底），与数据格 `.cell-input.cell-qty` 同一模式；
+     「能改名」改走**交互时**才出现的两个信号：
+       · hover  一档浅底（`--bg2` 比表头 `--bg3` 深一档，肉眼可辨但不抢眼）；
+       · focus  一圈 1px 主色**内描边**（box-shadow 不占布局；v906 起单价格 `.cell-price:focus`
+         也是这一套 —— 本表所有"格内输入框"的焦点语言到此统一）。
+     `color:inherit` 是让 `th.cur-col-hd` 的 `--p-ink` 能透到文字上（原来被 input 自己的
+     `color:var(--t1)` 顶掉，当前列只剩底色可依赖，而底色又被白底盖了）。
    （th 的内边距是 `1px 7px 0`，与 td 的 8px 不同，所以负 margin 必须归零、宽度回 100%。） */
-:deep(.cross-tbl thead .cell-input){height:var(--fc-cell,20px);margin:0;width:100%;padding:0 var(--sp-h6);border:1px solid var(--bd);border-radius:var(--radius-sm);background:var(--bg)}
+:deep(.cross-tbl thead .cell-input){height:var(--fc-cell,20px);margin:0;width:100%;padding:0 var(--sp-h6);border:0;border-radius:0;background:transparent;color:inherit}
+:deep(.cross-tbl thead .cell-input:hover){background:color-mix(in srgb,var(--t1) 6%,transparent)}
+:deep(.cross-tbl thead .cell-input:focus){background:var(--bg);box-shadow:inset 0 0 0 1px var(--p)}
 /* v579：序号列表头那个 **列设置齿轮**（全局 `.col-cfg.gear` 是 30×30 + inline-flex，见
    styles/col-menu.css）是表头被撑高的最后一处 —— 30+8×2+1 = 47px；而即便压到 20×20，
    inline-flex 仍按**基线**参与行盒，把整行顶到 26px。所以这里同时改 display:flex
@@ -15428,59 +17281,106 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
    （`.cross-tbl td.selected{outline:2px solid var(--p)}` + 青底）。这正是 Excel 的表现：
    变色的是"格"，不是"格里的小框"。⚠️ 别以为这里漏了焦点样式又给它加回边框。 */
 /* v246 零值降噪：空格子的占位点（·）淡显，避免「满屏 0」淹没有效数据 */
-.cross-tbl :deep(.cell-input)::placeholder{color:var(--t3);opacity:.4}
+/* v870：占位「·」是零值降噪，刻意保持浅色 + 常规字重（不代表有效数据，不随基准加黑）。 */
+.cross-tbl :deep(.cell-input)::placeholder{color:var(--t3);opacity:.4;font-weight:400}
 /* v190：「单价(进价/箱)」录入框。
    ① 手工录入价 —— 必须与「档案进价算出来的自动价」在视觉上区分，否则用户分不清
       「这个价是系统带的还是我填的」（同屏两个来源的数必须能自证，见项目铁律）。
    ② 未录入且缺价/缺规格 —— 灰字占位改用警示色，避免空框看起来像「这一格本来就没数」。 */
-/* v592：手工价 = 主色淡底 + 1px 内描边（原来是 border-color，现已无边框，改用 inset 阴影保语义） */
-.cross-tbl :deep(.cell-input.cell-price.manual-price){box-shadow:inset 0 0 0 1px var(--p);background:var(--p-bg);font-weight:600}
+/* v592：手工价 = 主色淡底 + 1px 内描边（原来是 border-color，现已无边框，改用 inset 阴影保语义）
+   ── v906（用户 2026-11-15「按同一套改法」，即照 v905 表头那套）：**底和框都去掉，只留 600 字重**。
+   为什么敢去掉（实测 `.workbuddy/tools/v906-manual-price-probe.mjs`，期次 11-12 报单）：
+     · 本列「自动价」根本不是值，是**灰字占位**（`pricePh` 把当前生效价挂在 placeholder 上，
+       含"沿用上一期录入的价"）；「本期手工录入」才是**实色值**。⇒ 来源本来就能自证：
+       灰字 + 500 字重 = 系统给的，实色 + 600 = 我填的。再叠主色淡底 + 1px 框等于同一件事说三遍。
+     · 104×18 的格子逐行画一个框，与网格线成了"框里套框"，和 v905 表头胶囊是同一个毛病；
+       而全表 195 个单价格里通常只有零星几格是手工价（库里全表仅 2 行），框本身也没有扫描价值。
+   ⚠️ 别顺手把 600 也删掉 —— 去掉框之后，字重是"我填的"唯一剩下的静态标记。
+   ⚠️ 反过来，**焦点态必须由输入框自己给**：单价格是全表唯一**不参与** `td.selected` 的录入格
+     （ForecastRow 里 price 的 td 没有 @mousedown）⇒ 只删内描边、不补焦点样式，点进去会
+     **完全没有"正在编辑这一格"的指示**。见下一条。 */
+.cross-tbl :deep(.cell-input.cell-price.manual-price){font-weight:600}
+/* 焦点 = 白底 + 1px 主色内描边，与 v905 表头改名同款。作用对象是**所有**单价格（不只手工价）：
+   "正在编辑哪一格" 与 "这格是不是我填的" 是两件事，前者不能靠后者的样式兼职。 */
+.cross-tbl :deep(.cell-input.cell-price:focus){background:var(--bg);box-shadow:inset 0 0 0 1px var(--p)}
 :deep(.calc.price.miss-price .cell-input)::placeholder{color:var(--danger-txt);font-weight:600;opacity:1}
 :deep(.cell-name){text-align:left;font-weight:500}
 :deep(.cell-wide){text-align:left}
-.cell-cust{}
+/* v905：`.cell-cust{}` 这条**空规则**随表头胶囊一起删掉 —— 表头客户名现在完全沿用
+   `.cell-input` 基类（`.cross-tbl thead .cell-input` 只覆写盒模型与交互态），
+   留一个空选择器只会让人以为"这里还有一档样式没写完"。 */
 :deep(.cell-price){text-align:right}
 /* v592：数量列原来靠灰底（`--bg3`）暗示"这格能填"。现在整格就是输入框（无框出血），
    灰底反而会把"格内即输入框"重新画成一个盒子 ⇒ 去掉，由**选中格青底 + 热力底色**承担识别。 */
 :deep(.cell-qty){background:transparent}
 :deep(.edit-tbl .fc-code .cell-wide){width:100%}
 :deep(.edit-tbl .fc-num .cell-num){width:100%}
-.col-del{border:none;background:none;color:var(--t3);font-size:var(--fs-xs);cursor:pointer;padding:var(--sp-h2);border-radius:var(--radius-sm);flex-shrink:0;display:inline-flex;align-items:center;justify-content:center}
-.col-del:hover{color:var(--dan);background:var(--dan-bg)}
-.col-del:hover{color:var(--dan)}
-:deep(.op-th){text-align:center;min-width:34px}
+/* v876：.col-del 三条死样式删除 —— 客户列表头的 ✕ 按钮已移除（功能在两处右键菜单里），
+   子组件 ForecastHeadCell.vue 的 scoped 副本也已同步删除；本页 scoped 规则本来也作用不到
+   子组件内部元素（根 <th> 才继承父 scope），留着只会误导后来人以为按钮还在。 */
+/* v885：`.op-th` 规则随「操作」列一并撤除（本页 scoped，其它页的同名类不受影响）。 */
 .edit-hint{font-size:var(--fs-sm);color:var(--t3);margin-top:var(--sp-h10);line-height:var(--lh-normal);border-top:1px dashed var(--bd);padding-top:var(--sp-2)}
 
 /* ---- Excel 式交互视觉（选中/行列高亮/填充柄/右键菜单） ---- */
 .edit-tbl :deep( td){position:relative}
-:deep(.cross-tbl td.selected){outline:2px solid var(--p);outline-offset:-2px;background:var(--p-bg);z-index:3}
-/* ---- v378：「定位指示」（弱通道）—— 只画在**表头 / 行号格**，永不进入数据区 ----
+:deep(.cross-tbl td.selected){outline:2px solid var(--p);outline-offset:-2px;background-image:linear-gradient(var(--p-bg),var(--p-bg));z-index:3}
+/* ---- v378 / v873：「定位指示」—— 只画在**表头 / 行号格**，永不进入数据区 ----
    语义：这是「我在哪一列 / 哪一行」的**指位**，**不是选中**。对照 Excel：点一个单元格时，
    行号与列标变灰（定位），而数据区的其他格**一点颜色都不上**（选中只发生在真选区）。
-   🔴 三条设计约束，缺一条就会退回本次要修的缺陷：
+   🔴 三条设计约束（v873 只放宽 ② 的「用色」，①③ 原样保留）：
      ① **只在表头 / 行号格**：数据区一旦被「当前行/当前列」上色，用户就会以为整行整列被选中；
-     ② **强度必须低于选中态**：只用中性灰、无主色、无下划线、不加粗；选中态才用青底 + 青字 + 2px 下划线；
-     ③ **不抢 box-shadow**：用 background-image 叠一层（而不是 box-shadow），
+     ② **强度必须低于选中态**：v873 起（方案二「十字定位」）允许浅青底 + 深青强调字，
+        但**绝不加** 2px 主色下划线（th.sel-col 专属）/ 3px 主色竖条（row-sel 专属）/ 整列覆盖，
+        否则「只是光标停在这列」会被误读成「整列已选中」⇒ 框选后批量填数必出误操作；
+     ③ **不抢 box-shadow**：定位仍走 background-image 叠一层（而不是 box-shadow），
         否则会把冻结列的 1px 分隔线（.frozen 的 box-shadow）整条顶掉。
-   ⚠️ 令牌 `--t3-rgb` 两套主题都有定义（浅 161,161,166 / 深 142,142,147）⇒ 深浅自适应、零裸色值。 */
-:deep(.cross-tbl th.cur-col-hd){background-image:linear-gradient(rgba(var(--t3-rgb),.16),rgba(var(--t3-rgb),.16))}
-:deep(.cross-tbl tr.cur-row-hd > td.seq-cell){background-image:linear-gradient(rgba(var(--t3-rgb),.16),rgba(var(--t3-rgb),.16))}
+   ⚠️ v873 用 `--p-bg`(10% 主色半透明) 取代中性灰 `--t3-rgb`：叠在任意既有底色上都温和，
+      两套主题各自反向取档 ⇒ 深色自动适配、零裸色值。当前格仍是既有 `td.selected /
+      td.cell-active`（2px 主色描边 + 浅青底），它就是十字的交点，v873 **不另造类**。
+   ⚠️ 「合计(小单位)/最终下单(箱)」两个语义色表头由 :not(.sum):not(.final) **完全排除**：
+      它们各自保持暖黄/深棕、浅青/深青 ⇒ 表头→数据→合计的三层色带完整、口径自证不丢。
+   ⚠️ 选择器必须带 `thead` + 两个 :not()：`.cross-tbl thead th{background:var(--bg3)}` 是
+      `background` 简写（会把 background-image 复位为 none）且带 scoped，裸 `th.cur-col-hd`
+      的 (0,2,1) 压不住它 (0,2,2) ⇒ 定位叠层会被静默清掉。现 (0,4,2) 稳压。 */
+:deep(.cross-tbl thead th.cur-col-hd:not(.sum):not(.final)){color:var(--p-ink);font-weight:600;background-image:linear-gradient(var(--p-bg),var(--p-bg))}
+:deep(.cross-tbl tr.cur-row-hd > td.seq-cell){background-image:linear-gradient(var(--p-bg),var(--p-bg));color:var(--p-ink);font-weight:600}
+/* v939：编辑态的 `cur-row-hd` 是**定位指示**（"我在这一行"），v378 原决策**只画行号格**。
+   ⚠️ v940/v941（用户 2026-11-16 拍板「需要点格子也整行亮」+「点格子要跟勾选一个色」）：
+      上面"永不进入数据区"这一半已被推翻 —— 现在当前行整行亮，且与勾选同用 --row-selected；
+      但**列指示仍只在表头**，完整取舍见上方规则注释；这里保留行号格的青底/青字/600 字重不变（十字定位的行轴半边）。
+   编辑态的整行选中 `.row-sel`（拖行号）/ `.pick-sel`（勾选）同样用 --row-selected —— 与点格子当前行一个色。 */
+/* v873（方案二「结算区有起点」）：两态「合计(小单位)」表头都带 .sum
+   （查看态 colCls→'num calc sum'；改单态 .calc-th.sum）。用 background-image 画 2px
+   中性左线，不碰 box-shadow ⇒ 不抢冻结列分隔线、不改列宽、不加新元素。 */
+.cross-tbl thead th.sum{background-image:linear-gradient(to right,var(--bd) 0 2px,transparent 2px)}
 /* 列**选中**（强通道，只在列轴出现）：表头 = 青底 + 青字 + 2px 主色下划线
    （与全站激活态 .main-tab.on::after 同一语法）。
    表体 = 左右 1px 主色边线 + 6% 半透明青覆盖（box-shadow inset 实现，不抢 background）。
-   🔴 v378 起本类**只由 `inColSpan()` 驱动** —— 单元格轴下改用 `cur-col-hd`（中性灰弱态）。
-   两个类由两条互斥的判据驱动，永不同时命中；`--p-bg` 因此只表达「选中」一种含义。 */
-:deep(.cross-tbl th.sel-col){background:var(--p-bg);color:var(--p-ink);font-weight:500;box-shadow:inset 0 -2px 0 var(--p)}
+   🔴 v378 起本类**只由 `inColSpan()` 驱动** —— 单元格轴下改用 `cur-col-hd`（v873 起为浅青弱态，见上）。
+   两个类由两条互斥的判据驱动，永不同时命中。v873 起 `--p-bg` 也用于定位指示的浅青叠层，
+   但「2px 主色下划线 + 整列覆盖」这组强符号仍为选中态独占 ⇒ 弱/强两档不混淆。 */
+/* v883：列选中态也是 sticky 表头，底色同样必须不透明（原因见上方 v883 注释），
+   浅青改走 background-image 叠层；2px 主色下划线仍是选中态独占的强符号，不动。 */
+:deep(.cross-tbl th.sel-col){background:var(--bg3);background-image:linear-gradient(var(--p-bg),var(--p-bg));color:var(--p-ink);font-weight:500;box-shadow:inset 0 -2px 0 var(--p)}
 :deep(.cross-tbl td.sel-col){box-shadow:inset 1px 0 0 var(--p-border),inset -1px 0 0 var(--p-border),inset 0 0 0 100vmax var(--p-bg)}
-/* v377：行轴选中 —— 用 tr 级类**一次覆盖整行**（含计算列 / 操作列：它们没有统一列号，
+/* v377：行轴选中 —— 用 tr 级类**一次覆盖整行**（含只读计算列：它们没有统一列号，
    拿不到 per-cell 的 .range-sel）。这也是两轴视觉语言的差异来源：
    行轴 = 左侧竖条 + 整行底色；列轴 = 列头高亮 + 整列左右描边。
-   🔴 必须 `background … !important`：数量格的底色由 heatOf() 以内联 :style 写死，
+   🔴 必须 `!important`：数量格的底色由 heatOf() 以内联 :style 写死，
       类选择器不加 !important 压不住内联样式（`.range-sel` 用的就是同一招）。
+   🔴 v883：改用 `background-image … !important`（原来整条 `background` 简写）。
+      简写会把冻结列 / 序号列的不透明底一并洗成透明 ⇒ 选整行时横向滚动会透字；
+      叠层既压得住内联 `background` 复位的图像轴，又保留各格自己的不透明底色。
    ⚠️ 新增行的左侧 3px 竖条由 `.new-row` 那条规则按更高特异性负责，此处不抢它。 */
-.cross-tbl :deep( tr.row-sel > td){background:var(--p-bg) !important}
-:deep(.cross-tbl tr.row-sel > td.seq-cell){box-shadow:inset 3px 0 0 var(--p)}
-:deep(.cross-tbl tr.row-sel > td.seq-cell .seq-num){color:var(--p-ink);font-weight:600}
+/* v939：勾选行底由 10% --p-bg 提到 --row-selected（与查看态选中同一档）。原值太淡，
+   编辑态勾完几行后肉眼分不清哪些行真的被勾上；仍用 background-image 叠层 + !important，
+   保住内联 heat 底色与冻结列的不透明遮挡（v883 老坑），cond-warn 的红色 !important 写在后面照旧优先。 */
+/* v939：`row._sel`（勾选行首复选框）此前**没有任何 tr 类**，勾上了也看不出哪几行被选中
+   —— 这就是「编辑态没有选中高亮」的真正原因。它和 `row-sel`（拖行号选整行）是两套状态，这里合并同一套皮肤：
+   整行 --row-selected 实色叠层 + 序号列 3px 品牌竖条 + 序号字色，二者视觉完全一致。 */
+.cross-tbl :deep( tr.row-sel > td), .cross-tbl :deep( tr.pick-sel > td){background-image:linear-gradient(var(--row-selected),var(--row-selected)) !important}
+:deep(.cross-tbl tr.row-sel > td.seq-cell), :deep(.cross-tbl tr.pick-sel > td.seq-cell){box-shadow:inset 3px 0 0 var(--p)}
+:deep(.cross-tbl tr.row-sel > td.seq-cell .seq-num), :deep(.cross-tbl tr.pick-sel > td.seq-cell .seq-num){color:var(--p-ink);font-weight:600}
 /* v377：编辑网格成为可聚焦容器（模板上加了 tabindex="-1"）—— 行/列轴选中后焦点交还表格，
    Delete / 方向键才到得了 @keydown。焦点可见性的替代**不是** outline，而是选中本身
    （整行 / 整列高亮 + 左侧竖条）；见 UI-SPEC §4「禁止 outline:none 后不补替代」。 */
@@ -15598,7 +17498,8 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 .imp-matrix{max-height:180px;overflow:auto;border:1px solid var(--bd);border-radius:var(--radius-md);margin-bottom:var(--sp-3)}
 .imp-matrix table{font-size:var(--fs-sm)}
 :deep(.imp-matrix th), :deep(.imp-matrix td){padding:5px var(--sp-2);border-bottom:1px solid var(--border-subtle);white-space:nowrap}
-:deep(.imp-matrix thead th){position:sticky;top:0;background:var(--bg3)}
+/* v883：与 ImportPanel.vue 的同款规则同步补 z-index（两态导入预览共用一套表头）。 */
+:deep(.imp-matrix thead th){position:sticky;top:0;z-index:1;background:var(--bg3)}
 .imp-ft{display:flex;justify-content:flex-end;gap:var(--sp-h10);padding-top:var(--sp-h6)}
 .imp-ok{color:var(--suc);font-size:var(--fs-base);margin-bottom:var(--sp-3)}
 .imp-warn{color:var(--war);font-size:var(--fs-sm);margin-bottom:var(--sp-2)}
@@ -15711,40 +17612,12 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 .empty-row .er-ops{display:flex;gap:var(--sp-2);justify-content:center;flex-wrap:wrap}
 .pe-grid{display:grid;grid-template-columns:76px 1fr;gap:var(--sp-h10) var(--sp-3);align-items:center}
 .pe-grid label{font-size:var(--fs-sm);color:var(--t2)}
-.draft-section{}
-.search-row{display:flex;gap:var(--sp-2);position:relative}
-.search-dropdown{position:absolute;top:42px;left:0;right:60px;background:var(--bg);border:1px solid var(--bd);border-radius:var(--radius-md);box-shadow:var(--shadow-md);max-height:280px;overflow-y:auto;z-index:100}
-.sd-item{padding:var(--sp-h10) var(--sp-4);cursor:pointer;border-bottom:1px solid var(--border-subtle);display:flex;align-items:center;gap:var(--sp-h10)}
-.sd-item:hover{background:var(--bg2)}
-.sd-main{flex:1;min-width:0}
-.sd-alias{flex-shrink:0}
-/* v136 修复：别名弹窗同属模态层，与 .imp-* 同因（Teleport 到 body、祖先无 stacking context）
-   → 一并提到 1125/1130，否则商品别名弹窗同样会被工具栏 .tb-pop（v678 起 1101，此前 1120）遮挡。 */
-.al-overlay{position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:var(--z-page-modal-overlay)}
-.al-modal{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);width:min(400px,92vw);background:var(--bg);border-radius:var(--radius-lg);z-index:var(--z-page-modal);box-shadow:var(--shadow-lg)}
-.al-hd{display:flex;align-items:center;justify-content:space-between;padding:var(--sp-4) var(--sp-5);border-bottom:1px solid var(--border-subtle)}
-.al-hd b{font-size:var(--fs-md)}
-.al-x{border:none;background:none;font-size:var(--fs-md);color:var(--t3);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
-.al-x:hover{color:var(--p-ink);background:var(--bg2);border-radius:var(--radius-sm)}
-.al-body{padding:var(--sp-4) var(--sp-5);display:flex;flex-direction:column;gap:var(--sp-h10)}
-.al-tip{font-size:var(--fs-sm);color:var(--t2);line-height:var(--lh-normal)}
-.al-input{width:100%;padding:var(--sp-h10);font-size:var(--fs-base)}
-.al-current{font-size:var(--fs-sm);color:var(--t3)}
-.al-ft{display:flex;justify-content:flex-end;gap:var(--sp-h10);padding:var(--sp-3) var(--sp-5);border-top:1px solid var(--border-subtle)}
-.sd-name{font-size:var(--fs-base);font-weight:500}
-.sd-spec{font-size:var(--fs-sm);color:var(--t3);margin-left:var(--sp-h6)}
-.sd-meta{font-size:var(--fs-sm);color:var(--t3);margin-top:var(--sp-h2)}
-.sd-bc{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;opacity:.85}
-.qty-input{width:72px;height:32px;padding:0 var(--sp-h6);border:1px solid var(--bd);border-radius:var(--radius-sm);text-align:right;background:var(--bg3);color:var(--t1)}
-/* 🔴 v606：**编辑表 31px 行高的元凶**。原来是 30×30 + `display:inline-flex` ⇒ 按**基线**
-   参与行盒（和 v579 表头齿轮同一个坑），把 20px 的行硬顶到 31px，154 行白丢 11px×153。
-   改法同 v579：`display:flex`（block 级 ⇒ 不生成行内行盒，居中交给 `margin:0 auto`），
-   尺寸随行压到 20×20、图标 13px。只作用在编辑表格里，别动全局 `.btn-del`。 */
-:deep(.edit-tbl .op-th .btn-del){width:20px;height:20px;display:flex;margin:0 auto}
-:deep(.edit-tbl .op-th .btn-del .ico){width:13px;height:13px}
-/* ⚠️ 基础尺寸仍留在这一条上：`btn-del` 还有第二个宿主（约 2111 行「新增商品」弹窗里的
-   `draft.splice` 那一列），它不在 `.edit-tbl` 里 ⇒ 这里不能只剩 padding:0，否则会变成
-   纯图标大小（16px）的点不到的小按钮。24×24 是弹窗里的合适尺寸，编辑表格另由上面那条压到 20。 */
+/* v912：原「逐单补录」面板的全部样式随之删除 ——
+   `.draft-section` / `.search-row` / `.search-dropdown` / `.sd-*`（搜索结果行）/
+   `.al-*`（别名弹窗，含 v136 那条 z-index 说明）/ `.qty-input`。
+   模板引用已全部归零（删前实测：30 个类在 template 里出现次数均为 0）。
+   ⚠️ `.btn-del` 那组规则**保留**（注释里提到的 `draft.splice` 是「新增商品」弹窗的局部变量，
+      与本次删除的模块级 `draft` 同名但不是同一个东西）。 */
 :deep(.btn-del){width:24px;height:24px;padding:0;border:none;background:none;border-radius:var(--radius-sm);color:var(--t2);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 :deep(.btn-del:hover){color:var(--dan);background:var(--dan-bg)}
 .rebate-section{}
@@ -15752,26 +17625,10 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 .val-warn{color:var(--war)}
 .val-bad{color:var(--dan)}
 
-/* 可销天数 */
-.cover-days{font-weight:500;font-variant-numeric:tabular-nums}
-.cover-danger{color:var(--dan)}
-.cover-warn{color:var(--war)}
-.cover-ok{color:var(--t2)}
-
-/* 建议量「为什么」 */
-.sug-cell{display:inline-flex;align-items:center;gap:var(--sp-1);position:relative}
-.why{display:inline-flex;align-items:center;color:var(--t3);cursor:help}
-.why:hover{color:var(--p-ink)}
-.why-tip{display:none;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);width:230px;background:var(--bg);border:1px solid var(--bd);border-radius:var(--radius-md);box-shadow:var(--shadow-md);padding:11px 13px;z-index:60;font-size:var(--fs-sm);color:var(--t2);line-height:var(--lh-loose);text-align:left;white-space:nowrap}
-.why:hover .why-tip{display:block}
-.why-formula{white-space:nowrap}
-.why-result{color:var(--p-ink);font-weight:500;margin-top:3px;padding-top:3px;border-top:1px solid var(--border-subtle)}
-
 @media(max-width:768px){
   .toolbar{padding:var(--sp-h10) var(--sp-3);gap:var(--sp-h6)}
   .toolbar>.tb-edit-group{gap:var(--sp-h6)}
   .grid-ctl-row{gap:var(--sp-h6)}
-  .search-dropdown{right:0}
 }
 
 /* ---- 增强：校验/选区/口径/筛选/草稿 ---- */
@@ -15831,6 +17688,21 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
    不一致（字号与字重有粗细跳变）。此处改为与 .btn-sm.btn-ghost 逐属性同值，
    使整行三种控件只有一种文字规格。注意本行是页面 scoped 样式，覆盖的是全局
    .btn-sm 的同名视觉属性，改这里等于把这一个控件的规格「归队」。 */
+/* v931：本期须知入口。与 `.tb-toggle` 同高同字号，但**主色描边 + 浅主色底** ——
+   它不是筛选开关（开关管"看哪些行"，它管"这期能不能报"），外形上要分得开。
+   红点绝对定位挂右上角：不占位、不改按钮宽度，所以有没有红点都不影响折行。 */
+.notice-btn{display:inline-flex;align-items:center;gap:var(--sp-h6);height:32px;padding:0 var(--sp-3);font-size:var(--fs-base);font-weight:500;color:var(--p-ink);background:var(--p-bg);border:1px solid var(--p-border);border-radius:var(--radius-sm);white-space:nowrap;cursor:pointer;user-select:none;flex:0 0 auto}
+.notice-btn:hover{background:var(--bg2)}
+/* v933：红点从「绝对定位压在胶囊右上角外面」改成「行内跟在文字后面」——
+   用户 2026-11-16：「位于『本期须知』文字后方且在胶囊组件内水平居中显示」。
+   旧写法 `position:absolute;top:-3px;right:-3px` 有一半悬在胶囊边框外，靠 `box-shadow:
+   0 0 0 2px var(--bg1)` 假装「挖」出一圈底色；它同时受 .tb-filters 背景影响，悬浮变
+   `--bg2` 时那圈底色就不对了。现在它是 inline-flex 子项，由 `align-items:center`
+   自动落在胶囊的水平中线上（不贴边、不出头），也就不用再造底色。
+   ⚠️ 与旧版的差别：它**占位**（点 6px + gap 6px = 按钮宽 +12px）。按钮本来就按 90px
+   算过（v931 实测 1600 仍 34px、1440 仍 72px），仍在富余内；改宽度须重跑折行实测。
+   ⚠️ 尺寸固定 6px 是"点"的视觉重量：再大就成了状态徽标，抢「本期不可报」的注意力。 */
+.notice-btn .n-dot{flex:0 0 auto;width:6px;height:6px;border-radius:var(--radius-circle);background:var(--danger)}
 .tb-toggle{display:inline-flex;align-items:center;gap:var(--sp-h6);font-size:var(--fs-base);font-weight:500;color:var(--t1);background:transparent;border:1px solid var(--bd);border-radius:var(--radius-sm);height:32px;padding:0 var(--sp-3);white-space:nowrap;cursor:pointer;user-select:none;flex:0 0 auto}
 .tb-toggle:hover{background:var(--bg2)}
 .tb-toggle input{width:14px;height:14px;accent-color:var(--p);cursor:pointer}
@@ -15868,18 +17740,34 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 .jump-ic{display:flex;align-items:center;flex:none;color:var(--t2)}
 .jump-input{flex:1;min-width:190px;height:32px;padding:0 var(--sp-h10);border:1px solid var(--bd);border-radius:var(--radius-xs);background:var(--bg);color:var(--t1);font-size:var(--fs-base);outline:none;box-sizing:border-box}
 .jump-input:focus{border-color:var(--p)}
-/* v212（P2-2）：软警告角标（黄=疑）—— 与红角标**同形不同角**，靠颜色深浅分两档。
-   位置：**右上角**（红在左上、填充柄在右下、左下留给行号格的红条，四角不打架）。
-   ⚠️ `z-index:5` 必须 < 6：`.seq-cell` / `.frozen` 的粘性列是 6 ⇒ 高了会浮在冻结列上面。
-   两档配色刻意都用「--sev-warn」这一支（黄系）：
-     · soft-miss（疑漏订，**少报=少赚**，业务上更痛）→ 实心琥珀、更醒目
-     · soft-over（疑超放量，占库存/压资金）→ 浅琥珀描边感、次要
-   ⚠️ 实心那档的**文字色用 `var(--bg)`**（浅色主题=白、深色主题=近黑）：
-      写死 #fff 在深色主题下是「浅琥珀底 + 白字」→ 几乎看不见（对比度 < 2:1）。 */
-:deep(.cell-soft-dot){position:absolute;right:0;top:0;width:13px;height:11px;display:flex;align-items:center;justify-content:center;border-bottom-left-radius:6px;cursor:pointer;z-index:5;line-height:var(--lh-none)}
-:deep(.cell-soft-dot svg.ico){width:9px;height:9px;vertical-align:top;margin:0}
-.cell-soft-dot.soft-miss{background:var(--sev-warn);color:var(--bg)}
-.cell-soft-dot.soft-over{background:var(--sev-warn-bg);color:var(--sev-warn)}
+/* v894：疑点标记**重做** —— 从「右上角 13×11 角标」改成「**左下角 7px 三角**」。
+   为什么必须改（真机实测，期次 47 改单态）：数量格 90×19、数字**右对齐**、距右边缘仅 6px，
+   而旧角标占 `right:0` 起的 13px × 上 11px ⇒ 整块压在数字上。全表 **169 个**「疑漏订」格的
+   显示值正是 `0`（约 7px 宽），被 **100% 遮住** —— 用户看到的是一格"空白"配一个黄块，
+   而语义恰好相反：上期有量、本期 0，这是最该被看见的格。
+   为什么是左下角三角（试过并否掉的两种）：
+     · ❌ 左缘圆点：视觉上离本格数字 80px、却紧贴**上一格**的数字，归属读错；
+     · ❌ 左缘整高竖条：与列分隔线糊成一条，看起来像"整列有标记"而不是"这一格"；
+     · ✅ 左下角三角：与本表既有的角标语言一致（`.cell-err-dot` 左上=硬错、
+          `.cell-dirty-dot` 右上=本次改过、填充柄右下），且是 Excel「此格有批注」的惯例 —— 
+          归属靠**格子本身**表达，不靠距离数字的远近。
+   四角占用：左上=硬错、右上=改过、右下=填充柄、**左下=疑点**。
+   ⚠️ `z-index:5` 必须 < 6（`.seq-cell` / `.frozen` 是 6），否则横向滚动时会浮在冻结列上方。
+   ⚠️ 三角本体只有 7×7（边框画法，与 `.cell-dirty-dot` 同构），命中区用 `::after` 扩到 10×10
+      —— 太小点不中；扩出来的区域仍在格子左下角，不压数字。 */
+:deep(.cell-soft-dot){position:absolute;left:0;bottom:0;width:0;height:0;border-bottom:7px solid var(--sev-warn);border-right:7px solid transparent;cursor:pointer;z-index:5}
+:deep(.cell-soft-dot::after){content:'';position:absolute;left:0;bottom:0;width:10px;height:10px}
+/* 两档靠**实心 / 淡填**区分（同属黄系，不靠换色）：
+     · soft-miss 疑漏订（少报=少赚，业务上更痛）→ 实心琥珀
+     · soft-over 疑超放量（占库存/压资金）→ 同色 45%，次要
+   ⚠️ 三角自身不占文字区，所以不再需要旧的「实心底 + 底色字」那套对比度处理。 */
+:deep(.cell-soft-dot.soft-over){opacity:.45}
+/* v894：疑漏订格的**数字本身**也变琥珀加粗。
+   理由：标记只说"有疑点"，而 0 与其它 0 的区别在数字上 —— 这一格是「上期有量、本期 0」。
+   彩色的 0 让用户不依赖标记也能扫出来；万一标记被关掉（右键菜单可关）语义也不丢。
+   ⚠️ 颜色用 `--sev-warn`（浅色 #AE4F08 / 深色 #e2b274，两档都是**文字色**口径，
+      对比度 4.77:1），不要拿它当底色再叠白字。 */
+:deep(.qty-cell.cell-soft-miss .cell-input){color:var(--sev-warn);font-weight:600}
 :deep(.name-badges){position:absolute;right:4px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:var(--sp-h2);pointer-events:none}
 .name-badges :deep(>span){margin-left:0;pointer-events:auto}
 /* v613：「待上架」角标。沿用 v606 那条纪律 —— 格内行内控件的尺寸必须自己钉死，
@@ -15904,11 +17792,12 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 /* v367：`.spark-th` 此前**全仓无定义** —— 它靠 `<th>` 的浏览器默认对齐（center）**碰巧**
    与数据格 `.spark-td`（居中，内嵌 svg 折线）对齐；而 `.cross-tbl thead th` 并未声明对齐，
    一旦哪天给它加了 text-align，趋势列表头就会与数据格错位。
-   补一条显式声明（与 `.qty-th` / `.seq-th` / `.op-th` 同款），视觉零变化。 */
+   补一条显式声明（与 `.qty-th` / `.seq-th` 同款），视觉零变化。 */
 .spark-th{text-align:center}
 :deep(.spark-td .muted){color:var(--t3);font-size:var(--fs-xs)}
-.foot-row :deep( td){background:var(--bg3);font-weight:500}
-:deep(.foot-row td.frozen){background:var(--bg3);z-index:6}
+/* v873（方案二「结果条」）：数值 600、标签 500，读起来是「结果」而不是又一排数据。 */
+.foot-row :deep( td){background:var(--bg4);font-weight:600}
+:deep(.foot-row td.frozen){background:var(--bg4);z-index:6;font-weight:500}
 .grp-btn{display:inline-flex;align-items:center;gap:var(--sp-h6);font-size:var(--fs-sm);padding:5px var(--sp-3);border:1px solid var(--bd);border-radius:var(--radius-sm);background:var(--bg2);color:var(--t1);cursor:pointer;white-space:nowrap;text-align:left}
 .grp-btn:hover{border-color:var(--p)}
 .grp-btn.on{background:var(--p-solid);color:#fff;border-color:transparent}
@@ -16125,7 +18014,6 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 .brand-pop .bp-tip.warn{color:var(--danger-txt)}
 /* ⚠️ max-width 必写：.tb-pop-panel 是 shrink-to-fit，长 tip 的 max-content 会把面板撑开
    （实测 487px，而旁边品牌面板只有 240px）。与 .addcol-pop 同一条纪律。 */
-.cycle-pop{max-width:300px}
 /* v616 补：`.brand-pop` 是 shrink-to-fit，长 tip 会把面板撑到 487px（超出工具栏，右侧被切）。
    v617 曾在这里塞「按品牌批量设置周期」入口行，v618 已撤（粒度错，见下方 .cb-* 注释）。 */
 
@@ -16205,5 +18093,23 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 .copy-pop .cp-act{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;padding:var(--sp-1) var(--sp-h6)}
 .copy-pop .cp-act:disabled{opacity:.45;cursor:not-allowed}
 .copy-pop .cp-empty{font-size:var(--fs-sm);color:var(--t3);margin:var(--sp-2) 0 0;text-align:center}
+
+/* v918：整期「取整方式」下拉。**全页唯一一处新样式** —— 外壳（fixed / 背景 / 边框 / 阴影 /
+   z-index / 限高）全部复用 `.tb-pop-panel`，遮罩复用 `.pop-overlay`，定位复用 `positionTbPop()`，
+   所以这里只写"两行式选项"本身：主行 = 档位，副行 = 后果。
+   为什么不用原生 radio：一个 13px 的点在中文旁几乎看不见，而这两档真正需要被读懂的是
+   **差别**（少订 / 多订 + 能不能分摊给门店），不是"选中了哪个"⇒ 整行可点 + 选中打勾 + 副行常显。 */
+.round-pop{min-width:272px;max-width:320px;gap:var(--sp-h6)}
+.round-pop .rd-pop-hd{font-weight:600;color:var(--t1);font-size:var(--fs-base)}
+.round-pop .rd-pop-sub{margin:0;font-size:var(--fs-sm);color:var(--t3);line-height:var(--lh-normal)}
+.round-pop .rd-opt{display:flex;align-items:flex-start;gap:var(--sp-h10);width:100%;text-align:left;padding:var(--sp-h10);border:1px solid var(--bd);border-radius:var(--radius-sm);background:var(--bg);cursor:pointer;font:inherit}
+.round-pop .rd-opt:hover:not(.on){background:var(--bg2)}
+.round-pop .rd-opt.on{border-color:var(--p-border);background:var(--p-bg)}
+.round-pop .rd-opt-main{display:flex;flex-direction:column;gap:var(--sp-1);min-width:0;flex:1}
+.round-pop .rd-opt-lb{font-size:var(--fs-base);color:var(--t1);line-height:var(--lh-tight)}
+.round-pop .rd-opt.on .rd-opt-lb{color:var(--p-ink);font-weight:600}
+.round-pop .rd-opt-desc{font-size:var(--fs-xs);color:var(--t3);line-height:var(--lh-normal)}
+.round-pop .rd-opt-tick{flex:0 0 auto;color:var(--p-solid);margin-top:var(--sp-1)}
+.round-pop .rd-pop-tip{margin:0;font-size:var(--fs-xs);color:var(--t3);line-height:var(--lh-normal)}
 </style>
 

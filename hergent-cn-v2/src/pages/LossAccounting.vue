@@ -148,7 +148,7 @@
               <option value="sale">售价</option>
               <option value="cost">成本价（进货价）</option>
             </select>
-            <i class="la-hint" title="全部金额按此口径折算。临期销售也走同一口径 —— 分子里不允许混两种币值。">?</i>
+            <i class="la-hint" title="所有金额按同一口径折算，临期销售也一样，不会混用两种价格。">?</i>
           </label>
         </div>
         <div class="la-bar-r">
@@ -187,8 +187,7 @@
       <div class="la-co-hd">
         <b>公司整体</b>
         <span class="la-co-formula">
-          分子 = ①门店退货 + ②业务员仓调临期 + ③良品仓直调 + ④报损 − 临期仓销售总额
-          ｜ 分母 = 公司销售金额
+          货损金额 ÷ 公司销售额（明细点「展开构成」）
         </span>
         <button class="la-link" @click="showBreakdown = !showBreakdown">
           {{ showBreakdown ? '收起构成' : '展开构成' }}
@@ -359,7 +358,7 @@
             <tr class="la-foot">
               <td class="la-subj la-foot-lbl">
                 合计校验
-                <i class="la-hint" title="表尾只做金额加总，不含率 —— 三个率的分母各不相同，不能相加也不能平均。它与上面的公司行是并列核对关系，不是替代。">?</i>
+                <i class="la-hint" title="合计只加金额、不含率（各率分母不同，不能相加）。">?</i>
               </td>
               <td v-for="s in slots" :key="s.key" class="la-cell">{{ footText(s.key) }}</td>
             </tr>
@@ -369,7 +368,7 @@
     </div>
 
     <p class="la-footnote">
-      货损率以月度为核算单位，可每日更新；每次保存会重算本期并写一份当月账快照与当日趋势点。
+      货损率按月核算、可每天更新；每次保存会重算本月结果。
       打开「手工录入」即可开始手动填报，导入的舟谱数据会在下一阶段接入。
     </p>
     </template>
@@ -1242,6 +1241,10 @@ onMounted(async () => { await load(''); await loadTrend() })
 .la-tbl td.num,.la-tbl th.num{text-align:right}
 .la-cell{text-align:right;font-variant-numeric:tabular-nums}
 .la-tbl .la-cell{text-align:right}
+/* v943（推广清单 B）：整行悬停。🔴 `.la-subj` 是不透明的横向冻结格，
+   只染 tr 会从中间断开（v738 老坑）⇒ 冻结格必须同步涂成同色。 */
+.la-tbl tbody tr:hover{background:var(--row-hover);--row-bg:var(--row-hover)}
+.la-tbl tbody tr:hover td.la-subj{background:var(--row-hover)}
 
 /* 主体列冻结（横向滚动时保持可见）：
    ① 必须 sticky + **不透明**底色（sticky 只改绘制位置，透明底会透出滚过来的内容）
@@ -1308,7 +1311,8 @@ onMounted(async () => { await load(''); await loadTrend() })
 .la-ml-tbl th.num,.la-ml-tbl td.num{text-align:right}
 .la-ml-tbl td{padding:9px var(--sp-h10);border-bottom:1px solid var(--border-subtle);color:var(--t1);
   font-variant-numeric:tabular-nums;white-space:nowrap}
-.la-ml-tbl tr:hover td{background:var(--bg2)}
+/* v943（推广清单 B）：由卡片灰换成专用悬停色，深色下才看得见整行反馈。 */
+.la-ml-tbl tr:hover td{background:var(--row-hover)}
 .la-ml-m b{font-weight:500}
 .la-ml-badge{margin-left:5px;font-size:var(--fs-xs);padding:1px var(--sp-h6);border-radius:var(--radius-sm);
   background:var(--p-bg);color:var(--p-ink);text-decoration:none}
@@ -1335,6 +1339,8 @@ onMounted(async () => { await load(''); await loadTrend() })
 .la-mini th,.la-mini td{padding:var(--sp-h6) var(--sp-2);border-bottom:1px solid var(--border-subtle);text-align:left}
 .la-mini th{color:var(--t3);font-weight:500;background:var(--bg2)}
 .la-mini td.num,.la-mini th.num{text-align:right}
+/* v943（推广清单 B）：明细小表也补整行悬停，与其他表同一档。 */
+.la-mini tbody tr:hover{background:var(--row-hover)}
 .la-mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:var(--fs-sm);color:var(--t3)}
 .la-input-sm{width:100%;padding:5px var(--sp-2);border:1px solid var(--bd);border-radius:var(--radius-sm);background:var(--bg);color:var(--t1);font-size:var(--fs-sm)}
 .la-input-sm:focus{border-color:var(--p-dark)}

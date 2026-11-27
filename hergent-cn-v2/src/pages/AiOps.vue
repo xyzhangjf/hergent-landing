@@ -64,7 +64,7 @@
     <div class="card">
       <div class="panel-hd">
         <b>AI 健康看板</b>
-        <span class="page-sub">LLM 调用全链路 tracing · 24h 成功率/延迟/失败归因</span>
+        <span class="page-sub">模型调用全程记录 · 近24小时成功率/延迟/失败原因</span>
       </div>
       <div class="tb-group tb-right" style="margin-bottom:var(--sp-3)">
         <button class="btn btn-sm btn-ghost" @click="loadObs">刷新</button>
@@ -107,14 +107,14 @@
         <span class="skel-line sk-h12" style="width:70%"></span>
         <span class="skel-line sk-h12" style="width:52%"></span>
       </div>
-      <div v-else-if="!obs" class="state-empty sm">还没有 LLM 调用记录（点刷新试试）</div>
+      <div v-else-if="!obs" class="state-empty sm">还没有模型调用记录（点刷新试试）</div>
     </div>
 
     <!-- ==================== ③ 配方导入导出 ==================== -->
     <div class="card">
       <div class="panel-hd">
         <b>配方导入导出</b>
-        <span class="page-sub">把货损/工资/预报三套配方当 JSON 备份，可回滚 / 跨店复用</span>
+        <span class="page-sub">把货损/工资/预报三套配方当文件备份，可回滚 / 跨店复用</span>
       </div>
       <div class="tb-group tb-right" style="margin-bottom:var(--sp-3)">
         <button class="btn btn-sm btn-primary" @click="exportRecipes">导出当前配方</button>
@@ -204,7 +204,7 @@
     <div class="card">
       <div class="panel-hd">
         <b>AI 兜底记录</b>
-        <span class="page-sub">LLM 失败或低置信度时自动落档，连续 ≥2 次推通知升级</span>
+        <span class="page-sub">模型回答失败或没把握时自动落档，连续 ≥2 次推通知升级</span>
       </div>
       <div class="tb-group tb-right" style="margin-bottom:var(--sp-3)">
         <button class="btn btn-sm btn-ghost" @click="loadFallback">刷新</button>

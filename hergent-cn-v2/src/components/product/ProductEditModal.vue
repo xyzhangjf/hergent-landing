@@ -43,6 +43,9 @@ import ProductBarcodes from './ProductBarcodes.vue'
 import ProductSuppliers from './ProductSuppliers.vue'
 import ProductConversions from './ProductConversions.vue'
 import ProductReorderPoints from './ProductReorderPoints.vue'
+/* S8（2026-11-22）：单位档案弹窗 —— 老板要求「单位档案要在弹窗里有入口」。
+   它是字典维护（`/api/dicts/units`），不改换算；候选回填到本弹窗三档单位名输入框。 */
+import UnitDictModal from '../dict/UnitDictModal.vue'
 
 const props = defineProps({
   /** 'edit' | 'add' —— 由父组件按入口决定（点行尾「编辑」 / 点工具栏「新增」） */
@@ -53,8 +56,10 @@ const props = defineProps({
   allProducts: { type: Array, default: () => [] },
   /** 品牌候选（`/api/brands`） */
   brandOptions: { type: Array, default: () => [] },
+  /** v990：全屏编辑页形态（对齐舟谱），只换外层骨架，内部逻辑不变 */
+  fullPage: { type: Boolean, default: false },
 })
-const emit = defineEmits(['close', 'saved'])
+const emit = defineEmits(['close', 'saved', 'back'])
 
 /* ============================== 基础状态 ============================== */
 const editForm = ref({})
@@ -62,6 +67,53 @@ const editBaseline = ref({})
 const saving = ref(false)
 const confirmActive = ref(false)      // 停用/启用 的内联二次确认
 const savingActive = ref(false)
+/* 单位档案（S8）：弹窗开关 + 三档单位名的候选列表。
+   候选只做 datalist 提示，**不做校验** —— 字典没建、或商品历史单位名不在字典里时，
+   输入框照旧能自由填（不因为字典缺一条就把老商品卡住不让人保存）。 */
+const unitDictOpen = ref(false)
+const unitSuggest = ref([])
+
+async function loadUnitSuggest () {
+  try {
+    const d = await api('/api/dicts/units?limit=500')
+    unitSuggest.value = Array.isArray(d.items) ? d.items : []
+  } catch (e) {
+    // 拿不到候选不算错误：输入框退化成自由输入（与改造前一致），故不弹 toast 打扰。
+    unitSuggest.value = []
+  }
+}
+/* T1（2026-11-22）：销售类目下拉 —— 商品档案的「分类」从手填文本改成从类目树里选。
+   🔴 为什么必须改下拉：`products.category` 是斜杠全路径文本（`乳制品/液态奶/低温酸奶`），
+      手填必然长出「低温酸奶」「低温酸牛奶」两种写法，于是按分类出的报表两种并列、
+      改类目名也级联不到它。下拉把取值收敛到字典里那 12 个节点。
+   🔴 但**不做强校验**：若接口拉不到（权限/网络），退回手填文本框，别因为一个下拉
+      把老板卡在建不了商品上；若商品历史值不在类目表里，把它单独列成一个选项
+      （标「不在分类表里」），绝不静默清空 —— 那是数据丢失，不是规范化。 */
+const catOptions = ref([])
+const catReady = ref(false)
+
+async function loadCatOptions () {
+  try {
+    const d = await api('/api/dicts/product_categories?limit=1000')
+    const items = Array.isArray(d.items) ? d.items : []
+    catOptions.value = items
+      .filter(c => c.is_active !== 0)
+      .map(c => ({ value: c._path || c.name, label: c._path || c.name }))
+      .filter(c => c.value)
+    catReady.value = catOptions.value.length > 0
+  } catch (e) {
+    catOptions.value = []
+    catReady.value = false
+  }
+}
+
+/* 当前值的「野生」判定：存在、但类目表里没有这个路径 */
+const catLegacy = computed(() => {
+  const v = String(editForm.value?.category || '').trim()
+  if (!v) return ''
+  return catOptions.value.some(c => c.value === v) ? '' : v
+})
+
 const showChanges = ref(false)
 const changesList = ref([])
 const changesLoading = ref(false)
@@ -964,6 +1016,8 @@ onMounted(() => {
   if (props.mode === 'add') openAdd()
   else openDetail(props.target)
   loadProductTags()
+  loadUnitSuggest()
+  loadCatOptions()
 })
 
 /* 父组件的遮罩点击要能走到「有改动先确认」这套逻辑 ⇒ 只暴露这一个入口。
@@ -972,11 +1026,15 @@ defineExpose({ tryClose, openPriceTab })
 </script>
 
 <template>
-  <div class="pa-modal pa-edit" role="dialog" aria-modal="true"
+  <!-- v990：fullPage=true 时切换为全屏编辑页（对标舟谱）。内部 5 组页签/子表/价格轨迹
+       一行不改，只换外层骨架，风险面最小。 -->
+  <div class="pa-modal pa-edit" :class="{ 'pa-full': fullPage }" role="dialog" aria-modal="true"
        aria-labelledby="pa-edit-title" tabindex="-1" ref="editModal" @keydown.esc="tryClose()">
     <div class="pa-modal-hd">
       <b id="pa-edit-title">{{ isAdd ? '新增商品' : '编辑商品 · ' + (detailTarget?.name || '') }}</b>
-      <button class="pa-x" @click="tryClose()"><Icon name="close"/></button>
+      <button class="pa-x" :title="fullPage ? '返回列表' : '关闭'" @click="tryClose()">
+        <Icon :name="fullPage ? 'chevron-left' : 'close'"/>
+      </button>
     </div>
     <div class="pa-modal-body">
       <p class="pa-tip" v-if="isAdd">四个页签按需填，只填必填（商品名称）也能建档。留空的数值 = 用默认值，不会变成 0。</p>
@@ -1018,7 +1076,18 @@ defineExpose({ tryClose, openPriceTab })
           <label class="pa-f"><span>规格</span><input v-model="editForm.spec" class="input" placeholder="如 200g×12"></label>
           <!-- v240：报单默认单位已从本 Tab 迁到「包装单位」Tab 的「默认单位」区块（与销售默认单位同排），
                字段仍是 `products.order_unit`（v233 落地的报单单位真身），只是控件由手填文本改为下拉。 -->
-          <label class="pa-f"><span>分类</span><input v-model="editForm.category" class="input" placeholder="如 液态奶"></label>
+          <!-- T1：分类从手填改下拉（取值来自「档案管理 › 商品相关 › 销售类目」）。
+               拉不到类目表时退回文本框 —— 退化，不是报错。 -->
+          <label class="pa-f">
+            <span>分类<span class="pa-hint">{{ catReady ? '从销售类目里选' : '类目表暂不可用，可手填' }}</span></span>
+            <select v-if="catReady" v-model="editForm.category" class="input" data-f="category"
+                    aria-label="分类">
+              <option value="">（不选）</option>
+              <option v-if="catLegacy" :value="catLegacy">{{ catLegacy }}（不在分类表里，建议改选）</option>
+              <option v-for="c in catOptions" :key="c.value" :value="c.value">{{ c.label }}</option>
+            </select>
+            <input v-else v-model="editForm.category" class="input" data-f="category" placeholder="如 液态奶">
+          </label>
           <!-- v804：条码放开编辑 —— 文员建档时输错一位就得能改，锁死只会逼出重复档案。
                新增 / 编辑共用同一个 v-model（不再分 isAdd 两套控件），改动走 diff 提交，
                只有真改过才进 PUT body；字段级修改记录由后端 log_product_changes 留痕。 -->
@@ -1067,11 +1136,23 @@ defineExpose({ tryClose, openPriceTab })
 
       <!-- Tab 2 包装单位 -->
       <div v-show="tab==='pack'" class="tab-pane">
+        <!-- 单位档案入口（老板 2026-11-22：单位档案要在弹窗里有入口）。
+             分工：单位**名字**从这边的「单位档案」挑（同一份字典，三档输入框都可选）；
+             **换算比**仍在下面三张卡片里填 —— 那是全站唯一权威，不在单位档案里改。 -->
+        <div class="pa-unit-entry">
+          <span class="pa-unit-entry-tx">单位名可以从「单位档案」里挑；<b>换算比</b>在下面三张卡片里填。</span>
+          <button type="button" class="btn btn-ghost btn-sm" @click="unitDictOpen = true">单位档案</button>
+        </div>
+        <!-- 三档单位名共用的候选（来自单位档案字典）。字典为空时这里就是个空 datalist，
+             ⇒ 输入框行为与改造前完全一致（仍可自由输入），不会因为字典没建就填不了。 -->
+        <datalist id="pa-unit-suggest">
+          <option v-for="u in unitSuggest" :key="u.id" :value="u.name" />
+        </datalist>
         <!-- 小单位（基础单位）卡片 -->
         <div class="sub-card">
           <div class="sub-card-hd">小单位（基础单位）</div>
           <div class="pa-form">
-            <label class="pa-f"><span>单位名</span><input v-model="editForm.unit" class="input" placeholder="件"></label>
+            <label class="pa-f"><span>单位名</span><input v-model="editForm.unit" class="input" list="pa-unit-suggest" placeholder="件"></label>
             <label class="pa-f"><span>条码</span><input :value="editForm.barcode || '—'" class="input" readonly aria-readonly="true" title="小单位条码就是这个商品的条码，在「基本信息」页签填或改"></label>
             <label class="pa-f"><span>换算比</span><input class="input" value="1" readonly aria-readonly="true" title="小单位是基准单位，换算比恒为 1"></label>
           </div>
@@ -1080,7 +1161,7 @@ defineExpose({ tryClose, openPriceTab })
         <div class="sub-card">
           <div class="sub-card-hd">中单位</div>
           <div class="pa-form">
-            <label class="pa-f"><span>中单位名<span class="pa-hint">如 条 / 组 / 板；留空 = 无中单位层级</span></span><input v-model="editForm.medium_unit" class="input" maxlength="8" placeholder="如 条"></label>
+            <label class="pa-f"><span>中单位名<span class="pa-hint">如 条 / 组 / 板；留空 = 无中单位层级</span></span><input v-model="editForm.medium_unit" class="input" maxlength="8" list="pa-unit-suggest" placeholder="如 条"></label>
             <label class="pa-f"><span>中单位条码<span class="pa-hint">选填，扫中包装码用</span></span>
               <input v-model="editForm.medium_barcode" class="input" data-f="medium_barcode"
                      :class="{err: !!errors.medium_barcode}" :aria-invalid="!!errors.medium_barcode"
@@ -1094,7 +1175,7 @@ defineExpose({ tryClose, openPriceTab })
         <div class="sub-card">
           <div class="sub-card-hd">大单位</div>
           <div class="pa-form">
-            <label class="pa-f"><span>大单位名<span class="pa-hint">如 件 / 箱；留空 = 无大单位层级</span></span><input v-model="editForm.large_unit" class="input" maxlength="8" placeholder="如 件"></label>
+            <label class="pa-f"><span>大单位名<span class="pa-hint">如 件 / 箱；留空 = 无大单位层级</span></span><input v-model="editForm.large_unit" class="input" maxlength="8" list="pa-unit-suggest" placeholder="如 件"></label>
             <label class="pa-f"><span>大单位条码<span class="pa-hint">选填，扫箱码用</span></span>
               <input v-model="editForm.large_barcode" class="input" data-f="large_barcode"
                      :class="{err: !!errors.large_barcode}" :aria-invalid="!!errors.large_barcode"
@@ -1306,6 +1387,11 @@ defineExpose({ tryClose, openPriceTab })
                 :title="(dirtyCount || priceDirty) ? '' : '还没有改动任何字段'" @click="saveForm()">{{ saving ? '保存中…' : '保存' }}</button>
       </template>
     </div>
+
+    <!-- 单位档案弹窗：叠在商品编辑之上（`--z-page-modal` 1130 > 本弹窗 990）。
+         ESC 只会关它这一层 —— Modal.vue 有栈顶判断；本弹窗的 ESC 是元素级
+         `@keydown.esc`，焦点在子弹窗内时不会冒泡到这里。 -->
+    <UnitDictModal :show="unitDictOpen" @close="unitDictOpen = false" @changed="loadUnitSuggest" />
   </div>
 </template>
 
@@ -1327,6 +1413,13 @@ defineExpose({ tryClose, openPriceTab })
    body 可滚动 + max-height：本项目弹窗没有内置滚动，字段一多底部按钮会被推出视口（点不到保存）。 */
 .pa-modal.pa-edit{width:min(720px,94vw);max-height:88vh;display:flex;flex-direction:column}
 .pa-modal.pa-edit .pa-modal-body{overflow-y:auto}
+/* v990：全屏编辑页 —— 占满视口、无圆角、body 单一滚动区、底栏固定。
+   ⚠️ z-index 用现有 --z-modal（全屏时它比标签栏高即可，不再叠遮罩）。 */
+.pa-modal.pa-edit.pa-full{position:fixed;inset:0;transform:none;width:100vw;height:100vh;max-height:none;
+  border-radius:0;box-shadow:none;z-index:var(--z-modal)}
+.pa-full .pa-modal-hd{flex:0 0 auto}
+.pa-full .pa-modal-body{flex:1 1 0;min-height:0;overflow-y:auto;max-width:1320px;width:100%;margin:0 auto}
+.pa-full .pa-modal-ft{flex:0 0 auto}
 /* 分组小标题：把 14 个字段切成「身份 / 品牌 / 价格 / 库存效期 / 描述 / 状态 / 记录」。
    没有分隔时就是一长条输入框，找「进价」和找「保质期」都得靠扫。 */
 .pa-sec{font-size:var(--fs-sm);font-weight:600;color:var(--t2);margin:var(--sp-4) 0 var(--sp-2);padding-bottom:5px;
@@ -1368,6 +1461,11 @@ defineExpose({ tryClose, openPriceTab })
 
 /* 表单网格 */
 .pa-form{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3) var(--sp-4)}
+/* 单位档案入口条（S8）：一行说明 + 右侧按钮。刻意做成「说明 + 按钮」而不是只放个按钮 ——
+   不写清「换算还在下面填」，用户会以为单位档案能改换算（那是全站唯一的权威，不能有第二处）。 */
+.pa-unit-entry{display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap;margin-bottom:var(--sp-3);padding:var(--sp-2) var(--sp-3);border-radius:var(--radius-md);background:var(--bg3)}
+.pa-unit-entry-tx{flex:1 1 auto;color:var(--t2);font-size:var(--fs-sm);line-height:var(--lh-relaxed)}
+.pa-unit-entry-tx b{color:var(--t1)}
 .pa-f{display:flex;flex-direction:column;gap:5px;font-size:var(--fs-sm);color:var(--t2)}
 .pa-f i{color:var(--dan);font-style:normal}
 /* v241：34px 是全站**独有的第三档**（全局只有 .input=40px 与 .fld=32px 两档）。

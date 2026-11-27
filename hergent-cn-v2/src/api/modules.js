@@ -111,6 +111,18 @@ export const reportsApi = {
    *  口径：排除已作废；金额单位元。
    *  v651：params 已拼好的 query 串（'?date_from=..&date_to=..'）；后端该端点已支持 date_from/date_to（order_date）。 */
   purchaseSummary: (params = '') => api(`/api/reports/purchase-summary${params}`),
+  /** v1000-A 采购多维汇总：params 为拼好的 query 串（'?dim=supplier&date_from=..&date_to=..'）。
+   *  返回 { rows[{dim_name,order_count,item_lines,qty,amount}], summary{order_count,item_lines,
+   *  item_amount,docs_without_items,amount_without_items}, dim } —— 金额为商品明细口径，差额字段显式给出。 */
+  purchaseDimSummary: (params = '') => api(`/api/reports/purchase-dim-summary${params}`),
+
+  /** v1003 销售汇总表（多维）：GET /api/reports/sales-dim-summary?dim=&sub=&date_from=&date_to=
+   *  维度：customer / product / brand / category / region / channel / salesperson / warehouse
+   *  返回 { rows:[{dim_name,order_count,item_lines,qty_gross,qty_return,qty_net,
+   *                amount_gross,amount_return,amount_net,children?}], summary:{...} }
+   *  🔴 退货是同一张单里的负数明细行（不是独立表）；净 = 下单 − 退货，恒等式由后端保证。
+   *  🔴 合计只读 summary（全量求和），前端不得按当前页 rows 累加。 */
+  salesDimSummary: (params = '') => api(`/api/reports/sales-dim-summary${params}`),
   /** 调拨汇总：{ summary{order_count,total_quantity,total_handling_fee},
    *   by_status[{status,cnt,quantity}], details[{id,order_no,product_name,from_warehouse_id,
    *   to_warehouse_id,quantity,status,handling_fee,created_at}] } —— 金额元、数量与单据一致。
@@ -419,17 +431,17 @@ export const forecastApi = {
   dataHealth: () => api('/api/forecast/data-health'),
 }
 
-/* ---- 智能审核大脑 ---- */
+/* ---- 智能审核大脑 ----
+ * v912：随「逐单补录」视图下线，删掉 5 个只服务它的方法 ——
+ *   `searchProducts` / `setAlias` / `compute` / `save` / `orders`。
+ *   生产实测这些路径的写库目标 `forecast_orders` / `forecast_audit_decisions` /
+ *   `products.alias` **全 0 行**（上线以来零使用），后端路由**保留不动**（删前端即可，
+ *   留着便于回退、也不影响其他端）。
+ *   ⚠️ `rebateSummary`（厂家返利卡）与 `auditPeriod` / `adoptAudit`（补货建议审核台）
+ *      **必须保留** —— 它们是活的功能，与本视图无关。
+ */
 export const auditApi = {
-  searchProducts: (q = '', limit = 50) => api(`/api/forecast-audit/products?q=${encodeURIComponent(q)}&limit=${limit}`),
-  setAlias: (pid, alias) => api(`/api/products/${pid}/alias`, { method: 'PUT', body: { alias } }),
-  compute: (items, opts = {}) => api('/api/forecast-audit/compute', {
-    method: 'POST',
-    body: { items, ...opts }
-  }),
   rebateSummary: () => api('/api/forecast-audit/rebate-summary'),
-  save: (body) => api('/api/forecast-audit/save', { method: 'POST', body }),
-  orders: () => api('/api/forecast-audit/orders'),
   auditPeriod: (body) => api('/api/forecast-audit/audit-period', { method: 'POST', body }),
   adoptAudit: (body) => api('/api/forecast-audit/audit-period/adopt', { method: 'POST', body }),
 }
@@ -580,6 +592,44 @@ export const payrollApi = {
   run: (body = {}) => api('/api/payroll-workflow/run', { method: 'POST', body }),
   confirm: (month = '') => api('/api/payroll/confirm', { method: 'POST', body: { month } }),
   history: (month = '') => api(`/api/payroll-workflow/history?month=${month}`),
+}
+
+/* ---- 算工资模块（仪表盘 / 工资设置 / 工资列表） ---- */
+export const payrollModuleApi = {
+  overview: (month = '') => api(`/api/payroll-module/overview?month=${encodeURIComponent(month)}`),
+  detail: (month = '', name = '') => api(`/api/payroll-module/detail?month=${encodeURIComponent(month)}&name=${encodeURIComponent(name)}`),
+  configs: (month = '') => api(`/api/payroll-module/configs?month=${encodeURIComponent(month)}`),
+  saveConfig: (name, body) => api(`/api/payroll-module/configs/${encodeURIComponent(name)}`, { method: 'PUT', body }),
+  templates: () => api('/api/payroll-module/configs'),
+  createTemplate: (body) => api('/api/payroll-module/templates', { method: 'POST', body }),
+  updateTemplate: (id, body) => api(`/api/payroll-module/templates/${id}`, { method: 'PUT', body }),
+  months: () => api('/api/payroll-module/months'),
+  importRecords: (body) => api('/api/payroll-module/import', { method: 'POST', body }),
+  // 提成页签（三个只读接口）
+  commOverview: (month = '') => api(`/api/payroll-module/comm/overview?month=${encodeURIComponent(month)}`),
+  commCoef: (month = '') => api(`/api/payroll-module/comm/coef?month=${encodeURIComponent(month)}`),
+  commRules: (month = '') => api(`/api/payroll-module/comm/rules?month=${encodeURIComponent(month)}`),
+  // 规则版本化：改费率 = 改当前版本；调政策 = 新建版本（旧月份永远读旧版本）
+  commRuleUpdate: (id, body) => api(`/api/payroll-module/comm/rules/${id}`, { method: 'PUT', body }),
+  commRulePublish: (body) => api('/api/payroll-module/comm/rules', { method: 'POST', body }),
+  // 提成单存档（一月一份：同月已有在册单要先作废再存）
+  commRuns: (month = '', includeVoid = 1) =>
+    api(`/api/payroll-module/comm/runs?month=${encodeURIComponent(month)}&include_void=${includeVoid}`),
+  commRunDetail: (id) => api(`/api/payroll-module/comm/runs/${id}`),
+  commRunSave: (body) => api('/api/payroll-module/comm/runs', { method: 'POST', body }),
+  commRunVoid: (id, body) => api(`/api/payroll-module/comm/runs/${id}/void`, { method: 'POST', body }),
+  // P4 手工录入：把外部提成数粘进来 + 与工资表对账（不动工资表金额）
+  commEntries: (month = '') =>
+    api(`/api/payroll-module/comm/entries?month=${encodeURIComponent(month)}`),
+  commEntriesSave: (body) => api('/api/payroll-module/comm/entries', { method: 'POST', body }),
+  commEntriesClear: (month = '') =>
+    api(`/api/payroll-module/comm/entries?month=${encodeURIComponent(month)}`, { method: 'DELETE' }),
+  // P2 定稿：定稿后本月工资与提成只读，要改先解锁并写原因
+  monthFinalize: (month, body = {}) =>
+    api(`/api/payroll-module/months/${encodeURIComponent(month)}/finalize`, { method: 'POST', body }),
+  monthUnlock: (month, body = {}) =>
+    api(`/api/payroll-module/months/${encodeURIComponent(month)}/unlock`, { method: 'POST', body }),
+  monthStatus: (month) => api(`/api/payroll-module/months/${encodeURIComponent(month)}/status`),
 }
 
 /* ---- AI 留痕记录（货损/工资工作流共用） ---- */

@@ -10,10 +10,10 @@
       只读网格表头（view 态）不读 isCurColHd，且编辑态下只读网格根本不挂载（0 行）。
    🔴 样式：根级规则（.th / .qty-th / .frozen / .sel-col / .cur-col-hd）经「子组件根
       继承父 scope id」+ Forecast.vue 的 :deep 规则继续生效；本文件只自备原 Forecast.vue 里
-      **非 :deep 的后代**规则（.cust-hd / .col-resizer / .col-del）—— 根级元素拿不到父 scope，
-      这些后代规则若不在此复制会静默丢失（手柄 / 客户名框 / 删除按钮的外观全没）。 */
+      **非 :deep 的后代**规则（.cust-hd / .col-resizer）—— 根级元素拿不到父 scope，
+      这些后代规则若不在此复制会静默丢失（手柄 / 客户名输入框的外观全没）。
+      v876：客户列表头 ✕ 删除按钮移除 ⇒ .col-del 规则随之删除，Icon 导入也不再需要。 */
 import { inject } from 'vue'
-import Icon from '../Icon.vue'
 import { FC_ROW_CTX } from './rowCtx.js'
 
 const props = defineProps({
@@ -26,6 +26,22 @@ const props = defineProps({
 
 const ctx = inject(FC_ROW_CTX)
 if (!ctx) throw new Error('[ForecastHeadCell] 缺少 FC_ROW_CTX 注入')
+
+/* 🔴 v948（与 v947 报单格同一条纪律）：客户列改名框的「正在输入原串」缓冲。
+   为什么必须有：`:value="unit.name"` 是**派生值**（提交后才改），编辑期间任何一次重渲染
+   都会把它算回**旧名字** ⇒ 用户敲到一半的字被整段抹掉（同一行的数字格在 150ms 防抖落值时
+   就会触发这类重渲染）。缓冲只在"光标停在这一格"期间生效，`@change` 提交后立即作废。
+   ⚠️ 用普通变量、不用 ref：每键一次响应式写就是每键一次重渲染（v845 实测 ~121ms/键）；
+      模板里只能经**函数**读它（`nameVal`），dev 下裸 `let` 经 `$setup` 会取到快照。 */
+let nameTyping = { ui: -1, txt: '' }
+function nameVal (u, ui) { return nameTyping.ui === ui ? nameTyping.txt : u.name }
+function nameInput (e, ui) { nameTyping = { ui, txt: e.target.value } }
+function nameCommit (u, ui, e) {
+  /* 先让父级改名（它会校验/落库/回写列名），再作废缓冲 ⇒ 显示立刻回到 `unit.name` 的真相。 */
+  ctx.renameCol(ui, e.target.value)
+  nameTyping = { ui: -1, txt: '' }
+}
+function nameBlur () { nameTyping = { ui: -1, txt: '' } }
 
 /* 右键菜单：主列 openHdrCtx(e, key, 'master')；客户列 openHdrCtx(e, name, 'qty', ui)。
    与原 Forecast.vue 表头两条 `<th>` 上的 `@contextmenu.prevent` 逐字等价。 */
@@ -50,22 +66,24 @@ function onCtx (e) {
       <div class="th-in">
         <span>{{ col.label }}</span>
       </div>
-      <!-- v705：列头漏斗（改单态只给主档列 —— 客户列头已有输入框 + ✕，52px 里再塞一个
-           就点到别的东西了；客户列筛选走右键「筛选…」，面板是同一份）。与 view 态表头共用
-           cfHas/cfGet/quickOpenColFilter（经 rowCtx 下发），口径零变化。 -->
-      <button class="th-funnel" :class="{ on: ctx.cfHas(col.key, 'master') }"
-              :title="ctx.cfHas(col.key, 'master') ? '已筛选：' + ctx.cfText(ctx.cfGet(col.key, 'master')) + '（点击修改）' : '筛选此列'"
-              @mousedown.stop.prevent @click.stop="ctx.quickOpenColFilter($event, col.key, 'master')"><Icon name="filter"/></button>
-      <!-- v654：表头悬停「＋」= 快捷插入列（改单态直接弹列名输入）。
-           ⚠️ `@mousedown.stop.prevent` 必须 —— 否则会先触发 `onHeadDown` 把整列铺成列选区。 -->
-      <button class="th-qa" :title="ctx.qaTitle(col.label, col.key)"
-              @mousedown.stop.prevent @click.stop="ctx.quickAddCol($event, col.key, 'master')"><Icon name="plus"/></button>
+      <!-- v875（2026-11-14）：改单态列头的「漏斗（筛选）」与「＋（插入列）」两枚按钮已移除，
+           与查看态 v874 统一 —— 两态功能都在列头右键菜单里，且菜单原本就齐全：
+             · 筛选 → 「筛选… / 修改筛选…」（startHdrFilter，同一份 Excel 面板）；
+             · 插入列 → 改单态菜单已有「← 在左侧插入列 / → 在右侧插入列」（带位置，比单条
+               「新增一列…」更明确），冻结列则是「新增列（冻结列之后）」⇒ 不重复造入口。
+           客户列（qty）表头本来就没有这两枚；v876 起连 ✕ 删除按钮也移除，只剩名称输入框 + 改宽手柄。
+           这里只留标题文字 + .col-resizer；点击排序 / 右键菜单 / onHeadDown 选整列 /
+           @mousedown.stop 手势 / 右键 openHdrCtx 全部原样。 -->
       <span class="col-resizer" @mousedown.stop.prevent="ctx.startResize($event, col.key)" @click.stop></span>
     </template>
     <template v-else>
+      <!-- v876（2026-11-14）：客户列表头的 ✕「删除该客户列」已移除 —— 误删风险高
+           （20px 高、52px 宽的表头里，✕ 紧贴改名输入框，本想点输入框就删掉整列），
+           而删列在**两处右键菜单**里都有：表头右键「删除列」（hdrDeleteCol → delCol）与
+           单元格右键「删除列」（ctxDeleteCol → delCol），同一条唯一漏斗、行为完全等价。
+           客户列现在只保留「改名输入框 + 改宽手柄」，右键 / 拖拽 / 选整列全部不受影响。 -->
       <div class="cust-hd">
-        <input :value="unit.name" class="cell-input cell-cust" @change="ctx.renameCol(ui, $event.target.value)" :title="unit.role || '报单单元'">
-        <button class="col-del" @click="ctx.delCol(ui)" title="删除该客户列"><Icon name="close"/></button>
+        <input :value="nameVal(unit, ui)" class="cell-input cell-cust" @input="nameInput($event, ui)" @change="nameCommit(unit, ui, $event)" @blur="nameBlur()" :title="unit.role || '报单单元'">
       </div>
       <span class="col-resizer" @mousedown.stop.prevent="ctx.startResize($event, unit.name)" @click.stop></span>
     </template>
@@ -79,6 +97,6 @@ function onCtx (e) {
 .col-resizer{position:absolute;top:0;right:-3px;width:9px;height:100%;cursor:col-resize;z-index:5;touch-action:none}
 .col-resizer::after{content:'';position:absolute;right:3px;top:8%;height:84%;width:2px;border-radius:var(--radius-hair);background:var(--resizer-bg)}
 .col-resizer:hover::after,.col-resizer.active::after{background:var(--p)}
-.col-del{border:none;background:none;color:var(--t3);font-size:var(--fs-xs);cursor:pointer;padding:var(--sp-h2);border-radius:var(--radius-sm);flex-shrink:0;display:inline-flex;align-items:center;justify-content:center}
-.col-del:hover{color:var(--dan);background:var(--dan-bg)}
+/* v876：.col-del（客户列表头 ✕）两条规则随按钮一并删除 —— 两态表头已无任何 .col-del 元素，
+   留着就是死样式。删按钮不改变 .cust-hd / .col-resizer ⇒ 列宽、行高、命中区零变化。 */
 </style>

@@ -85,14 +85,21 @@
       </span>
     </div>
 
-    <!-- 已保存、还没过账的提示条。**必须显眼**：调拨单列表页还没有（见下），
-         离开本页就没法再找回这张草稿了 —— 不提示就是在制造一张找不到的单。 -->
-    <div v-if="draft && !done" class="isn-at-bar">
+    <!-- 已保存、还没过账的提示条。**必须显眼**：不提示就是在制造一张找不到的单。 -->
+    <div v-if="draft && !done && !submitted" class="isn-at-bar">
       <b>已保存，还没过账</b>
       <span>单号 {{ draft.order_no }} —— 库存**一动没动**，要点右边的「过账」才会真的移库。</span>
       <button class="btn btn-primary btn-sm" :disabled="busy" @click="post">
         <Icon name="check" :size="14" />{{ busy ? '处理中…' : '过账' }}
       </button>
+    </div>
+
+    <!-- v997（P3）：已提交审核。**必须与「已过账」分开说** ——
+         这里库存一动没动，货还在调出仓；写错一句就会让人以为货已经调过去了。 -->
+    <div v-if="submitted && !done" class="isn-at-bar">
+      <b>已提交审核</b>
+      <span>单号 {{ draft.order_no }} —— 等审批人通过后才能过账，<b>库存一动没动</b>。</span>
+      <button class="btn btn-ghost btn-sm" @click="back">去列表看进度</button>
     </div>
 
     <div v-if="done" class="isn-at-bar ok">
@@ -115,7 +122,7 @@
       <div v-if="!items.length" class="state-empty">还没有明细，点击任意行末尾的 + 按钮添加一行。</div>
 
       <div v-else class="table-wrap freeze-list">
-        <table class="tbl isn-tbl">
+        <table class="tbl isn-tbl" @keydown="onGridKey">
           <thead>
             <tr>
               <th class="seq-th col-gear-th"><button class="col-cfg gear" @click.stop="openColMenu" title="列设置"><Icon name="settings" :size="16" /></button></th>
@@ -131,8 +138,9 @@
               <td class="isn-c-prod">
                 <ProductCombo :row="row" :products="products" @pick="onPick" />
               </td>
-              <td>
-                <input v-model="row.quantity" class="input isn-in num" inputmode="decimal" placeholder="0" />
+              <td data-col="qty">
+                <input v-model="row.quantity" class="input isn-in num" inputmode="decimal" placeholder="0"
+                       :aria-label="`第${i + 1}行 数量`" />
               </td>
               <td v-if="isVisible('unit')" class="isn-c-unit">
                 <!-- v683：单位改成**下拉**（可选项 = 该商品档案里配的可用单位）。
@@ -170,20 +178,34 @@
            加起来是一个没有意义的数字（同一个坑在销售退货的可退量注释里写过）。
            舟谱底栏显示「合计」—— 我方改成「已录商品 N 项」，宁少一个数字也不编一个。 -->
       <span class="isn-total">已录商品 <b>{{ filledRows.length }}</b> 项</span>
+      <!-- v997（P3）：快捷键提示（与采购建单页同一位置、同一写法）。
+           🔴 是真快捷键，不是装饰 —— 见脚本层 `onHotkey`。
+           只在**初始表单**状态显示：已存/已交/已过账之后 Ctrl+S 会被忽略，
+           继续挂着提示会让人以为还能按。 -->
+      <span v-if="!draft && !done && !submitted" class="isn-kbd-hint">
+        <kbd>Ctrl</kbd>+<kbd>S</kbd> 存草稿<em>·</em><kbd>Ctrl</kbd>+<kbd>Enter</kbd> 保存并过账
+      </span>
       <div class="isn-save">
-        <template v-if="draft && !done">
+        <template v-if="draft && !done && !submitted">
           <button class="btn btn-ghost btn-sm" @click="resetAll">再开一张</button>
           <button class="btn btn-primary btn-sm" :disabled="busy" @click="post">
             <Icon name="check" :size="14" />{{ busy ? '过账中…' : '过账' }}
           </button>
         </template>
-        <template v-else-if="done">
+        <!-- v997：两个终态（已过账 / 已提交审核）的后续动作完全一致，合并成一个分支
+             —— 差别已经由上方提示条说清，按钮不必再分两套。 -->
+        <template v-else-if="done || submitted">
           <button class="btn btn-ghost btn-sm" @click="back">返回</button>
           <button class="btn btn-primary btn-sm" @click="resetAll">再开一张</button>
         </template>
         <template v-else>
-          <button class="btn btn-ghost btn-sm" :disabled="busy" @click="saveDraft">
+          <button class="btn btn-ghost btn-sm" :disabled="busy" @click="saveDraft()">
             {{ busy ? '处理中…' : '仅保存草稿' }}
+          </button>
+          <!-- v997（P3）：「保存并提交审核」。此前想走审批只能"存草稿 → 回列表 → 再点提交审核"，
+               而建单时就知道这单需要别人点头，多跳一次纯属浪费。 -->
+          <button class="btn btn-ghost btn-sm" :disabled="busy" @click="saveAndSubmit">
+            {{ busy ? '处理中…' : '保存并提交审核' }}
           </button>
           <button class="btn btn-primary btn-sm" :disabled="busy" @click="saveAndPost">
             <Icon name="check" :size="14" />{{ busy ? '处理中…' : '保存并过账' }}
@@ -225,15 +247,20 @@
 
    反例对照（为什么 `from == to` 要在前端拦一次）：后端也拦（400「调出仓库与
    调入仓库不能是同一个」），前端拦只是为了少一次往返 —— 唯一强制仍在后端。 */
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from '../../../components/Icon.vue'
 import ProductCombo from './ProductCombo.vue'
 import ColMenuPanel from '../../../components/ColMenuPanel.vue'
 import { useColSettings } from '../../../composables/useColSettings.js'
 import { useColResize } from '../../../composables/useColResize.js'
+/* v1009（阶段 0-2）：明细表键盘流 —— Enter/↑↓ 同列上下、Tab/←→ 左右。只移焦点，不碰提交。 */
+import { useGridKeys, focusRowCell } from '../../../composables/useGridKeys.js'
 import ColResizeHandle from '../../../components/ColResizeHandle.vue'
 import { psiApi } from '../../../api/psi'
+/* v997（P3）：提交审核（走既有审批链端点，不新写一套）。
+   与列表页行内「提交审核」同一个端点、同一套服务端判据。 */
+import { approvalApi } from '../../../api/approvals'
 import { toast } from '../../../store'
 import { transferDocConfig, TRANSFER_DOC_TYPES } from './docTypes.js'
 import {
@@ -260,7 +287,8 @@ const DOC_COLS = [
 const { isVisible, toggleCol, resetCols } = useColSettings('inv-transfer-new', DOC_COLS)
 const panel = ref(null)
 function openColMenu (e) { if (panel.value) panel.value.open(e) }
-const { wStyle, startResize, resetColW } = useColResize('inv-transfer-new', DOC_COLS)
+const { wStyle, startResize, resetColW } = useColResize('inv-transfer-new', DOC_COLS)/* v1009（阶段 0-2）：键盘流（挂在 `<table @keydown>` 上，一次绑定覆盖全表）。 */
+const { onGridKey } = useGridKeys()
 
 const busy = ref(false)
 const warehouses = ref([])
@@ -269,6 +297,10 @@ const departments = ref([])
 /** 已建但未过账的调拨单 `{id, order_no}`；非空 ⇒ 底部动作切成「过账 / 再开一张」。 */
 const draft = ref(null)
 const done = ref(false)
+/* v997：已提交审核（草稿 → pending_approval）。与 `done` 分开：
+   `done` = 已过账（货真移了），`submitted` = 只是进了审批链（货一动没动）。
+   两者必须区分 —— 混成一个「完成」，用户会以为货已经过去了。 */
+const submitted = ref(false)
 
 const form = ref({
   from_warehouse_id: 0, to_warehouse_id: 0, note: '', order_date: '',
@@ -343,6 +375,8 @@ async function applyProduct (row) {
 }
 function onPick (row) {
   applyProduct(row)
+  /* v1009（阶段 0-2）：选完商品光标落到本行「数量」（调拨只录数量，少一次点击）。 */
+  nextTick(() => { focusRowCell(row.uid, 'qty') })
 }
 
 /** v683 切档：**数量不动，只重算单价**（老板拍板，四页统一）。
@@ -391,8 +425,13 @@ function buildBody () {
   }
 }
 
-/** 第一步：落一张草稿调拨单。成功 ⇒ `draft` 就位（**不跳页**，见文件头）。 */
-async function saveDraft () {
+/** 第一步：落一张草稿调拨单。成功 ⇒ `draft` 就位（**不跳页**，见文件头）。
+ *  `silent` = 调用方会接着做下一步（提交审核 / 过账），不要先弹一条「已保存、还没过账」
+ *  —— 否则一次点击弹两条互相矛盾的提示（「还没过账」紧接着「已过账」）。
+ *  ⚠️ 只能从模板里写 `saveDraft()` 调用，**不能**写 `@click="saveDraft"`：
+ *     那样事件对象会当 `silent` 传进来（truthy），保存成功的提示就被吞掉了。
+ */
+async function saveDraft (silent = false) {
   const bad = validate()
   if (bad) { toast(bad, 'warn'); return false }
   if (busy.value) return false
@@ -403,11 +442,37 @@ async function saveDraft () {
        ⇒ 重复点击会落下两张草稿。所以这里**立刻**把按钮切成「过账」，
          并在 `busy` 期间禁用 —— 这是本页唯一的防重手段，不能省。 */
     draft.value = { id: r && (r.id || r.order_id), order_no: (r && r.order_no) || '' }
-    toast(`调拨单已保存（${draft.value.order_no || '#' + draft.value.id}），还没过账`, 'success')
+    if (!silent) {
+      toast(`调拨单已保存（${draft.value.order_no || '#' + draft.value.id}），还没过账`, 'success')
+    }
     return true
   } catch (e) {
     toast(e.message || '保存失败', 'error')
     return false
+  } finally {
+    busy.value = false
+  }
+}
+
+/** v997（P3）：保存并提交审核 —— 落草稿后立刻推进审批链。
+ *
+ *  🔴 与「保存并过账」是两条不同的路：
+ *     · 过账 = draft → completed，**真的移库**；
+ *     · 提交审核 = draft → pending_approval，**库存一动没动**，等审批人点头。
+ *     把这两条混成一个按钮就是记账级歧义，所以界面上分成两个按钮、两种提示条。
+ *  🔴 提交失败**不能**把草稿丢掉：单已经落库了，必须说清「草稿在、但没提交」——
+ *     否则用户以为提交成功，实际没有任何人会来审，那张单会烂在草稿里。
+ */
+async function saveAndSubmit () {
+  const ok = await saveDraft(true)     // silent：成功提示由本函数给，避免两条互相矛盾的 toast
+  if (!ok) return
+  busy.value = true
+  try {
+    await approvalApi.submit('transfer', draft.value.id)
+    submitted.value = true
+    toast(`调拨单 ${draft.value.order_no || ''} 已提交审核，等审批人通过后才能过账`, 'success')
+  } catch (e) {
+    toast(`草稿已保存，但提交审核失败：${e.message || '请到调拨单列表重试'}`, 'error')
   } finally {
     busy.value = false
   }
@@ -432,13 +497,37 @@ async function post () {
 }
 
 async function saveAndPost () {
-  const ok = await saveDraft()
+  /* v997：`silent` —— 否则一次点击先弹「已保存、还没过账」再弹「已过账」。 */
+  const ok = await saveDraft(true)
   if (ok) await post()
 }
+
+/* v997（P3）：真快捷键（复刻舟谱底栏那行提示，与采购建单页同一套语义）。
+   Ctrl/Cmd+S = 仅保存草稿；Ctrl/Cmd+Enter = 保存并过账。
+   🔴 三个前置闸门缺一不可：
+      ① `busy` —— 正在提交时再按一次 = 重复建单（建单没有幂等键，会落两张草稿）；
+      ② `done || submitted` —— 已经过账/已交审之后按 Ctrl+Enter 会去动一张不该再动的单；
+      ③ `draft` —— 已存过草稿时按 Ctrl+S 会**再建一张**（`saveDraft` 不认已有的 draft）。
+   ⚠️ 不拦输入法 / 输入框：在备注框里按 Ctrl+Enter 就是要保存，这是用户本意。 */
+function onHotkey (e) {
+  if (!(e.ctrlKey || e.metaKey)) return
+  if (busy.value || done.value || submitted.value || draft.value) return
+  const k = String(e.key || '').toLowerCase()
+  if (k === 's') {
+    e.preventDefault()
+    saveDraft()
+  } else if (e.key === 'Enter') {
+    e.preventDefault()
+    saveAndPost()
+  }
+}
+onMounted(() => window.addEventListener('keydown', onHotkey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onHotkey))
 
 function resetAll () {
   draft.value = null
   done.value = false
+  submitted.value = false        // v997：不清 ⇒ 再开一张时还挂着「已提交审核」提示条
   form.value = {
     /* 调出 / 调入仓**保留**（连开几张多半同一对仓），备注清空。 */
     from_warehouse_id: form.value.from_warehouse_id || 0,
@@ -453,13 +542,15 @@ function resetAll () {
 }
 
 function back () {
-  /* 🔴 调拨单列表页还不存在（见文件头「已知差距」）⇒ 退回销售单列表的调拨视图
-     —— 那是**当前唯一**能看到「舟谱导入的调拨类单据」的地方。
-     新建的双仓调拨单不在那张列表里（两套数据），所以这里会在 toast 里说清楚。 */
-  if (draft.value && !done.value) {
-    toast('这张调拨单还是草稿。调拨单列表页还没做，离开后暂时找不回来。', 'warn')
-  }
-  router.push({ path: cfg.value.listPath, query: { type: 'transfer', kind: 'order' } })
+  /* v997 修两处过时：
+     ① 原注释/toast 写「调拨单列表页还没做、离开后找不回来」—— 那是 v449 的事实。
+        v478 起 `/inventory/transfer` 列表页就在了，草稿 / 待审 / 已过账都能看到，
+        点单号还能进详情。再这么提示，老板会以为单子会丢。
+     ② 原跳转硬拼 `{type:'transfer', kind:'order'}` —— 调拨建单配置里**没有** `listQuery`，
+        那串 query 是从销售建单配置照搬的残留（列表页对它无感，只在 URL 上留脏参数）。
+        改成「配置有就带上、没有就不带」。 */
+  const q = cfg.value.listQuery
+  router.push(q ? { path: cfg.value.listPath, query: q } : { path: cfg.value.listPath })
 }
 
 async function loadRefs () {
@@ -698,7 +789,8 @@ table.isn-tbl th.isn-c-op, table.isn-tbl td.isn-c-op {
   white-space: nowrap;
 }
 table.isn-tbl th.isn-c-op { background: var(--bg2) }
-table.isn-tbl tbody tr:hover td.isn-c-op { background: var(--bg2) }
+/* v942：与全局 table.tbl 悬停色同源，操作列不再单独用 --bg2，避免整行一深一浅 */
+table.isn-tbl tbody tr:hover td.isn-c-op { background: var(--row-hover) }
 /* v447：与采购建单页 `.ipn-in` **逐值对齐**（明细格控件高 28 → 22）。
    原值 28px 是本页单独写的，比基准高 6px —— 真机实测它把数据行顶到 62.6px
    （基准 31.8），同屏少放 6 行。字号 / 内距 / 圆角三项同采购页：
@@ -764,6 +856,16 @@ table.isn-tbl .isn-in.err:focus { box-shadow: 0 0 0 3px var(--dan-bg) }
 }
 .isn-total { font-size:var(--fs-md) }
 .isn-total b { font-size:var(--fs-stat); font-variant-numeric: tabular-nums }
+/* v997（P3）：底栏快捷键提示（与采购建单页 `.ipn-kbd-hint` 同款观感，前缀跟本页走）。
+   `margin-left:auto` 放在 `.isn-save` 上，这里不抢——提示要贴着按钮组左侧。 */
+.isn-kbd-hint { font-size: var(--fs-sm); color: var(--t3); white-space: nowrap }
+.isn-kbd-hint kbd {
+  display: inline-block; padding: 1px 5px;
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-2xs);
+  background: var(--bg2);
+  font-family: inherit; font-size: var(--fs-xs); line-height: var(--lh-normal); color: var(--t2);
+}
+.isn-kbd-hint em { margin: 0 var(--sp-h6); font-style: normal; color: var(--t3) }
 .isn-save { position: relative; display: inline-flex; gap: var(--sp-2); margin-left: auto }
 
 @media (max-width: 640px) {

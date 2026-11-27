@@ -354,6 +354,11 @@ export const PAGE_RULES = {
         /api/reports/customer-profitability（客户销额）、/api/reports/sales-leaderboard（业务员业绩）。
      🔴 v472 纪律：四区（报表）开发期一律 BOSS_ROLES + lock，只给老板。 */
   '/reports/sales-order': { title: '销售订单汇总表', module: 'reports', roles: REPORT_VIEWER_ROLES, lock: true, cat: 'biz' },
+  /* v1003（2026-11-26）：销售汇总表 —— 对齐舟谱「销售订单汇总表」的**多维矩阵**口径。
+     与上一行的分工（故意两页，不合并）：sales-order = 经营概览（4 KPI + 月度趋势 + 回款结构）；
+     sales-dim = 分析表（8 维度 × 单数/数量/退货/净额，可展开两维组合）。
+     同源 sale_orders，读端点 /api/reports/sales-dim-summary（归 /api/reports 前缀 ⇒ RBAC 自动 reports）。 */
+  '/reports/sales-dim':   { title: '销售汇总表',     module: 'reports', roles: REPORT_VIEWER_ROLES, lock: true, cat: 'biz' },
   '/reports/purchase':    { title: '采购汇总表',     module: 'reports', roles: REPORT_VIEWER_ROLES, lock: true, cat: 'biz' },
   '/reports/transfer':    { title: '调拨汇总表',     module: 'reports', roles: REPORT_VIEWER_ROLES, lock: true, cat: 'biz' },
   /* v640b：三张明细报表页（与汇总同源，drill 下钻目标）。
@@ -575,6 +580,14 @@ export const PAGE_RULES = {
   //   ⇒ 靠继承会**把价格体系对主管敞开**（文件头 §二之二 第 52-58 行警告过这件事）。
   //   `ruleFor` 是**精确匹配优先**，所以这一行会盖住父级的宽名单。
   '/archive/prices':  { title: '渠道与价格',   module: null,        roles: [...ADMIN_ROLES, 'accountant'], cat: 'admin' },
+  /* T2（2026-11-22）：价格方案。与上一行同轴（钱只给老板/管理员/会计），但**多一条 module: 'sales'** ——
+     本页三个接口都归 `sales`，只看角色名单会出现「看得见页面、点套用 403」的假入口。
+     ⚠️ 必须精确登记：`ruleFor` 是**逐级向上回退**的，不登记就会落到 `/archive`（BIZ_ROLES + data）
+        那一行，业务员会看到入口、进去后接口全 403。 */
+  '/archive/price-schemes': { title: '价格方案', module: 'sales', roles: [...ADMIN_ROLES, 'accountant'], cat: 'biz' },
+  /* v989：信用方案。归 `data`（`/api/credit-schemes` 在 `_PATH_MODULE_MAP` 的值）——
+     与客户档案同模块，谁有权改客户档案，谁就有权看信用政策。 */
+  '/archive/credit-schemes': { title: '信用方案', module: 'data', roles: [...ADMIN_ROLES, 'accountant'], cat: 'biz' },
   // v311（2026-09-28）：**「能力中心」更名为「AI 引擎」**。
   //   更名理由：并入「AI 中心」当第 5 个页签后，它装的是 AI 的**整条链** ——
   //   接入（连接器）→ 配置（专家 / 技能）→ 运行（进化日志）→ 产出（产出与用量）。

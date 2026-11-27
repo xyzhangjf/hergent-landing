@@ -145,6 +145,13 @@ async function confirmClose() {
               本期没有加单 / 减单 ⇒ 定稿后<b>不会发送任何通知</b>。
             </p>
             <template v-else>
+              <!-- v895：这里**故意仍按箱**显示 —— 它要照的是"即将推给业务员的那条通知"，
+                   而推送正文由后端按箱生成。汇总表那列（小单位）与这里不同单位是**有意的**：
+                   改这里而不改后端，就等于让核对页和实际发出的话术对不上。
+                   ⇒ 只补一句说明，两个单位各自都说清楚。 -->
+              <p class="close-nf-none close-nf-unit">
+                单位说明：下表是<b>箱</b>（与推送通知正文一致）；汇总表「加减单」列是<b>小单位</b>（瓶/组/袋）。
+              </p>
               <div class="close-nf-wrap">
                 <table class="close-nf-tbl">
                   <thead>
@@ -208,6 +215,8 @@ async function confirmClose() {
 .close-nf{margin:var(--sp-h10) 0 var(--sp-h2);padding:9px var(--sp-h10);border:1px solid var(--bd);border-radius:var(--radius-sm);background:var(--bg2)}
 .close-nf-hd{font-size:var(--fs-sm);font-weight:600;color:var(--t2);margin-bottom:var(--sp-h6)}
 .close-nf-none{margin:var(--sp-1) 0;font-size:var(--fs-sm);color:var(--t3);line-height:var(--lh-normal)}
+/* v895：单位说明那一行 —— 紧贴表格上方，底部不留空（否则与表头之间出现一段莫名空隙） */
+.close-nf-unit{margin:0 0 var(--sp-h2)}
 .close-nf-none.bad{color:var(--danger-txt)}
 .close-nf-wrap{max-height:216px;overflow:auto;border:1px solid var(--bd);border-radius:var(--radius-2xs);background:var(--bg)}
 .close-nf-tbl{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}

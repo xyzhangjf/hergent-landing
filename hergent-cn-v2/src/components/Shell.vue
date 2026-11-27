@@ -22,6 +22,44 @@
         </button>
       </div>
       <div class="tb-right">
+        <!-- v1009（阶段 0-3）：**全局单号搜索** —— 敲单号直接跳详情，不用先回列表翻页。
+             🔴 只搜**单号**，不搜客户 / 供应商名：那是列表页筛选的活。在这里放开，
+                会出现「搜张三 → 单号一条没中却返回 20 张单」，比搜不到更误导。
+             🔴 与右侧命令面板（`CommandPalette`）**互不干扰**：那个管"跳哪个页面"，
+                这个管"找哪张单"。Esc 只清本框，不关别人的面板。 -->
+        <div class="tb-doc" :class="{ 'is-open': docOpen }">
+          <span class="tb-doc-ic"><Icon name="search" :size="14" /></span>
+          <input v-model="docQ" class="tb-doc-in" placeholder="搜单号" aria-label="按单号搜索单据"
+                 spellcheck="false" autocomplete="off"
+                 @focus="docOnFocus" @keydown.enter.prevent="docRun" @keydown.esc="docReset" />
+          <button v-if="docQ" class="tb-doc-x" type="button" title="清空" aria-label="清空单号搜索"
+                  @click="docReset">×</button>
+          <div v-if="docOpen" class="tb-doc-pop" role="listbox" aria-label="单号搜索结果">
+            <div v-if="docBusy" class="tb-doc-tip">正在查…</div>
+            <!-- 🔴 这里用 div 而不是 template 标签包裹：`sidebar-pop-layout.contract.mjs`
+                 取模板区的方式是「首个 template 开头标签 → 首个 template 结束标签」，
+                 并且**先切片再剥注释**。此处放一个 template 标签会把模板区截断在顶栏，
+                 侧栏那套判据全部「看不见」而报红（v1009 实测踩过）。
+                 这个包裹纯粹是「多条结果 + 一行截断提示」的容器，无需 template 语义。 -->
+            <div v-else-if="docRows.length" class="tb-doc-list">
+              <button v-for="r in docRows" :key="r.doc_kind + ':' + r.id" type="button"
+                      class="tb-doc-row" role="option" :aria-selected="false"
+                      @click="docGo(r)">
+                <span class="tb-doc-no">{{ r.order_no }}</span>
+                <span class="tb-doc-amt">{{ r.amount === null || r.amount === undefined ? '—' : '¥' + fmtMoney(r.amount) }}</span>
+                <span class="tb-doc-meta">
+                  <span class="tb-doc-kind" :class="'is-' + r.doc_kind">{{ docKindLabel(r.doc_kind) }}</span>
+                  <span class="tb-doc-who">{{ r.partner_name || '—' }}</span>
+                </span>
+                <span class="tb-doc-st">{{ docStatusLabel(r) }}</span>
+              </button>
+              <div v-if="docTruncated" class="tb-doc-tip">
+                单号相近的还有 {{ docTotal - docRows.length }} 张，把单号打全一些更准
+              </div>
+            </div>
+            <div v-else class="tb-doc-tip">{{ docTip || '没找到这个单号' }}</div>
+          </div>
+        </div>
         <button class="tb-btn tb-bell" @click="toggleNoti" :title="notiUnread > 0 ? ('通知：' + Number(notiUnread).toLocaleString('zh-CN') + ' 条未读') : '通知'">
           <Icon name="bell" :size="16" />
           <span v-if="notiUnread > 0" class="tb-bell-n">{{ notiUnread > 99 ? '99+' : notiUnread }}</span>
@@ -303,6 +341,10 @@ import CommandPalette from './CommandPalette.vue'
 import WeatherWidget from './WeatherWidget.vue'
 import IdleTimeout from './IdleTimeout.vue'
 import Icon from './Icon.vue'
+/* v1009（阶段 0-3）：顶栏「搜单号」—— 只按单号查（`/api/psi/doc-search`）。
+   状态文案复用 `constants/psiLabels.js` 的四张词表，不在这里另造一份中文。 */
+import { psiApi } from '../api/psi'
+import { PO_STATUS, SO_STATUS, TRANSFER_STATUS, textOf, fmtMoney } from '../constants/psiLabels'
 import TabBar from './TabBar.vue'
 import { messagesApi } from '../api/modules'
 /* v267：侧栏「预报订单管理」（v390 前的名字是「预报订货管理」）按角色可见性 —— 判据是
@@ -483,6 +525,14 @@ const NAV = [
          ⚠️ 调拨的「＋」现在指向 `/inventory/transfer/new` —— 那是**双仓**调拨单
             （`transfer_orders` 表），与列表页看到的「舟谱导入的 `order_type=transfer`
             销售单」**不是同一批数据**。这是已知差距，见 `TransferDocForm.vue` 文件头。 */
+      /* v993（P1-D1）对标舟谱「综合管理」列 —— 「单据中心」（只读混合流水）。
+         🔴 不设 create：这是查流水的视图，舟谱也只有一个「导出」，无创建/批量。
+         v999（P1）：综合订单已挂同一列 —— 生产 tenant_10 已有真实退货单（v995 固化），
+         可按「客户 + 订单日期」聚合出净额；tenant_1 退货表仍 0 行，打开只见销售，如实显示。 */
+      { label: '综合', items: [
+        { path: '/inventory/documents', name: '单据中心', icon: 'audit' },
+        { path: '/inventory/composite-orders', name: '综合订单', icon: 'receipt' }
+      ] },
       { label: '采购', items: [
         { path: '/inventory/purchase', name: '采购单', icon: 'inbox', q: { kind: 'order' },
           create: { to: { path: DOC_PATHS.purchaseOrder }, module: 'inventory', title: '新建采购单' } },
@@ -829,6 +879,10 @@ const NAV = [
            舟谱的「采购待入库明细表」这类独立行是**不同**报表，才留独立入口；本组 3 张明细
            与汇总同源同义，只保留徽标入口，明细页仍可经 drill 直达、URL 深链可达。 */
         { path: '/reports/sales-order',  name: '销售订单汇总表',   icon: 'list', drill: '/reports/sales-detail' },
+        /* v1003：销售汇总表。与「销售订单汇总表」是两页两义（概览 vs 多维分析），
+           但都属于「销售」这一件事 ⇒ 放在同组相邻位置，图标沿用 list（它是清单式汇总表）。
+           ⚠️ 不给 drill：它的下钻是同页换维度，不是另一张明细页，挂 drill 会造成两个入口。 */
+        { path: '/reports/sales-dim',    name: '销售汇总表',       icon: 'list' },
         { path: '/reports/purchase',     name: '采购汇总表',       icon: 'list', drill: '/reports/purchase-detail' },
         { path: '/reports/transfer',     name: '调拨汇总表',       icon: 'list', drill: '/reports/transfer-detail' },
         { path: '/reports/other-inout',  name: '其他出入库汇总表', icon: 'list' },
@@ -911,10 +965,20 @@ const NAV = [
         // S1.2：单位档案 —— 只读聚合入口（从商品主档摊开三档单位），不新建单位表
         { path: '/archive/units',      name: '单位档案',   icon: 'package' },
         { path: '/archive/brands',     name: '品牌档案',   icon: 'gift' },
+        /* T1（2026-11-22）：销售类目 —— 与上面几个不同，它不新建页面，复用 `/archive/dicts`
+           的第 10 类（`?type=product_categories`）。放这一组的理由：它是商品档案「分类」
+           下拉的唯一来源，业务归属就在商品相关。 */
+        { path: '/archive/dicts', q: { type: 'product_categories' }, name: '销售类目', icon: 'grid' },
+        /* T2（2026-11-22）：价格方案 = 命名价盘 + 整套套客户。放在「渠道与价格」**上面**：
+           它是"批量维护价"的工具，渠道与价格是"逐个看/改价"的明细表，先粗后细。 */
+        { path: '/archive/price-schemes', name: '价格方案', icon: 'coins' },
         { path: '/archive/prices',     name: '渠道与价格', icon: 'coins' }
       ] },
       { label: '往来相关', items: [
         { path: '/archive/customers',  name: '客户档案',   icon: 'building' },
+        /* v989：信用方案。紧跟客户档案 —— 它管的就是客户档案里那两列（额度 / 账期），
+           放在别处老板找不到。 */
+        { path: '/archive/credit-schemes', name: '信用方案', icon: 'shield' },
         { path: '/archive/suppliers',  name: '供应商档案', icon: 'store' },
         { path: '/archive/warehouses', name: '仓库档案',   icon: 'toolbox' },
         /* S6（2026-11-20）：标签维护 —— 客户 / 商品 / 供应商三类标签是一套字典，
@@ -1413,6 +1477,121 @@ const router = useRouter()
 const route = useRoute()
 
 /* ---------------------------------------------------------------------------
+   v1009（阶段 0-3）：全局单号搜索
+   ---------------------------------------------------------------------------
+   老板要的是一句话：「输单号直接到那张单」。生产实测（2026-11-26）：
+     · 采购单 742 张（`CD` 舟谱导入 737 / `PO` 自建 5）
+     · 销售单 22,506 行（`XSJS` 18,311 / `THJS` 退货 3,943 / `DB` 舟谱调拨 251 / `SO` 1）
+     · 自建调拨单 1 张（`TF`）
+   🔴 为什么必须新开一个端点：三个列表接口里**只有采购**有 `keyword` 参数，
+      销售 / 调拨都没有 ⇒ 纯前端做不到「输单号直达」，只能翻页找。
+
+   交互取舍：
+     · 停止输入 320ms 自动查（≥2 字符），Enter 立即查 —— 不需要背快捷键
+     · 命中多条时列出来点选，**不猜**「你想看哪一张」
+     · 查不到只显示一句「没找到这个单号」，不报错、不弹窗
+     · Esc 只清本框（不抢命令面板的 Esc）
+   --------------------------------------------------------------------------- */
+const docQ = ref('')
+const docRows = ref([])
+const docTotal = ref(0)
+const docOpen = ref(false)
+const docBusy = ref(false)
+const docTip = ref('')
+const docTruncated = ref(false)
+let _docTimer = null
+/* 🔴 竞态守卫：先发后到的慢请求不能覆盖新结果（打字快时必现）。 */
+let _docSeq = 0
+
+const DOC_KIND_LABEL = {
+  purchase: '采购单',
+  sale: '销售单',
+  sale_return: '销售退货',
+  sale_transfer: '调拨',
+  transfer: '调拨单',
+}
+function docKindLabel (k) { return DOC_KIND_LABEL[k] || '单据' }
+
+/* 🔴 `sale_return`（`THJS` 负数行）用 **SO_STATUS**，不是 `SR_STATUS`：
+   这些行的真身就在 `sale_orders` 里，status 枚举是销售单那套（`signed` 等）。
+   拿退货单词表去查会全落「未知」（`SR_STATUS` 只有 draft / confirmed / cancelled）。 */
+function docStatusLabel (r) {
+  const map = r.doc_kind === 'transfer' ? TRANSFER_STATUS
+    : (r.doc_kind === 'purchase' ? PO_STATUS : SO_STATUS)
+  return textOf(map, r.status, r.status ? '未知' : '—')
+}
+
+/** 单据 → 详情路由。三类销售行（销售 / 退货 / 舟谱调拨）共用 `InvSaleDetail`。 */
+function docRoute (r) {
+  if (r.doc_kind === 'purchase') return '/inventory/purchase/' + r.id
+  if (r.doc_kind === 'transfer') return '/inventory/transfer/detail/' + r.id
+  return '/inventory/sale/' + r.id
+}
+
+async function docFetch () {
+  const q = docQ.value.trim()
+  docOpen.value = true
+  if (q.length < 2) {
+    docRows.value = []; docTotal.value = 0; docTruncated.value = false
+    docTip.value = q ? '至少输入 2 个字符' : ''
+    return
+  }
+  const seq = ++_docSeq
+  docBusy.value = true
+  try {
+    const r = await psiApi.docSearch(q, 8)
+    if (seq !== _docSeq) return
+    docRows.value = Array.isArray(r.rows) ? r.rows : []
+    docTotal.value = Number(r.total || 0)
+    docTruncated.value = !!r.truncated
+    docTip.value = ''
+  } catch (e) {
+    if (seq !== _docSeq) return
+    docRows.value = []; docTotal.value = 0; docTruncated.value = false
+    docTip.value = '查询失败：' + ((e && e.message) || '请稍后重试')
+  } finally {
+    if (seq === _docSeq) docBusy.value = false
+  }
+}
+function docRun () { docFetch() }
+function docOnFocus () { docOpen.value = true; if (docQ.value.trim().length >= 2) docFetch() }
+function docReset () {
+  if (_docTimer) { clearTimeout(_docTimer); _docTimer = null }
+  docQ.value = ''; docRows.value = []; docTotal.value = 0
+  docTruncated.value = false; docTip.value = ''; docOpen.value = false
+}
+function docGo (r) {
+  const to = docRoute(r)
+  docReset()
+  router.push(to)
+}
+/* 🔴 清空**不能**再触发一次查询（v1009 真机验收踩到）：
+   `docReset()` 把 `docQ` 置空 → 这个 watch 照常 320ms 后跑一次 `docFetch()` →
+   `docFetch` 开头 `docOpen = true` ⇒ **按 Esc 关掉的面板自己又弹回来**，
+   用户看到的是「Esc 没反应」。所以空串在这里就地收口，不发请求。
+   `docFetch` 内部的「至少输入 2 个字符」提示仍然保留 —— 它管的是「敲了字但不够」。 */
+watch(docQ, () => {
+  if (_docTimer) clearTimeout(_docTimer)
+  if (!docQ.value.trim()) {
+    _docTimer = null
+    docRows.value = []; docTotal.value = 0; docTruncated.value = false
+    docTip.value = ''; docOpen.value = false
+    return
+  }
+  _docTimer = setTimeout(() => { docFetch() }, 320)
+})
+/** 点空白处收起结果（用 `mousedown`，比 `blur` 更早，避免点不到结果行）。 */
+function _docOutside (e) {
+  const el = e.target && e.target.closest ? e.target.closest('.tb-doc') : null
+  if (!el) docOpen.value = false
+}
+onMounted(() => document.addEventListener('mousedown', _docOutside))
+onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', _docOutside)
+  if (_docTimer) clearTimeout(_docTimer)
+})
+
+/* ---------------------------------------------------------------------------
    v396（2026-10-08）批次 7：**全局标签栏**（对齐舟谱）
    ---------------------------------------------------------------------------
    背景（老板原话）：「点击弹窗中的单个字段，会把整个模块的所有标签全部展示出来，
@@ -1807,6 +1986,49 @@ function stopResize() {
 <style scoped>
 .shell{display:flex;flex-direction:column;height:100vh;background:radial-gradient(1200px 420px at 72% -8%,rgba(15,118,110,.07),transparent 60%),var(--bg2)}
 .topbar{height:var(--topbar-h);display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4);padding:0 var(--sp-5);background:var(--glass-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border-bottom:1px solid var(--glass-border);flex-shrink:0;z-index:10}
+
+/* ── v1009（阶段 0-3）顶栏「搜单号」──────────────────────────────────
+   🔴 用 `flex:0 1 210px` + `min-width:132px`：顶栏是 space-between 三段，
+      给死宽度会在 1024px 下把右侧图标挤出去；用可伸缩 + 下限即可自动让位。
+   🔴 `z-index:60`：必须高于侧栏弹层（40）与页面内容，否则结果面板被盖住。 */
+.tb-doc{position:relative;display:flex;align-items:center;gap:var(--sp-1);height:28px;padding:0 var(--sp-2);
+  flex:0 1 210px;min-width:132px;border:1px solid var(--bd);border-radius:var(--radius-sm);
+  background:var(--bg3);transition:border-color .15s ease,box-shadow .15s ease,background .15s ease}
+.tb-doc:focus-within{border-color:var(--p-dark);background:var(--bg);box-shadow:0 0 0 3px var(--p-bg)}
+.tb-doc-ic{display:flex;flex-shrink:0;color:var(--t3)}
+.tb-doc-in{flex:1;min-width:0;border:0;outline:none;background:transparent;font-family:inherit;
+  font-size:var(--fs-sm);color:var(--t1)}
+.tb-doc-in::placeholder{color:var(--t3)}
+.tb-doc-x{border:0;background:transparent;color:var(--t3);cursor:pointer;font-size:var(--fs-lg);line-height:var(--lh-none);
+  padding:0 var(--sp-h2)}
+.tb-doc-x:hover{color:var(--t1)}
+.tb-doc-pop{position:absolute;top:calc(100% + 6px);right:0;width:400px;max-width:min(400px,92vw);
+  padding:var(--sp-1);background:var(--bg);border:1px solid var(--bd);border-radius:var(--radius-md);
+  box-shadow:var(--shadow-lg);z-index:60;max-height:min(60vh,360px);overflow:auto}
+.tb-doc-row{display:grid;grid-template-columns:1fr auto;grid-template-areas:"no amt" "meta st";
+  gap:var(--sp-h2) var(--sp-2);align-items:center;width:100%;padding:var(--sp-h6) var(--sp-2);border:0;border-radius:var(--radius-xs);
+  background:transparent;text-align:left;cursor:pointer;font-family:inherit}
+.tb-doc-row:hover,.tb-doc-row:focus-visible{background:var(--p-bg);outline:none}
+.tb-doc-no{grid-area:no;font-size:var(--fs-base);font-weight:600;color:var(--t1);
+  font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb-doc-amt{grid-area:amt;font-size:var(--fs-sm);color:var(--t2);font-variant-numeric:tabular-nums}
+.tb-doc-meta{grid-area:meta;display:flex;align-items:center;gap:var(--sp-h6);min-width:0}
+.tb-doc-kind{flex-shrink:0;padding:0 5px;border-radius:var(--radius-pill);font-size:var(--fs-xs);line-height:var(--lh-none);
+  background:var(--bg4);color:var(--t2)}
+/* 🔴 四类单据的徽标色**全部走令牌**（v1009 首次提交时写了 3 个裸 hex，被
+   `check-tokens.mjs` 拦下 —— 护栏是对的：深色模式下裸 hex 不会跟着换档）。
+   配色语义：采购=品牌绿（主业务）/ 销售=客户紫 / 退货=红 / 调拨=橙。
+   底色一律取对应 `--*-rgb` 的 12%~14%，深浅两套主题自动适配。 */
+.tb-doc-kind.is-purchase{background:rgba(var(--p-rgb),.12);color:var(--p-ink)}
+.tb-doc-kind.is-sale{background:rgba(var(--purple-rgb),.14);color:var(--purple)}
+.tb-doc-kind.is-sale_return{background:rgba(var(--dan-rgb),.14);color:var(--dan)}
+.tb-doc-kind.is-transfer,.tb-doc-kind.is-sale_transfer{background:rgba(var(--war-rgb),.14);color:var(--war)}
+.tb-doc-who{font-size:var(--fs-sm);color:var(--t3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tb-doc-st{grid-area:st;font-size:var(--fs-sm);color:var(--t3);white-space:nowrap}
+.tb-doc-tip{padding:var(--sp-h10) var(--sp-2);font-size:var(--fs-sm);color:var(--t3);text-align:center}
+/* 窄屏（≤1100px）收起搜单号：顶栏优先保「AI / 通知 / 主题 / 用户」四个入口，
+   单号搜索在列表页有自己的筛选框可替代。 */
+@media (max-width:1100px){.tb-doc{display:none}}
 .tb-demo{margin-left:var(--sp-h10);font-size:var(--fs-xs);background:rgba(255,149,0,.15);color:var(--war);padding:var(--sp-h2) var(--sp-h10);border-radius:var(--radius-sm)}
 /* v417f：标签栏插进顶栏中间 ⇒ 左右三组**都不许收缩**，否则标签一多就把
    右侧动作区（通知 / 主题 / 用户）挤没了。收缩只由中间的 `.tabbar` 承担。 */

@@ -418,8 +418,10 @@ form{display:flex;flex-direction:column;gap:var(--sp-3);flex:1}
 .login-legal{font-size:var(--fs-xs);color:var(--t3);text-align:center;margin-top:auto;line-height:var(--lh-loose)}
 .login-forgot{font-size:var(--fs-sm);color:var(--t3);text-align:right;display:block;margin:-6px var(--sp-h2) 0;cursor:pointer}
 .login-forgot:hover{color:var(--p-ink)}
-.forgot-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:1000}
-.forgot-modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:360px;max-width:calc(100vw - 40px);background:var(--bg);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);padding:var(--sp-6);z-index:1001}
+/* v882：原 1000/1001 低于页面级浮层档（触发按钮 1101 / 工具弹层 1116），
+   统一走页面模态令牌，避免「弹窗已开、按钮还浮在上面」的同类倒挂。 */
+.forgot-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:var(--z-page-modal-overlay)}
+.forgot-modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:360px;max-width:calc(100vw - 40px);background:var(--bg);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);padding:var(--sp-6);z-index:var(--z-page-modal)}
 .forgot-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--sp-4)}
 .forgot-hd b{font-size:var(--fs-lg);font-weight:600}
 .forgot-x{background:none;border:none;font-size:var(--fs-xl);color:var(--t3);cursor:pointer;line-height:var(--lh-none);padding:0 var(--sp-1)}
@@ -444,8 +446,9 @@ form{display:flex;flex-direction:column;gap:var(--sp-3);flex:1}
 .lg-tab{flex:1;border:none;background:none;padding:var(--sp-2);border-radius:var(--radius-sm);font-size:var(--fs-base);color:var(--t3);cursor:pointer;transition:all var(--dur-base)}
 .lg-tab.on{background:var(--bg);color:var(--p-ink);font-weight:500;box-shadow:var(--shadow-sm)}
 /* 激活引导弹窗 */
-.act-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:980}
-.act-modal{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);width:min(440px,92vw);background:var(--bg);border-radius:var(--radius-lg);z-index:990;box-shadow:0 16px 48px rgba(0,0,0,.2)}
+/* v882：原 980/990 同属「低于页面浮层」的旧档，一并归到页面模态令牌。 */
+.act-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:var(--z-page-modal-overlay)}
+.act-modal{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);width:min(440px,92vw);background:var(--bg);border-radius:var(--radius-lg);z-index:var(--z-page-modal);box-shadow:0 16px 48px rgba(0,0,0,.2)}
 .act-hd{display:flex;align-items:center;justify-content:space-between;padding:var(--sp-4) var(--sp-5);border-bottom:1px solid var(--border-subtle)}
 .act-hd b{font-size:var(--fs-lg)}
 .act-x{border:none;background:none;font-size:var(--fs-sm);color:var(--t3);cursor:pointer}

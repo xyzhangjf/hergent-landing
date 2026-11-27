@@ -70,6 +70,11 @@ const ReportsPromoRoi = () => import('../pages/reports/PromoRoi.vue')
    /api/reports/ar-summary、/api/reports/customer-profitability、/api/reports/sales-leaderboard。
    三处登记（本路由 + pages.js::PAGE_RULES + Shell.vue 侧栏 NAV）缺一不可；均排在 PLACEHOLDER_PAGES.map 之前。 */
 const ReportsSalesOrder = () => import('../pages/reports/SalesOrderSummary.vue')
+/* v1003：销售汇总表（多维矩阵，对齐舟谱「销售订单汇总表」的分析口径）。
+   与上面那张 SalesOrderSummary **是两页两义**：那张是经营概览（KPI+趋势+回款结构），
+   这张是 8 维度 × 单数/数量/退货/净额 的分析表。三处登记（路由 + pages.js::PAGE_RULES + Shell.vue）
+   缺一不可，且必须排在 PLACEHOLDER_PAGES.map 之前。 */
+const ReportsSalesDim = () => import('../pages/reports/SalesDimSummary.vue')
 const ReportsPurchase = () => import('../pages/reports/PurchaseSummary.vue')
 const ReportsTransfer = () => import('../pages/reports/TransferSummary.vue')
 /* v640b：三张明细报表页（与汇总同源，drill 下钻目标）。三处登记缺一不可。 */
@@ -175,6 +180,11 @@ const RoleManage = () => import('../pages/RoleManage.vue')
 const BidRadar = () => import('../pages/BidRadar.vue')
 const AiHub = () => import('../pages/AiHub.vue')
 const PriceChannels = () => import('../pages/PriceChannels.vue')
+/* T2（2026-11-22）价格方案 —— 独立页（不是 `/archive` 容器的页签）：
+   它要同时管「方案列表 / 明细节奏表格 / 客户多选」，塞进 1036 行的渠道页当页签会更难用。 */
+const PriceSchemes = () => import('../pages/PriceSchemes.vue')
+/* v989：信用管控方案（三档额度模板 + 整套发给一批客户）。 */
+const CreditSchemes = () => import('../pages/CreditSchemes.vue')
 /* v392（2026-10-07）批次 5：进销存从「v380 单页脚手架」扩成 **1 容器 + 8 页**。
    🔴 拆开而不是塞进一个 8 段 v-if 的大页面：进销存是**一条链**
       （采购 → 入库 → 销售 → 出库 → 查库存），每段都有自己的列表/详情/表单，
@@ -199,6 +209,10 @@ const InvSaleList = () => import('../pages/inventory/InvSaleList.vue')
    的**舟谱导入单**（单仓、与真实调拨不是同一批数据）—— 一个指向错误数据集的假入口。
    现在落到本组件，数据源 `GET /api/psi/transfer-orders`（与建单页同源，归 `inventory` 模块）。 */
 const InvTransferList = () => import('../pages/inventory/InvTransferList.vue')
+/* v993（P1-D1）单据中心：只读混合流水，对标舟谱「综合管理 › 单据中心」。 */
+const InvDocuments = () => import('../pages/inventory/InvDocuments.vue')
+/* v999（P1）：综合订单（按客户+订单日期聚合销售与退货，只读派生）。 */
+const InvCompositeOrders = () => import('../pages/inventory/InvCompositeOrders.vue')
 /* ---- v449（2026-10-11）：进销存建单页拆成**7 个独立页面** -------------------
    🔴 全部走 `new/` 目录下的薄页面 + 3 个配置化内核（见 `pages/inventory/new/docTypes.js`）。
       这里只登记路由；**差异（标题 / 字段 / 端点 / 列表落点）全在 `docTypes.js`**，
@@ -214,6 +228,9 @@ const VehicleSaleOrderNew = () => import('../pages/inventory/new/VehicleSaleOrde
 const VehicleSaleReturnNew = () => import('../pages/inventory/new/VehicleSaleReturnNew.vue')
 const TransferOrderNew = () => import('../pages/inventory/new/TransferOrderNew.vue')
 const InvSaleDetail = () => import('../pages/inventory/InvSaleDetail.vue')
+const InvSaleReturnDetail = () => import('../pages/inventory/InvSaleReturnDetail.vue')
+/* v996（P2）：调拨单详情（只读派生 + 审批/过账动作，与列表行内同一套后端）。 */
+const InvTransferDetail = () => import('../pages/inventory/InvTransferDetail.vue')
 /* v525（P1-2 多级可配审批）：待我审核中心（所有 inventory 用户可见）+ 审批链配置（仅管理员）。
    两个路由都挂在 `/inventory` 下，继承父级 PSI_ROLES 可达；「审批链配置」的可见性再靠
    `pages.js` 的窄名单（`ADMIN_ROLES`）收紧，与后端 `_admin` 双保险。 */
@@ -297,14 +314,35 @@ export const router = createRouter({
           redirect: '/archive/employees',
           children: [
             { path: 'employees', component: Archive, meta: { title: '档案管理' } },
+            /* v990：员工全屏编辑页（对标舟谱「编辑=独立全屏标签页」）。
+               与其余 5 个主档同构：渲染同一个 Archive 组件，EmployeeArchive 监听路由
+               把主表单从居中 Modal 切换成 Modal 的 fullPage 态（保留 saveAll 三步保存）。
+               🔴 权限：ruleFor 逐级回退命中 /archive/employees ⇒ 无需单独登记 pages.js。 */
+            { path: 'employees/new', component: Archive, meta: { title: '新建员工' } },
+            { path: 'employees/:id/edit', component: Archive, meta: { title: '编辑员工' } },
             { path: 'customers', component: Archive, meta: { title: '档案管理' } },
+            /* v990：客户全屏编辑页（对标舟谱「编辑=独立全屏标签页」）。
+               两条都渲染同一个 Archive 组件（不另建页面）—— CustomerArchive 监听路由
+               自动 openEdit/openAdd 并把主表单从 Modal 切换成 ArchiveEditorShell 全屏态。
+               🔴 权限：ruleFor 逐级回退会自动命中 /archive/customers ⇒ 无需单独登记 pages.js。
+               🔴 meta.title 供标签栏命名（编辑/新增客户），必须与列表页区分，否则标签同名。 */
+            { path: 'customers/new', component: Archive, meta: { title: '新增客户' } },
+            { path: 'customers/:id/edit', component: Archive, meta: { title: '编辑客户' } },
+            { path: 'suppliers/new', component: Archive, meta: { title: '新增供应商' } },
+            { path: 'suppliers/:id/edit', component: Archive, meta: { title: '编辑供应商' } },
             { path: 'brands', component: Archive, meta: { title: '档案管理' } },
+            { path: 'brands/new', component: Archive, meta: { title: '新建品牌' } },
+            { path: 'brands/:id/edit', component: Archive, meta: { title: '编辑品牌' } },
             { path: 'products', component: Archive, meta: { title: '档案管理' } },
+            { path: 'products/new', component: Archive, meta: { title: '新增商品' } },
+            { path: 'products/:id/edit', component: Archive, meta: { title: '编辑商品' } },
             // S1.2（阶段四）：单位档案 —— 继承父级 /archive 可见性（module:data + BIZ_ROLES）。
             { path: 'units', component: Archive, meta: { title: '档案管理' } },
             // v294：仓库档案 —— 员工「个人仓」与报单模板「源仓/目标仓」的上游主档。
             // 继承父级 `/archive` 的可见性规则（module:null + BIZ_ROLES），无需单独登记。
             { path: 'warehouses', component: Archive, meta: { title: '档案管理' } },
+            { path: 'warehouses/new', component: Archive, meta: { title: '新建仓库' } },
+            { path: 'warehouses/:id/edit', component: Archive, meta: { title: '编辑仓库' } },
             // v387（2026-10-06）批次 1.2：供应商档案 = 第 7 个页签。
             //   与 warehouses 同构：**必须**在这里登记，否则刷新 `/archive/suppliers`
             //   会静默落回「员工档案」页签（URL 与内容对不上，见 Archive.vue::tabFromPath）。
@@ -323,7 +361,12 @@ export const router = createRouter({
             // 🔴 它是**唯一一个不继承父级门槛**的子路由：`/archive` 是 BIZ_ROLES（含主管/业务员），
             //    而价格只给老板/管理员/会计 ⇒ 必须在 `pages.js` 里给 `/archive/prices` 单独登记
             //    窄名单（`ruleFor` 精确匹配优先）。页签本身也带 `canSee` 门禁，两道一起才不漏。
-            { path: 'prices', component: PriceChannels, meta: { title: '渠道与价格' } }
+            { path: 'prices', component: PriceChannels, meta: { title: '渠道与价格' } },
+            /* T2（2026-11-22）：价格方案。与 `prices` 同理 —— 独立组件直挂，不进容器页签；
+               可见性在 `pages.js` 单独登记窄名单（否则会继承 `/archive` 的 BIZ_ROLES，业务员点进去 403）。 */
+            { path: 'price-schemes', component: PriceSchemes, meta: { title: '价格方案' } },
+            /* v989：信用方案与价格方案同构（模板 → 套用），但管的是额度/账期，归 data 模块。 */
+            { path: 'credit-schemes', component: CreditSchemes, meta: { title: '信用方案' } }
           ]
         },
         { path: 'cron', component: CronJobs, meta: { title: '定时任务' } },
@@ -420,8 +463,19 @@ export const router = createRouter({
                🔴 不要把这条写成 `transfer/:id` —— 调拨没有详情页，写 `:id` 会让
                   `transfer/new` 被当成 `transfer/<id=new>` 吃掉（详情页 404 文案会冒出来）。 */
             { path: 'transfer',     component: InvTransferList,   meta: { title: '调拨单' } },
+            /* v993：单据中心。静态段排在 `sale/:id` 之前，避免被当详情 id 吃掉。 */
+            { path: 'documents',    component: InvDocuments,      meta: { title: '单据中心' } },
+            /* v999（P1）：综合订单。静态段放 `sale/:id` 之前，避免被当详情 id 吃掉。 */
+            { path: 'composite-orders', component: InvCompositeOrders, meta: { title: '综合订单' } },
             { path: 'transfer/new', component: TransferOrderNew,  meta: { title: '新建调拨单' } },
+            /* v996（P2）：调拨单详情。🔴 用 `transfer/detail/:id` 而不是 `transfer/:id` ——
+               同级已有 `transfer/new`，写 `:id` 会让新建页被当成 `transfer/<id=new>` 吃掉
+               （上面 452–455 行原注释就是这条警告）。`detail` 是完整一段，绝不会与 `new` 撞。 */
+            { path: 'transfer/detail/:id', component: InvTransferDetail, meta: { title: '调拨单详情' } },
             { path: 'sale/:id',      component: InvSaleDetail,     meta: { title: '销售单详情' } },
+            /* v995：销售退货单详情。独立静态前缀 `sale-return`，与 `sale/:id` 是两套编号空间，
+               不会互相吃掉（vue-router 4 按段匹配，sale-return 是完整一段）。 */
+            { path: 'sale-return/:id', component: InvSaleReturnDetail, meta: { title: '销售退货单详情' } },
             { path: 'approvals',     component: InvApprovalCenter, meta: { title: '待我审核' } },
             { path: 'flow-config',   component: InvFlowConfig,     meta: { title: '审批链配置' } },
             { path: 'stock',         component: InvStock,          meta: { title: '库存查询' } },
@@ -454,6 +508,8 @@ export const router = createRouter({
            故此 6 条是它们唯一的真实路由；必须排在下方 `PLACEHOLDER_PAGES.map(...)` 之前。
            `meta.title` 与 pages.js 的 title、Shell.vue 的 NAV name 逐字对应（同族纪律）。 */
         { path: 'reports/sales-order', component: ReportsSalesOrder, meta: { title: '销售订单汇总表' } },
+        /* v1003：销售汇总表（多维）。静态段与 sales-order 不冲突（sales-dim ≠ sales-order）。 */
+        { path: 'reports/sales-dim', component: ReportsSalesDim, meta: { title: '销售汇总表' } },
         { path: 'reports/purchase', component: ReportsPurchase, meta: { title: '采购汇总表' } },
         { path: 'reports/transfer', component: ReportsTransfer, meta: { title: '调拨汇总表' } },
         /* v640b：三张明细页路由（与汇总同源）。 */

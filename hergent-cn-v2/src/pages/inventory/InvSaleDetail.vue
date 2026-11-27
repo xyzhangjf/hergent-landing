@@ -1,9 +1,14 @@
 <template>
-  <div class="inv-page">
-    <div class="page-hd split">
+  <div class="inv-page isd">
+    <div class="page-hd split isd-noprint">
       <div>
         <h1>销售单详情</h1>
-        <span class="page-sub">{{ o.order_no || ('#' + oid) }}</span>
+        <span class="page-sub">
+          {{ o.order_no || ('#' + oid) }}
+          <span v-if="o.status" class="tag" :class="tagOf(SO_STATUS, o.status)">{{ textOf(SO_STATUS, o.status) }}</span>
+          <!-- v994：待审核水印（纯 CSS 印章）。只在该出现的状态显示，不做常驻假章。 -->
+          <span v-if="isPendingAudit" class="isd-watermark">待审核</span>
+        </span>
       </div>
       <div class="isd-acts">
         <!-- v701：从报表下探进来时，这个按钮回到**那张报表**（筛选也还在），
@@ -12,6 +17,16 @@
                 :title="fromReport ? '回到刚才那张报表（筛选条件保留）' : '回到销售单列表'">
           {{ fromReport ? '返回报表' : '返回列表' }}
         </button>
+        <!-- v994：上一条 / 下一条（与采购详情同口径：全库 id 倒序，不跟随列表筛选）。 -->
+        <button class="btn btn-ghost btn-sm" :disabled="!nb.has_prev || navBusy" title="上一条（更近的一张销售单）" @click="goNeighbor('prev')">
+          <Icon name="chevron-up" :size="14" />上一条
+        </button>
+        <button class="btn btn-ghost btn-sm" :disabled="!nb.has_next || navBusy" title="下一条（更早的一张销售单）" @click="goNeighbor('next')">
+          <Icon name="chevron-down" :size="14" />下一条
+        </button>
+        <span v-if="navErr" class="isd-note">{{ navErr }}</span>
+        <!-- v945：本单操作日志（字段级留痕；AI 建单会标成「AI（真人姓名）」） -->
+        <button class="btn btn-ghost btn-sm" @click="openSaleLog"><Icon name="list" :size="14"/> 日志</button>
         <!-- v525（P1-2 多级可配审批）：销售单三段式，逻辑与采购详情同源。
              销售单没有「审核并打印」场景，故只 通过/驳回。审完落 `approved` → 才能「发货」。 -->
         <button v-if="canWrite && o.status === 'draft'" class="btn btn-primary btn-sm" :disabled="busy" @click="doSubmit">
@@ -44,6 +59,15 @@
     </div>
 
     <template v-else-if="o.id">
+      <!-- v994：页内两页签（详情 / 货款），用全局 .main-tabs，与采购详情同款。
+           页签状态写进 URL `?tab=`，可直接发链接到货款页。 -->
+      <div class="main-tabs isd-noprint">
+        <button v-for="t in TABS" :key="t.key" class="main-tab"
+                :class="{ on: tab === t.key }" @click="pickTab(t.key)">{{ t.text }}</button>
+      </div>
+
+      <!-- ══════════ 详情 ══════════ -->
+      <div v-if="tab === 'detail'" class="tab-pane">
       <div class="card isd-hd">
         <div class="isd-f"><span class="isd-lb">状态</span>
           <span class="tag" :class="tagOf(SO_STATUS, o.status)">{{ textOf(SO_STATUS, o.status) }}</span>
@@ -65,6 +89,21 @@
         <div v-if="o.note" class="isd-f isd-f-grow"><span class="isd-lb">备注</span><span>{{ o.note }}</span></div>
       </div>
 
+      <!-- v994：信用提示条。欠款 = 该客户全部应收未收（真实数据，来自 erp_db.credit_snapshot），
+           额度/账期生产全为 0 ⇒ 显示「未设置」而不是「0」（0 会被读成"额度为零、不能赊"）。 -->
+      <div class="card isd-credit">
+        <div class="isd-credit-t"><b>客户信用</b><span class="isd-note">按该客户全部往来账，不是本单</span></div>
+        <div class="isd-credit-row">
+          <div class="isd-f"><span class="isd-lb">应收欠款</span>
+            <b class="isd-credit-amt" :class="{ 'isd-credit-due': creditUsed > 0 }">{{ creditText }}</b>
+          </div>
+          <div class="isd-f"><span class="isd-lb">信用额度</span><span>{{ creditLimitText }}</span></div>
+          <div class="isd-f"><span class="isd-lb">账期</span><span>{{ creditDaysText }}</span></div>
+          <div class="isd-f"><span class="isd-lb">挂账</span><span>{{ creditSharedText }}</span></div>
+        </div>
+        <p v-if="creditHint" class="isd-note">{{ creditHint }}</p>
+      </div>
+
       <div v-if="statusHint" class="card isd-hint">
         <Icon name="lightbulb" :size="16" /><span>{{ statusHint }}</span>
       </div>
@@ -81,8 +120,10 @@
               <tr>
                 <th class="seq-th col-gear-th"><button class="col-cfg gear" @click.stop="openColMenu" title="列设置"><Icon name="settings" :size="16" /></button></th>
                 <th>商品</th>
+                <th v-if="isVisible('barcode')">条形码</th>
                 <th v-if="isVisible('spec')">规格</th>
                 <th class="num">数量</th>
+                <th v-if="isVisible('mixed')" class="num">订单数量(混合)</th>
                 <th v-if="isVisible('unit')">单位</th>
                 <th class="num">单价</th>
                 <th class="num">金额</th>
@@ -93,6 +134,8 @@
               <tr v-for="(it, i) in items" :key="it.id">
                 <td class="seq-cell"><span class="seq-num">{{ i + 1 }}</span></td>
                 <td>{{ it.product_name || ('商品 ' + it.product_id) }}</td>
+                <!-- v994：条形码。生产 `sale_order_items` 没有 barcode 列 ⇒ 恒 —，不编数。 -->
+                <td v-if="isVisible('barcode')" class="isd-barcode">{{ it.barcode || '—' }}</td>
                 <td v-if="isVisible('spec')">{{ it.spec || '—' }}</td>
                 <td class="num">
                   {{ fmtQty(it.quantity) }}
@@ -102,6 +145,12 @@
                   <span v-if="Number(it.base_ratio) > 1 && Number(it.base_qty) > 0" class="isd-conv">
                     = {{ fmtQty(it.base_qty) }} {{ it.base_unit || '小单位' }}
                   </span>
+                </td>
+                <!-- v994：订单数量(混合) —— 按商品换算档位展开，如「2 件 3 袋」。
+                     数据源是后端 v683 派生的 conv_text（商品档案真实换算规则），
+                     没有换算规则的历史行显示 —，不编造混合量。 -->
+                <td v-if="isVisible('mixed')" class="num isd-mixed">
+                  {{ it.conv_text || (Number(it.base_ratio) > 1 ? (fmtQty(it.base_qty) + ' ' + (it.base_unit || '小单位')) : '—') }}
                 </td>
                 <!-- v683：单位优先用 `unit_label`（行上单位 → 报单单位 → 档案小单位 的回退链，
                      与采购详情同源）。只读 `it.unit` 会让**改造前的历史单**全部显示「—」，
@@ -125,8 +174,58 @@
 
         <ColMenuPanel ref="panel" :col-list="SALE_DETAIL_COLS" :is-visible="isVisible" :toggle-col="toggleCol" :reset-cols="resetCols" />
 
+      </div><!-- /明细卡片 -->
+      </div><!-- /详情页签 -->
+
+      <!-- ══════════ 货款（收款视角，只读） ══════════
+           🔴 生产实测：销售单应收/收款流水全空 ⇒ 这里如实显示空态，
+              绝不显示 ¥0.00 让老板以为"不用收钱"。新单签收后自动有数据。 -->
+      <div v-else class="tab-pane">
+        <div class="card isd-pay-info">
+          <div class="isd-credit-t"><b>订单信息</b></div>
+          <div class="isd-row"><span class="isd-lb">订单编号</span><span class="isd-mono">{{ pay.order_no || o.order_no || '—' }}</span></div>
+          <div class="isd-row"><span class="isd-lb">客户名称</span><span>{{ pay.customer_name || o.customer_name || '—' }}</span></div>
+          <div class="isd-row"><span class="isd-lb">订单金额</span><span>¥{{ fmtMoney(o.total_amount) }}</span></div>
+          <div class="isd-row"><span class="isd-lb">本单预收</span><span>{{ hasPrepaid ? ('¥' + fmtMoney(pay.prepaid_amount)) : '—' }}</span></div>
+          <div class="isd-row"><span class="isd-lb">应收金额</span><span>{{ hasReceivable ? ('¥' + fmtMoney(pay.receivable_amount)) : '—' }}</span></div>
+          <div class="isd-row"><span class="isd-lb">已收金额</span><span>{{ hasReceivable ? ('¥' + fmtMoney(pay.received_amount)) : '—' }}</span></div>
+          <div class="isd-row isd-row-b"><span class="isd-lb">未收金额</span>
+            <b class="isd-pay-due" :class="{ 'isd-credit-due': hasReceivable && pay.unreceived_amount > 0 }">{{ unreceivedText }}</b>
+          </div>
+          <p v-if="payHint" class="isd-note isd-pay-hint">{{ payHint }}</p>
+          <!-- 🔴 收款登记入口只在"本单有应收"时出现；没有应收时给出人话说明，
+               不做"点不动的假按钮"。真正的收款登记在「资金管理 / 收款单」里，
+               那里按客户维度记，不挂单（本系统收款不按销售单拆）。 -->
+          <div v-if="!hasReceivable" class="isd-pay-empty">
+            <p>{{ pay.hint || '这张单还没有应收账款和收款记录。' }}</p>
+            <p class="isd-note">需要登记收款请到侧栏「资金管理 → 收款单」，按客户记录。</p>
+          </div>
+        </div>
+        <div v-if="hasReceivable" class="card isd-pay-flows">
+          <div class="isd-credit-t"><b>收款记录</b></div>
+          <div v-if="!pay.receipts || !pay.receipts.length" class="isd-pay-empty">
+            <p>已有应收账款，但还没有登记收款记录。</p>
+          </div>
+          <div v-else class="table-wrap">
+            <table class="tbl">
+              <thead><tr><th>收款时间</th><th>方式</th><th class="num">本单分摊</th><th>备注</th></tr></thead>
+              <tbody>
+                <tr v-for="r in pay.receipts" :key="r.id">
+                  <td>{{ (r.paid_at || '').slice(0, 16) || '—' }}</td>
+                  <td>{{ r.method || '—' }}</td>
+                  <td class="num">¥{{ fmtMoney(r.alloc_amount) }}</td>
+                  <td>{{ r.note || '—' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </template>
+
+    <!-- v945：本单修改日志（含 AI 建单留痕，操作人显示「AI（真人姓名）」） -->
+    <ChangeLogDialog :show="saleLogOpen" :rows="saleLogRows" :loading="saleLogLoading"
+                     empty-text="这张单还没有修改记录" @close="saleLogOpen = false"/>
   </div>
 </template>
 
@@ -138,13 +237,15 @@
    🔴 发货的后果要写清楚：**按最早到期批次扣减**（过期批次不可售，缺货会被拦），
       因为它会真实改变库存，且用户点之前看不到「会扣哪几个批次」。 */
 import Skeleton from '../../components/Skeleton.vue'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '../../components/Icon.vue'
 import ColMenuPanel from '../../components/ColMenuPanel.vue'
+import ChangeLogDialog from '../../components/ChangeLogDialog.vue'
 import { useColSettings } from '../../composables/useColSettings.js'
 import { psiApi } from '../../api/psi'
 import { approvalApi } from '../../api/approvals'
+import { api } from '../../api/client'
 import { canDo, toast, store, confirm, prompt } from '../../store'
 import {
   SO_STATUS, DELIVERY_STATUS, ORDER_TYPE, textOf, tagOf, fmtMoney,
@@ -153,10 +254,50 @@ import {
 const route = useRoute()
 const router = useRouter()
 
+/* ---- v945：本单修改日志（GET /api/sale-orders/{id}/changes → {changes:[...]}） ---- */
+const saleLogOpen = ref(false)
+const saleLogLoading = ref(false)
+const saleLogItems = ref([])
+const SALE_LOG_FIELD = {
+  order_no: '单号', customer_id: '客户', total_amount: '金额', status: '状态',
+  order_date: '下单日期', delivery_date: '交货日期', note: '备注', operator_id: '操作人'
+}
+const saleLogRows = computed(() => (saleLogItems.value || []).map((r, i) => ({
+  key: (r.id != null ? r.id : 'row-' + i),
+  who: r.user_name || '系统',
+  whoIsAi: /^AI（/.test(r.user_name || ''),
+  at: String(r.created_at || '').replace('T', ' ').slice(0, 19),
+  event: ({ create: '建单', update: '修改', delete: '删除', sign: '签收', deliver: '发货' })[r.action] || r.action || '修改',
+  detail: (() => {
+    const f = SALE_LOG_FIELD[r.field_name] || r.field_name || ''
+    const before = r.old_value || '—'
+    const after = r.new_value || '—'
+    return (f ? f + '：' : '') + before + ' → ' + after
+  })()
+})))
+async function openSaleLog() {
+  const id = route.params.id
+  if (!id) return
+  saleLogOpen.value = true
+  saleLogLoading.value = true
+  try {
+    const d = await api('/api/sale-orders/' + id + '/changes')
+    const list = Array.isArray(d) ? d : ((d && d.changes) || (d && d.items) || [])
+    saleLogItems.value = list
+  } catch (e) {
+    toast('修改记录加载失败：' + (e.message || ''), 'error')
+    saleLogItems.value = []
+  } finally {
+    saleLogLoading.value = false
+  }
+}
+
 const SALE_DETAIL_COLS = [
   { key: 'prod', label: '商品', core: true },
+  { key: 'barcode', label: '条形码', core: false },
   { key: 'spec', label: '规格', core: false },
   { key: 'qty', label: '数量', core: true },
+  { key: 'mixed', label: '订单数量(混合)', core: false },
   { key: 'unit', label: '单位', core: false },
   { key: 'price', label: '单价', core: true },
   { key: 'amt', label: '金额', core: true },
@@ -166,7 +307,51 @@ const { isVisible, toggleCol, resetCols } = useColSettings('inv-sale-detail', SA
 const panel = ref(null)
 function openColMenu (e) { if (panel.value) panel.value.open(e) }
 
-const oid = Number(route.params.id)
+/* ---- v994：两页签（详情 / 货款）。用 query 而非本地 state：发链接能直达货款页 ---- */
+const TABS = [{ key: 'detail', text: '销售订单详情' }, { key: 'payments', text: '货款' }]
+const tab = computed(() => {
+  const k = String((route.query && route.query.tab) || '')
+  return TABS.some(t => t.key === k) ? k : 'detail'
+})
+function pickTab (k) {
+  router.replace({ path: route.path, query: k === 'detail' ? {} : { tab: k } })
+}
+
+/* ---- v994：货款（收款视角，只读派生） ---- */
+const pay = ref({})
+const payLoading = ref(false)
+const hasReceivable = computed(() => !!pay.value.has_receivable)
+const hasPrepaid = computed(() => Number(pay.value.prepaid_amount || 0) > 0)
+const unreceivedText = computed(() => hasReceivable.value ? ('¥' + fmtMoney(pay.value.unreceived_amount)) : '—')
+const payHint = computed(() => pay.value.hint || '')
+
+/* ---- v994：客户信用快照（欠款取真实应收 used；额度/账期全 0 ⇒ 未设置） ---- */
+const credit = ref({})
+const creditUsed = computed(() => Number(credit.value.used || 0))
+const creditText = computed(() => fmtMoney(creditUsed.value))
+const creditLimitText = computed(() => Number(credit.value.limit || 0) > 0 ? ('¥' + fmtMoney(credit.value.limit)) : '未设置')
+const creditDaysText = computed(() => Number(credit.value.credit_days || 0) > 0 ? (credit.value.credit_days + ' 天') : '未设置')
+const creditSharedText = computed(() => credit.value.shared ? '挂账' : '—')
+const creditHint = computed(() => {
+  if (!Number(credit.value.limit || 0)) return '这家客户没设信用额度和账期，当前欠款按全部未收应收显示。'
+  return ''
+})
+const isPendingAudit = computed(() => o.value.status === 'pending_approval')
+
+/* ---- v994：上一条 / 下一条（全库 id 倒序，不跟随列表筛选） ---- */
+const nb = ref({ has_prev: false, has_next: false })
+const navBusy = ref(false)
+const navErr = ref('')
+function goNeighbor (dir) {
+  const id = dir === 'prev' ? nb.value.prev_id : nb.value.next_id
+  if (!id || navBusy.value) return
+  navBusy.value = true
+  router.push('/inventory/sale/' + id).catch(() => {}).finally(() => { navBusy.value = false })
+}
+
+// v994：oid 必须**响应式** —— 上一条/下一条是同路由换 params，组件复用，
+//       常量 oid 会让跳转后仍读旧单据（地址变了、内容没变，且不报错）。
+const oid = computed(() => Number(route.params.id))
 const loading = ref(true)
 const err = ref('')
 const busy = ref(false)
@@ -221,20 +406,31 @@ const statusHint = computed(() => {
 async function load () {
   loading.value = true
   err.value = ''
-  try {
-    const [d, refs] = await Promise.all([
-      psiApi.getSale(oid),
-      warehouses.value.length ? Promise.resolve(null) : psiApi.refs('warehouses'),
-    ])
-    o.value = (d && d.order) || {}
-    items.value = (d && d.items) || []
-    if (refs && Array.isArray(refs.warehouses)) warehouses.value = refs.warehouses
-  } catch (e) {
-    err.value = e.message || '销售单读取失败'
-  } finally {
-    loading.value = false
-  }
+  const id = oid.value
+  // 主单是这一页的根：它失败才进错误态。货款 / 信用 / 相邻单据三个派生视图
+  // 各自 catch，任一失败只清空自己，不让整页崩（v994）。
+  let d
+  try { d = await psiApi.getSale(id) }
+  catch (e) { err.value = e.message || '销售单读取失败'; loading.value = false; return }
+  o.value = (d && d.order) || {}
+  items.value = (d && d.items) || []
+  const cid = (o.value.customer_id) || 0
+  const [refs, payR, nbR, creditR] = await Promise.all([
+    warehouses.value.length ? Promise.resolve(null) : psiApi.refs('warehouses').catch(() => null),
+    psiApi.getSalePayments(id).catch(() => ({})),
+    psiApi.getSaleNeighbors(id).catch(() => null),
+    cid ? psiApi.customerCredit(cid).catch(() => ({})) : Promise.resolve({}),
+  ])
+  if (refs && Array.isArray(refs.warehouses)) warehouses.value = refs.warehouses
+  pay.value = payR || {}
+  if (nbR) { nb.value = nbR; navErr.value = '' }
+  else { nb.value = { has_prev: false, has_next: false }; navErr.value = '相邻单据读取失败（不影响本单）' }
+  credit.value = creditR || {}
+  loading.value = false
 }
+
+// v994：同路由换 params（上一条/下一条）时组件复用 ⇒ 监听 oid 重新装载。
+watch(oid, (nv, ov) => { if (nv && nv !== ov) load() })
 
 async function doDeliver () {
   if (busy.value) return
@@ -356,7 +552,36 @@ onMounted(load)
   font-size:var(--fs-xs); color: var(--t3); white-space: nowrap;
 }
 
+/* ---- v994：待审核水印（纯 CSS 印章，只在该出现的状态显示） ---- */
+.isd-watermark {
+  display: inline-block; margin-left: var(--sp-2); padding: 1px var(--sp-2);
+  border: 2px solid var(--warn); color: var(--warn);
+  border-radius: var(--radius-sm); font-weight: 700; letter-spacing: 2px;
+  transform: rotate(-8deg); opacity: .8; font-size: var(--fs-sm);
+}
+/* ---- v994：客户信用条 ---- */
+.isd-credit { padding: var(--sp-3) var(--sp-4); margin-bottom: var(--sp-3) }
+.isd-credit-t { display: flex; align-items: baseline; gap: var(--sp-3); margin-bottom: var(--sp-h10) }
+.isd-credit-row { display: flex; gap: var(--sp-6); flex-wrap: wrap; align-items: baseline }
+.isd-credit-amt { font-size: var(--fs-lg); font-variant-numeric: tabular-nums }
+.isd-credit-due { color: var(--danger) }
+/* ---- v994：明细新列 ---- */
+.isd-barcode { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--t3) }
+.isd-mixed { white-space: nowrap; font-variant-numeric: tabular-nums }
+/* ---- v994：货款页签（收款视角） ---- */
+.isd-pay-info { padding: var(--sp-3) var(--sp-4); margin-bottom: var(--sp-3) }
+.isd-row { display: flex; gap: var(--sp-4); padding: var(--sp-h6) 0; border-bottom: 1px solid var(--border-subtle) }
+.isd-row:last-child { border-bottom: none }
+.isd-row-b { padding-top: var(--sp-3) }
+.isd-mono { font-family: var(--font-mono) }
+.isd-pay-due { font-size: var(--fs-lg); font-variant-numeric: tabular-nums }
+.isd-pay-hint { margin-top: var(--sp-2) }
+.isd-pay-empty { padding: var(--sp-5) var(--sp-4); color: var(--t2); text-align: center; line-height: var(--lh-normal) }
+.isd-pay-empty p { margin: 0 0 var(--sp-2) }
+.isd-pay-flows { padding: var(--sp-3) var(--sp-4) }
+
 @media (max-width: 640px) {
   .isd-hd { gap: var(--sp-4) }
+  .isd-credit-row { gap: var(--sp-4) }
 }
 </style>

@@ -217,7 +217,7 @@
       <div v-if="!items.length" class="state-empty">还没有明细，点击任意行末尾的 <Icon name="plus" :size="14" /> 按钮添加一行。</div>
 
       <div v-else class="table-wrap freeze-list">
-        <table class="tbl ipn-tbl">
+        <table class="tbl ipn-tbl" @keydown="onGridKey">
           <thead>
             <tr>
               <th class="seq-th col-gear-th">
@@ -255,6 +255,7 @@
               <td class="ipn-c-prod" @click="openProd(row)">
                 <div v-if="isCellOn(row, 'prod')" class="ipn-prod-combo">
                   <input :value="row._pkw" class="input ipn-in" placeholder="输入名称或条码搜索"
+                         data-gk-off
                          :aria-label="`第${i + 1}行 商品搜索`"
                          v-focus @input="onProdKw(row, $event)"
                          @keydown.down.prevent="pkMove(row, 1)" @keydown.up.prevent="pkMove(row, -1)"
@@ -319,7 +320,7 @@
                   折 {{ fmtMoney(basePriceOf(row)) }} 元/{{ row.baseUnit || '小单位' }}
                 </div>
               </td>
-              <td class="ipn-c-qty" @click="cellOn(row, 'qty')">
+              <td class="ipn-c-qty" data-col="qty" @click="cellOn(row, 'qty')">
                 <input v-if="isCellOn(row, 'qty')" v-model="row.quantity" v-focus
                        class="input ipn-in num" inputmode="decimal" @blur="cellOff" @keydown.esc="cellOff"
                        :aria-label="`第${i + 1}行 数量`" />
@@ -515,6 +516,10 @@ import ColMenuPanel from '../../../components/ColMenuPanel.vue'
 /* v444：列宽拖动。与「列显隐」是**两件事**（宽度跟屏幕走、显隐跟租户走），
    故是独立 composable，理由见 `useColResize.js` 文件头。 */
 import { useColResize } from '../../../composables/useColResize.js'
+/* v1009（阶段 0-2）：明细表键盘流 —— Enter/↑↓ 同列上下、Tab/←→ 左右。只移焦点，不碰提交。
+   🔴 本页的格子是「点击才展开输入框」的 cell-edit 型：`focusGridCell` 会先 `click()`
+      让页面自己的 `cellOn` 打开格子，再聚焦 —— 不在本文件复制任何展开逻辑。 */
+import { useGridKeys, focusRowCell } from '../../../composables/useGridKeys.js'
 import ColResizeHandle from '../../../components/ColResizeHandle.vue'
 /* v449：单据类型配置（标题 / 仓库标签 / 价格列名 / 列表落点）。**唯一来源** —— 页面里
    不再出现这些文案的第二份。 */
@@ -596,6 +601,8 @@ const panel = ref(null)
 function openColMenu (e) { if (panel.value) panel.value.open(e) }
 
 const { wStyle, startResize, resetColW } = useColResize('purchase-new', DETAIL_COLS)
+/* v1009（阶段 0-2）：键盘流（挂在 `<table @keydown>` 上，一次绑定覆盖全表）。 */
+const { onGridKey } = useGridKeys()
 
 /** 非激活态要显示商品名（不是 product_id）—— 从下拉的同一份清单取，避免另存一份名字导致两处不同步。 */
 function prodName (row) {
@@ -1110,6 +1117,10 @@ function pkChoose (row, p) {
   row._pkw = ''
   row._popen = false
   cellOff()
+  /* v1009（阶段 0-2）：选完商品光标直接落到本行「数量」。
+     🔴 采购单的数量格在单位/采购价之后（列序对齐舟谱），但录单顺序是
+        「选货 → 数量 → 价」，所以这里按语义跳，而不是按"下一列"跳。 */
+  nextTick(() => { focusRowCell(row.uid, 'qty') })
 }
 function pkEnter (row) {
   const m = prodMatches(row)
@@ -1982,7 +1993,8 @@ table.tbl.ipn-tbl td.seq-cell { padding: var(--sp-h2) var(--sp-1) }
   white-space: nowrap;
 }
 .ipn-tbl th.ipn-c-op { background: var(--bg2) }
-.ipn-tbl tbody tr:hover td.ipn-c-op { background: var(--bg2) }
+/* v942：与全局 table.tbl 悬停色同源，操作列不再单独用 --bg2，避免整行一深一浅 */
+.ipn-tbl tbody tr:hover td.ipn-c-op { background: var(--row-hover) }
 /* v431：明细行在 `.ipn-body` 滚动容器内滚入可见区时，底部留给「合计」条 ~32px 的留白，
    否则 scrollIntoView 会把行底顶到底、正好被合计条盖住。 */
 .ipn-tbl tbody tr { scroll-margin-bottom: 32px }

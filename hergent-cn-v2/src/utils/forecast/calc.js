@@ -108,8 +108,12 @@ export function rowBoxes(r) {
 }
 
 /* v661：换算「合计(箱)」时用的总量 —— 有分摊叠加就用「报量 + 分摊」，否则用后端权威 total。
-   `r.total` 是后端 `SUM(quantity)`（只读行才有），它**不含**分摊 ⇒ 不能直接拿来算。 */
-function rowTotalForBox(r) {
+   `r.total` 是后端 `SUM(quantity)`（只读行才有），它**不含**分摊 ⇒ 不能直接拿来算。
+   v895：**导出**。分摊面板的「按整箱向下/向上」必须先拿到「报单量（小单位）」才能反算
+   那个整数箱对应的加减单量（`F×pc − B`）；若在那里改写成 `rowBoxes(r) × pc`，
+   就多经过一次 3 位小数四舍五入 ⇒ 反算出来的预填值与格子里的预填值差一瓶。
+   ⇒ 分母只认这一处，面板直接复用。 */
+export function rowTotalForBox(r) {
   if (!r) return 0
   if (r.total != null && !rowHasAlloc(r)) return Number(r.total) || 0
   return rowSumAll(r)
@@ -275,8 +279,47 @@ export function allocSum(r) {
   return s
 }
 /* 本行是否真的叠加了分摊（= 门店列已含加单）。为真时「合计(箱)」已包含加单，
-   「最终下单」就**不能**再 + extraQty，否则同一笔加单会被算两遍。 */
+   「最终下单」就**不能**再 + extraQty，否则同一笔加单会被算两遍。
+   🔴 v915（2026-11-15 用户拍板）：分摊**只服务加单**（`allocSum` 恒 ≥ 0）。
+      减单（尤其"仓库有货所以少订"那种）一律不分摊 —— 门店提货量保持报单原值，
+      差额只体现在「最终下单」上。判据收口在 `Forecast.vue::buildAllocMap`（只写 > 0 的格）。 */
 export const rowHasAlloc = (r) => allocSum(r) !== 0
+
+/* v896（用户 2026-11-15 提出）：把小单位分摊量强制成**整数**（最大余数法）。
+   🔴 业务事实：瓶/组/袋**不可再拆**。后端 `allocate(total_delta)` 是箱级浮点算法
+      （−4 瓶 ⇒ −0.333 箱，按占比给 3 家 ⇒ 每家 −0.111 箱），×pc 换回小单位就是
+      −1.333 / −1.333 / −1.333 瓶 —— 报表上凭空把瓶子切开了，用户明确不接受。
+   ✅ 算法（与财务分钱同一套）：每家先取整，余下的零头按「小数部分」从大到小依次 +1，
+      直到合计正好等于 round(Σ输入) ⇒ **每人整数、总量守恒**（不多一瓶也不少一瓶）。
+      用户拍板：零头给「小数部分最大的那家」（并列时按表内顺序，稳定可复现）。
+   ⚠️ 只做修匀、不做重新分配：后端因「有人报量不够被夹到 0」而分不满的部分，
+      本函数不会凭空补出来（Σ 就只等于实际分出去的量）—— 分不满必须由面板显式说出来。
+   ⚠️ 混号（同时有加有减）不属于分摊的正常输出，遇到时退化为逐项四舍五入，绝不乱搬。 */
+export function intAllocSmall(list) {
+  const a = (Array.isArray(list) ? list : []).map(v => Number(v) || 0)
+  if (!a.length) return []
+  const hasPos = a.some(v => v > 1e-9)
+  const hasNeg = a.some(v => v < -1e-9)
+  if (hasPos && hasNeg) return a.map(v => Math.round(v))
+  const sign = a.reduce((s, v) => s + v, 0) < 0 ? -1 : 1
+  const abs = a.map(v => Math.abs(v))
+  const target = Math.round(abs.reduce((s, v) => s + v, 0))
+  const ints = abs.map(v => Math.floor(v + 1e-9))
+  let rest = target - ints.reduce((s, v) => s + v, 0)
+  if (rest > 0) {
+    const order = abs.map((v, i) => ({ i, f: v - Math.floor(v + 1e-9) }))
+      .sort((x, y) => (y.f - x.f) || (x.i - y.i))
+    for (let k = 0; k < rest; k++) ints[order[k % order.length].i]++
+  } else if (rest < 0) {
+    const order = abs.map((v, i) => ({ i, f: v - Math.floor(v + 1e-9) }))
+      .sort((x, y) => (x.f - y.f) || (x.i - y.i))
+    for (let k = 0; k < -rest; k++) {
+      const i = order[k % order.length].i
+      if (ints[i] > 0) ints[i]--
+    }
+  }
+  return ints.map(v => v * sign)
+}
 /* 合计(小单位) 的**显示口径**（含分摊）。`rowSum` 保持纯净不变 —— 它被 40+ 处
    （含保存后的下单载荷）调用，改它会连带把"报单量"的含义改掉。 */
 export const rowSumAll = (r) => rowSum(r) + allocSum(r)
@@ -287,6 +330,130 @@ export const rowSumAll = (r) => rowSum(r) + allocSum(r)
 //   ⚠️ 本函数是全站唯一实现 —— 模板显示 / 列统计 / 列筛选 / aria / 复制报单 / 下单金额 全部走它。
 //      改口径只改这里一处。（旧实现按「已定稿取 final_qty、未定稿取 0」分支，与显示口径并不一致。）
 export const rowExtraQty = (r) => Number(r && (r.extra_qty != null ? r.extra_qty : r.extraQty)) || 0
+
+/* ══════════════════════════════════════════════════════════════════════════
+   v895（2026-11-15 用户拍板）· 「加减单」改成**小单位**，取整方向可整期切换
+
+   用户原话：「把『加单（箱）』改成『加减单（小单位）』，以小单位来加减单；
+   最终下单目前的逻辑是向上取整，改成向下取整，并在加减单这一列把减掉的量预填进去，
+   用负数红字表示」；「有的用户习惯向上取整」⇒ 整期开关。
+
+   ── 一条恒等式把三件事绑死（**改任何一处前先读这段**）──────────────
+        B = 报单量（小单位，整数）
+        pc = 每箱数（perCase，唯一实现）
+        F = 最终下单(箱) = 取整(B ÷ pc)          ← 方向由 roundDirOf(r) 决定
+        E = 加减单(小单位) = F × pc − B          ← 恒等于「整箱对齐差额」
+      ⇒ `F × pc = B + E` **恒成立**，且 E 一定能被 pc 整除。
+         这是「预填 / 手填 / 分摊」三者不打架的地基：加减单不是一个自由量，
+         它只是「最终下单箱数」的另一种写法。
+
+   ── 预填为什么是**派生值**而不是写进 `extraQty` ─────────────────────
+     写进字段就有两个死结：① 和手填打架（谁是准的？）；② 报单量一改就过期
+     （小程序补报一条，预填还挂在上一个数上，且**零报错**）。
+     派生值天然没有这两个问题：B 变 ⇒ E 自动跟着变。
+     落库只在**保存**那一刻发生（见 extraSaveBox），且写进去的值 == 预填值
+     ⇒ 下次加载判据仍是「auto」（见 extraIsAuto 的幂等说明），不会退化成"人工值"。
+
+   ── 手工值怎么和预填区分（不用新增字段）──────────────────────────
+     判据：|手工值 − 预填值| < 0.5 个小单位 ⇒ 视为「还是系统那个数」，仍按 auto 处理。
+     · 用户没动过 ⇒ 相等 ⇒ auto ⇒ 报单量变了会跟着重算（正确）
+     · 用户改过 ⇒ 不等 ⇒ manual ⇒ 不再被覆盖（正确）
+     · 用户恰好填了一模一样的数 ⇒ 判成 auto —— 唯一副作用是"报单量再变时会跟着变"，
+       而那正是他要的结果。**用一条判据换掉一个字段，且两边都给出正确行为。**
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/** 取整方向：'down'（默认，2026-11-15 起）/ 'up'（旧行为，习惯向上的人整期切） */
+export const roundDirOf = (r) => (r && r.roundDir === 'up' ? 'up' : 'down')
+
+/* 取整到整数箱。`±1e-9` 是浮点护栏：72/24 可能算成 3.0000000000000004，
+   不加护栏 floor 会掉到 2、ceil 会跳到 4（v207 踩过，注释留在原处）。 */
+function roundBoxToInt(box, dir) {
+  const v = Number(box) || 0
+  return dir === 'up' ? Math.ceil(v - 1e-9) : Math.floor(v + 1e-9)
+}
+/* 就近对齐到整箱（手工加减单用）：离哪边近取哪边；正好半箱时按本期方向。
+   为什么手工值不按 roundDir 一刀切：用户填 +10 瓶是「想多要」，向下取整会变成
+   「少订」，与他的意图相反。就近 = 两边都不违背意图，且平局仍尊重本期方向。 */
+function nearestBox(box, dir) {
+  const v = Number(box) || 0
+  const f = Math.floor(v)
+  const d = v - f
+  if (d < 0.5 - 1e-9) return f
+  if (d > 0.5 + 1e-9) return f + 1
+  return dir === 'up' ? f + 1 : f
+}
+
+/* 手工填的加减单（**小单位**）。库/`r.extraQty` 里存的仍是**箱**（4368 行历史，
+   v895 用户拍板「仍存箱、界面换算」）⇒ 显示时乘 pc，写入时除 pc，只在这一处换算。
+   pc 缺失（缺规格）时返回 0 —— 换算不出来就不装作有数，与 boxMissing 同一纪律。 */
+export const extraManualSmall = (r) => {
+  if (!r) return 0
+  const pc = perCase(r.spec, r.unit, r)
+  if (!(pc > 0)) return 0
+  const bx = rowExtraQty(r)
+  if (!bx) return 0
+  return Math.round(bx * pc)
+}
+
+/* 系统预填的加减单（小单位）= 向下取整要"少订"的那点量（负数）或向上取整"多订"的（正数）。
+   🟢 只在「没有手工值、也没叠加分摊」时才是当前显示值 —— 判据见 extraShowSmall。 */
+export const prefillExtraSmall = (r) => {
+  if (!r) return 0
+  const pc = perCase(r.spec, r.unit, r)
+  if (!(pc > 0)) return 0
+  if (rowHasAlloc(r)) return 0          // 分摊已落进门店列 ⇒ 差额由 allocSum 表达，不再预填
+  const B = rowTotalForBox(r)
+  if (!B) return 0
+  const F = roundBoxToInt(B / pc, roundDirOf(r))
+  return Math.round(F * pc - B)
+}
+
+/* 这一行的加减单是否仍是「系统预填」（= 用户没动过）。见上方幂等说明。 */
+export const extraIsAuto = (r) => {
+  const man = extraManualSmall(r)
+  if (!man) return true
+  return Math.abs(man - prefillExtraSmall(r)) < 0.5
+}
+
+/* 🔴 加减单列的**唯一显示值**（小单位）。四个消费者全走它：
+   单元格 / 表尾合计 / 只读态 / 分摊面板初始化。
+   ⚠️ 顺序有讲究：分摊叠加 > 手工值 > 预填。分摊放最前是因为门店列已经含了分摊量，
+      再把预填叠上去就是同一笔差额算两遍（v661 的原坑）。 */
+export const extraShowSmall = (r) => {
+  if (!r) return 0
+  if (rowHasAlloc(r)) return Math.round(allocSum(r))
+  const man = extraManualSmall(r)
+  if (man && !extraIsAuto(r)) return man
+  return prefillExtraSmall(r)
+}
+
+/* 用户手填 → 对齐整箱后的**实际**加减单（小单位）。见 nearestBox 注释。
+   `intentSmall` = 输入框里那个人填的数（正=加、负=减）。 */
+export const extraAlignSmall = (r, intentSmall) => {
+  if (!r) return 0
+  const pc = perCase(r.spec, r.unit, r)
+  if (!(pc > 0)) return 0
+  const B = rowTotalForBox(r)
+  const v = Number(intentSmall) || 0
+  if (!v) return 0                       // 清空 = 回到系统预填（不是"填了个 0"）
+  const F = nearestBox((B + v) / pc, roundDirOf(r))
+  return Math.round(F * pc - B)
+}
+
+/* 保存载荷里的 `extra_qty`（**箱**，与库表/后端同单位）。
+   取值 = 当前显示值 ÷ pc，而不是 `r.extraQty` —— 预填没被写进字段，
+   直接用 r.extraQty 会把"屏幕上明明有 −5 瓶"存成 0（定稿/分摊全部落空）。 */
+export const extraSaveBox = (r) => {
+  if (!r) return 0
+  const pc = perCase(r.spec, r.unit, r)
+  const man = rowExtraQty(r)
+  if (!(pc > 0)) return man
+  if (man && !extraIsAuto(r)) return man          // 手工值原样（已是箱）
+  const s = extraShowSmall(r)
+  if (!s) return 0
+  return Math.round(s / pc * 1e6) / 1e6
+}
+
 export const rowFinalQty = (r) => {
   if (!r) return 0
   /* v184e：最终下单 = 合计(箱) + 加单(箱)（此前是 合计 + 加单（按件），与「合计(箱)」列脱节）。
@@ -302,6 +469,23 @@ export const rowFinalQty = (r) => {
      🔴 v661：有分摊叠加时**不再 + 加单** —— 分摊已经把加单分进各门店列，那些量已含在
         `rowBoxes` 里，再加一次就是把同一笔加单算两遍（22 箱的定稿会显示成 32 箱）。
         判据 `rowHasAlloc` 只看"这一行此刻是否真的叠加了分摊"，所以：
-        填了加单但没分摊 ⇒ 老口径；分摊了但门店列还没叠加 ⇒ 老口径。两者都对。 */
-  return Math.ceil(rowBoxes(r) - 1e-9) + (rowHasAlloc(r) ? 0 : rowExtraQty(r))
+        填了加单但没分摊 ⇒ 老口径；分摊了但门店列还没叠加 ⇒ 老口径。两者都对。
+
+     🔴 v895（2026-11-15）：取整方向从「一律向上」改为**按 roundDirOf(r)**（默认向下），
+        且手工加减单改为**按意图就近对齐整箱**（见 nearestBox）。
+        验算（B=77 瓶、pc=24、向下）：无手工 ⇒ floor(3.208)=3 箱；预填 = 3×24−77 = −5 瓶；
+        用户填 +10 ⇒ 就近到 4 箱 ⇒ 显示 +19 瓶 —— 三条路径给出同一箱数，永不打架。 */
+  const pc = perCase(r.spec, r.unit, r)
+  const dir = roundDirOf(r)
+  /* 缺规格：箱数无从换算（perCase=0）。沿用旧行为 —— 取整部分恒 0，手工加减单原样（箱）。 */
+  if (!(pc > 0)) return roundBoxToInt(rowBoxes(r), dir) + rowExtraQty(r)
+  /* 分摊已叠加：门店列含分摊 ⇒ 总量本身就该是整箱，只取整、不再叠手工值。 */
+  if (rowHasAlloc(r)) return roundBoxToInt(rowBoxes(r), dir)
+  const B = rowTotalForBox(r)
+  if (!B) return 0
+  const man = extraManualSmall(r)
+  /* 手工值（含"恰好等于预填"的那种）一律走就近对齐 —— 它本身就是从整箱反推出来的，
+     所以这条分支对 auto/manual 都给出同一个整数箱，方向参数只影响正好半箱的平局。 */
+  if (man) return nearestBox((B + man) / pc, dir)
+  return roundBoxToInt(B / pc, dir)
 }

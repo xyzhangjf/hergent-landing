@@ -41,10 +41,12 @@
       <div v-else class="table-wrap">
         <table class="tbl">
           <thead><tr>
+            <th class="seq-th">序号</th>
             <th>显示名</th><th>字段名</th><th>类型</th><th>选项</th><th class="num">排序号</th><th class="cf-ops-th">操作</th>
           </tr></thead>
           <tbody>
-            <tr v-for="f in rows" :key="f.id">
+            <tr v-for="(f, i) in rows" :key="f.id">
+              <td class="seq-cell"><span class="seq-num">{{ i + 1 }}</span></td>
               <td class="cf-name">{{ f.field_label }}</td>
               <td class="cf-key">{{ f.field_name }}</td>
               <td><span class="cf-chip">{{ typeLabel(f.field_type) }}</span></td>

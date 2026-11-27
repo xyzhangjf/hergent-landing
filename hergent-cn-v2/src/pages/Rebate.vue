@@ -241,7 +241,7 @@
       <div class="tb-right">
         <!-- v172：本页（品牌 / 商品目标）的修改日志。与「达成填报」共用同一个弹窗与
              同一套留痕设施，按钮规格与同排的「试算」对齐。 -->
-        <button class="btn btn-ghost" @click="openRuleLog"><Icon name="list"/> 修改日志</button>
+        <button class="btn btn-ghost" @click="openRuleLog"><Icon name="list"/> 日志</button>
         <button class="btn btn-ghost" title="按规则试算返利（也可在规则详情弹窗进入）" @click="showSimulate = !showSimulate">试算</button>
       </div>
     </div>
@@ -332,7 +332,7 @@
       <div class="card achv-card">
         <div class="panel-hd">
           <b>达成填报</b>
-          <span class="page-sub">在此填报实际达成与实际返利 · 实际返利供仪表盘「全年月度达成」返利柱使用 · 支持人工录入 / Excel 导入 / AI 自动回填</span>
+          <span class="page-sub">在此填报实际达成与实际返利 · 支持人工录入 / Excel 导入 / AI 自动回填</span>
         </div>
 
         <div class="achv-bar">
@@ -346,7 +346,7 @@
           <span class="achv-hint">共 {{ achvRows.length }} 行 · 已填报 {{ achvFilledCount }} 行</span>
           <div class="achv-ops">
             <!-- v171：修改日志（字段级留痕；数据源与写路径见下方弹窗注释） -->
-            <button class="btn btn-ghost btn-sm" @click="openAchvLog"><Icon name="list"/> 修改日志</button>
+            <button class="btn btn-ghost btn-sm" @click="openAchvLog"><Icon name="list"/> 日志</button>
             <button class="btn btn-ghost btn-sm" @click="downloadAchvTemplate">下载模板</button>
             <!-- v335：按钮级门禁 —— 导入 = POST /api/rebate-achievements/import（预览用同一端点 + preview=1，
                  不在 `_READ_ONLY_POST` 白名单里 ⇒ 预览也是 create）⇒ 整条导入链按 create 收起 -->
@@ -579,7 +579,7 @@
               <div class="cc-item"><span class="cc-l">进度</span><span class="cc-v">{{ c.progress_pct != null ? c.progress_pct + '%' : '—' }}</span></div>
               <div class="cc-item" title="全年预计：按当年已达成口径，用合同阶梯/比例计算（区别于月度表的「当月试算」）"><span class="cc-l">预计返利</span><span class="cc-v">¥{{ fmt(c.expected_rebate) }}</span></div>
               <div class="cc-item" v-if="c.rule_count != null"><span class="cc-l">挂载规则</span><span class="cc-v">{{ c.rule_count }} 条</span></div>
-              <div class="cc-item" v-if="c.contact_rebate_balance != null"><span class="cc-l">未结算余额(BV)</span><span class="cc-v">¥{{ fmt(c.contact_rebate_balance) }}</span></div>
+              <div class="cc-item" v-if="c.contact_rebate_balance != null"><span class="cc-l">未结算余额</span><span class="cc-v">¥{{ fmt(c.contact_rebate_balance) }}</span></div>
               <div class="cc-item" v-if="c.settled"><span class="cc-l">已返金额</span><span class="cc-v">¥{{ fmt(c.settled_amount) }}</span></div>
               <div class="cc-item" v-if="c.settled && c.settled_date"><span class="cc-l">结算日期</span><span class="cc-v">{{ c.settled_date }}</span></div>
             </div>
@@ -699,76 +699,26 @@
       </div>
     </template>
 
-    <Teleport to="body">
-      <Transition name="fade">
-        <div v-if="achvLogOpen" class="modal-overlay" @click.self="achvLogOpen = false"></div>
-      </Transition>
-      <Transition name="modal">
-        <div v-if="achvLogOpen" class="modal-card achv-log-card">
-          <div class="modal-hd">
-            <b><Icon name="list"/> 修改日志</b>
-            <button class="btn-close" @click="achvLogOpen = false"><Icon name="close"/></button>
-          </div>
-          <div class="modal-body achv-log-body">
-            <div class="achv-log-bar">
-              <input class="input" v-model.trim="achvLogKeyword"
-                     placeholder="搜索 修改人 / 对象 / 字段 / 数值" @keyup.enter="reloadAchvLog" />
-              <label v-if="achvLogSource === 'achv'" class="achv-log-chk">
-                <input type="checkbox" v-model="achvLogThisPeriod" @change="reloadAchvLog" />
-                只看本期（{{ achvMonth }}）
-              </label>
-              <button class="btn btn-ghost btn-sm" :disabled="achvLogLoading" @click="reloadAchvLog">
-                {{ achvLogLoading ? '载入中…' : '刷新' }}
-              </button>
-            </div>
-            <div v-if="achvLogLoading && !achvLogItems.length" class="state-empty">载入中…</div>
-            <div v-else-if="!achvLogItems.length" class="state-empty">
-              <p v-if="achvLogKeyword">没有匹配「{{ achvLogKeyword }}」的记录。</p>
-              <p v-else-if="achvLogThisPeriod">本期（{{ achvMonth }}）还没有修改记录。</p>
-              <p v-else>还没有修改记录。</p>
-            </div>
-            <template v-else>
-              <div class="achv-log-count">
-                共 <b>{{ achvLogTotal }}</b> 条
-                <span v-if="achvLogThisPeriod">· 已按期次「{{ achvMonth }}」筛选</span>
-                <span v-if="achvLogItems.length < achvLogTotal">· 当前显示最新 {{ achvLogItems.length }} 条</span>
-              </div>
-              <div class="table-wrap achv-log-wrap">
-                <table class="tbl">
-                  <thead>
-                    <tr>
-                      <th>时间</th><th>修改人</th><th>动作</th><th>对象</th>
-                      <th>字段</th><th class="num">修改前</th><th class="num">修改后</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="r in achvLogItems" :key="r.id">
-                      <td class="achv-log-at">{{ r.at }}</td>
-                      <td class="achv-log-who">{{ r.user_name || '系统' }}</td>
-                      <td><span class="tag" :class="achvLogActCls(r)">{{ r.action_label }}</span></td>
-                      <td class="achv-log-target" :title="r.target">{{ r.target || '—' }}</td>
-                      <td>{{ r.field_label }}</td>
-                        <td class="num achv-log-old" :title="achvLogVal(r, 'old')">{{ achvLogVal(r, 'old') }}</td>
-                        <td class="num achv-log-new" :title="achvLogVal(r, 'new')">
-                          <span v-if="r.action === 'delete'" class="achv-log-cleared">已清除</span>
-                          <template v-else>{{ achvLogVal(r, 'new') }}</template>
-                        </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </template>
-          </div>
-          <div class="modal-ft">
-            <button v-if="achvLogItems.length < achvLogTotal" class="btn btn-ghost"
-                    :disabled="achvLogLoading" @click="loadMoreAchvLog">
-              加载更多（已显示 {{ achvLogItems.length }}/{{ achvLogTotal }}）
-            </button>
-            <button class="btn btn-ghost" @click="achvLogOpen = false">关闭</button>
-          </div>
-        </div>
-      </Transition>
-    </Teleport>
+    <!-- v945：日志弹窗收编到公共组件（五列 / 10 条分页 / X+遮罩+ESC 三种关闭）。
+         搜索与「只看本期」是既有能力，放 toolbar 插槽保留；7 字段压成「详情信息」一句话。 -->
+    <ChangeLogDialog :show="achvLogOpen" :rows="achvLogRows" :loading="achvLogLoading"
+                     :empty-text="achvLogEmptyText" @close="achvLogOpen = false">
+      <template #toolbar>
+        <input class="input achv-log-search" v-model.trim="achvLogKeyword"
+               placeholder="搜索 修改人 / 对象 / 字段 / 数值" @keyup.enter="reloadAchvLog" />
+        <label v-if="achvLogSource === 'achv'" class="achv-log-chk">
+          <input type="checkbox" v-model="achvLogThisPeriod" @change="reloadAchvLog" />
+          只看本期（{{ achvMonth }}）
+        </label>
+        <button class="btn btn-ghost btn-sm" :disabled="achvLogLoading" @click="reloadAchvLog">
+          {{ achvLogLoading ? '载入中…' : '刷新' }}
+        </button>
+        <button v-if="achvLogTotal > achvLogItems.length" class="btn btn-ghost btn-sm"
+                :disabled="achvLogLoading" @click="loadMoreAchvLog">
+          加载更多（{{ achvLogItems.length }}/{{ achvLogTotal }}）
+        </button>
+      </template>
+    </ChangeLogDialog>
 
     <!-- 新建/编辑弹层 -->
     <!-- v122 拆分：目标规则表单已抽到 components/rebate/ —— 品牌页 / 商品页各自独立，
@@ -1250,6 +1200,7 @@ import CommitmentsTab from '../components/CommitmentsTab.vue'
 import SettlementScheduleTab from '../components/rebate/SettlementScheduleTab.vue'
 import EmptyState from '../components/EmptyState.vue'
 import GoLink from '../components/GoLink.vue'
+import ChangeLogDialog from '../components/ChangeLogDialog.vue'
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { toast, canDo } from '../store'
@@ -2325,6 +2276,30 @@ const achvLogItems = ref([])
 const achvLogTotal = ref(0)
 const achvLogKeyword = ref('')
 const achvLogThisPeriod = ref(false)
+
+/* v945：把字段级记录压成公共弹窗的五列契约。
+   操作人含 AI 前缀（后端写的是「AI（张俊峰）」）时组件自动加 AI 徽标。
+   详情信息一句话：「对象 · 字段：改前 → 改后」，删除动作显示「已清除」。 */
+const achvLogRows = computed(() => (achvLogItems.value || []).map(r => ({
+  key: r.id,
+  who: r.user_name || '系统',
+  whoIsAi: /^AI（/.test(r.user_name || ''),
+  at: r.at || '',
+  event: r.action_label || r.action || '修改',
+  detail: (() => {
+    const target = r.target ? r.target + ' · ' : ''
+    const field = r.field_label || r.field || ''
+    if (r.action === 'delete') return (target + field + '：已清除').trim()
+    const before = achvLogVal(r, 'old')
+    const after = achvLogVal(r, 'new')
+    if (before === '—' && after === '—') return (target + field).trim()
+    return (target + field + '：' + before + ' → ' + after).trim()
+  })()
+})))
+const achvLogEmptyText = computed(() =>
+  achvLogKeyword.value ? '没有匹配的记录。'
+    : achvLogThisPeriod.value ? '本期还没有修改记录。'
+      : '还没有修改记录。')
 
 function achvLogActCls(r) { return ACHV_LOG_ACT_CLS[r.action] || '' }
 function achvLogVal(r, which) {
@@ -3505,8 +3480,10 @@ onMounted(() => { loadRules(); loadBrandOptions(); loadProductRefs(); loadSuppli
 .achv-preview-errs li{font-size:var(--fs-sm);color:var(--t3);padding:var(--sp-h2) 0;border-bottom:1px dashed var(--border-subtle)}
 .achv-preview-ok{font-size:var(--fs-sm);color:var(--suc);margin:0}
 
-.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:1000}
-.modal-card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:580px;max-width:92vw;max-height:88vh;overflow-y:auto;background:var(--bg);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);z-index:1001}
+/* v882：原 1000/1001 低于全站工具条触发按钮档 1101 ⇒ 同屏时弹窗会被按钮穿透。
+   统一走页面模态令牌（1125/1130），与 Modal.vue / forecast-modal.css 同一口径。 */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:var(--z-page-modal-overlay)}
+.modal-card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:580px;max-width:92vw;max-height:88vh;overflow-y:auto;background:var(--bg);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);z-index:var(--z-page-modal)}
 .modal-hd{display:flex;align-items:center;justify-content:space-between;padding:var(--sp-4) var(--sp-5);border-bottom:1px solid var(--border-subtle)}
 /* v711：标题内「图标 + 文字」flex 居中（同 .panel-hd b 的理由：inline 下图标偏高 2px） */
 .modal-hd b{display:inline-flex;align-items:center;gap:var(--sp-h6)}
@@ -3514,34 +3491,10 @@ onMounted(() => { loadRules(); loadBrandOptions(); loadProductRefs(); loadSuppli
 .btn-close{border:none;background:none;font-size:var(--fs-stat);color:var(--t3);cursor:pointer}
 .modal-body{padding:var(--sp-5);display:flex;flex-direction:column;gap:var(--sp-4)}
 .modal-ft{display:flex;justify-content:flex-end;gap:var(--sp-h10);padding:var(--sp-4) var(--sp-5);border-top:1px solid var(--border-subtle);position:sticky;bottom:0;background:var(--bg);z-index:2}
-/* v171：达成填报「修改日志」弹窗 —— 7 列（时间/人/动作/对象/字段/前后值），
-   通用 .modal-card 的 580px 放不下，故加宽；表格区独立滚动 + 表头吸附，
-   长日志下滚时列名不会消失（否则读到一半就分不清哪列是"修改前"）。 */
-/* 7 列 × 全单行 ≈ 990px 的表格自然宽度；920px 会逼出横向滚动条（实测溢出 73px）。
-   故按内容给宽，同时用 calc(100vw - 64px) 兜住窄屏，不让弹窗顶到屏幕边缘。 */
-.achv-log-card{width:min(1140px,calc(100vw - 48px))}
-.achv-log-body{gap:var(--sp-h10)}
-.achv-log-bar{display:flex;align-items:center;gap:var(--sp-h10);flex-wrap:wrap}
-.achv-log-bar .input{flex:1;min-width:180px}
+/* v945：日志弹窗收编到 ChangeLogDialog，原 7 列专用样式已全部下线。
+   只留 toolbar 内两个既有控件的样式（搜索框 + 只看本期复选框）。 */
+.achv-log-search{flex:1;min-width:200px}
 .achv-log-chk{display:flex;align-items:center;gap:var(--sp-h6);font-size:var(--fs-sm);color:var(--t2);cursor:pointer;white-space:nowrap}
-.achv-log-count{font-size:var(--fs-sm);color:var(--t3)}
-.achv-log-wrap{max-height:min(56vh,520px);overflow:auto}
-.achv-log-wrap .tbl th{position:sticky;top:0;z-index:1;background:var(--bg3)}
-.achv-log-at{white-space:nowrap;color:var(--t2)}
-.achv-log-who{white-space:nowrap}
-/* 日志表每行的语义固定、且单元格文本都很短 ⇒ 一律单行，不许折行。
-   折行的实测后果：动作「Excel 导入」被拆成「Excel 导 / 入」、字段「实际达成金额」被拆成
-   两行，相邻行高参差不齐，一屏能看的记录数还少了一截。
-   对象名可能很长 ⇒ 单独用省略号截断，全文走 title 悬停（见模板 :title）。 */
-.achv-log-wrap .tbl td,.achv-log-wrap .tbl th{white-space:nowrap}
-.achv-log-wrap .tag{white-space:nowrap}
-.achv-log-target{max-width:210px;overflow:hidden;text-overflow:ellipsis}
-/* v172：规则日志的「修改前/后」可能是长摘要（如档位版本「2026-01-01 ~ 不限 · 100%~120% 返 3%」），
-   不封顶会把整张表撑出横向滚动条。超出部分省略，全文走 title（悬停可读）。 */
-.achv-log-old,.achv-log-new{max-width:190px;overflow:hidden;text-overflow:ellipsis}
-.achv-log-old{color:var(--t3)}
-.achv-log-new{font-weight:500}
-.achv-log-cleared{color:var(--dan);font-size:var(--fs-sm);font-weight:400}
 .form-row{display:flex;flex-direction:column;gap:var(--sp-h6)}
 .form-row label{font-size:var(--fs-sm);font-weight:500;color:var(--t2)}
 .form-grid2{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3)}

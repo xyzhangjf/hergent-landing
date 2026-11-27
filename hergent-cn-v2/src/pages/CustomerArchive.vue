@@ -239,7 +239,90 @@
     <ContactApprovals :show="approveOpen" @close="approveOpen = false"
                       @changed="onApprovalChanged" />
 
-    <Modal guard-close :show="formOpen" :width="880" :title="editTarget ? '编辑客户' : '新增客户'"
+    <!-- ══ v990 全屏编辑页（舟谱形态：独立页 + 5 组页签 + 连续滚动 + 底部固定栏）══
+         🔴 与下方 Modal 分支共用同一套表单状态（form/baseline/FORM_TABS/FIELD_META/saveForm），
+            只有外层骨架不同。两处字段模板必须同步改（改一处记得改另一处）。
+            字段区刻意用 v-show 而非 v-if —— 舟谱是「顶部页签 + 单页连续滚动」，
+            但保留页签的显隐语义（点组只看一组），避免一次铺 41 个字段把老板淹没。 -->
+    <ArchiveEditorShell v-if="isFullPage && formOpen" ref="shellRef"
+      :title="editTarget ? '编辑客户' : '新增客户'" :tabs="FORM_TABS"
+      v-model:tab="formTab" :columns="3" :dirty="formDirty" :saving="formSaving"
+      :finish-mode="!!createdId"
+      @back="goBackToList" @save="saveForm(false)" @save-add="saveForm(true)">
+      <template #footer-extra>
+        <button v-if="editTarget" class="btn btn-ghost" @click="openCustLog">日志</button>
+      </template>
+
+      <!-- 默认槽：字段渲染与下方弹窗版共用 curFields / formTab，逻辑一处、零重复。
+           v-show 按当前页签显隐（壳提供页签条，这里负责内容）。 -->
+      <p v-if="formTab === 'basic'" class="cas-tip">
+        按业务分五组，点上面的分组切换。没改动的项目会<b>保持原样</b>，不会被动到。
+      </p>
+      <div class="cas-form" :class="{ 'cas-form-3': isFullPage }">
+        <label v-for="k in curFields" :key="k" class="cas-f" :class="{ 'cas-f-full': FM(k).full }">
+          <span>{{ FM(k).label }}<i v-if="FM(k).req">*</i><em v-if="FM(k).hint">{{ FM(k).hint }}</em></span>
+          <select v-if="FM(k).options" v-model="form[k]" class="input">
+            <option v-for="o in FM(k).options" :key="o.v" :value="o.v">{{ o.t }}</option>
+          </select>
+          <div v-else-if="FM(k).ro" class="cas-ro">{{ roText(k) }}</div>
+          <textarea v-else-if="FM(k).area" v-model="form[k]" class="input cas-ta" :placeholder="FM(k).ph || ''"></textarea>
+          <input v-else v-model="form[k]" class="input" :type="FM(k).type || 'text'"
+                 :inputmode="FM(k).mode || null" :list="FM(k).list || null" :placeholder="FM(k).ph || ''">
+        </label>
+      </div>
+
+      <div v-show="formTab === 'tag'" class="cas-tagpane">
+        <div class="cas-tagpane-hd"><b>已选标签</b>
+          <button type="button" class="btn btn-ghost btn-sm" @click="openTagMgr">管理标签</button></div>
+        <div class="cas-tagpick">
+          <span v-if="!formTags.length" class="cas-miss">还没有标签</span>
+          <button v-for="tg in formTags" :key="'sel' + tg" type="button" class="cas-tagchip is-on"
+                  :title="'移除 ' + tg" @click="toggleFormTag(tg)">{{ tg }}<i>×</i></button>
+        </div>
+        <div class="cas-tagadd">
+          <select v-model="tagToAdd" class="input cas-tagsel" aria-label="选择要添加的标签">
+            <option value="">选一个已有标签…</option>
+            <option v-for="tg in tagsNotPicked" :key="'add' + tg.name" :value="tg.name">{{ tg.name }}</option>
+          </select>
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="!tagToAdd" @click="addFormTag">添加</button>
+        </div>
+      </div>
+
+      <div v-show="formTab === 'biz'" class="cas-chainpane">
+        <div class="cas-chainpane-hd"><b>所属连锁</b></div>
+        <div v-if="!editTarget" class="cas-chainpane-empty">先保存客户，就能挂到所属连锁下面。</div>
+        <div v-else-if="chainCurrent && !chainChanging" class="cas-chainrow">
+          <span class="cas-chainname">{{ chainCurrent.name }}</span>
+          <button type="button" class="btn btn-ghost btn-sm" @click="startChangeChain">换一个</button>
+          <button type="button" class="btn btn-ghost btn-sm" @click="clearChain">解除</button>
+        </div>
+        <input v-else-if="editTarget" v-model="chainKw" class="input" placeholder="搜客户名，选一个作为上级"
+               @input="searchChain">
+      </div>
+
+      <div v-show="formTab === 'oper'" class="ct-attach">
+        <div class="ct-attach-hd"><b>相关附件</b></div>
+        <div v-if="!editTarget" class="ct-attach-empty">先保存客户，就能在这里上传证照照片。</div>
+        <template v-else>
+          <ul v-if="ctAttachments.length" class="ct-attach-list">
+            <li v-for="a in ctAttachments" :key="a.id">
+              <button type="button" class="ct-attach-name" @click="downloadCtAttachment(a)">{{ a.filename }}</button>
+              <button type="button" class="ct-attach-del" :disabled="ctAttachBusy" @click="deleteCtAttachment(a)">删除</button>
+            </li>
+          </ul>
+          <input ref="ctAttachInput" type="file" class="ct-attach-file" @change="uploadCtAttachment">
+          <button type="button" class="btn btn-sm" :disabled="ctAttachBusy" @click="pickCtAttachFile">
+            {{ ctAttachBusy ? '处理中…' : '上传附件' }}
+          </button>
+        </template>
+      </div>
+
+      <CustomFieldsPanel v-show="formTab === 'settle' && editTarget" module="customers"
+                         :entity-id="editTarget.id" title="客户自定义字段" />
+    </ArchiveEditorShell>
+
+    <!-- 非全屏态：原弹窗（列表页里点「更多」等入口仍可能用到）。 -->
+    <Modal v-if="!isFullPage" guard-close :show="formOpen" :width="880" :title="editTarget ? '编辑客户' : '新增客户'"
            @close="formOpen = false">
       <p class="cas-tip">
         按业务分五组，点上面的分组切换。字段多但一屏只看一组，不会乱。
@@ -611,7 +694,11 @@ import { useColSettings } from '../composables/useColSettings.js'
 import ColMenuPanel from '../components/ColMenuPanel.vue'
 import ImportMapping from '../components/ImportMapping.vue'
 import ImportReceipt from '../components/ImportReceipt.vue'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
+/* v990：全屏编辑壳（对标舟谱「编辑=独立全屏标签页」）。只替换表单外层骨架，
+   字段/校验/diff/审批/附件逻辑一行不动 —— 降低这次形态改造的风险面。 */
+import ArchiveEditorShell from '../components/archive/ArchiveEditorShell.vue'
 /* v977：导出 xlsx。与商品档案同一套做法（前端生成，不走后端导出接口）——
    后端加一个 xlsx 依赖 + 一个接口，只为了拼同一份中文表头，不划算。 */
 import * as XLSX from 'xlsx'
@@ -864,6 +951,13 @@ async function onApprovalChanged() {
   // 通过了一条额度申请 ⇒ 列表那一列的值真的变了，必须重查（不重查会显示旧额度）
   await Promise.all([loadList(), loadApprovalCount()])
 }
+/* v990：全屏编辑路由状态。/archive/customers/new = 新增、/archive/customers/:id/edit = 编辑。
+   🔴 同一组件在「列表」与「编辑」两个路由间复用实例（Vue Router 同组件不重挂），
+      所以用 route.path 驱动而不是靠 onMounted —— 切标签/前进后退都能正确进出编辑态。 */
+const route = useRoute()
+const router = useRouter()
+const isFullPage = computed(() => /\/(customers\/new|customers\/\d+\/edit)$/.test(route.path))
+const shellRef = ref(null)
 const formOpen = ref(false)
 const formSaving = ref(false)
 const formTab = ref('basic')
@@ -1586,7 +1680,15 @@ function blankForm() {
   f.store_status = '正常'
   return f
 }
+/* v990：列表页按钮 → 走路由（开新标签、深链可恢复）；路由变化 → watch 调 fill*Form 填表。
+   fill*Form 保留原函数体，只把「开弹窗」的 formOpen=true 交给路由统一管。 */
 function openAdd() {
+  router.push('/archive/customers/new')
+}
+function openEdit(c) {
+  router.push('/archive/customers/' + c.id + '/edit')
+}
+function fillAddForm() {
   editTarget.value = null
   form.value = blankForm()
   baseline.value = {}
@@ -1605,7 +1707,7 @@ function openAdd() {
   chainChanging.value = false
   formOpen.value = true
 }
-function openEdit(c) {
+function fillEditForm(c) {
   editTarget.value = c
   const f = {}
   for (const k of FORM_FIELDS) f[k] = c[k] == null ? '' : String(c[k])
@@ -1733,9 +1835,19 @@ async function saveForm(andNew = false) {
       toast(r && r.id ? '客户已新建' : '已提交', 'ok')
     }
     if (!holdOpen) formOpen.value = false
+    // v990：全屏态保存成功后回列表（弹窗态只关窗）。有审批挂起时留在页内看退回值。
+    // ⚠️ 上面那句保持原样单行 —— 契约 contact-approval 按正则钉死它，加大括号会假红。
+    if (!holdOpen && isFullPage.value) { router.push('/archive/customers'); return }
     await Promise.all([loadList(), loadRegionTree(), loadOptions()])
   } catch (e) { toast(e.message || '保存失败', 'err') }
   finally { formSaving.value = false }
+}
+
+/** v990：全屏页「返回列表 / 取消 / 完成」。保存中拦一下；未保存改动由壳的离开守卫问。
+    用 replace 而不是 push —— 关掉编辑标签不该在浏览器历史里留下一条返回即重开编辑的记录。 */
+function goBackToList () {
+  if (formSaving.value) return
+  router.replace('/archive/customers')
 }
 
 /* ---- 导入客户 ---- */
@@ -1822,6 +1934,53 @@ onMounted(() => {
   loadTagOptions(); loadChainOptions();   // v978
   loadApprovalCount()                     // v980：待审批角标
   probeConnectors()
+  // v990：深链/刷新直接落在编辑路由时，实例挂载后立刻按 id 填表
+  if (isFullPage.value) syncFormFromRoute()
+})
+
+/* ── v990 全屏编辑路由联动 ──────────────────────────────────────────────
+   路由是「表单开不开、开哪一个」的唯一真相：列表按钮只 router.push，
+   这里 watch path 变化去填表/关表。这样标签切换、浏览器前进后退都对。 */
+let _routeLoadSeq = 0
+async function syncFormFromRoute () {
+  // v990 BUG 修复：全屏编辑保存/点完成后回列表会跳过 saveForm 里的 loadList，
+  // 且组件因路由派生 computed 复用不重建 ⇒ 借回列表时机补一次刷新。
+  if (!isFullPage.value) {
+    formOpen.value = false
+    await Promise.all([loadList(), loadRegionTree(), loadOptions()])
+    return
+  }
+  const m = route.path.match(/\/customers\/(\d+)\/edit$/)
+  if (!m) { fillAddForm(); return }              // /new
+  const id = Number(m[1])
+  // 先从当前列表找（从列表点进来时它就在）；找不到再全量取（深链直达）。
+  let c = items.value.find(x => Number(x.id) === id)
+  if (!c) {
+    const seq = ++_routeLoadSeq
+    try {
+      const d = await api('/api/contacts?type=customer&limit=5000')
+      if (seq !== _routeLoadSeq) return          // 路由已切走，丢弃过期结果
+      c = (d.items || []).find(x => Number(x.id) === id)
+    } catch { /* 下面统一提示 */ }
+  }
+  if (c) fillEditForm(c)
+  else toast('没找到这家客户（可能已被删除）', 'err')
+}
+watch(() => route.path, () => { syncFormFromRoute() })
+
+/* 未保存改动离开拦截：dirty = 有改动且没在保存中且不是刚建完待收尾。
+   🔴 必须走 shellRef.confirmLeave()（同屏二次确认），不能直接 next(false) 把人困住。 */
+const formDirty = computed(() => !!formOpen.value && !createdId.value && !formSaving.value &&
+  FORM_FIELDS.some(k => {
+    if (RO_FIELDS.includes(k)) return false
+    const nv = normVal(k, form.value[k])
+    return !(nv === baseline.value[k] || (nv === '' && NUM_FIELDS.includes(k)))
+  }))
+onBeforeRouteLeave((_to, _from, next) => {
+  if (!isFullPage.value || !formDirty.value) { next(); return }
+  const p = shellRef.value?.confirmLeave()
+  if (!p || typeof p.then !== 'function') { next(); return }
+  p.then(ok => next(ok))
 })
 </script>
 
@@ -1984,6 +2143,10 @@ onMounted(() => {
 .cas-tip{font-size:var(--fs-sm);color:var(--t2);line-height:var(--lh-normal);margin:0 0 var(--sp-3);background:var(--bg2);padding:var(--sp-2) var(--sp-3);border-radius:var(--radius-sm)}
 
 .cas-form{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3) var(--sp-4)}
+/* v990：全屏编辑页 3 列网格（对齐舟谱），窄屏回落 2/1 列。弹窗态保持原 2 列。 */
+.cas-form-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:1024px){.cas-form-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:720px){.cas-form-3{grid-template-columns:minmax(0,1fr)}}
 /* 五组分组页签：底部一条细线 + 选中项压一条主色下划线（与站内其它页签同一观感） */
 .cas-tabs{display:flex;gap:var(--sp-h6);border-bottom:1px solid var(--border-subtle);margin-bottom:var(--sp-4);flex-wrap:wrap}
 .cas-tab{appearance:none;background:none;border:0;padding:var(--sp-2) var(--sp-3);cursor:pointer;

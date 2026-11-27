@@ -9,7 +9,14 @@
        v1008：改成**宿主页显式声明能力**——传了 `on-reorder` 才出现「调整顺序」，
           传了 `on-freeze` 才出现「冻结列」。具备真实能力的页面（进销存三张列表）
           自己把表头改成 `v-for="<orderedCols>"` 并挂 `.psi-frz-4`，才敢开这两个开关。
-          没传的页面渲染结果与 v1007 之前**逐字一致**（不出现空 <th>、不带 draggable 属性）。 -->
+          没传的页面渲染结果与 v1007 之前**逐字一致**（不出现空 <th>、不带 draggable 属性）。
+
+       v1013（阶段 2-1）：加两个**可选插槽** `#name-extra`（作用域 `{col}`，列名右侧）
+          与 `#extra`（说明文案上方整块）—— 目的只有一个：让采购列表那份自研面板
+          （带「自定义字段」新增/改名/删除）能迁进本组件，而不丢能力。
+          同一条纪律：不传插槽 ⇒ 20 个宿主页渲染结果与 v1008 逐字一致。
+          ⚠️ 「自定义字段」不是列显隐：它是**服务端字段**（稳定 key、所有单据共用），
+             与「当前这套列的显隐/顺序/冻结」是两条不同的轴，所以走 `#extra` 而不并进表里。 -->
   <!-- 🔴 v882：模态必须 Teleport 到 body。留在页面 DOM 里会被宿主页祖先的层叠上下文
        （全屏层 z-index:1000 / 切页动画 transform / overflow:hidden）困住，
        1124 也只是局部值，与 Teleport 到根层的工具弹层、确认框比较时仍会倒挂。 -->
@@ -46,7 +53,12 @@
                      :aria-label="c.label" @change="onCheck(c.key, $event)" />
             </td>
             <td class="cs-seq">{{ i + 1 }}</td>
-            <td class="cs-name">{{ c.label }}<span v-if="c.core" class="cs-tag">固定</span></td>
+            <td class="cs-name">{{ c.label }}<span v-if="c.core" class="cs-tag">固定</span><!--
+              v1013（阶段 2-1）：列名右侧的**可选**扩展位。
+              给具备「自定义字段」能力的宿主页（采购列表）放「改名 / 删除」按钮 ——
+              那里没有表头右键菜单，面板是字段管理唯一的家。
+              🔴 不传 = 渲染结果与 v1008 逐字一致（空插槽只留一个注释节点，不参与布局）。
+              ⚠️ 作用域给 `{ col }`：宿主页要按 `col.custom` 决定要不要画按钮。 --><slot name="name-extra" :col="c" /></td>
             <!-- v1008 冻结列：单选开关。恒冻结列（`fixedFrozen`）显示为「已开 + 不可点」——
                  它本来就是冻结的，显示成"关"是撒谎，允许点掉又会让 freeze 语义自相矛盾。 -->
             <td v-if="canFreeze">
@@ -62,12 +74,24 @@
           </tr>
         </tbody>
       </table>
+      <!-- v1013（阶段 2-1）：说明文案上方的**可选**扩展区。
+           采购列表的「自定义字段（新增 / 恢复默认顺序）」整块从这里塞进来 ——
+           它是**服务端字段**（稳定 key、所有单据共用、换设备还在），
+           与「当前这套列的显隐/顺序/冻结」是两条不同的轴，所以不能并进上面的表。
+           不传 = 零渲染（20 个宿主页视觉不变）。 -->
+      <slot name="extra" />
       <div class="col-set-note">{{ noteText }}</div>
     </div>
 
     <div class="col-set-ft">
       <button class="cs-btn" @click="resetToDefault">恢复默认勾选</button>
-      <button v-if="canReorder || canFreeze" class="cs-btn" @click="onResetLayoutClick">恢复默认顺序</button>
+      <!-- 🔴 v1013：判据从 `canReorder || canFreeze` 改成**看有没有回调**。
+           原来只要宿主页有拖序/冻结能力就画这个按钮，但点击走 `onResetLayoutClick`
+           在没传 `onResetLayout` 时**什么都不做** —— 那正是本组件注释里明令禁止的
+           「不摆一个点了没反应的按钮」（v1008 起注释这么写、实现反着来，直到采购页
+           迁进来才暴露：它有拖序+冻结能力，但「恢复默认」是另一件事，故意不传）。
+           传了的页面（调拨 / 销售）行为与文案零变化。 -->
+      <button v-if="typeof onResetLayout === 'function'" class="cs-btn" @click="onResetLayoutClick">恢复默认顺序</button>
       <div class="cs-ft-r">
         <button class="cs-btn" @click="cancel">关闭</button>
         <button class="cs-btn cs-btn-primary" :disabled="!dirty" @click="save">保存</button>
@@ -106,6 +130,18 @@ const props = defineProps({
   freezeKeys:   { type: Array,  default: () => [] },
   /** 恒冻结、不参与开关的列 key。 */
   fixedFrozen:  { type: String, default: '' },
+
+  /* ══ v1013（阶段 2-1）：口径覆写（全默认「不传」⇒ 20 个宿主页渲染与行为不变）═══════ */
+  /** 可选：该列的**默认勾选**判据 `(colKey) => boolean`。
+   *  为什么要这个口子：本组件原本的默认口径是「可选列默认全开，除非显式 `def: false`」，
+   *  而采购列表的口径**相反** —— `on === true` 才默认显示、未标注的新列自动收起
+   *  （否则升级时老用户会平白多出十几列，横向直接炸开）。
+   *  ⚠️ 不注入时，点「恢复默认勾选」会把对方的可选列**全勾上** —— 那不是"恢复默认"，
+   *     是"全部打开"。所以这一项必须可注入，而不是让对方去改 `colList` 里的 `def`。 */
+  isDefaultOn:  { type: Function, default: null },
+  /** 可选：替换底部说明文案。采购列表多了「自定义字段 / 恢复默认」两项即时生效能力，
+   *  默认那句「拖拽顺序与冻结列即时生效」对它**表述不完整**（用户会以为自定义字段也要保存）。 */
+  note:         { type: String, default: '' },
 })
 
 /* modal 模式：不注入齿轮坐标、不因页面滚动收起、接管 Esc（见 useColMenu.js）。 */
@@ -170,6 +206,8 @@ function onResetLayoutClick () {
 /* 说明文案：把"哪些改动即时生效、哪些要点保存"讲清楚。
    开了拖序/冻结的页面必须说明它们的即时性 —— 否则用户会去点「保存」等它生效。 */
 const noteText = computed(() => {
+  /* 宿主页给了就逐字用它（采购列表要额外交代「自定义字段 / 恢复默认」也是即时的）。 */
+  if (props.note) return props.note
   if (canReorder.value || canFreeze.value) {
     return '拖拽顺序与冻结列即时生效；勾选显隐需点「保存」，点「关闭」或点面板外即可放弃。'
   }
@@ -177,12 +215,16 @@ const noteText = computed(() => {
 })
 
 function initDraft () {
-  /* 默认显隐口径逐字对齐 useColSettings.defaultVis()：可选列默认全开，
-     除非该列显式写了 `def: false`。别在这里另拍一套默认值。 */
+  /* 默认显隐口径：宿主页注入了 `isDefaultOn` 就照它，否则逐字对齐 useColSettings.defaultVis()
+     （可选列默认全开，除非该列显式写了 `def: false`）。别在这里另拍一套默认值。 */
   openDraft(
     optionalCols.value.map(c => c.key),
     k => props.isVisible(k),
-    k => { const c = props.colList.find(x => x.key === k); return c ? c.def !== false : true },
+    k => {
+      if (typeof props.isDefaultOn === 'function') return props.isDefaultOn(k) !== false
+      const c = props.colList.find(x => x.key === k)
+      return c ? c.def !== false : true
+    },
   )
 }
 

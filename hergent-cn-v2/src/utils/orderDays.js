@@ -202,3 +202,81 @@ export function guessOrderRuleFromName (name) {
 
   return null
 }
+
+/* ============================ 文本 → 规则（粘贴 / 网格手输） ============================
+
+   由来（用户 2026-11-13）：「到货周期 / 永辉编码 / 下单日 / 单价（进价/箱）这些列的数据
+   是不能批量粘贴的」—— 这几列当年一律设成只读（`edit:'ro'`），因为网格保存路径里没有它们，
+   摆输入框就是「假旋钮」。放开成可写之后，**必须**把人话翻成存储用的紧凑串：
+   `products.order_days` 只认 `d` / `w:1,3` / `p:odd` / `m:3,7`，后端 `normalize_order_rule`
+   认不出就整列不写（静默丢数据）——「粘了没生效且不报错」正是要治的病。
+
+   🔴 认不出返回 `null`，**不是** ''：
+      '' 的语义是「未设置 = 按每天算」，是**合法值**；null 表示「这段我不懂」。
+      调用方必须跳过并报数 —— 把不懂的写成"未设置"等于静默清空用户配置。
+
+   🔴 与 `guessOrderRuleFromName` 的分工（别合并）：
+      那个是从**长品名里捞线索**（'每日鲜酪蓝莓+3发货(单号下单)'），必须保守；
+      本函数要求**整串都能解释**（用户明确粘的就是这一列的值），可以认得更宽，
+      但同样不接受"含认不出片段"的串 —— 宁可报错让用户自己改。 */
+
+const CN_WD = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 日: 7, 天: 7, 七: 7 }
+
+/** 文本 → 规则串；`''` = 明确「未设置」；`null` = 认不出（调用方跳过并报数）。 */
+export function orderRuleFromText (text) {
+  const raw = String(text == null ? '' : text).trim()
+  if (!raw) return ''
+  if (/^(未设置|无|暂无|不限|清空|—|－|-|\/)$/.test(raw)) return ''
+  /* ① 已经是紧凑串（老用户可能直接从别处拷 'w:1,3,5'）—— 认得出就原样收 */
+  const compact = raw.replace(/\s+/g, '')
+  if (/^d$/i.test(compact)) return 'd'
+  if (/^[wmp]:[^|]+(?:\|[wmp]:[^|]+)*$/i.test(compact) && parseOrderRule(compact).length) {
+    return compact.toLowerCase()
+  }
+  /* ② 尾缀对规则没有信息量：'每周一三五下单' / '单号报单'。
+     🔴 尾缀里**不能**包含 `日`：'每日' 会被剥成 '每'、'每周六日' 会丢掉周日。 */
+  const s = raw
+    .replace(/[（(]\s*[）)]/g, '')
+    .replace(/(下单|报单|订货|发货|到货|配送)$/g, '')
+    .trim()
+  if (!s) return null
+  /* ③ 每天 —— 与其它片段并存时「每天」吃掉全部（orderRuleHit 里 d 恒真） */
+  if (/(每天|天天|每日|日配)/.test(s)) return 'd'
+  const parts = []
+  /* ④ 单号 / 双号 */
+  if (/(单号|单日|逢单|奇数)/.test(s)) parts.push('p:odd')
+  if (/(双号|双日|逢双|偶数)/.test(s)) parts.push('p:even')
+  /* ⑤ 每周几。**全局**扫 '周X'，且允许逗号/顿号续写在同一个匹配里 ——
+        '周一、周三、周五' 与 '每周二，四，五，日' 两种写法都能收全。
+        （若只在第一个关键词后取字符类，'、周' 会把第二段截断，只剩第一个周几。） */
+  const wd = []
+  s.replace(/(?:每)?(?:周|星期|礼拜)\s*([一二三四五六日天\d]+(?:[\s、,，和]+[一二三四五六日天\d]+)*)/g, (all, g) => {
+    String(g).replace(/[一二三四五六日天]/g, ch => {
+      const k = CN_WD[ch]
+      if (k && wd.indexOf(k) < 0) wd.push(k)
+      return ch
+    })
+    String(g).replace(/\d/g, d => {
+      const k = Number(d)
+      if (k >= 1 && k <= 7 && wd.indexOf(k) < 0) wd.push(k)
+      return d
+    })
+    return all
+  })
+  if (wd.length) parts.push('w:' + wd.sort((a, b) => a - b).join(','))
+  /* ⑥ 每月几号。顺序有讲究：
+        a. 显式「每月 3、7、11」先整段收（否则下面只认到紧挨「号」的那个 11）；
+        b. 再收「N号」这种逐项写法；
+        c. 最后才认**纯数字清单** —— 它最容易被误读成规格/数量，故要求整串都是数字。 */
+  const md = []
+  const addDay = n => { if (n >= 1 && n <= 31 && md.indexOf(n) < 0) md.push(n) }
+  const monList = s.match(/(?:每月|每个月)\s*([\d\s.．,，、]+)/)
+  if (monList) String(monList[1]).split(/[.．,，、\s]+/).forEach(x => { if (x) addDay(Number(x)) })
+  s.replace(/(\d{1,2})\s*号/g, (all, d) => { addDay(Number(d)); return all })
+  if (!md.length) {
+    const plain = s.replace(/[.．,，、/\\\s]+/g, ',')
+    if (/^\d{1,2}(?:,\d{1,2})*$/.test(plain)) plain.split(',').forEach(x => addDay(Number(x)))
+  }
+  if (md.length) parts.push('m:' + md.sort((a, b) => a - b).join(','))
+  return parts.length ? parts.join('|') : null
+}

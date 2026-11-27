@@ -4586,7 +4586,9 @@ button.cp-plus:hover{background:var(--bg2);color:var(--t1)}
 .md :deep(blockquote.md-quote--key .md-quote__tag){display:inline-block;margin-bottom:var(--sp-h2);padding:0 var(--sp-h6);border-radius:var(--radius-2xs);background:var(--war-solid);color:#fff;font-size:var(--fs-xs);font-weight:700;line-height:var(--lh-normal)}
 /* —— P2-b 表格：横向滚动容器 + 表头吸顶 —— */
 .md :deep(.md-table-wrap){margin:var(--sp-2) 0;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
-.md :deep(th){position:sticky;top:0;z-index:1}
+/* v883：底色与上方 `.md :deep(th){background:var(--bg2)}` 同值，这里再写一次是让
+   sticky 规则自己带上不透明遮挡面（副驾消息流纵向滚动时表头会吸顶）。 */
+.md :deep(th){position:sticky;top:0;z-index:1;background:var(--bg2)}
 /* —— v487 P2-③ 表格→图表开关（:deep 因 v-html 注入的 DOM 无 scoped 属性） —— */
 .md :deep(.md-table-bar){display:flex;justify-content:flex-end;margin:var(--sp-h2) 0 var(--sp-1)}
 .md :deep(.md-table-chart-toggle){font:inherit;font-size:var(--fs-xs);line-height:var(--lh-normal);color:var(--t3);background:transparent;border:1px solid var(--b2);border-radius:var(--radius-xs);padding:var(--sp-h2) var(--sp-2);cursor:pointer;transition:color var(--dur-base),border-color var(--dur-base)}

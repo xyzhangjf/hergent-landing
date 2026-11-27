@@ -13,7 +13,7 @@
       <div class="card kpi-strip cols-3">
         <div class="kpi"><div class="kpi-label">银行账户数</div><div class="kpi-val">{{ banks.length }}</div><div class="kpi-sub">已建银行类账户</div></div>
         <div class="kpi"><div class="kpi-label">银行资金总额</div><div class="kpi-val val-ok">¥{{ fmtMoney(bankTotal) }}</div><div class="kpi-sub">全部银行账户余额合计</div></div>
-        <div class="kpi"><div class="kpi-label">本期流水笔数</div><div class="kpi-val">{{ rows.length }}</div><div class="kpi-sub">筛选范围内已过账流水</div></div>
+        <div class="kpi"><div class="kpi-label">本期流水笔数</div><div class="kpi-val">{{ totalCount }}</div><div class="kpi-sub">筛选范围内已过账流水</div></div>
       </div>
 
       <!-- 筛选 -->
@@ -55,10 +55,11 @@
             </tbody>
             <tfoot>
               <tr>
-                <td class="ft-lb">本页合计</td>
+                <td class="ft-lb">合计</td>
                 <td></td><td></td><td></td><td></td><td></td>
-                <td class="num">{{ pageTotals.amount >= 0 ? '+' : '' }}{{ fmtMoney(pageTotals.amount) }}</td>
-                <td></td>
+                <td class="num">{{ amtText }}</td>
+                <!-- 🔴 v1012：本页一次列 500 条，真实银行流水 5,156 条 ⇒ 必须写出「共 N 条」 -->
+                <td class="fbk-foot-cnt">{{ cntText }}</td>
               </tr>
             </tfoot>
           </table>
@@ -84,11 +85,29 @@ import { fundDocLabel } from '../../constants/fundLabels'
 const sub = '按银行账户归集的已过账流水，逐笔与银行对账单勾对'
 const loading = ref(true), err = ref(''), banks = ref([]), rows = ref([])
 const f = reactive({ account: '', date_from: '', date_to: '' })
-/* v512：客户端「本页合计」—— 对当前页可见流水发生额求和（代数和）；余额列滚动余额，不合计。 */
-const pageTotals = computed(() => {
-  let amount = 0
-  for (const r of rows.value) amount += Number(r.amount || 0)
-  return { amount }
+/* 🔴 v1012 两个真缺陷：
+   ① **先截断后过滤** —— 后端原来是「全账户取最新 200 条 → 再筛银行账户」，
+      真实账上银行流水 5,156 条，若最近 200 条全是现金/微信，本页就是空表。
+      已在 SQL 里先按银行账户过滤再 LIMIT（`_flow_where` 的 `accounts`）。
+   ② 表尾「本页合计」是前端求和 —— 现在读服务端 `summary`（同一 WHERE 的全量）。 */
+const summary = ref({})
+const totalCount = computed(() => {
+  const n = Number(summary.value.count || 0) || rows.value.length
+  return n.toLocaleString('zh-CN')
+})
+const amtText = computed(() => {
+  const v = summary.value.amount
+  if (v === undefined || v === null) return '—'
+  const n = Number(v)
+  if (!isFinite(n)) return '—'
+  return (n >= 0 ? '+' : '') + fmtMoney(n)
+})
+const cntText = computed(() => {
+  const total = Number(summary.value.count || 0)
+  if (!total) return ''
+  const shown = rows.value.length
+  const t = total.toLocaleString('zh-CN')
+  return shown < total ? `共 ${t} 条（显示最近 ${shown} 条）` : `共 ${t} 条`
 })
 
 const bankTotal = computed(() => banks.value.reduce((s, a) => s + Number(a.current_balance || 0), 0))
@@ -99,6 +118,7 @@ async function load() {
     const d = await fundsApi.bankReconcile({ ...f })
     banks.value = Array.isArray(d.accounts) ? d.accounts : []
     rows.value = Array.isArray(d.flow) ? d.flow : []
+    summary.value = d.summary || {}
   } catch (e) { err.value = e.message || '加载失败' } finally { loading.value = false }
 }
 onMounted(load)
@@ -118,5 +138,6 @@ onMounted(load)
 .fbk-acct-b { font-size:var(--fs-lg); font-weight: 700 }
 .fbk-hint { padding: var(--sp-4); color: var(--t2); font-size:var(--fs-base) }
 .fbk-card { padding: 0; overflow: hidden }
+.fbk-foot-cnt { font-size:var(--fs-xs); color: var(--t3); white-space: nowrap }
 .fbk-foot { font-size:var(--fs-sm); color: var(--t2); margin: var(--sp-2) var(--sp-h2) 0 }
 </style>

@@ -42,9 +42,9 @@
               <tr>
                 <!-- v721：`本页合计` 从「序号」窄列里挪出来。加了操作列后总宽重算，
                      它被压成「本/页/合/计」四行竖排（截图实测）。这里跨前 4 列，右对齐。 -->
-                <td class="ft-lb" colspan="4">本页合计</td>
-                <td class="num">¥{{ fmtMoney(pageTotals.opening) }}</td>
-                <td class="num">¥{{ fmtMoney(pageTotals.current) }}</td>
+                <td class="ft-lb" colspan="4">合计（{{ cntText }}）</td>
+                <td class="num">{{ ftText(openingTotal) }}</td>
+                <td class="num">{{ ftText(total) }}</td>
                 <td></td>
               </tr>
             </tfoot>
@@ -116,16 +116,16 @@ import { fmtMoney } from '../../constants/psiLabels'
 
 const TYPES = ['现金', '银行', '微信', '支付宝', '其他']
 
-const loading = ref(true), err = ref(''), accounts = ref([]), total = ref(0)
-/* v512：客户端「本页合计」—— 后端余额表不返回合计，对当前页可见账户期初 / 当前余额求和。 */
-const pageTotals = computed(() => {
-  let opening = 0, current = 0
-  for (const a of accounts.value) {
-    opening += Number(a.opening_balance || 0)
-    current += Number(a.current_balance || 0)
-  }
-  return { opening, current }
-})
+const loading = ref(true), err = ref(''), accounts = ref([]), total = ref(0), openingTotal = ref(0)
+/* 🔴 v1012：合计改读服务端（`/api/funds/balance` 新增 `opening_total`）。
+   此前前端自遍历 accounts 求和 —— 账户表一旦分页/加筛选就只合当前页，
+   与 v992 采购/销售/调拨、v1012 资金单据同一类问题。取不到显示 `—`，不显示 0。 */
+const cntText = computed(() => `${accounts.value.length} 个账户`)
+function ftText(v) {
+  if (v === undefined || v === null) return '—'
+  const n = Number(v)
+  return isFinite(n) ? '¥' + fmtMoney(n) : '—'
+}
 
 /* ---------------- 新建 / 编辑 ---------------- */
 const formOpen = ref(false), editing = ref(false), saving = ref(false), formErr = ref(''), editId = ref(0)
@@ -177,7 +177,8 @@ async function load() {
   try {
     const d = await fundsApi.balance()
     accounts.value = Array.isArray(d.accounts) ? d.accounts : []
-    total.value = Number(d.total || 0)
+    total.value = d.total === undefined || d.total === null ? null : Number(d.total)
+    openingTotal.value = d.opening_total === undefined || d.opening_total === null ? null : Number(d.opening_total)
   } catch (e) { err.value = e.message || '加载失败' } finally { loading.value = false }
 }
 onMounted(load)

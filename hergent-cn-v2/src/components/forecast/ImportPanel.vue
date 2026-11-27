@@ -374,7 +374,9 @@ function reload() { emit('reload') }
 .imp-matrix{max-height:180px;overflow:auto;border:1px solid var(--bd);border-radius:var(--radius-md);margin-bottom:var(--sp-3)}
 .imp-matrix table{font-size:var(--fs-sm)}
 .imp-matrix th,.imp-matrix td{padding:5px var(--sp-2);border-bottom:1px solid var(--border-subtle);white-space:nowrap}
-.imp-matrix thead th{position:sticky;top:0;background:var(--bg3)}
+/* v883：底色本就不透明，补 z-index 让「表头高于表体」成为显式契约（另一份同款规则在
+   Forecast.vue 的 :deep 副本，两处必须同步 —— 导入预览在两态都会被挂出来）。 */
+.imp-matrix thead th{position:sticky;top:0;z-index:1;background:var(--bg3)}
 .imp-ft{display:flex;justify-content:flex-end;gap:var(--sp-h10);padding-top:var(--sp-h6)}
 .imp-ok{color:var(--suc);font-size:var(--fs-base);margin-bottom:var(--sp-3)}
 .imp-warn{color:var(--war);font-size:var(--fs-sm);margin-bottom:var(--sp-2)}

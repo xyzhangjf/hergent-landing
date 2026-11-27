@@ -19,6 +19,12 @@ import { productTargetsApi } from '../../api/modules'
    被 ErrorBoundary 吞掉 ⇒ 弹窗空白 / 数字全 NaN。构建不报错，只有真机点开才现形。
    与父级 `_allocPid()` 同一类：**引用了本文件没有的标识符**。 */
 import { fmt, parseNumInput } from '../../utils/forecast/format.js'
+/* v895（2026-11-15）：面板改说**小单位**（瓶/杯），与汇总表的「加减单(小单位)」列同一口径。
+   🔴 三个值都必须来自 calc.js 的唯一实现，本组件**不复制任何换算**：
+       · `perCase`        —— 每箱几个小单位（1 件 = 24 瓶 的唯一权威）
+       · `rowTotalForBox` —— 本行报单量（小单位），「按整箱取整」的分子
+       · `extraShowSmall` —— 格子此刻显示的加减单（分摊 > 手工 > 预填），面板开窗带入它 */
+import { perCase, rowTotalForBox, roundDirOf, extraShowSmall, prefillExtraSmall, intAllocSmall } from '../../utils/forecast/calc.js'
 import { toast } from '../../store'
 import Icon from '../Icon.vue'
 import GoLink from '../GoLink.vue'
@@ -200,6 +206,11 @@ const allocRatioOk = ref(false)
 const allocTargetId = ref(0)
 const allocFlags = ref({})
 const allocTotalRaw = ref('')         // 总量输入框的**原串**（见下方"为什么存原串"）
+/* v896：**这一次**用的是哪个取整方向（两颗「按整箱」按钮的高亮依据）。
+   🔴 不能用 `roundDirOf(props.row)` 当高亮判据 —— 那是工具栏「整期取整」的偏好，
+      与面板里这一下点击毫无关系（v895 的 bug：点「向上」数字对了、灯还亮在「向下」）。
+   打开面板时继承整期方向；用户手改总量后置空（此刻的数不是任何方向凑出来的）。 */
+const allocPickDir = ref('')
 const totalInput = ref(null)          // v660：总量输入框（总量为 0 时自动聚焦，见 loadAllocSetup 结尾）
 /* v658：三张原串表全部按**门店键**索引（`allocKeyOf(row)`，可能是别名而非数字）。
    ⚠️ 用对象当 map 时数字键与字符串键会被压成同一个字符串，混用不会报错但会串行 ——
@@ -207,7 +218,7 @@ const totalInput = ref(null)          // v660：总量输入框（总量为 0 �
 const allocRatiosRaw = ref({})        // {门店键: '占比原串'}
 const allocAllocsRaw = ref({})        // {门店键: '加单原串'}（显示用；每轮预演后回填）
 const allocArchiveRatios = ref({})    // 档案原比例（供「恢复档案原比例」）
-const allocFocusKey = ref('')         // 当前聚焦的「加单(箱)」输入框所属**门店键**（防预演回填打断输入）
+const allocFocusKey = ref('')         // 当前聚焦的「加单(小单位)」输入框所属**门店键**（防预演回填打断输入）
 let _allocSeq = 0
 let _allocTimer = null
 
@@ -235,7 +246,8 @@ function syncAllocAllocsFromRows() {
   const m = {}
   ;(allocRows.value || []).forEach(x => {
     const k = allocKeyOf(x)
-    if (k !== allocFocusKey.value) m[k] = String(_r3(x.alloc_box))
+    /* v895：`allocAllocsRaw` 存**小单位**（表格里显示的就是瓶）—— 后端行是箱，这里换算一次。 */
+    if (k !== allocFocusKey.value) m[k] = allocSmallText(x.alloc_box)
   })
   // 正在打字的那一格保留用户原串（预演回填不得打断输入）
   const fk = allocFocusKey.value
@@ -296,13 +308,46 @@ async function runAllocPreview() {
     }
     const d = await productTargetsApi.extraAllocPreview({
       periodId, productId: pid,
-      totalDelta: _allocNum(allocTotalRaw.value),
+      /* v895：面板录入的是**小单位**（瓶），后端 `allocate(total_delta)` 只认**箱** ⇒
+         下发前只在**这一处**换算（回填方向见 applyAlloc 的 emit）。
+         ⚠️ 别在这里顺手把 ratios 也改口径 —— 占比是纯比例，与单位无关。 */
+      totalDelta: allocToBox(_allocNum(allocTotalRaw.value)),
       ratios, members,
     })
     if (seq !== _allocSeq) return              // 过期响应直接丢弃（连点/连改会并发多个请求）
     // 同上：api() 已解包一层，`d` 就是 {rows,summary,ratio_total,…}，不要再取 `.data`
     const dd = d || null
-    allocRows.value = (dd && dd.rows) || []
+    const okRows = (dd && dd.rows) || []
+    /* v896：小单位**不可再拆**（瓶/组/袋没有半份）—— 后端 `allocate` 是箱级浮点，
+       −4 瓶按占比给 3 家会变成 −1.333 / −1.333 / −1.333 瓶。在**收到预演结果的这一处**
+       修匀成整数（最大余数法，见 calc.js::intAllocSmall），后面表格显示、汇总、
+       emit 给父级的回填全用这一份 ⇒ 不会长出第二个口径。
+       ⚠️ `summary` 是后端按箱算的，整数化后必须同步重算 allocated/unassigned，
+          否则「差 0.333 箱」这种话会冒出来。 */
+    const _pc = allocPc.value
+    if (_pc > 0 && okRows.length) {
+      /* 🔴 喂给整数修匀的必须是**未取整**的小单位浮点（`alloc_box × pc`），
+         不能先过 `allocToSmall`（它已经 Math.round）—— 每人先各自四舍五入，
+         小数部分就被提前丢掉，Σ 变成 7 而不是 8，修匀只能保住这个错的总额
+         （探针实测：总量 8 组，面板显示「加单合计 7 组 ✗ 差 1 组」）。 */
+      const ints = intAllocSmall(okRows.map(x => (Number(x.alloc_box) || 0) * _pc))
+      okRows.forEach((x, i) => {
+        const s = ints[i] || 0
+        x.alloc_box = s / _pc
+        const rb = Math.round((Number(x.reported_box) || 0) * _pc)
+        x.final_box = (rb + s) / _pc
+      })
+      const sum = dd && dd.summary
+      if (sum) {
+        const totalSmall = Math.round(allocTotalNum())
+        const doneSmall = ints.reduce((a, b) => a + b, 0)
+        sum.allocated = doneSmall / _pc
+        sum.unassigned = (totalSmall - doneSmall) / _pc
+        sum.total_delta = totalSmall / _pc
+        sum.fully_applied = Math.abs(totalSmall - doneSmall) < 0.5
+      }
+    }
+    allocRows.value = okRows
     allocSummary.value = (dd && dd.summary) || null
     allocRatioTotal.value = dd ? Number(dd.ratio_total) : 0
     allocRatioOk.value = dd ? !!dd.ratio_ok : false
@@ -344,7 +389,15 @@ async function loadAllocSetup() {
   allocFocusKey.value = ''
   allocPicked.value = {}            // v657：勾选态每次重开都重置为「全不勾」
   allocPickForced.value = false     // v659：手动进入名册的开关也随之复位
-  allocTotalRaw.value = String(_r3(row.extraQty))
+  /* v895：带入格子**此刻显示**的加减单（小单位；分摊 > 手工 > 预填）。
+     旧版带的是 `row.extraQty`（箱）—— 而预填值**刻意不写进字段**（写进去就会与手填打架、
+     报单量一改就过期，见 calc.js::prefillExtraSmall 注释）⇒ 带进来恒 0，
+     用户进面板看到「总量 0」，只能自己把刚才那个 −8 瓶再心算一遍填回去。
+     🔴 v915：只带**加单**部分（`Math.max(0, …)`）—— 减单不分摊，带负数是引导用户去做错的事。
+        本行若是减单，这里就是 0，上方另有一条说明（`allocRowDeltaSmall < 0`）讲清为什么。 */
+  allocTotalRaw.value = String(Math.max(0, Math.round(extraShowSmall(row))))
+  /* v896：继承整期方向作为这次的高亮初值（点按钮后会改成被点的那一个）。 */
+  allocPickDir.value = roundDirOf(row)
   allocBusy.value = true
   try {
     const d = await productTargetsApi.extraAllocSetup(periodId, pid)
@@ -364,9 +417,15 @@ async function loadAllocSetup() {
          （未保存），一点「分摊」总量就被后端 `forecast_extra_qty` 里的旧值 100 顶掉，
          他再点保存，回填的自然是 100 ⇒ 体感就是「我填的数没有回填」。
          本行有值就以本行为准（那是用户此刻的手笔），后端值只做空值兜底。 */
-      const cur = Number(data.total_delta) || 0
-      if (cur && !(Math.abs(Number(row.extraQty) || 0) > 1e-9)) {
-        allocTotalRaw.value = String(_r3(cur))
+      /* v895：`data.total_delta` 是**箱**（后端 `allocate` 的契约，4368 行历史全箱）⇒
+         换成本面板的小单位再填。兜底判据同步换成「格子里此刻的显示值是不是 0」：
+         旧版拿 `row.extraQty` 判，而预填值不写字段 ⇒ 恒 0 ⇒ 后端旧值每次都会把
+         面板刚带进来的预填值顶掉（正是 v660 修过的那个病，换了个入口复发）。 */
+      const cur = allocToSmall(Number(data.total_delta) || 0)
+      if (cur && !(Math.abs(extraShowSmall(row)) > 0.5)) {
+        /* v896：小单位没有小数 —— 后端 total_delta 是箱，换算回来可能带尾数（−4.0000001）
+           ⇒ 落进输入框前取整一次。 */
+        allocTotalRaw.value = String(Math.round(cur))
       }
       const arch = {}, raw = {}
       ;(data.members || []).forEach(m => {
@@ -409,8 +468,25 @@ function focusTotal() {
 /* 总量（改完离开这一格 ⇒ 联动重算） */
 function onAllocTotalInput(e) { props.numInput(e, (v) => { allocTotalRaw.value = v }) }
 function onAllocTotalCommit(e) {
-  const v = _allocNum(e && e.target ? e.target.value : allocTotalRaw.value)
+  const raw = _allocNum(e && e.target ? e.target.value : allocTotalRaw.value)
+  /* v896：小单位**没有半瓶/半组** —— 手填小数一律取整（四舍五入）并明说，
+     否则用户会以为"我填了 −4.5，系统背着我改了"。 */
+  const v = Math.round(raw)
+  /* 🔴 v915（2026-11-15 用户拍板）：**减单不接受分摊** —— 填负数直接按 0 处理并说清理由。
+     减单减的是「向厂家订的量」，门店提货量不能跟着减（否则"仓库有货才减单"这条路走不通，
+     仓库里的货永远分不出去）。所以这里不是"暂时不支持"，而是这条口径本身不该存在。
+     ⚠️ 必须明说，不能静默改数 —— 静默改数正是本项目反复要防的那类失效。 */
+  if (v < 0) {
+    allocTotalRaw.value = '0'
+    allocPickDir.value = ''
+    toast('减单不分摊 —— 减单只减向厂家订的量（最终下单），门店提货量保持报单原值。'
+          + '要分给门店请填正数（加单）。', 'warn')
+    runAllocPreview()
+    return
+  }
   allocTotalRaw.value = String(v)
+  allocPickDir.value = ''          // 手填的数不是任何「整箱凑」出来的 ⇒ 两颗灯都灭
+  if (Math.abs(raw - v) > 1e-9) toast(`没有半个${allocUnitName.value} —— 已取整为 ${v}`, 'warn')
   loadAllocArchivedRatiosIfEmpty()
   runAllocPreview()
 }
@@ -431,7 +507,8 @@ function loadAllocArchivedRatiosIfEmpty() {
   allocRatiosRaw.value = m
 }
 
-/* 加单(箱) 直接改 ⇒ **反向回推比例**：rᵢ := aᵢ / Σa × 100，并把总量改为 Σa。
+/* 加单(小单位) 直接改 ⇒ **反向回推比例**：rᵢ := aᵢ / Σa × 100，并把总量改为 Σa。
+   v895：aᵢ 与总量现在都是**小单位**（瓶）—— 反推比例只用到比值，单位整体缩放不影响结果。
    为什么双向都要收敛：只改 aᵢ 而不改 rᵢ 会让 Σaᵢ ≠ 总量，而 `allocate()` 是按占比算的
    ⇒ 下一次预演会把用户刚填的数**改回去**（"填了没用"）。两条路径必须同时收敛。
    🔴 归一化是**公开的界面规则**（不是 `allocate` 的第二份实现）：它只做"按权重缩放"，
@@ -452,13 +529,14 @@ function onAllocAllocCommit(e, key) {
     runAllocPreview()
     return
   }
-  const v = _allocNum(e && e.target ? e.target.value : allocAllocsRaw.value[key])
+  /* v896：小单位不可拆 —— 单人加单量也取整（否则总量会跟着变成小数）。 */
+  const v = Math.round(_allocNum(e && e.target ? e.target.value : allocAllocsRaw.value[key]))
   allocAllocsRaw.value[key] = String(v)
-  const want = {}          // {门店键: 用户想要的加单量}
+  const want = {}          // {门店键: 用户想要的加单量（小单位）}
   rows.forEach(x => {
     const k = allocKeyOf(x)
     want[k] = (k === key) ? v
-      : _allocNum(allocAllocsRaw.value[k] != null ? allocAllocsRaw.value[k] : _r3(x.alloc_box))
+      : _allocNum(allocAllocsRaw.value[k] != null ? allocAllocsRaw.value[k] : allocSmallText(x.alloc_box))
   })
   const sum = Object.keys(want).reduce((s, k) => s + (Number(want[k]) || 0), 0)
   if (Math.abs(sum) < 1e-9) { toast('各人的加单量合计为 0，无法反推占比', 'warn'); runAllocPreview(); return }
@@ -475,7 +553,8 @@ function onAllocAllocCommit(e, key) {
   const newRaw = {}
   keys.forEach((k, i) => { newRaw[k] = String(rnd[i]) })
   allocRatiosRaw.value = newRaw
-  allocTotalRaw.value = String(_r3(sum))
+  allocTotalRaw.value = String(Math.round(sum))
+  allocPickDir.value = ''          // 逐人改过 ⇒ 总量是各家之和，不再是某个方向凑出来的
   runAllocPreview()
 }
 
@@ -652,8 +731,122 @@ function allocAllocNum(key) {
   const raw = allocAllocsRaw.value[key]
   if (raw != null) return _allocNum(raw)
   const r = (allocRows.value || []).find(x => allocKeyOf(x) === key)
-  return r ? Number(r.alloc_box) || 0 : 0
+  return r ? allocToSmall(r.alloc_box) : 0
 }
+
+/* ══ v895（2026-11-15）：本面板的**小单位**口径 ═══════════════════════════════════
+   汇总表那一列已叫「加减单(小单位)」，点「分摊」进来却还按箱填（−0.33 箱）——
+   用户得自己心算"我那 −8 瓶是几箱"，而这笔量本来就是**不足一箱的零头**，
+   箱级输入框连 1 瓶都表达不了。⇒ 面板整体改说小单位：
+     · 顶部总量：录入 = 瓶，右侧 `≈ N 箱` 只是附注（v660 时方向正相反）
+     · 表格三列：报量 / 加单 / 定稿 全部是瓶（后端下发的是箱，显示时换算）
+   🔴 后端契约**不变**（`total_delta` 只认箱）⇒ 换算只发生在两个边界：
+      `runAllocPreview`（下发 ÷ pc）与 `applyAlloc`（emit × pc → 箱）。
+   🔴 pc 取 `props.row` + `perCase`（与 rowFinalQty 同一个对象、同一个函数），
+      不读 `product.large_ratio` —— 「按中单位报单」的行 pc = lr/mr ≠ lr，
+      拿 large_ratio 换算会整倍地错（见 perCase 第 ② 支）。 */
+const allocPc = computed(() => {
+  const r = props.row || (allocSetup.value && allocSetup.value.product) || null
+  if (!r) return 0
+  const pc = perCase(r.spec, r.unit, r)
+  return pc > 0 ? pc : 0
+})
+/* 小单位叫什么：pc === 1 说明这一行的报单单位**就是箱**（按大单位报单），
+   此时把单位标成「瓶」是骗人 ⇒ 标「箱」。缺规格时退回商品档案的单位名。 */
+const allocUnitName = computed(() => {
+  if (allocPc.value === 1) return '箱'
+  const p = (allocSetup.value && allocSetup.value.product) || {}
+  return String(p.unit || '小单位')
+})
+const allocToBox = (small) => {
+  const pc = allocPc.value
+  const v = Number(small) || 0
+  return pc > 0 ? v / pc : v
+}
+const allocToSmall = (box) => {
+  const pc = allocPc.value
+  const v = Number(box) || 0
+  /* v896：换算回小单位一律**取整** —— 小单位不可拆，箱级浮点 ×pc 只会得到
+     `304.00000000000006` 这种尾差；铺到界面上就是「304.00000000000006 组」。
+     pc 缺失时保留原值（换算不出来就别装作算过，与 boxMissing 同一纪律）。 */
+  return pc > 0 ? Math.round(v * pc) : v
+}
+/* `≈ N 箱` 的文案：整箱不带小数（写 "26 箱"，不写 "26.000 箱"），零头保留 3 位
+   （与「合计(箱)」同精度，见 calc.js::boxesOf 的 3 位理由）。 */
+function allocBoxText(small) {
+  const b = allocToBox(small)
+  if (!b) return '0'
+  return Math.abs(b - Math.round(b)) < 1e-6 ? String(Math.round(b)) : String(Math.round(b * 1000) / 1000)
+}
+/* 箱 → 输入框里的串（小单位）。落成整瓶就不带小数（"−8"，不是 "−7.992"）：
+   后端按占比分箱是浮点，乘以 pc 后几乎总是 7.992 这种数 —— 直接铺到格子里
+   用户会以为系统在给他算半瓶。差 0.005 以内就当整瓶。 */
+function allocSmallText(box) {
+  const v = allocToSmall(box)
+  const r = Math.round(v)
+  return Math.abs(v - r) < 0.005 ? String(r) : String(_r2(v))
+}
+/* 本行报单量（**小单位**）—— 「按整箱取整」的分子。与 rowFinalQty 同源（rowTotalForBox），
+   不写成 `rowBoxes(r) × pc`：那会多经一次 3 位小数四舍五入，反算出的预填值与格子里差一瓶。 */
+function allocReportSmall() {
+  const r = props.row
+  if (!r) return 0
+  return Math.round(rowTotalForBox(r))
+}
+/* 需求③（用户 2026-11-15）：「有的用户习惯向上取整」—— 进面板一键把该方向的整箱差额
+   填进总量框。公式 `F×pc − B` 与汇总表格子里的预填**完全同源**，不另立一套。
+   为什么需要按钮：整期开关只决定"默认方向"，而这一次他可能就想多订一箱；
+   手算「26 箱 × 24瓶 − 611瓶」既不现实也容易错，错了他还以为系统算错了。
+   v915：`dir='down'` 在面板里**已无入口**（向下的差额是减单，减单不分摊）——
+   函数保留这个分支只作纵深防御：万一有旁路调进来，拒绝落到负总量上，而不是静默写个负数。 */
+function allocRoundTotal(dir) {
+  const pc = allocPc.value
+  if (!(pc > 0)) {
+    toast('这个商品的档案里没有规格（每箱几个小单位），算不出整箱数 —— 请先在商品档案补规格', 'warn')
+    return
+  }
+  const B = allocReportSmall()
+  if (!B) { toast('本行本期还没有报单量 —— 没有可凑整的数量', 'warn'); return }
+  const box = dir === 'up' ? Math.ceil(B / pc - 1e-9) : Math.floor(B / pc + 1e-9)
+  const small = Math.round(box * pc - B)
+  if (small < 0) {
+    /* 减单（少订的量）→ 不分摊。直接说清它去哪儿生效，避免用户以为漏了一步。 */
+    toast(`向下凑整得到的是**减单** ${Math.abs(small)} ${allocUnitName.value} —— 减单不分摊，`
+          + `直接留在「加减单」列就生效（最终下单少订这么多，门店提货量不变）`, 'warn')
+    return
+  }
+  allocTotalRaw.value = String(small)
+  /* v896：记下"这一次用的是这个方向" —— 两颗按钮的高亮读它（v895 读的是整期开关，
+     所以点了「向上」灯还亮在「向下」，用户报的就是这个）。 */
+  allocPickDir.value = dir
+  loadAllocArchivedRatiosIfEmpty()
+  runAllocPreview()
+  toast(small === 0
+    ? `报单 ${B} ${allocUnitName.value} 正好是 ${box} 箱整，加减单为 0`
+    : `已按整箱${dir === 'up' ? '向上' : '向下'}：报 ${B} ${allocUnitName.value} = ${allocBoxText(B)} 箱`
+      + ` ⇒ 定 ${box} 箱 ⇒ ${small > 0 ? '加' : '减'} ${Math.abs(small)} ${allocUnitName.value}`, 'ok')
+}
+/* 总量是不是就等于「本行此刻的预填值」—— 用来在顶部点明"这个数是系统带的、不是你填的"。
+   ⚠️ 判据取 `prefillExtraSmall`（只算凑整差额）而**不是** `extraShowSmall`：
+      后者在有分摊时返回 allocSum（那是"已分出去的量"），拿它比会把一个完全不同的数
+      说成"系统预填"。用户一改就消失，不会变成新的噪音。 */
+const allocTotalIsPrefill = computed(() => {
+  const r = props.row
+  if (!r) return false
+  const pre = prefillExtraSmall(r)
+  /* v916：只有**加单方向**的预填才配这句话 —— 向下取整的预填是负数，而面板只分摊加单
+     （带入时已 `max(0, …)`），此时框里是 0、预填是 −X，两者根本不是一个数；
+     再说"这是系统预填的"会让用户以为系统算出了一个 0。 */
+  if (!(pre > 0)) return false
+  return Math.abs(allocTotalNum() - pre) < 0.5
+})
+/* 整期开关此刻的方向（'down' / 'up'）—— 只用来给两个按钮标"当前"。 */
+const allocRowDir = computed(() => roundDirOf(props.row))
+/* v915：本行此刻的加减单（小单位，**带正负**）—— 只用于两件事：
+   ① 本行是减单时给一条说明（减单不分摊，别再让用户以为漏了分摊）；
+   ② 应用前的纵深防御（负数一律拒收）。
+   注意它**不参与**任何分摊计算：面板里能分摊的只有正数（见 onAllocTotalCommit / applyAlloc）。 */
+const allocRowDeltaSmall = computed(() => (props.row ? Math.round(extraShowSmall(props.row)) : 0))
 
 /* 应用：① 比例写目标档案（全期生效，仅在改动时写）② 加单量回填本行（仍随「保存」落库） */
 async function applyAlloc() {
@@ -717,18 +910,27 @@ async function applyAlloc() {
        正是本项目反复要防的那类静默失效。
        ⇒ 占比照存（那是他真正设好的东西），但**不关闭弹窗**、聚焦总量框、
          用 warn 说明「占比已存、数量还是 0」，让他当场填完再点一次。 */
-    const _amt = allocTotalNum()
+    const _amt = allocTotalNum()          // v895：小单位（顶部输入框的口径）
+    /* v915：负数一律拒收（纵深防御）。正常路径已在 onAllocTotalCommit 拦掉，
+       但"旧草稿恢复 / 键盘回车绕过 change"这些旁路仍可能带着负数进来 ——
+       一旦落库就是"把门店提货单减掉"，正是本次要根除的行为。 */
+    if (_amt < 0) {
+      toast('减单不分摊 —— 减单只减向厂家订的量，门店提货量保持报单原值', 'warn')
+      return
+    }
     if (Math.abs(_amt) < 1e-9) {
-      toast('占比已保存，但本期加单/减单总量还是 0 —— 没有任何数量可回填。'
+      toast('占比已保存，但本期加单总量还是 0 —— 没有任何数量可回填。'
             + '请在上方「本期加单总量」里填数量，再点一次这个按钮。', 'warn')
       focusTotal()
       return
     }
     /* v661：连**分配结果**一起交给父级 —— 父级要把每个门店分到的量叠到它那一列
        （用户 2026-10-24 拍板「门店列直接显示最终量」）。带 `alloc_box`（箱）而不是
-       已换算的桶：换算必须由父级用 `perCase` 做，与「合计(箱)」同源，本组件不复制那份口径。 */
+       已换算的桶：换算必须由父级用 `perCase` 做，与「合计(箱)」同源，本组件不复制那份口径。
+       🔴 v895：`extraQty` 是父级 `row.extraQty` 的直赋值（库表/后端都按**箱**）⇒
+          在这里把面板的小单位折回箱，父级不做第二次换算（否则 24 倍）。 */
     emit('applied', {
-      extraQty: _amt,
+      extraQty: allocToBox(_amt),
       allocs: (allocRows.value || []).map(x => ({
         store_name: String(x.store_name || '').trim(),
         employee_id: Number(x.employee_id) || 0,
@@ -783,7 +985,7 @@ onMounted(() => { loadAllocSetup() })
 </script>
 
 <template>
-    <!-- v318：一键分摊弹窗（编辑态「加单(箱)」格的分摊按钮唤起）—— 预演台，不是第二份分摊算法 -->
+    <!-- v318：一键分摊弹窗（编辑态「加减单(小单位)」格的分摊按钮唤起）—— 预演台，不是第二份分摊算法 -->
     <Teleport to="body">
       <Transition name="fade"><div v-if="open" class="imp-overlay" @click="closeAlloc"></div></Transition>
       <Transition name="pop">
@@ -803,12 +1005,12 @@ onMounted(() => { loadAllocSetup() })
                  等于假话。 -->
             <p v-if="allocSetup && allocFlags.no_members && !allocPickMode" class="imp-tip warn-text">
               该商品<b>本期没有人报过单，也没有启用目标</b>（或目标没填分解承接人）
-              ⇒ 这笔加/减单<b>一个人都分不到</b>，保存后也不会有任何人的量被调整。
+              ⇒ 这笔<b>加单</b>一个人都分不到，保存后也不会有任何人的量被调整。
               请先让业务员在「报单」里报这个商品，或到「商品目标」页为它建目标并填分解比例。
             </p>
             <p v-else-if="allocPickMode && allocPickAuto" class="imp-tip alloc-note">
               ⓘ 该商品<b>本期没有人报过单、也没有启用目标</b> ⇒ 从下方<b>报单门店名册</b>里
-              <b>勾选</b>承接这笔{{ allocTotalNum() >= 0 ? '加单' : '减单' }}的门店（<b>可以勾多家</b>，
+              <b>勾选</b>承接这笔<b>加单</b>的门店（<b>可以勾多家</b>，
               一家也能分）。每勾一个/取消一个，占比会<b>按勾中的门店数自动均分</b>，均完还能自己改；
               点「平均分配」= 一键全勾并均分。保存的是<b>本期专用占比</b>，只影响本期。
             </p>
@@ -816,7 +1018,7 @@ onMounted(() => { loadAllocSetup() })
             <p v-else-if="allocPickMode" class="imp-tip alloc-note">
               ⓘ 你正在<b>手动挑选承接门店</b>：已经勾上本期<b>报过单</b>的门店，
               你可以继续勾<b>其他门店</b>（<b>本期没报单的也能勾</b>）——
-              勾上的门店会按占比直接分到这笔{{ allocTotalNum() >= 0 ? '加单' : '减单' }}。
+              勾上的门店会按占比直接分到这笔<b>加单</b>。
               每勾一个/取消一个，占比会<b>按勾中的门店数自动均分</b>，均完还能自己改。
               保存的是<b>本期专用占比</b>，只影响本期、不改商品目标档案。
             </p>
@@ -829,28 +1031,59 @@ onMounted(() => { loadAllocSetup() })
                  不逐行打标（生产 tenant_1 全员无账号 ⇒ 逐行标全是噪音）。 -->
             <p v-if="allocPickMode && allocPoolNoAcct > 0" class="imp-tip warn-text">
               名册中有 {{ allocPoolNoAcct }} 个门店的负责人没有关联登录账号 —— 期次<b>定稿（关闭期次）</b>时
-              这些门店收不到加/减单通知（分配本身不受影响）。要收到通知，
+              这些门店收不到定稿通知（分配本身不受影响）。要收到通知，
               <GoLink to="/archive/employees">去「员工档案」</GoLink>给他们关联登录账号。
             </p>
             <template v-if="allocSetup && (!allocFlags.no_members || allocPickMode)">
+              <!-- v915（2026-11-15 用户拍板）：减单不分摊。落成一条常驻说明而不是一个能点的开关 ——
+                   用户看到的必须是"为什么这里没有数"，否则会以为分摊没生效、再去点别的按钮。 -->
+              <p v-if="allocRowDeltaSmall < 0" class="imp-tip alloc-note">
+                ⓘ 本行是<b>减单 {{ allocRowDeltaSmall }} {{ allocUnitName }}</b> —— 按口径
+                <b>减单不分摊</b>：减单只减「向厂家订的量」（最终下单），
+                <b>门店提货量保持报单原值</b>（多出来的那点由仓库现货顶上）。
+                确实要分给门店，就在下面填<b>正数（加单）</b>。
+              </p>
               <div class="alloc-top">
-                <label>本期{{ allocTotalNum() >= 0 ? '加单' : '减单' }}总量</label>
+                <label>本期加单总量</label>
                 <input ref="totalInput" class="cell-input alloc-num" type="text" inputmode="decimal" :value="allocTotalRaw"
-                       title="正数 = 加单，负数 = 减单；改完按回车或点别处即重新联动"
+                       :title="`按${allocUnitName}填，只填加单（正数）；减单的填法见上方说明`"
                        @input="onAllocTotalInput" @change="onAllocTotalCommit">
-                <span class="alloc-unit">箱</span>
-                <span v-if="Number(allocSetup.product && allocSetup.product.large_ratio) > 0" class="alloc-conv">
-                  ≈ {{ fmt(Math.abs(allocTotalNum()) * Number(allocSetup.product.large_ratio)) }} {{ (allocSetup.product && allocSetup.product.unit) || '小单位' }}
+                <span class="alloc-unit">{{ allocUnitName }}</span>
+                <span v-if="allocPc > 0" class="alloc-conv">
+                  ≈ {{ allocBoxText(allocTotalNum()) }} 箱
+                </span>
+                <!-- v895（需求③）：整箱一键凑 —— 与格子里的预填同一公式（F×pc − B）。
+                     两个方向都给按钮：整期开关只决定"默认"，这一次想多订一箱是常事。 -->
+                <span v-if="allocPc > 0 && allocReportSmall() > 0" class="alloc-round">
+                  <!-- v915：只留「向上」一颗。向下的差额是**减单**（少订的量），而减单不分摊 ⇒
+                       那颗按钮点了也只能提示"分不了"，留着就是假旋钮（用户原话）。
+                       少订的量直接在「加减单」列里预填/生效，不需要、也不能在这里分给门店。 -->
+                  <button class="btn btn-sm btn-ghost" :class="{ 'alloc-round-on': allocPickDir === 'up' }"
+                          :title="`按整箱向上凑整：报 ${allocReportSmall()} ${allocUnitName} ÷ 每箱 ${allocPc} = ${allocBoxText(allocReportSmall())} 箱 ⇒ 取整箱数，差额（多订的量，= 要分给门店的加单）填进上面这个框`"
+                          @click="allocRoundTotal('up')">按整箱向上</button>
                 </span>
               </div>
+              <!-- v895：这个数是不是系统刚带进来的预填值 —— 点明它，否则用户会以为是自己填的 -->
+              <p v-if="allocTotalIsPrefill" class="imp-tip alloc-auto-note">
+                ⓘ 上面的总量是<b>系统按整箱{{ allocRowDir === 'up' ? '向上' : '向下' }}取整预填</b>的
+                （报 {{ allocReportSmall() }} {{ allocUnitName }} = {{ allocBoxText(allocReportSmall()) }} 箱）
+                —— 直接往下分摊即可；想改**整期**的取整方向，回表格工具栏点「取整」，
+                想多加几箱就手动改这个数。
+              </p>
               <!-- v660：总量为 0 = 这次分摊分不出任何数量（0 × 占比还是 0）。
                    保存按钮照旧可点（占比是他真设好的东西），但必须让他**事先**知道
                    这一趟不会产生数量 —— 否则就是用户 2026-10-24 报的「分摊数量没有回填」：
                    勾了 10 家、占比设好、点了保存，汇总表那格原样不动，一句提示都没有。 -->
-              <p v-if="allocSetup && allocTotalZero" class="imp-tip warn-text">
-                ⚠ 还没有填<b>本期{{ allocTotalNum() >= 0 ? '加单' : '减单' }}总量</b> ——
+              <!-- v916：减单行**不显示**这条 —— 它带入的总量恒为 0（减单不分摊，见上），
+                   再弹一句"还没填总量"等于把正常状态说成漏填。 -->
+              <p v-if="allocSetup && allocTotalZero && allocRowDeltaSmall >= 0" class="imp-tip warn-text">
+                ⚠ 还没有填<b>本期加单总量</b> ——
                 现在保存只会记住占比，<b>不会产生任何分摊数量</b>。先在上面那个输入框里填数量
-                （正数加单、负数减单），勾选的结果才会真正分到各门店名下。
+                （单位：{{ allocUnitName }}，<b>只填正数</b>；减单不分摊，填在表格的「加减单」列里就生效），
+                <template v-if="allocPc > 0 && allocReportSmall() > 0">
+                  或直接点「按整箱向上」让它替你算出该加多少，
+                </template>
+                勾选的结果才会真正分到各门店名下。
               </p>
               <!-- v659：这三段讲的是「改动会落到哪」（档案 = 全期 / 本期专用），
                    在**名册态**下全是假话 —— 名册里挑的人恒走「本期专用占比」
@@ -884,8 +1117,8 @@ onMounted(() => { loadAllocSetup() })
                                            unit="个门店" title="全选/取消当前列出的这些门店（勾选的才参与本期分摊）"
                                            @toggle="togglePickAll" />
                       </th>
-                      <th>{{ allocPickMode ? '报单门店' : ((allocIsDerived || allocIsOverride) ? '报单门店' : '承接门店') }}</th><th class="num">占比%</th><th class="num">本期报量(箱)</th>
-                      <th class="num">加单(箱)</th><th class="num">定稿(箱)</th>
+                      <th>{{ allocPickMode ? '报单门店' : ((allocIsDerived || allocIsOverride) ? '报单门店' : '承接门店') }}</th><th class="num">占比%</th><th class="num">本期报量({{ allocUnitName }})</th>
+                      <th class="num">加单({{ allocUnitName }})</th><th class="num">定稿({{ allocUnitName }})</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -913,7 +1146,7 @@ onMounted(() => { loadAllocSetup() })
                              「想按本月实际情况调整分法」这个需求完全无解。
                              现在可改：改动存成**本期专用**占比（不写档案、只影响本期）。
                              v657 勾选模式：**没勾上的行禁用**（先勾门店才能定比例）。 -->
-                        <input class="cell-input alloc-mini" type="text" inputmode="decimal"
+                        <input class="cell-input alloc-mini" type="text" inputmode="numeric"
                                :readonly="!allocRatioEditable || (allocPickMode && !x.picked)"
                                :class="{ 'alloc-ro': !allocRatioEditable || (allocPickMode && !x.picked) }"
                                :title="(allocPickMode && !x.picked) ? '先勾选上，才能给这个门店定占比'
@@ -930,18 +1163,23 @@ onMounted(() => { loadAllocSetup() })
                            显示 0 容易让人以为"这家没份"，写清楚他才知道这是自己挑的 -->
                       <td class="num">
                         <span v-if="allocPickMode && !(Number(x.reported_box) > 0)" class="alloc-idle">未报单</span>
-                        <template v-else>{{ fmt(x.reported_box) }}</template>
+                        <!-- v895：后端下发箱，显示按小单位（≈ 整数瓶），悬停给出箱数 -->
+                        <template v-else>
+                          <span :title="`${fmt(x.reported_box)} 箱`">{{ fmt(allocToSmall(x.reported_box)) }}</span>
+                        </template>
                       </td>
                       <td class="num">
                         <!-- ⚠️ @focus/@blur 记「正在打字的是哪一格」：预演回来时**不回填这一格**，
                              否则用户敲到一半的数字会被后端的四舍五入值顶掉（"填了不算"）。 -->
-                        <input class="cell-input alloc-mini" type="text" inputmode="decimal"
-                               :value="allocAllocsRaw[allocKeyOf(x)] != null ? allocAllocsRaw[allocKeyOf(x)] : fmt(x.alloc_box)"
+                        <input class="cell-input alloc-mini" type="text" inputmode="numeric"
+                               :value="allocAllocsRaw[allocKeyOf(x)] != null ? allocAllocsRaw[allocKeyOf(x)] : allocSmallText(x.alloc_box)"
+                               :title="`按${allocUnitName}填；改动会反向重算占比与总量（≈ ${allocBoxText(allocToSmall(x.alloc_box))} 箱）`"
                                @focus="allocFocusKey = allocKeyOf(x)" @blur="allocFocusKey = ''"
                                @input="onAllocAllocInput($event, allocKeyOf(x))"
                                @change="onAllocAllocCommit($event, allocKeyOf(x))">
                       </td>
-                      <td class="num" :class="{ 'alloc-neg': Number(x.final_box) < 0 }">{{ fmt(x.final_box) }}</td>
+                      <td class="num" :class="{ 'alloc-neg': Number(x.final_box) < 0 }"
+                          :title="`${fmt(x.final_box)} 箱`">{{ fmt(allocToSmall(x.final_box)) }}</td>
                     </tr>
                     <tr v-if="!allocTableRows.length">
                       <td :colspan="allocPickMode ? 6 : 5" class="alloc-empty">{{ allocBusy || allocPrev ? '计算中…' : (allocErr || (allocPickMode ? '名册里没有可勾选的门店' : '没有可分摊的承接门店')) }}</td>
@@ -951,18 +1189,25 @@ onMounted(() => { loadAllocSetup() })
               </div>
               <div class="alloc-sum">
                 <span :class="allocRatioOk ? 'ok' : 'bad'">占比合计 {{ fmt(allocRatioTotal) }}%{{ allocRatioOk ? ' ✓' : ' ✗ 必须 = 100%' }}</span>
+                <!-- v895：合计按小单位说（与顶部录入同口径），箱数退到括号里 -->
                 <span v-if="allocSummary" :class="allocSummary.fully_applied ? 'ok' : 'bad'">
-                  加单合计 {{ fmt(allocSummary.allocated) }}{{ allocSummary.fully_applied ? ' ✓' : (' ✗ 差 ' + fmt(allocSummary.unassigned)) }}
+                  加单合计 {{ fmt(allocToSmall(allocSummary.allocated)) }} {{ allocUnitName }}
+                  （{{ allocBoxText(allocToSmall(allocSummary.allocated)) }} 箱）
+                  {{ allocSummary.fully_applied ? ' ✓' : (' ✗ 差 ' + fmt(allocToSmall(allocSummary.unassigned)) + ' ' + allocUnitName) }}
                 </span>
                 <span v-if="allocSetup.target">目标总量 {{ fmt(allocSetup.target.target_qty) }} 箱</span>
                 <span v-else>{{ allocPickMode ? '本月无目标（存本期专用占比）' : '本月无目标' }}</span>
               </div>
               <!-- 勾选模式下还没勾任何人时，「分不满」是废话（0 人分出 0 箱）⇒ 不显示 -->
               <p v-if="allocSummary && !allocSummary.fully_applied && !(allocPickMode && !allocPickedCount)" class="imp-tip warn-text">
-                分不满：经理填 {{ fmt(allocSummary.total_delta) }} 箱，实际分出 {{ fmt(allocSummary.allocated) }} 箱，缺口 {{ fmt(allocSummary.unassigned) }} 箱
-                —— 其中「占比合计不足 100%」占 {{ fmt(allocSummary.ratio_gap) }} 箱、
-                「减单时有人报量不够被夹到 0」占 {{ fmt(allocSummary.clip_gap) }} 箱。
+                分不满：经理填 {{ fmt(allocToSmall(allocSummary.total_delta)) }} {{ allocUnitName }}，
+                实际分出 {{ fmt(allocToSmall(allocSummary.allocated)) }} {{ allocUnitName }}，
+                缺口 {{ fmt(allocToSmall(allocSummary.unassigned)) }} {{ allocUnitName }}
+                —— 粗算：约 {{ fmt(allocToSmall(allocSummary.ratio_gap)) }} {{ allocUnitName }} 来自「占比合计不足 100%」、
+                约 {{ fmt(allocToSmall(allocSummary.clip_gap)) }} {{ allocUnitName }} 来自「某人报量不够被夹到 0」。
                 前者改占比即可，后者是报量事实、改占比无用。
+                <b>这 {{ fmt(allocToSmall(allocSummary.unassigned)) }} {{ allocUnitName }} 不会自己找地方落下</b>，
+                要么改占比重新分，要么把总量调小。
               </p>
               <p v-if="allocErr" class="imp-tip warn-text">{{ allocErr }}</p>
               <!-- v657：常驻保存提示 —— 用户原话「点击保存后未生效」的病灶之一就是
@@ -1020,9 +1265,9 @@ onMounted(() => { loadAllocSetup() })
                    承诺一件做不到的事，用户点完看到加单格没变只会以为坏了。 -->
               <button class="btn btn-primary"
                       :disabled="allocBusy || allocPrev || !allocSetup || (!!allocFlags.no_members && !allocPickMode) || !allocRatioOk || !canDo('data', 'update')"
-                      :title="!canDo('data', 'update') ? '当前角色没有分摊加单/减单的权限'
+                      :title="!canDo('data', 'update') ? '当前角色没有分摊加单的权限'
                               : (!allocRatioOk ? '占比合计必须等于 100% 才能保存'
-                              : (allocTotalZero ? '本期总量还是 0 ⇒ 只能保存占比，不会有数量回填。先在「本期加单总量」里填数量'
+                              : (allocTotalZero ? '本期总量还是 0 ⇒ 只能保存占比，不会有数量回填。先在「本期加单总量」里填数量（单位：小单位）'
                               : '保存本期占比，并把加单量回填到本行'))"
                       @click="applyAlloc">{{ allocBusy ? '应用中…'
                         : (allocTotalZero
@@ -1042,6 +1287,24 @@ onMounted(() => { loadAllocSetup() })
 .alloc-num{width:96px;text-align:right}
 .alloc-unit{font-size:var(--fs-sm);color:var(--t3)}
 .alloc-conv{font-size:var(--fs-sm);color:var(--t3)}
+/* v895：整箱取整的两个一键按钮 —— 放在总量框右侧，与输入框同一条基线；
+   「当前方向」那颗描边高亮（整期开关是 down 时「按整箱向下」亮），
+   让用户一眼看到"系统的默认是哪个"，而不用回汇总表看那个开关。 */
+.alloc-round{display:inline-flex;gap:var(--sp-h6);margin-left:var(--sp-h2)}
+/* v896：两个问题一起修 ——
+   ① **提权**：单类 `.alloc-round-on` 与全局 `.btn-ghost{background/color/border}` 同权重，
+      原来只靠 scoped 属性勉强压住，构建顺序一变就被吃掉（用户报「点了颜色不变」的一半成因）；
+      这里显式三连 `.btn.btn-ghost.alloc-round-on`。
+   ② **从细描边改实心**：原来只是变个边框色，在灰色按钮堆里几乎看不出「当前用的是它」。
+      实心一眼可辨，且与工具栏「取整」开关的 `on` 态观感一致。 */
+.btn.btn-ghost.alloc-round-on{
+  background:var(--p);color:#fff;border-color:var(--p);font-weight:600
+}
+.btn.btn-ghost.alloc-round-on:hover:not(:disabled){
+  background:var(--p-solid-h);border-color:var(--p-solid-h);color:#fff
+}
+/* v895：顶部「这个数是系统预填的」提示 —— 压暗一档，不抢总量的视线 */
+.alloc-auto-note{background:var(--bg3);border-radius:var(--radius-xs);padding:var(--sp-h6) var(--sp-2);color:var(--t2)}
 .alloc-note{background:var(--warn-amber-bg);border-radius:var(--radius-xs);padding:var(--sp-h6) var(--sp-2);color:var(--warn-amber)}
 .alloc-tbl-wrap{max-height:290px;overflow:auto;border:1px solid var(--bd);border-radius:var(--radius-2xs);background:var(--bg)}
 .alloc-tbl{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}

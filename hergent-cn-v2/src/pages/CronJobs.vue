@@ -84,21 +84,21 @@
         <span class="push-ic"><Icon :name="pushConfigured ? 'mail' : 'bell-off'"/></span>
         <div>
           <b>{{ pushConfigured ? '企微推送已配置' : '任务结果未配置推送' }}</b>
-          <p class="sub">{{ pushConfigured ? `今日已推 ${pushCount} 次 · 最近：${pushLast || '—'}` : '配置企业微信群机器人 webhook，任务执行后结果自动发到你微信' }}</p>
+          <p class="sub">{{ pushConfigured ? `今日已推 ${pushCount} 次 · 最近：${pushLast || '—'}` : '配置企业微信群机器人通知地址，任务执行后结果自动发到你微信' }}</p>
         </div>
         <button v-if="pushConfigured" class="btn btn-ghost btn-sm" @click="testPush">发测试消息</button>
         <button v-else class="btn btn-ghost btn-sm" @click="showPushHelp = !showPushHelp">如何配置</button>
       </div>
       <!-- 未配置：自助填入 webhook -->
       <div v-if="!pushConfigured" class="push-set">
-        <input v-model="webhookInput" class="input" placeholder="粘贴企业微信群机器人 webhook 地址" :disabled="savingWebhook">
+        <input v-model="webhookInput" class="input" placeholder="粘贴企业微信群机器人通知地址" :disabled="savingWebhook">
         <button class="btn btn-primary btn-sm" :disabled="savingWebhook || !webhookInput.trim()" @click="saveWebhook">{{ savingWebhook ? '保存中…' : '保存并启用' }}</button>
       </div>
       <div v-if="showPushHelp && !pushConfigured" class="push-help">
         <p><b>配置步骤（1 分钟）：</b></p>
         <ol>
           <li>企业微信 → 群聊 → 右上角「…」→ 群机器人 → 添加机器人</li>
-          <li>复制 webhook 地址（https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=...）</li>
+          <li>复制机器人通知地址（https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=...）</li>
           <li>把地址粘贴到上方输入框，点「保存并启用」即可</li>
         </ol>
       </div>

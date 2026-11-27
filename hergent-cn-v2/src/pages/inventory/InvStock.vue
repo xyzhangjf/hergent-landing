@@ -6,12 +6,25 @@
         <span class="page-sub">按批次看库存，最早到期的排在最上面</span>
       </div>
       <div class="is-acts">
-        <button class="btn btn-ghost btn-sm" :disabled="loading" @click="load()">
+        <!-- 刷新只作用于「实时库存」——别的页签各自有查询按钮，
+             在这里点一个不起作用的东西比没有更糟。 -->
+        <button v-if="tab === 'live'" class="btn btn-ghost btn-sm" :disabled="loading" @click="load()">
           <Icon name="refresh" :size="14" />刷新
         </button>
       </div>
     </div>
 
+    <!-- v1010（P1-3）：7 个页签 —— 对齐舟谱库存查询页的页签结构。
+         🔴 每个页签都必须有**真实数据源**：有数据的就显示，没数据的把「缺什么」写清楚。
+            生产实测（2026-11-26 副本）：实时库存 281 行、库存流水 280 行（全是期初建账）、
+            批次库存与实时库存同源；实时占用 0 行、批次流水缺批次号列、在途靠单据口径。
+            ⇒「实时占用」「批次流水」两个页签是**诚实的空态**，不是没做完。 -->
+    <div class="main-tabs is-tabs">
+      <button v-for="t in TABS" :key="t.key" type="button" class="main-tab"
+              :class="{ on: tab === t.key }" @click="setTab(t.key)">{{ t.label }}</button>
+    </div>
+
+    <template v-if="tab === 'live'">
     <!-- 筛选条：全部由**后端**筛选（分页才不会骗人 —— 前端过滤只作用于当前这 50 行） -->
     <div class="card is-filter">
       <div class="is-f">
@@ -72,10 +85,10 @@
                 <th v-if="isVisible('batch')">批次号</th>
                 <th v-if="isVisible('expiry')">到期日</th>
                 <th v-if="isVisible('days')">剩余</th>
-                <th class="num">数量</th>
+                <th class="num">数量<em v-if="summary" class="th-sum" :title="'全部 ' + summary.row_count + ' 行的数量合计'">{{ fmtQty(summary.qty) }}</em></th>
                 <th class="num" v-if="isVisible('reserved')" title="该商品-仓被拣货波次/销售单锁定的预留量">已预留</th>
                 <th class="num" v-if="isVisible('avail')" title="商品-仓实际总量 − 已预留（非批次级）">可用(商品级)</th>
-                <th class="num" v-if="isVisible('amount')">金额</th>
+                <th class="num" v-if="isVisible('amount')">金额<em v-if="summary" class="th-sum" :title="'全部 ' + summary.row_count + ' 行的金额合计'">¥{{ fmtMoney(summary.amount) }}</em></th>
                 <th class="num" v-if="isVisible('cost')">成本价</th>
                 <th>状态</th>
               </tr>
@@ -104,16 +117,16 @@
             </tbody>
             <tfoot>
               <tr>
-                <td class="ft-lb" colspan="2">本页合计</td>
+                <td class="ft-lb" colspan="2">合计</td>
                 <td v-if="isVisible('spec')"></td>
                 <td></td>
                 <td v-if="isVisible('batch')"></td>
                 <td v-if="isVisible('expiry')"></td>
                 <td v-if="isVisible('days')"></td>
-                <td class="num">{{ fmtQty(pageTotals.qty) }}</td>
-                <td class="num" v-if="isVisible('reserved')">{{ fmtQty(pageTotals.reserved) }}</td>
-                <td class="num" v-if="isVisible('avail')">{{ fmtQty(pageTotals.available) }}</td>
-                <td class="num" v-if="isVisible('amount')">{{ fmtMoney(pageTotals.amount) }}</td>
+                <td class="num">{{ summary ? fmtQty(summary.qty) : '—' }}</td>
+                <td class="num" v-if="isVisible('reserved')">{{ summary ? fmtQty(summary.reserved) : '—' }}</td>
+                <td class="num" v-if="isVisible('avail')">{{ summary ? fmtQty(summary.available) : '—' }}</td>
+                <td class="num" v-if="isVisible('amount')">{{ summary ? '¥' + fmtMoney(summary.amount) : '—' }}</td>
                 <td class="num" v-if="isVisible('cost')"></td>
                 <td></td>
               </tr>
@@ -130,6 +143,36 @@
         </div>
       </div>
     </template>
+    </template><!-- /live -->
+
+    <!-- 批次库存：与「实时库存」同一个端点，只是固定显示批次维度（不重排、不另算合计） -->
+    <StockBatch v-else-if="tab === 'batch'" :warehouses="warehouses" />
+
+    <!-- 实时占用：数据源是 inventory_balance（商品×仓），生产 0 行 ⇒ 诚实空态 -->
+    <StockOccupancy v-else-if="tab === 'occupancy'" :warehouses="warehouses" />
+
+    <!-- 库存流水：inventory_logs。生产 280 行全是期初建账，后端带 hint 说明 -->
+    <StockLogs v-else-if="tab === 'logs'" :warehouses="warehouses" />
+
+    <!-- 批次流水：**真做不出来** —— inventory_logs 表没有批次号列（PRAGMA 实测），
+         流水从来没记过批次。这里如实说明缺什么，而不是摆一张永远空的表。 -->
+    <div v-else-if="tab === 'batch-logs'" class="card">
+      <div class="state-empty">
+        <div class="se-ic"><Icon name="info" :size="22" /></div>
+        <p>这一页暂时出不了数据：库存流水现在只记到「商品 + 仓库」，没有记批次号。</p>
+        <p class="bl-sub">
+          也就是说，货是哪一批进来的、又按哪一批出去的，系统暂时没有留下这个线索。
+          要按批次查出入库，得先让入库 / 出库在写流水时带上批次号 —— 那是数据结构上的改动，
+          不在本次范围内。批次本身的信息仍可在「批次库存」页签里看。
+        </p>
+      </div>
+    </div>
+
+    <!-- 出入库在途：已确认未入库的采购单 + 未过账的调拨单（真实存在的单据口径） -->
+    <StockInTransit v-else-if="tab === 'in-transit'" />
+
+    <!-- 进销存报表：期初 + 入 − 出 = 期末，期末取当前库存并交叉校验 -->
+    <StockLedger v-else-if="tab === 'ledger'" :warehouses="warehouses" />
   </div>
 </template>
 
@@ -140,10 +183,17 @@
    🔴 本页**刻意没有「创建」入口**（计划 §七 页面 8）：库存是采购/销售的**结果**，
       手改库存要走去库存效期补录或盘点，不该在这里凭空加。 */
 import Skeleton from '../../components/Skeleton.vue'
-import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import Icon from '../../components/Icon.vue'
 import ColMenuPanel from '../../components/ColMenuPanel.vue'
+/* v1010（P1-3）：7 页签里另外 5 个视图各自成组件 ——
+   全塞进本文件会到 1500 行以上，且每个视图的筛选/合计口径互不相干。 */
+import StockBatch from './stock/StockBatch.vue'
+import StockOccupancy from './stock/StockOccupancy.vue'
+import StockLogs from './stock/StockLogs.vue'
+import StockInTransit from './stock/StockInTransit.vue'
+import StockLedger from './stock/StockLedger.vue' 
 import { useColSettings } from '../../composables/useColSettings.js'
 import { psiApi } from '../../api/psi'
 import { EXPIRY_STATUS, textOf, tagOf, fmtMoney } from '../../constants/psiLabels'
@@ -165,6 +215,36 @@ const STOCK_COLS = [
 const { isVisible, toggleCol, resetCols } = useColSettings('inv-stock', STOCK_COLS)
 /* v529（P1-5）：批次号下钻去追溯页 */
 const router = useRouter()
+
+/* ── v1010（P1-3）：7 页签 ─────────────────────────────────────────────
+   `tab` 与地址栏 `?tab=` **双向同步**：刷新不变、复制链接能到同一页签。
+   🔴 必须 `watch(route.query.tab)`，不能只在 onMounted 读一次：
+      同一路由下只改 query 时组件实例被**复用**、`onMounted` 不会重跑
+      —— 这个坑本项目在 v1003 两个汇总页上都补过一遍。
+   🔴 非法值一律回落 `live`（手敲地址栏写错不报错，但也别停在一个空页面）。 */
+const TABS = [
+  { key: 'live', label: '实时库存' },
+  { key: 'occupancy', label: '实时占用' },
+  { key: 'logs', label: '库存流水' },
+  { key: 'batch', label: '批次库存' },
+  { key: 'batch-logs', label: '批次流水' },
+  { key: 'in-transit', label: '出入库在途' },
+  { key: 'ledger', label: '进销存报表' },
+]
+const TAB_KEYS = TABS.map(t => t.key)
+const route = useRoute()
+const _qk = String((route.query && route.query.tab) || '')
+const tab = ref(TAB_KEYS.includes(_qk) ? _qk : 'live')
+function setTab (k) {
+  if (!TAB_KEYS.includes(k) || k === tab.value) return
+  tab.value = k
+  /* 保留其它 query（例如将来可能加的筛选参数），只覆盖 tab */
+  router.replace({ query: { ...route.query, tab: k } })
+}
+watch(() => (route.query ? route.query.tab : ''), (v) => {
+  const k = String(v || '')
+  tab.value = TAB_KEYS.includes(k) ? k : 'live'
+})
 const panel = ref(null)
 function openColMenu (e) { if (panel.value) panel.value.open(e) }
 
@@ -172,6 +252,13 @@ const loading = ref(true)
 const err = ref('')
 const rows = ref([])
 const total = ref(0)
+/* v1010（P1-2）：表头小字 + 表尾「合计」**共用这一份**服务端 summary。
+   🔴 不许再在前端对 rows 求和（原先的 `pageTotals` 就是这样）：本页服务端分页、
+      每页 50 行，前端求出来的是「这 50 行」而界面上写着「合计」—— 与全量差几十倍
+      且零提示。v992 在采购/销售/调拨三个单据列表修过同一形态，库存页是漏网的一处。
+   后端口径见 `psi_stock`：qty/amount 行级求和；reserved/available 先按「商品-仓」
+   去重再求和（同一商品-仓的多个批次行共用一份预留量）。 */
+const summary = ref(null)
 const warehouses = ref([])
 const limit = 50
 const offset = ref(0)
@@ -204,6 +291,7 @@ async function load (resetPage = true) {
     ])
     rows.value = d.rows || []
     total.value = Number(d.total || 0)
+    summary.value = d.summary || null
     if (refs && Array.isArray(refs.warehouses)) warehouses.value = refs.warehouses
   } catch (e) {
     err.value = e.message || '库存读取失败'
@@ -232,30 +320,18 @@ function daysText (r) {
 }
 
 function fmtQty (n) { return Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigits: 0 }) }
-/* 本页合计：合计当前页可见行的「数量」与「金额」（金额 = 数量 × 单品进价，沿用 P0-S1 口径）。
-   成本价（单位成本）不合计（见 v512 规则）。
-   🔴 reserved / available 是「商品-仓」级别，同一商品-仓可能有多行（不同批次），
-      故按 (product_id, warehouse_id) 去重后再合计，避免把预留量重复累加翻倍数。 */
-const pageTotals = computed(() => {
-  let qty = 0, amount = 0, reserved = 0, available = 0
-  const seen = new Set()
-  for (const r of rows.value) {
-    qty += Number(r.quantity || 0)
-    amount += Number(r.stock_value || 0)
-    const k = r.product_id + ':' + r.warehouse_id
-    if (!seen.has(k)) {
-      seen.add(k)
-      reserved += Number(r.reserved || 0)
-      available += Number(r.available || 0)
-    }
-  }
-  return { qty, amount, reserved, available }
-})
+/* 旧 `pageTotals`（对当前页 50 行求和）已删除 —— 见 `summary` 处注释。
+   🔴 不要为了「后端没返回时也显示个数」而把它加回来：宁可显示 `—`，
+      也不能让「本页 50 行」冒充「全部行」。（`summary` 为 null 时表尾就是 `—`） */
 onMounted(load)
 </script>
 
 <style scoped>
 .inv-page { display: block }
+/* 7 页签条：与列表页的 `.main-tabs` 同一套视觉（复用全局类，不另写一套） */
+.is-tabs { margin-bottom: var(--sp-3); flex-wrap: wrap; }
+/* 批次流水空态的补充说明：比主文案小一号、颜色退一档 */
+.bl-sub { max-width: 560px; font-size: var(--fs-sm); color: var(--t3); line-height: var(--lh-loose); }
 .is-acts { display: flex; gap: var(--sp-2); flex-wrap: wrap }
 
 .is-filter {
@@ -278,6 +354,8 @@ onMounted(load)
    品牌色走 --p-dark（与 .btn-primary / .main-tab.on 同源；不写死色值，深色模式自动跟随） */
 .ibt-link { color: var(--p-ink); cursor: pointer; text-decoration: none; border-bottom: 1px dashed currentColor }
 .ibt-link:hover { opacity: .8 }
+/* 表头合计小字的样式在全局 `styles/variables.css`（`table.tbl th .th-sum`）——
+   库存查询与采购列表共用同一条规则，这里不重复定义。 */
 
 @media (max-width: 640px) {
   .is-kw { width: 100% }

@@ -58,6 +58,26 @@ let _clock = 0
    --------------------------------------------------------------------------- */
 const EPHEMERAL = ['__r', 'denied', 'edit_rule']
 
+/* ---------------------------------------------------------------------------
+   哪些 query 算「页面身份」—— 视图内筛选参数**不算**
+   ---------------------------------------------------------------------------
+   🔴 真机踩到（2026-11-26，阶段 1-4 复核维度胶囊组时）：
+      v1003/v1004 把报表维度写进地址栏（`?dim=` / `?sub=` / `?qty=`）之后，
+      `tabKey` 把它们也算进身份 ⇒ **每切一个维度就多一个同名标签**。
+      销售汇总表有 8 个维度，来回切几次标签栏就堆 8 个「销售汇总表」，
+      标题完全一样、无法区分，只能一个个关掉。
+
+   与上一条 `EPHEMERAL` 的区别（勿合并成一份名单）：
+     · `EPHEMERAL` = 一次性参数，**既不算身份、也不存进标签**（存了反而会重放已失效的指令）；
+     · `VIEW_PARAMS` = 页面自己的视图状态，**不参与身份判定，但必须存进标签** ——
+       点别的标签再点回来，还得是你最后看的那个维度。
+
+   同向既有约定：`Shell.vue::entryMatches` 头注释「未声明的 query 不参与比较
+   ⇒ 页面自己追加的过滤参数不会让圆点莫名消失」—— 侧栏圆点早就是这个语义，
+   只有标签栏 key 没跟上。
+   --------------------------------------------------------------------------- */
+const VIEW_PARAMS = ['dim', 'sub', 'qty']
+
 function cleanQuery(query) {
   const out = {}
   const q = query || {}
@@ -70,9 +90,11 @@ function cleanQuery(query) {
   return out
 }
 
-/** 稳定化的 key：query 按**键名排序**后拼接 —— 参数顺序不同不应产生两个标签。 */
+/** 稳定化的 key：query 按**键名排序**后拼接 —— 参数顺序不同不应产生两个标签。
+ *  `VIEW_PARAMS`（视图内筛选）不进 key，否则切维度就多一个同名标签。 */
 export function tabKey(path, query) {
   const q = cleanQuery(query)
+  for (const k of VIEW_PARAMS) delete q[k]
   const ks = Object.keys(q).sort()
   if (!ks.length) return path
   return path + '?' + ks.map(function (k) { return k + '=' + q[k] }).join('&')
@@ -150,6 +172,10 @@ export function openTab(route) {
   if (t) {
     t.at = ++_clock                     // 已存在 ⇒ 只更新"最近激活时间"
     t.title = tabTitle(path, query, route.meta && route.meta.title)   // 标题保持新鲜（常量可能被改）
+    /* 🔴 必须跟着更新 query：`VIEW_PARAMS`（维度/展开组合/数量口径）不进 key ⇒
+       同一个标签会在不同维度间复用。若不更新，点别的标签再点回来会跳回**第一次**
+       打开时的维度，与地址栏此前显示的现场不一致。 */
+    t.query = query
   } else {
     t = { key: key, path: path, query: query, title: tabTitle(path, query, route.meta && route.meta.title), at: ++_clock }
     tabs.value.push(t)

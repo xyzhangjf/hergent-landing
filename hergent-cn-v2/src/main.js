@@ -63,10 +63,54 @@ app.directive('focus', {
   }
 })
 
+/* ── v948（用户 2026-11-16「全站扫描，把同类的地方一并修复」）───────────────
+   **表格数字格：聚焦即全选**（全局收口，一处生效，新增页面自动继承）。
+
+   🔴 这是同一个病根的**第三次**冒头，前两次分别打在两个角落：
+      · v210 预报网格：点格子即全选（不然「点一下就能直接打字整体替换」做不到）；
+      · v589 `v-focus` 指令：双击数量格变输入框后，光标停在末尾、内容是追加
+        —— 真机实测「原 10，键入 7 ⇒ 107」，用户以为填错了数；
+      · v947 报单格：空值格聚焦时被显示层塞了个 "0"，敲 6 ⇒ "60"。
+     三次的共性都是「**用户想看自己敲的字，屏幕上却是系统算出来的字/位置**」。
+     前两次都是逐点打补丁（一处加 onFocusCell、一处加指令），于是没打的那 30 个
+     表格格子（盘点实盘数、渠道价、进销存单据明细、返利档位、资金对账…）一直留着同一个坑：
+     点数字**左边**再敲键 ⇒ 6 变成 60/612，报单/库存/金额直接错，而且**界面看起来完全正常**。
+
+   ⇒ 判据与 v589 指令**同一套**（不许出现两套标准）：
+      type=number / inputmode=numeric|decimal ⇒ 数字框 ⇒ 聚焦全选。
+   ⚠️ 只认 `td` 内的输入框：弹窗表单的单个字段、页面顶部的搜索框要的是"接着打字"，
+      全选会把已有内容一次覆盖掉（v589 同样的取舍）。
+   ⚠️ 排除 `.cross-tbl`（预报网格）：它有 v210 自己的两态逻辑 —— 导航态单击全选、
+      **输入态（双击 / F2）必须放行光标**，好让用户只改其中一位。全局规则盖上去会把这条打破。
+   ⚠️ **必须补一次 `setTimeout(0)`**（v948 真机实测推翻了我最初的判断）：
+      合成本地实测 —— 点击一个已是 "12" 的数字格，focus 监听确实跑了、`select()` 也调了，
+      但松手时浏览器**又把光标放回点击位置**（读到 `selectionStart=2, selectionEnd=2`）。
+      原因是鼠标 mousedown 的默认动作（"把光标放到点击处"）发生在我们 `select()` **之后**；
+      这与 v589 注释里"双击默认动作把全选折叠成光标停在末尾"是同一个坑。
+      下一轮事件循环再选一次即可盖住它；同时用 `el.value === v0` 兜一层 —— 万一用户
+      在这 0ms 里已经敲进了字，就不许再全选（否则下一键会把刚敲的字整格替换掉）。
+   ⚠️ 别改成"所有 td 内的 input 都全选"：批次号 / 备注 / 商品名这类格要能改中间一个字。 */
+document.addEventListener('focusin', (e) => {
+  const el = e.target
+  if (!el || el.tagName !== 'INPUT' || typeof el.select !== 'function') return
+  const t = String(el.getAttribute('type') || 'text').toLowerCase()
+  const mode = String(el.getAttribute('inputmode') || '').toLowerCase()
+  const numeric = t === 'number' || mode === 'numeric' || mode === 'decimal'
+  if (!numeric) return
+  if (!el.closest('td')) return
+  if (el.closest('.cross-tbl')) return
+  const pick = () => { try { el.select() } catch (err) { /* number 类输入在部分浏览器会抛 InvalidStateError，忽略即可 */ } }
+  pick()
+  const v0 = el.value
+  setTimeout(() => {
+    if (el.isConnected && document.activeElement === el && el.value === v0) pick()
+  }, 0)
+}, true)
+
 /* v788：前端构建号改为**由 vite.config.js 在构建时注入**，此处只读、不再手改。
    用途不变 —— 部署后「页面没变化」时一眼分清是「代码没生效」还是「浏览器还在跑老包」：
    长期开着的标签页不会重新拉 index.html，看的永远是旧 chunk（v590 就这样被误判成"没修好"）。
-   显示在「预报订单管理 → 修改日志」面板标题旁；控制台可查 `window.__HG_BUILD_FULL__`
+   显示在「预报订单管理 → 修改日志」面板标题旁；控制台可查 `window.__HG_BUILD_FULL__`，
    或 `document.documentElement.dataset.build`，格式 `vNNN@提交短哈希@构建时间`，
    能直接定位线上这份包对应哪次提交（阶段 0「线上跑什么可回答」的硬缺口之一）。
    🔴 不要再在这里手写版本号：v591～v787 那行漏改 31 版，已在阶段 0 核实中确认为真实事故。 */

@@ -27,8 +27,11 @@
 .psi-tbl { table-layout: fixed }
 .psi-tbl th, .psi-tbl td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 
-/* ---- 行选中态（列表页批量操作勾选） ---- */
-.psi-tbl tbody tr.psi-on { background: var(--p-bg) }
+/* ---- 行选中态（列表页批量操作勾选） ----
+   🔴 v942（推广清单 A）：勾选底由 10% 透明青 `--p-bg` 换成本期预报同一档实色
+   `--row-selected`（浅 #bad7d5 / 深 #42605f），与「点格子」「拖行号」三处彻底同色。
+   同时下发 `--row-bg`，冻结列叠层读同一个变量，整行才是一条同色带。 */
+.psi-tbl tbody tr.psi-on { background: var(--row-selected); --row-bg: var(--row-selected) }
 
 /* ---- v532：行勾选列（三页批量操作共用） ----
    由来：v510 之前只有采购页有勾选列，样式是它私有的 `.ipl-c-chk{text-align:center}`；
@@ -87,11 +90,20 @@ table.tbl.psi-tbl th.psi-chk, table.tbl.psi-tbl td.psi-chk,
 .psi-tbl thead th.psi-frz { z-index: 9 }
 .psi-tbl tfoot td.psi-frz { z-index: 7 }
 /* 表体冻结格必须有自己的底色：td 本身透明 ⇒ 横滚过来的内容会从底下透出来。
-   三种态各自覆盖（hover 与全局 table.tbl tr:hover 的 --bg2 对齐；
-   选中行规则排在 hover 之后 ⇒ 勾选行再悬停也保持 --p-bg）。 */
+   三种态各自覆盖（hover 与全局 table.tbl tr:hover 的 --row-hover 对齐；
+   选中行规则排在 hover 之后 ⇒ 勾选行再悬停也保持选中色）。
+   🔴 v883：选中态原写 `background:var(--p-bg)`（简写把不透明底洗成 10% 透明），
+      勾选一行再横向滚动时，冻结格会透出身后的内容 —— 与预报「最终下单」表头同源。
+      改成「不透明 background-color + background-image 叠层」：遮挡恢复。
+      不能用简写把底洗成半透明；也不改行级 `.psi-on`（行本身不是遮挡面）。
+   🔴 v942（推广清单 A）：hover 的 --bg2 → --row-hover，选中叠层 --p-bg → --row-selected，
+      与行级 `.psi-on` 同色；叠层读 `var(--row-bg,var(--row-selected))` 与 tr 下发同源。 */
 .psi-tbl tbody td.psi-frz { background: var(--bg) }
-.psi-tbl tbody tr:hover td.psi-frz { background: var(--bg2) }
-.psi-tbl tbody tr.psi-on td.psi-frz { background: var(--p-bg) }
+.psi-tbl tbody tr:hover td.psi-frz { background: var(--row-hover) }
+.psi-tbl tbody tr.psi-on td.psi-frz {
+  background-color: var(--bg);
+  background-image: linear-gradient(var(--row-bg,var(--row-selected)),var(--row-bg,var(--row-selected)))
+}
 
 /* ══════════════════════════════════════════════════════════════════════
    v511：表头 / 合计行冻结 + 密度 B（进销存七页在紧凑档**再**压一行）
@@ -118,8 +130,11 @@ table.tbl.psi-tbl th.psi-chk, table.tbl.psi-tbl td.psi-chk,
 .ipl-card > .table-wrap, .isl-card > .table-wrap { flex: 1; min-height: 0; overflow: auto; max-height: calc(100vh - 240px) }
 
 /* 表头钉顶（所有 th，含冻结列）：冻结列已有 left 偏移 ⇒ 同时水平 / 垂直吸住。
-   z-index：非冻结 8 < 冻结列 9（见下方 `.psi-frz` 段），必须高于表体（6）。 */
-.psi-tbl thead th { position: sticky; top: 0; z-index: 8 }
+   z-index：非冻结 8 < 冻结列 9（见下方 `.psi-frz` 段），必须高于表体（6）。
+   🔴 v883：补显式不透明底（与全局 `table.tbl th` 的 --bg2 同值，视觉零变化）——
+      原来 sticky 规则自身不带 background，只靠宿主页「恰好」有 th 底色；一旦接进
+      自定义表（不带 .tbl）表头就会透明、滚动内容透上来。遮挡能力写在本规则里才自洽。 */
+.psi-tbl thead th { position: sticky; top: 0; z-index: 8; background: var(--bg2) }
 /* 合计行钉底（所有 td，含冻结列）：bottom:0 与冻结列 left 偏移共存。
    z-index：非冻结 6 < 冻结列 7，必须高于表体内容（默认 0）。 */
 .psi-tbl tfoot td { position: sticky; bottom: 0; z-index: 6; background: var(--bg2);
@@ -347,13 +362,15 @@ table.tbl.psi-tbl th.psi-chk, table.tbl.psi-tbl td.psi-chk,
    ══════════════════════════════════════════════════════════════════════ */
 /* 表体区：受 max-height 约束，自己纵向 + 横向滚动 ⇒ 表头 / 合计行冻结生效。 */
 .table-wrap.freeze-list { max-height: calc(100vh - 240px); overflow: auto }
-/* 表头钉顶（所有 th）：z-index 高于表体（默认 0）。表头底色沿用 variables.css 的
-   `table.tbl th{background:var(--bg2)}`，滚动时不会透出表体内容。
+/* 表头钉顶（所有 th）：z-index 高于表体（默认 0）。
    🔴 v720：选择器由 `> table.tbl` 放宽为 `> table` —— 招标雷达用的是自写表格
    `table.br-tbl`（无 `tbl` 类，自带 12px 内距与 hover）。硬加 `tbl` 类会把全局
    `table.tbl th/td{padding:10px 14px}` 与 `tbody tr:hover` 一并引进来，靠 scoped
-   特异性压回去属于「靠顺序赢」，构建顺序一变就漂。放宽共享件 = 一处定义、零覆盖战。 */
-.table-wrap.freeze-list > table > thead th { position: sticky; top: 0; z-index: 8 }
+   特异性压回去属于「靠顺序赢」，构建顺序一变就漂。放宽共享件 = 一处定义、零覆盖战。
+   🔴 v883：正是这条放宽让「表头底色沿用全局 table.tbl th」的前提**不成立**
+      （br-tbl 自带 --bg2，值相同但来源不同）。现在把不透明底直接写进 sticky 规则，
+      所有 freeze-list 宿主（含无 .tbl 的自写表）一律自带遮挡，不再依赖继承链。 */
+.table-wrap.freeze-list > table > thead th { position: sticky; top: 0; z-index: 8; background: var(--bg2) }
 /* 合计行钉底（所有 td，资金页用到）：bottom:0 与横向滚共存。
    底色 var(--bg2) 不透明 ⇒ 滚到底时不会透出表体。 */
 .table-wrap.freeze-list > table > tfoot td { position: sticky; bottom: 0; z-index: 6;
@@ -391,3 +408,41 @@ table.tbl.psi-tbl th.psi-chk, table.tbl.psi-tbl td.psi-chk,
       多区块的多表页面（员工档案 3 张、告警规则 2 张、招标雷达 KPI + 表）暂时做不到 ——
       要么拆成页签（一屏一表），要么保留两层。别再花时间试 `freeze-page`。
    ══════════════════════════════════════════════════════════════════════ */
+
+/* ══════════════════════════════════════════════════════════════════════
+   v1013（阶段 2-1）：`.inv-page` **不上提到本文件** —— 这是一个已排查过的坑。
+   ----------------------------------------------------------------------
+   背景：`PsiListShell.vue` 要成为列表页根元素，而 Vue scoped 只命中**本组件**渲染的
+   节点 ⇒ 壳里的 `.inv-page` 拿不到三张列表页 scoped 里那三条规则
+   （`display:flex; flex-direction:column; min-height:0; flex:1`，三处逐字相同）。
+   直觉做法是把那三条上提到本文件 —— **不行**，理由是全仓共有 12 个页面在用
+   `.inv-page`，而它们的声明**并不一致**：
+     · `InvFlowConfig` / `InvStock` / `InvSaleReturnDetail` / `InvWorkbench`
+           `.inv-page { display: block }`
+     · `new/SaleDocForm` / `new/PurchaseReturnForm` / `new/TransferDocForm`
+           `.inv-page { display:flex; flex-direction:column; min-height:100% }`
+       注意是 `min-height:100%`，不是 `min-height:0; flex:1` —— 语义相反。
+   它们与本文件同权重（都是 (0,1,0) 单类）⇒ 一旦这里也写一条，胜负就由**样式加载
+   顺序**决定（scoped 块 vs 入口 chunk），构建顺序一变就漂 —— 正是本仓反复禁止的
+   「靠顺序赢」。真按全局写，改 3 页的代价是碰 12 页。
+   ✅ 正解：规则写进 `PsiListShell.vue` 自己的 `<style scoped>` ——
+      带 `[data-v-*]` 属性选择器后权重 (0,2,0)，稳压所有宿主页的 (0,1,0)，
+      且**只命中壳自己的根元素**，零外溢。
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ══════════════════════════════════════════════════════════════════════
+   v999（P3）：单据详情「待审核」水印 —— 全局共享类 .psi-stamp。
+   由来：销售详情 v994 已有私有的 `.isd-watermark`（已上线验证），调拨/退货/采购
+   三个详情页此前没有 ⇒ 本轮推广。样式逐字沿用那一版（令牌合规、已过构建护栏），
+   上提到入口 chunk 的全局样式，避免四个 scoped 块各抄一份、改一处漏三处。
+   ⚠️ 只由「待审核」状态显示：pending_approval（销售/采购/调拨）；退货单没有
+      pending_approval，草稿态 draft 即待审核，由其页面自行决定何时加这个类。
+   ══════════════════════════════════════════════════════════════════════ */
+.psi-stamp {
+  display: inline-block; margin-left: var(--sp-2); padding: 1px var(--sp-2);
+  border: 2px solid var(--warn); color: var(--warn);
+  border-radius: var(--radius-sm); font-weight: 700; letter-spacing: 2px;
+  transform: rotate(-8deg); opacity: .8; font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+@media print { .psi-stamp { display: none } }

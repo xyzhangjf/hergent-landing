@@ -9,6 +9,8 @@
         <span class="page-sub">
           {{ o.order_no || ('#' + oid) }}
           <span v-if="o.status" class="tag" :class="tagOf(PO_STATUS, o.status)">{{ textOf(PO_STATUS, o.status) }}</span>
+          <!-- v999（P3）：待审核水印，与销售详情同一套。已有 apprPending 判据可直接复用。 -->
+          <span v-if="apprPending" class="psi-stamp">待审核</span>
         </span>
       </div>
       <div class="ipd-acts">
@@ -163,8 +165,13 @@
             <button class="ipd-mi" disabled>
               销售单<span class="ipd-mi-n">采购进货与销售出货之间没有转单关系</span>
             </button>
+            <!-- v1011：原写「调拨（仓库间移库）还没上线」——**这句已经是假信息**：
+                 调拨 v995–v997 早已上线（列表 / 建单 / 详情齐全，生产已有调拨单）。
+                 真实原因是「采购单不承接转调拨」：调拨是「仓库之间搬货」，与采购的
+                 往来单位（供应商）无关，所以它的起点是库存而不是采购单。
+                 按「指路不能指向不存在的地方」改成说明 + 指到真实入口。 -->
             <button class="ipd-mi" disabled>
-              调拨单<span class="ipd-mi-n">调拨（仓库间移库）还没上线</span>
+              调拨单<span class="ipd-mi-n">调拨是仓库间搬货、与供应商无关 ⇒ 去「调拨单」新建</span>
             </button>
             <!-- 相邻单据：口径逐字保留 v408 那句「全部采购单按 id 倒序」—— 它**不跟随**
                  列表页筛选（详情页可被深链打开，带不全筛选就会"有时跟有时不跟"）。

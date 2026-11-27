@@ -13,7 +13,7 @@
       <b>口径</b>
       <span>目标一律按<b>箱</b>设（商品必须已配大单位换算）</span>
       <span>·</span>
-      <span>均单剩余(箱) = (月目标 − 已达成) ÷ 剩余可报期次</span>
+      <span>均单剩余(箱)：按剩下的期次，把还没完成的目标平均到每期</span>
       <span>·</span>
       <span>月目标 = <b>到货日所在月份</b>的目标（提前报单，报单月 ≠ 到货月）</span>
       <span>·</span>
@@ -175,7 +175,7 @@
                     <!-- 逐人实报：P1 才做（需要 report_alias 桥）。这里**显式说明未上线**，
                          而不是留一个空列让用户以为「报了单却没数」。 -->
                     <div class="pt-note">
-                      逐人实报（谁报了多少）在下一批上线 —— 它依赖员工与报单门店的别名对应关系，
+                      逐人实报（谁报了多少）需要先为员工维护别名，
                       <GoLink @click="goReportMapping">去「报单配置」为员工维护别名</GoLink>。
                     </div>
                   </div>
@@ -1314,6 +1314,8 @@ onMounted(() => { load(month.value); loadAudit() })
 .pt-tbl th{position:sticky;top:0;z-index:2;background:var(--bg3);color:var(--t2);font-weight:500;
   text-align:left;padding:9px var(--sp-h10);white-space:nowrap;border-bottom:1px solid var(--bd)}
 .pt-tbl td{padding:9px var(--sp-h10);border-bottom:1px solid var(--bd);vertical-align:middle}
+/* v943（推广清单 B）：整行悬停。排在展开行状态色之前 ⇒ `.pt-row-open` 的底色不被盖。 */
+.pt-tbl tbody tr:hover{background:var(--row-hover)}
 .pt-tbl tr.pt-row-open td{background:var(--bg2)}
 .pt-tbl .num{text-align:right;font-variant-numeric:tabular-nums}
 .pt-th-prod{min-width:260px}

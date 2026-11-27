@@ -6,7 +6,7 @@
         <div>
           <h1>招投标雷达</h1>
           <span class="page-sub">中国政府采购网 · 全国公共资源交易平台 · 军队采购网 · 低温奶相关商机订阅（每日 07:10 自动抓取）</span>
-          <span class="br-fresh">数据每日 07:10 自动更新 · 最新公告 {{ maxDate || '—' }}</span>
+          <span class="br-fresh">最新公告 {{ maxDate || '—' }}</span>
         </div>
       </div>
     </div>
@@ -263,7 +263,7 @@ const emptyText = computed(() => {
   if (!f.region) return '暂无匹配的招投标信息。可放宽筛选条件，或等待次日自动抓取。'
   const hit = (meta.regions || []).find(r => r.value === f.region)
   if (hit && !hit.count) {
-    return `${hit.name}当前暂无商机（数据每日 07:10 自动更新），可先看全部地区或等次日抓取。`
+    return `${hit.name}当前暂无商机，可先看全部地区或等次日抓取。`
   }
   return `${hit ? hit.name : f.region}没有符合当前筛选条件的商机，可放宽关键词 / 类型 / 日期后重试。`
 })
@@ -409,7 +409,8 @@ onMounted(load)
 .br-tbl{width:100%;border-collapse:collapse;font-size:var(--fs-base)}
 .br-tbl th{text-align:left;padding:var(--sp-h10) var(--sp-3);background:var(--bg2);color:var(--t2);font-weight:500;border-bottom:1px solid var(--border-subtle);white-space:nowrap}
 .br-tbl td{padding:var(--sp-h10) var(--sp-3);border-bottom:1px solid var(--border-subtle);color:var(--t1);vertical-align:top}
-.br-tbl tbody tr:hover{background:var(--bg2)}
+/* v943（推广清单 B）：由通用的卡片灰换成专用悬停色，深色下才看得见整行反馈。 */
+.br-tbl tbody tr:hover{background:var(--row-hover)}
 .c-date{white-space:nowrap;color:var(--t2);font-variant-numeric:tabular-nums}
 .c-type{white-space:nowrap}
 .c-src{white-space:nowrap}

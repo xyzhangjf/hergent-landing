@@ -246,9 +246,9 @@
     </div>
 
     <!-- 编辑员工弹窗（v691：骨架走公共 Modal；Esc/焦点陷阱/滚动锁/层级由组件统一） -->
-    <Modal guard-close :show="editOpen" :width="680"
+    <Modal guard-close :show="editOpen" :width="680" :full-page="isFullPage"
            :title="isCreate ? '新建员工' : ('编辑员工 · ' + (editTarget?.name || ''))"
-           @close="tryCloseEdit">
+           @close="goBackToList">
           <div class="df-body df-edit-body">
 
             <!-- 基本信息：这个人「是谁」 —— 只收身份标识类字段。
@@ -553,7 +553,7 @@
           </div>
 
           <template #footer>
-            <button class="btn btn-ghost" @click="tryCloseEdit">取消</button>
+            <button class="btn btn-ghost" @click="goBackToList">取消</button>
             <!-- v382：**全弹窗唯一保存入口** —— 人事档案 + 登录账号（角色 / 兼任 / 可登录端）
                  一次提交完。原来这三处是三个按钮、三套端点，点漏一个就有一处改动静默消失。
                  v385（2026-10-06）：新建态这一个按钮**顺带把账号也开了** ——
@@ -692,6 +692,7 @@ import ImportReceipt from '../components/ImportReceipt.vue'
 import InactiveToggle from '../components/InactiveToggle.vue'
 import { useInactiveFilter } from '../composables/useInactiveFilter'
 import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { api, apiBlob } from '../api/client'
 import { toast, store, canDo, confirm } from '../store'
 import { noNewPermHint } from '../utils/permHint.js'
@@ -743,6 +744,16 @@ const isCreate = ref(false)
 /* ---- 完整编辑 ---- */
 const editOpen = ref(false)
 const editTarget = ref(null)
+
+/* v990（2026-11-22）：全屏编辑页路由（对标舟谱「编辑=独立全屏标签页」）。
+   列表页点「添加员工/编辑」→ router.push 到 /archive/employees/new|/id/edit，
+   本组件靠 route.path 识别进入全屏态：同一个编辑表单挂到 Modal 的 fullPage 壳上，
+   saveAll 三步保存、账号/角色/权限逻辑**一行都不动**（见 P2 低风险策略）。
+   🔴 直接深链 /new|/id/edit 也要能填表 ⇒ syncFormFromRoute 在 onMounted 与 path watch 里跑。
+   🔴 权限：编辑路由靠 ruleFor 回退命中 /archive/employees，不单独登记 pages.js。 */
+const route = useRoute()
+const router = useRouter()
+const isFullPage = computed(() => /\/(employees\/new|employees\/\d+\/edit)$/.test(route.path))
 const editForm = reactive({
   name: '', employee_no: '', position: '', hire_date: '', id_card: '',
   bank_name: '', bank_account: '', social_insurance_city: '',
@@ -1259,19 +1270,60 @@ function resetEditForm(e) {
   snapshotForm()
 }
 
+/* v990：入口改成路由跳转（新增一条独立全屏标签页），真正的填表逻辑移到 fill*。
+   列表页之外的旧调用（如新建成功后 saveEmployeeCore 里就地切编辑态）继续调 fill*，
+   不发路由跳转 —— 那处是"同一个全屏页内从新增切编辑"，不能中途换个标签页。 */
 function openCreate() {
+  router.push('/archive/employees/new')
+}
+
+function openEdit(e) {
+  router.push('/archive/employees/' + e.id + '/edit')
+}
+
+/** 填「新建」表单（原 openCreate 的正文）。深链 /new 与列表页按钮最终都汇到这里。 */
+function fillCreate() {
   isCreate.value = true
   editTarget.value = null
   resetEditForm(null)
   editOpen.value = true
 }
 
-function openEdit(e) {
+/** 填「编辑」表单（原 openEdit 的正文）。接收完整员工行（含 has_account 等派生字段）。 */
+function fillEdit(e) {
   isCreate.value = false
   editTarget.value = e
   resetEditForm(e)
   editOpen.value = true
 }
+
+/** 路由 → 表单：进入 /new、/:id/edit 时把表单填好；离开全屏态时收起编辑壳。
+   🔴 从列表页找不到目标（深链 / 被筛选）时回源按 id 取 —— 与商品/客户同口径，
+      不能静默空白。取全量 employeesAll（含停用），别用被 useInactiveFilter 过滤的视图。 */
+function syncFormFromRoute() {
+  if (!isFullPage.value) return
+  const m = route.path.match(/\/employees\/(\d+)\/edit$/)
+  if (/\/employees\/new$/.test(route.path)) {
+    fillCreate()
+    return
+  }
+  if (m) {
+    const id = Number(m[1])
+    const hit = employeesAll.value.find(x => x.id === id)
+    if (hit) { fillEdit(hit); return }
+    // 列表里没有 ⇒ 回源取全量再按 id 找（深链直达 / 该员工被停用过滤）。
+    // 后端没有单条 GET（只有 list 与 /attachments），所以用全量 list 回源。
+    loadEmployees().then(rows => {
+      const row = (rows || []).find(x => x.id === id)
+      if (row) fillEdit(row)
+      else { toast('找不到该员工，已返回列表', 'warn'); router.replace('/archive/employees') }
+    })
+  }
+}
+
+/* 新建成功后 saveEmployeeCore 内部要"就地切编辑态"—— 走 fillEdit，不要 router.push
+   （那会另开一个标签页，且 resetEditForm 会清掉刚恢复的账号草稿）。 */
+function openEditInPlace(e) { fillEdit(e) }
 
 /* v382（2026-10-06）：由「底部保存按钮的处理函数」降级为 **saveAll 的第一步**（人事档案，含新建）。
    返回 `{ok, created, renamed, renameError}`：
@@ -1351,7 +1403,7 @@ async function saveEmployeeCore() {
       const fresh = newId ? employees.value.find(x => x.id === newId) : null
       // 兜底：列表里找不到（被过滤 / 接口异常）也**绝不退回残缺对象** ——
       //    至少带上 id 与本次提交的字段，保证姓名不被清空、后续开通账号能带上正确 employee_id。
-      openEdit(fresh || Object.assign({ id: newId }, body))
+      openEditInPlace(fresh || Object.assign({ id: newId }, body))
       return { ok: true, created: true }
     }
     const r = await employeeApi.update(editTarget.value.id, body)
@@ -2029,6 +2081,9 @@ async function saveAll() {
         : (didAcc ? '已保存（含登录账号设置）' : '已保存'), 'ok')
     }
     editOpen.value = false
+    // v990：全屏态保存成功后必须回列表 —— 否则 editOpen=false 但 URL 还停在
+    // /employees/:id/edit，watch(route.path) 不会触发，页面变成空白编辑壳。
+    if (isFullPage.value) router.push('/archive/employees')
   } finally { accBusy.value = false }
 }
 
@@ -2262,6 +2317,38 @@ onMounted(() => {
   probeConnectors()
   loadExtAccounts()  // v308：外部客户账号（失败静默 —— 无权限就当"没有"，不打断整页）
   loadHandlerDepts()  // v686：业务员部门（同上：无权限就当"没有"）
+  // v990：深链 /archive/employees/new|/id/edit 直达时填表。
+  // 列表先加载（loadEmployees 异步），syncFormFromRoute 在找不到目标时会自己回源。
+  syncFormFromRoute()
+})
+
+/* v990：路由 path 变化（列表按钮 push 进来 / 标签栏切换 / 浏览器前进后退）时同步填表。
+   🔴 只认编辑路由：回到 /archive/employees 列表页时收起编辑壳，避免残留。 */
+watch(() => route.path, (p) => {
+  if (isFullPage.value) syncFormFromRoute()
+  else if (editOpen.value) editOpen.value = false
+})
+
+/** 全屏态的「返回列表」：先走原 tryCloseEdit（含未保存 confirm），确认关闭后才 push 回列表。
+ *  非全屏态保持原行为（就地关弹窗）。这样把"要不要提示"的判据留在 tryCloseEdit 一处，
+ *  不复制第二份（本项目三次栽在"规则抄多份"）。 */
+async function goBackToList() {
+  if (!isFullPage.value) { await tryCloseEdit(); return }
+  await tryCloseEdit()
+  if (!editOpen.value) router.push('/archive/employees')
+}
+
+/* v990：浏览器后退 / 标签栏切走 / 深链跳出编辑页时的未保存拦截。
+   ⚠️ 与 Modal 右上角箭头（走 goBackToList → tryCloseEdit）是两条独立路径：
+   这里必须单独问一次，否则"点标签栏/按后退"会静默丢改动。
+   判据复用 anyDirty（页面唯一脏检查源），不另写一份。 */
+onBeforeRouteLeave((_to, _from, next) => {
+  if (!isFullPage.value || !editOpen.value || !anyDirty.value) { next(); return }
+  const nm = (editTarget.value && editTarget.value.name) || ''
+  confirm(`「${nm}」还有未保存的改动，确定离开吗？`).then(ok => {
+    if (ok) editOpen.value = false
+    next(ok)
+  })
 })
 </script>
 

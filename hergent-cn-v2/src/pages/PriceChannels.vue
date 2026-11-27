@@ -24,7 +24,7 @@
     <!-- 为什么这些要客户自己配 —— 一句话讲清设计取向，避免用户以为系统"应该"预置 -->
     <div class="pc-why">
       <b>为什么渠道要你自己建</b>
-      <span>不同经销商对接的系统不一样：有人只做永辉，有人做永辉＋沃尔玛＋美联，有人压根不分渠道。所以系统<b>不预置任何零售商名</b> —— 渠道由你自己命名、自己决定取哪个价、加几条都行。</span>
+      <span>每家对接的系统不一样，所以系统<b>不预置任何零售商名</b> —— 渠道由你自己命名、自己决定取哪个价、加几条都行。</span>
     </div>
 
     <!-- 🔴 v726：加载中原先用 `.pc-empty`（居中灰字）说「正在加载渠道…」，
@@ -154,7 +154,7 @@
 
               <!-- 小单位价：基准档，始终可填。中/大两档都是从这一档推出来的。 -->
               <td class="pc-px">
-                <input v-model="cpEdit[r._k].price" class="pc-in" placeholder="留空不动"
+                <input v-model="cpEdit[r._k].price" class="pc-in" type="text" inputmode="decimal" placeholder="留空不动"
                        @input="cpTouch(r._k, 'price')"/>
                 <span class="pc-px-u">{{ r.unit || '小单位' }}</span>
               </td>
@@ -163,7 +163,7 @@
                    而不是给一个永远填不出意义的输入框。 -->
               <td class="pc-px">
                 <template v-if="cpHasUnit(r, 'medium')">
-                  <input v-model="cpEdit[r._k].medium_unit_price" class="pc-in"
+                  <input v-model="cpEdit[r._k].medium_unit_price" class="pc-in" type="text" inputmode="decimal"
                          :placeholder="cpPh(r, 'medium')"
                          @input="cpTouch(r._k, 'medium_unit_price')"/>
                   <span class="pc-px-u">
@@ -184,7 +184,7 @@
               <!-- 大单位价：两级与三级商品都有。 -->
               <td class="pc-px">
                 <template v-if="cpHasUnit(r, 'large')">
-                  <input v-model="cpEdit[r._k].large_unit_price" class="pc-in"
+                  <input v-model="cpEdit[r._k].large_unit_price" class="pc-in" type="text" inputmode="decimal"
                          :placeholder="cpPh(r, 'large')"
                          @input="cpTouch(r._k, 'large_unit_price')"/>
                   <span class="pc-px-u">
@@ -347,7 +347,7 @@
                 <td class="pc-name">{{ r.name }}<span v-if="r.spec" class="pc-spec">规格 {{ r.spec }}</span></td>
                 <td class="pc-mono" v-if="isVisibleMatrix('barcode')">{{ r.barcode || '—' }}</td>
                 <td v-if="isVisibleMatrix('extcode')"><input v-model="mxEdit[r.id].external_code" class="pc-in" @input="touch(r.id)"/></td>
-                <td><input v-model="mxEdit[r.id].price" class="pc-in" @input="touch(r.id)"/></td>
+                <td><input v-model="mxEdit[r.id].price" class="pc-in" type="text" inputmode="decimal" @input="touch(r.id)"/></td>
                 <td>
                   <span v-if="Number(mxEdit[r.id].price) > 0" class="pc-ok">已录</span>
                   <span v-else class="pc-miss">未录</span>
@@ -990,6 +990,8 @@ onMounted(async () => {
 .pc-tb{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
 .pc-tb th{text-align:left;font-weight:500;color:var(--t3);padding:7px var(--sp-2);border-bottom:1px solid var(--bd);white-space:nowrap}
 .pc-tb td{padding:5px var(--sp-2);border-bottom:1px solid var(--border-subtle);vertical-align:middle}
+/* v943（推广清单 B）：扫行定位时整行同色。规则排在 .dirty 之前 ⇒ 脏数据行的 td 级状态色压住悬停，不会被盖。 */
+.pc-tb tbody tr:hover{background:var(--row-hover)}
 .pc-tb tr.dirty td{background:rgba(var(--p-rgb),.07)}
 .pc-tb tr.dirty td:first-child{box-shadow:inset 2px 0 0 var(--p-dark)}
 .pc-name{color:var(--t1)}

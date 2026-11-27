@@ -264,11 +264,12 @@
            遮罩与 Transition 留在本层（各弹窗有自己的进出动画），遮罩点击经 ref 转进组件的
            tryClose()，让「有未保存改动先确认」这套交互仍然只有一处实现。
            ⚠️ 不要在这里再包一层 div —— Transition 需要一个单一根节点。 -->
-      <Transition name="fade"><div v-if="editOpen" class="pa-overlay" @click="editRef?.tryClose()"></div></Transition>
-      <Transition name="pop">
+      <Transition name="fade"><div v-if="editOpen && !isFullPage" class="pa-overlay" @click="editRef?.tryClose()"></div></Transition>
+      <Transition :name="isFullPage ? 'fade' : 'pop'">
         <ProductEditModal v-if="editOpen" ref="editRef" :mode="editMode" :target="editTarget"
                           :all-products="allProducts" :brand-options="brandOptions"
-                          @close="editOpen = false" @saved="onEditSaved" />
+                          :full-page="isFullPage"
+                          @close="onEditClose" @back="onEditBack" @saved="onEditSaved" />
       </Transition>
 
 
@@ -501,7 +502,7 @@ import { useColSettings } from '../composables/useColSettings.js'
 import ColMenuPanel from '../components/ColMenuPanel.vue'
 import ImportMapping from '../components/ImportMapping.vue'
 import ImportReceipt from '../components/ImportReceipt.vue'
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import { productsApi, importApi } from '../api/modules'
@@ -572,15 +573,31 @@ const editMode = ref('edit')
 const editTarget = ref(null)
 const editRef = ref(null)
 
-function startEdit (p) { editMode.value = 'edit'; editTarget.value = p; editOpen.value = true }
-function startAdd () { editMode.value = 'add'; editTarget.value = null; editOpen.value = true }
+/* v990：商品全屏编辑路由。商品编辑表单在 ProductEditModal 内（含子表/价格轨迹），
+   只给它传 fullPage 换外层骨架，内部逻辑一行不动。 */
+const route = useRoute()
+const router = useRouter()
+const isFullPage = computed(() => /\/(products\/new|products\/\d+\/edit)$/.test(route.path))
+
+function startEdit (p) { router.push('/archive/products/' + p.id + '/edit') }
+function startAdd () { router.push('/archive/products/new') }
+function fillEdit (p) { editMode.value = 'edit'; editTarget.value = p; editOpen.value = true }
+function fillAdd () { editMode.value = 'add'; editTarget.value = null; editOpen.value = true }
 
 /** 弹窗保存成功后要本页跟着做的三件事（弹窗不直接调本页函数，避免单向数据流被打穿）。
  *  · 新增 → 列表与全量索引都过时了，必须重载；
  *  · 改了品牌 → 品牌下拉候选可能多一个新值；
  *  · 改了 is_active → 「缺进价」计数口径变了（该计数只算启用商品）。
  *  ⚠️ 行数据本身不用在这里回写：弹窗拿的是同一批对象引用，已就地改好。 */
+/** v990：关闭编辑（含未保存确认，由 ProductEditModal.tryClose 内部负责）。
+ *  全屏态下 close = 返回列表；弹窗态只关弹窗。 */
+function onEditClose () {
+  editOpen.value = false
+  if (isFullPage.value) router.replace('/archive/products')
+}
+function onEditBack () { editRef.value?.tryClose() }
 function onEditSaved (payload) {
+  // 保存后组件自己 emit('close') → onEditClose 负责关窗/返回，这里只做数据刷新
   if (payload?.created) { loadProducts(); refreshProductIndex(); return }
   const body = payload?.body || {}
   if ('brand' in body) loadBrandOptions()
@@ -1311,7 +1328,20 @@ onMounted(async () => {
   loadTagOptions()
   await refreshProductIndex()
   _applyRouteFp()
+  if (isFullPage.value) syncEditFromRoute()
 })
+
+/* v990：路由驱动编辑页开合。商品全量索引含停用商品，按 id 找得到。 */
+function syncEditFromRoute () {
+  if (!isFullPage.value) { editOpen.value = false; return }
+  const m = route.path.match(/\/products\/(\d+)\/edit$/)
+  if (!m) { fillAdd(); return }
+  const id = Number(m[1])
+  const p = allProducts.value.find(x => Number(x.id) === id) || products.value.find(x => Number(x.id) === id)
+  if (p) fillEdit(p)
+  else toast('没找到这个商品（可能已被删除）', 'err')
+}
+watch(() => route.path, () => { syncEditFromRoute() })
 </script>
 
 <style scoped>

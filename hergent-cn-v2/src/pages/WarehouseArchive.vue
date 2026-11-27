@@ -64,7 +64,22 @@
     </div>
 
     <!-- 新建 / 编辑（v691：骨架走公共 Modal，Esc/焦点陷阱/滚动锁/层级统一） -->
-    <Modal guard-close :show="editOpen" :width="460"
+    <!-- v990 全屏编辑页（舟谱形态）；字段与弹窗同源。 -->
+    <ArchiveEditorShell v-if="isFullPage && editOpen" ref="shellRef"
+      :title="isCreate ? '新建仓库' : ('编辑仓库 · ' + (editTarget?.name || ''))"
+      :columns="2" :dirty="formDirty" :show-save-add="false"
+      @back="goBackToList" @save="save">
+      <div class="df-body">
+        <label class="df-field"><span>仓库名称 <i class="req">*</i></span><input v-model="form.name" class="input" placeholder="如 刘小顶仓"></label>
+        <label class="df-field"><span>地址</span><input v-model="form.address" class="input"></label>
+        <label class="df-field"><span>联系人</span><input v-model="form.contact_name" class="input"></label>
+        <label class="df-field"><span>联系电话</span><input v-model="form.contact_phone" class="input"></label>
+        <label v-if="isCreate" class="df-check"><input type="checkbox" v-model="form.is_default"> 设为默认仓</label>
+        <p class="df-tip">仓名会直接出现在报单模板里，<b>建议用真实叫法</b>（如「刘小顶仓」），不要写成「仓库1」。</p>
+      </div>
+    </ArchiveEditorShell>
+
+    <Modal v-if="!isFullPage" guard-close :show="editOpen" :width="460"
            :title="isCreate ? '新建仓库' : ('编辑仓库 · ' + (editTarget?.name || ''))"
            @close="editOpen = false">
       <div class="df-body">
@@ -106,12 +121,17 @@
 <script setup>
 import Skeleton from '../components/Skeleton.vue'
 import Modal from '../components/Modal.vue'
-import { ref, reactive, onMounted, watch } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { toast, canDo } from '../store'
 import { warehouseApi } from '../api/modules'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute, onBeforeRouteLeave } from 'vue-router'
+import ArchiveEditorShell from '../components/archive/ArchiveEditorShell.vue'
 
 const router = useRouter()
+const route = useRoute()
+/* v990 全屏编辑路由：ruleFor 逐级回退继承 /archive/warehouses 权限。 */
+const isFullPage = computed(() => /\/(warehouses\/new|warehouses\/\d+\/edit)$/.test(route.path))
+const shellRef = ref(null)
 const rows = ref([])
 const loading = ref(false)
 const denied = ref(false)
@@ -143,14 +163,16 @@ async function load() {
   } finally { loading.value = false }
 }
 
-function openCreate() {
+function openCreate () { router.push('/archive/warehouses/new') }
+function openEdit (w) { router.push('/archive/warehouses/' + w.id + '/edit') }
+function fillCreate () {
   isCreate.value = true
   editTarget.value = null
   Object.assign(form, { name: '', address: '', contact_name: '', contact_phone: '', is_default: false })
   editOpen.value = true
 }
 
-function openEdit(w) {
+function fillEdit (w) {
   isCreate.value = false
   editTarget.value = w
   Object.assign(form, {
@@ -189,6 +211,7 @@ async function save() {
       toast('已保存', 'ok')
     }
     editOpen.value = false
+    if (isFullPage.value) { router.push('/archive/warehouses'); return }
     await load()
   } catch (e) { toast((e && e.message) || '保存失败', 'err') }
   finally { busy.value = false }
@@ -210,7 +233,39 @@ async function doDelete() {
   } finally { busy.value = false }
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  if (isFullPage.value) syncFormFromRoute()
+})
+
+let _seq = 0
+async function syncFormFromRoute () {
+  // v990 BUG 修复：从全屏编辑页返回列表时刷新数据。
+  // 保存成功后 save() 里 router.push 直接 return（跳过 load），而 Archive 容器的
+  // activeTab 是从路由派生的 computed，/new 与列表同映射到 warehouses ⇒ 组件实例
+  // 复用、onMounted 的 load() 不会重跑 ⇒ 新建/编辑的仓库不刷新就看不到。
+  // 这里借 watch(route.path) 的回列表时机补一次 load()。
+  if (!isFullPage.value) { editOpen.value = false; load(); return }
+  const m = route.path.match(/\/warehouses\/(\d+)\/edit$/)
+  if (!m) { fillCreate(); return }
+  const id = Number(m[1])
+  let w = rows.value.find(x => Number(x.id) === id)
+  if (!w) {
+    const s = ++_seq
+    try { const d = await warehouseApi.list(); if (s !== _seq) return; w = (d.items || d || []).find(x => Number(x.id) === id) } catch {}
+  }
+  if (w) fillEdit(w); else toast('没找到这个仓库', 'err')
+}
+watch(() => route.path, () => { syncFormFromRoute() })
+const formDirty = computed(() => !!editOpen.value && !!String(form.name || '').trim())
+onBeforeRouteLeave((_to, _from, next) => {
+  if (!isFullPage.value || !formDirty.value) { next(); return }
+  // 兜底：壳若意外未挂载（如表单状态先于壳渲染变化），不能让 next 永不调用卡死导航。
+  const p = shellRef.value?.confirmLeave()
+  if (!p || typeof p.then !== 'function') { next(); return }
+  p.then(ok => next(ok))
+})
+function goBackToList () { router.replace('/archive/warehouses') }
 </script>
 
 <style scoped>

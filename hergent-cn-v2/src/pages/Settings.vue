@@ -1574,7 +1574,9 @@ onMounted(() => {
 .plog-count{margin-left:auto;font-size:var(--fs-sm);color:var(--t3);white-space:nowrap}
 /* 表格区独立滚动 + 表头吸附（记录可能很多） */
 .plog-wrap{overflow:auto;max-height:calc(86vh - 280px);border:1px solid var(--bd);border-radius:var(--radius-md)}
-.plog-table th{position:sticky;top:0;z-index:1}
+/* v883：sticky 表头自带不透明底（原来只靠 `.pa-table th` 的 --bg3 继承，规则本身看不出
+   遮挡能力）。值与该继承值一致 ⇒ 视觉零变化，但以后改 `.pa-table` 不会悄悄把这层底弄丢。 */
+.plog-table th{position:sticky;top:0;z-index:1;background:var(--bg3)}
 /* 前四列单行化（否则"账号改名"这类长值把行高撑散，一屏能看的记录数变少）；
    "变更内容"是唯一允许换行的一列（"新增 26 项（…）"很长）。 */
 .plog-table th,.plog-table td{white-space:nowrap}
@@ -1705,7 +1707,8 @@ onMounted(() => {
 /* ---- 只读对比弹窗（原「批量总览」的"看"那一半）----
    🔴 里面**只有 ✓ / —**，没有任何 input / 写绑定 —— 结构上不可能从第二个地方改权限。
    ⚠️ 遮罩点空白处关闭；`position:fixed` 不依赖父级是否有 transform/overflow。 */
-.cmp-mask{position:fixed;inset:0;background:rgba(0,0,0,.42);z-index:900;
+/* v882：原 900 低于页面级浮层档（触发按钮 1101 / 工具弹层 1116）⇒ 弹窗会被按钮穿透。 */
+.cmp-mask{position:fixed;inset:0;background:rgba(0,0,0,.42);z-index:var(--z-page-modal-overlay);
           display:flex;align-items:center;justify-content:center;padding:var(--sp-6)}
 .cmp-dlg{background:var(--bg);border:1px solid var(--bd);border-radius:var(--radius-lg);
          width:min(1080px,96vw);max-height:86vh;overflow:auto;padding:var(--sp-5);
@@ -1713,11 +1716,14 @@ onMounted(() => {
 .cmp-wrap{overflow:auto;max-height:calc(86vh - 150px)}
 .cmp-table{width:100%;border-collapse:separate;border-spacing:0;font-size:var(--fs-sm)}
 .cmp-table th,.cmp-table td{padding:7px var(--sp-h10);border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
-.cmp-table th{font-weight:600;color:var(--t2);background:var(--bg3);position:sticky;top:0;z-index:1}
+/* 🔴 v883：表头 3 > 表体冻结列 2 > 表体普通格 0；左上角交叉格 4 最高。
+   原来是表头 1 < 表体冻结列 2 —— 横向滚过来、同时纵向滚动时，第一列的**表体格**
+   会压在表头上（z-index 倒挂，与本轮预报透字同属层叠异常）。改后三层严格递增。 */
+.cmp-table th{font-weight:600;color:var(--t2);background:var(--bg3);position:sticky;top:0;z-index:3}
 .cmp-table .ctr{text-align:center}
 /* 第一列（权限项）横向滚动时钉住 —— 否则角色一多就不知道自己正在看哪一行。 */
 .cmp-table .cmp-first{position:sticky;left:0;background:var(--bg);z-index:2}
-.cmp-table thead .cmp-first{background:var(--bg3);z-index:3}
+.cmp-table thead .cmp-first{background:var(--bg3);z-index:4}
 .cmp-mark{font-size:var(--fs-base);color:var(--t3)}
 .cmp-mark.on{color:var(--suc);font-weight:700}
 

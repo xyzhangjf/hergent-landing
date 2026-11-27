@@ -83,7 +83,10 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(r, i) in rows" :key="rowKey(r, i)">
+              <!-- v943（推广清单 C）：报表只读无勾选框，点数据行 = 定住这一行便于对照数字。 -->
+              <tr v-for="(r, i) in rows" :key="rowKey(r, i)"
+                  :class="[{ 'rpt-row-on': activeKey === rowKey(r, i) }, props.rowClass ? props.rowClass(r) : '']"
+                  @click="activeKey = rowKey(r, i)">
                 <td v-for="c in columns" :key="c.key"
                     :class="c.cls || ((c.fmt === 'num' || c.fmt === 'money') ? 'num' : '')">
                   <!-- v701 下探：列声明 `drill` 且该行有主键时，值渲染成可点链接。
@@ -148,6 +151,9 @@ const props = defineProps({
   breadcrumb: { type: Array, default: () => [] },
   /* v701：筛选持久化键。传了才存 sessionStorage（从单据页回来时日期筛选不丢）。 */
   persistKey: { type: String, default: '' },
+  /* v1001：行样式回调（r => class 字符串）。仅用于「展开组合汇总」把二级子行做成浅底缩进，
+     不传 = 所有行同一样式，历史调用方零影响。🔴 纯样式，不参与任何数值计算。 */
+  rowClass: { type: Function, default: null },
 })
 const emit = defineEmits(['reload', 'filter'])
 
@@ -183,6 +189,10 @@ function openDrill(r, c) {
 function goTo(to) {
   if (to) router.push(to)
 }
+
+/* v943（推广清单 C）：点行定住。与本期预报「点格子」同用 --row-selected；
+   报表是只读视图、没有勾选框，所以点击本身就是定位指示，不做多选。 */
+const activeKey = ref('')
 
 /* v643：筛选状态与快捷档复用进销存同一套 `useQuickRange`（同一份日期算法，不另造一份）。 */
 const f = ref({ date_from: '', date_to: '' })
@@ -286,6 +296,9 @@ function exportCsv() {
 .rpt-date input { padding: 5px var(--sp-2); border: 1px solid var(--bd); border-radius: var(--radius-sm); background: var(--bg); color: var(--t1); font-size:var(--fs-sm); }
 .rpt-range { font-size:var(--fs-sm); color: var(--t2); margin-left: auto; }
 .rpt-card { margin-top: var(--sp-4); }
+/* v943（推广清单 C）：点行定住。scoped 权重稳压全局 table.tbl 的悬停规则，
+   故选中行再悬停仍保持选中色（与预报同一档层级）。 */
+.rpt-card tbody tr.rpt-row-on{background:var(--row-selected);--row-bg:var(--row-selected);--t2:var(--t1)}
 .rpt-sec { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
 .rpt-foot { margin: var(--sp-4) var(--sp-h2) 0; font-size:var(--fs-sm); line-height: var(--lh-loose); color: var(--t2); }
 .rpt-foot :deep(code) { background: var(--bg2); padding: 1px 5px; border-radius: var(--radius-2xs); font-size:var(--fs-xs); }

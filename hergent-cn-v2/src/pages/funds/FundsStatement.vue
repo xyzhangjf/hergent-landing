@@ -17,10 +17,10 @@
         </div>
       </div>
       <div class="card fs-card">
-        <div v-if="!rows.length" class="state-empty">暂无对账数据。先建立并过账对应的收/付款单据。</div>
+        <div v-if="!rows.length" class="state-empty">暂无对账数据。对账单由「收款单 / 预收款单 / 付款单 / 预付款单」等已过账资金单据归集而来，先建单并过账。</div>
         <div v-else class="table-wrap freeze-list">
           <table class="tbl">
-            <thead><tr><th class="seq-th">序号</th><th>{{ partyLabel }}名称</th><th class="num">单据数</th><th class="num">应收</th><th class="num">应付</th><th class="num">期末余额</th><th class="fd-op">明细</th></tr></thead>
+            <thead><tr><th class="seq-th">序号</th><th>{{ partyLabel }}名称</th><th class="num">单据数</th><th class="num">收款</th><th class="num">付款</th><th class="num">净额</th><th class="fd-op">明细</th></tr></thead>
             <tbody>
               <tr v-for="(r, i) in rows" :key="r.party_id || r.party_name" :class="{ 'fs-open': openRow === i }" @click="toggle(i)">
                 <td class="seq-cell"><span class="seq-num">{{ i + 1 }}</span></td>
@@ -49,12 +49,12 @@
             </tbody>
             <tfoot>
               <tr>
-                <td class="ft-lb">本页合计</td>
-                <td></td>
-                <td class="num">{{ pageTotals.doc_count }}</td>
-                <td class="num">¥{{ fmtMoney(pageTotals.receivable) }}</td>
-                <td class="num">¥{{ fmtMoney(pageTotals.payable) }}</td>
-                <td class="num">¥{{ fmtMoney(pageTotals.balance) }}</td>
+                <td class="ft-lb">合计</td>
+                <td>{{ cntText }}</td>
+                <td class="num">{{ ftText('doc_count') }}</td>
+                <td class="num">{{ ftText('receivable') }}</td>
+                <td class="num">{{ ftText('payable') }}</td>
+                <td class="num">{{ ftText('balance') }}</td>
                 <td></td>
               </tr>
             </tfoot>
@@ -80,21 +80,26 @@ const partyLabel = computed(() => (partyType.value === 'supplier' ? '供应商' 
 /* 🔴 标题可被路由 `meta.title` 覆盖（如「供应商对账明细」复用本引擎、显示不同名）。
    缺省按对方类型给默认名，保证「客户对账单 / 供应商对账单」两入口正确。 */
 const title = computed(() => route.meta.title || (partyType.value === 'supplier' ? '供应商对账单' : '客户对账单'))
-const sub = computed(() => `按${partyLabel.value}归集的应收 / 应付与期末余额（已过账单据）`)
+const sub = computed(() => `按${partyLabel.value}归集的实收 / 实付与净额（已过账资金单据）`)
 
 const loading = ref(true), err = ref(''), rows = ref([]), openRow = ref(-1)
 const f = reactive({ date_from: '', date_to: '' })
-/* v512：客户端「本页合计」—— 后端对账单不返回合计，对当前页可见行单据数 / 应收 / 应付 / 期末余额求和。 */
-const pageTotals = computed(() => {
-  let doc_count = 0, receivable = 0, payable = 0, balance = 0
-  for (const r of rows.value) {
-    doc_count += Number(r.doc_count || 0)
-    receivable += Number(r.receivable || 0)
-    payable += Number(r.payable || 0)
-    balance += Number(r.balance || 0)
-  }
-  return { doc_count, receivable, payable, balance }
+/* 🔴 v1012：合计改读服务端 `summary`（同一 WHERE 的全量）。
+   此前是前端对本页可见行求和，标签却写「本页合计」—— 客户对账单有 436 个对方，
+   一旦分页/限量，合计就只覆盖一页。取不到就显示 `—`，不显示 0。 */
+const summary = ref({})
+const cntText = computed(() => {
+  const n = Number(summary.value.party_count || 0)
+  if (!n) return ''
+  return `共 ${n.toLocaleString('zh-CN')} 个${partyLabel.value}`
 })
+function ftText(key) {
+  const v = summary.value[key]
+  if (v === undefined || v === null) return '—'
+  const n = Number(v)
+  if (!isFinite(n)) return '—'
+  return key === 'doc_count' ? n.toLocaleString('zh-CN') : '¥' + fmtMoney(n)
+}
 function toggle(i) { openRow.value = openRow.value === i ? -1 : i }
 async function load() {
   loading.value = true; err.value = ''
@@ -103,6 +108,7 @@ async function load() {
       ? await fundsApi.supplierStatement({ ...f })
       : await fundsApi.customerStatement({ ...f })
     rows.value = Array.isArray(d.items) ? d.items : []
+    summary.value = d.summary || {}
   } catch (e) { err.value = e.message || '加载失败' } finally { loading.value = false }
 }
 onMounted(load)

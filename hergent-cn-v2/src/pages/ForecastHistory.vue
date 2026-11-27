@@ -268,7 +268,9 @@ onMounted(load)
 .history-loading, .history-empty { color: var(--t3); padding: 40px 0; text-align: center; font-size:var(--fs-base); }
 /* 列数从 9 增到 10（v319 新增「加单通知」列）⇒ 最小宽度同步放宽，避免操作列被压成两行 */
 .history-tbl { min-width: 1060px; }
-.history-tbl tbody tr.active { background: var(--p-bg); }
+/* 🔴 v942（推广清单 A）：当前期次行由 10% 透明青换成本期预报同档实色 --row-selected，
+   与进销存勾选、预报点格子三处同色；下发 --row-bg 供冻结列读取，整行一条带。 */
+.history-tbl tbody tr.active { background: var(--row-selected); --row-bg: var(--row-selected) }
 .history-tbl td { font-size:var(--fs-base); }
 .history-tbl th { font-size:var(--fs-sm); color: var(--t2); font-weight: 500; }
 .history-tbl .danger { color: var(--dan); }

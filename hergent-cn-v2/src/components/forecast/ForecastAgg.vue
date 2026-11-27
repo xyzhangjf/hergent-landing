@@ -52,6 +52,14 @@ const val = computed(() => {
     case 'editTotalAmount':return t.amount
     case 'editExtraQty':   return t.editExtra
     case 'editFinalQty':   return t.finalQty
+    /* v893：改单态合计已改为「跟筛选走」，汇总条要自证「筛后 N 行 / 共 M 行」。
+       两个槽位都写在 aggTotals 里（父模板不读，避免父 render effect 订阅随格变化的值）。 */
+    case 'editRowsShown':  return t.rowsShown
+    case 'editRowsTotal':  return t.rowsTotal
+    /* v893：编辑态「全期」对照（不受筛选影响）。取 aggTotals 的 full 槽，不读 cross.grand
+       —— 编辑态的 cross.grand.amount 恒为 0。 */
+    case 'editAllQty':     return t.allQty
+    case 'editAllAmount':  return t.allAmount
     case 'footUnitSum': {
       const u = c.units[props.ui]
       const name = u && u.name
@@ -84,6 +92,7 @@ const disp = computed(() => {
       return fmtBox(v)
     case 'grandAmountBar':
     case 'editTotalAmount':
+    case 'editAllAmount':
       return '¥' + fmt(v)
     case 'grandAmountFoot':
       return fmt(v)

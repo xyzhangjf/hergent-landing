@@ -61,6 +61,14 @@ const route = useRoute()
 const router = useRouter()
 
 function tabFromPath(p) {
+  // v990：客户全屏编辑路由（/archive/customers/new、/archive/customers/:id/edit）
+  // 必须映射回 customers 页签 —— 否则 endsWith('/customers') 不成立，会静默落回员工档案。
+  if (/\/archive\/employees(\/new|\/\d+\/edit)$/.test(p)) return 'employees'
+  if (/\/archive\/customers(\/new|\/\d+\/edit)$/.test(p)) return 'customers'
+  if (/\/archive\/suppliers(\/new|\/\d+\/edit)$/.test(p)) return 'suppliers'
+  if (/\/archive\/brands(\/new|\/\d+\/edit)$/.test(p)) return 'brands'
+  if (/\/archive\/warehouses(\/new|\/\d+\/edit)$/.test(p)) return 'warehouses'
+  if (/\/archive\/products(\/new|\/\d+\/edit)$/.test(p)) return 'products'
   if (p.endsWith('/products')) return 'products'
   // S1.2：`/archive/units` 必须登记，否则刷新会静默落回「员工档案」页签（同 suppliers 的坑）
   if (p.endsWith('/units')) return 'units'
@@ -80,12 +88,15 @@ function tabFromPath(p) {
   return p.endsWith('/customers') ? 'customers' : 'employees'
 }
 
-const activeTab = ref(tabFromPath(route.path))
-
-watch(() => route.path, (p) => { activeTab.value = tabFromPath(p) })
+/* v990：activeTab 改为**从路由直接派生**的 computed，而不是 ref + watch。
+   🔴 原因：6 个编辑路由和客户/品牌/仓库等列表路由都渲染同一个 Archive 组件，
+      Vue 复用实例不重建；原来 ref+watch 在「标签栏切换 / 连续 goto」时 watch 与
+      goTab 的主动赋值打架，出现「URL 已是仓库编辑、页面还停在品牌编辑」的串台。
+      computed 只读 route.path，来源唯一，结构上不可能串台。
+   goTab 也不再直接赋值 —— 只 router.replace，让 computed 跟着路由走。 */
+const activeTab = computed(() => tabFromPath(route.path))
 
 function goTab(t) {
-  activeTab.value = t
   const target = '/archive/' + t
   if (route.path !== target) router.replace(target)
 }

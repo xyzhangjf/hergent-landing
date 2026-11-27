@@ -71,7 +71,10 @@ function onBlur () { editing.value = false }
 </script>
 
 <template>
-  <div class="ipn-prod-combo">
+  <!-- data-gk-off：v1009 明细表键盘流（`composables/useGridKeys.js`）看到这个属性就
+       不再接管 Enter / ↑↓ —— 本组合框的 Enter 是"选中高亮商品"、↑↓ 是"在候选里上下走"。
+       🔴 Tab 仍归键盘流（否则永远跳不进商品格）：那个判据在键盘流内部，与本属性无关。 -->
+  <div class="ipn-prod-combo" data-gk-off>
     <input v-if="editing" :value="kw" class="input ipn-in" placeholder="输入名称或条码搜索"
            v-focus @input="onKw"
            @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)"

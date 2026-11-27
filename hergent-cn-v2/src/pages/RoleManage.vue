@@ -83,7 +83,7 @@
           <input v-model="form.opening" class="input" placeholder="切换该团队时的一句引导语，例如：我是你的会计助理，随时帮你核账。">
         </label>
 
-        <label class="rm-fld">团队描述（system prompt，核心）
+        <label class="rm-fld">团队描述（给团队定的规矩，核心）
           <textarea v-model="form.system_prompt" class="input rm-ta" rows="7"
             placeholder="描述这个角色的专家视角、职责边界、回答风格。例如：你是低温奶经销商的会计，专注银行流水与舟谱账户收支对账、厂家返利测算与冲档…"></textarea>
         </label>

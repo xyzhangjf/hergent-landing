@@ -10,7 +10,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { auditApi } from '../../api/modules'
 import { toast } from '../../store'
-import { fmt, parseNumInput } from '../../utils/forecast/format.js'
+import { fmt } from '../../utils/forecast/format.js'
 import Icon from '../Icon.vue'
 
 const props = defineProps({
@@ -18,6 +18,7 @@ const props = defineProps({
   erpLinked: { type: Boolean, default: false },
   recordAudit: { type: Function, required: true },
   numInput: { type: Function, required: true },
+  auditFinalQtyCommit: { type: Function, required: true },
   goConnect: { type: Function, required: true },
 })
 const emit = defineEmits(['close', 'reload', 'audited'])
@@ -81,11 +82,11 @@ async function doAdopt() {
         requested_qty: a.requested_qty || 0, suggested_qty: a.suggested_qty || 0,
         final_qty: a.final_qty ?? a.suggested_qty ?? 0, verdict: a.verdict || '',
       }))
-    if (!items.length) { toast('没有可定稿的 SKU（未匹配主档的已跳过）', 'warn'); emit('close'); return }
+    if (!items.length) { toast('没有可定稿的商品（未匹配主档的已跳过）', 'warn'); emit('close'); return }
     const r = await auditApi.adoptAudit({ start: p.order_start, end: p.order_end, items })
     // v166：定稿决定「最终下单量」，留痕
-    props.recordAudit('adopt', `${r.adopted || 0} 个 SKU`)
-    toast(`已定稿 ${r.adopted || 0} 个 SKU（AI 只建议，不自动下单）`, 'ok')
+    props.recordAudit('adopt', `${r.adopted || 0} 个商品`)
+    toast(`已定稿 ${r.adopted || 0} 个商品`, 'ok')
     emit('close')
     emit('reload')
   } catch (e) {
@@ -123,11 +124,11 @@ onMounted(loadAudit)
               </template>
             </template>
           </div>
-          <p v-if="auditState === 'loading'" class="imp-tip">正在按「日均销量 × 覆盖天数 − 当前库存」逐 SKU 计算建议量…</p>
+          <p v-if="auditState === 'loading'" class="imp-tip">正在按「日均销量 × 覆盖天数 − 当前库存」逐个商品计算建议量…</p>
           <template v-else-if="auditState === 'done'">
             <p v-if="auditData?.rebate_hint" class="imp-ok">{{ auditData.rebate_hint }}</p>
             <div class="audit-sum">
-              <span>{{ auditData.summary?.sku_count || 0 }} 个 SKU</span>
+              <span>{{ auditData.summary?.sku_count || 0 }} 个商品</span>
               <span>预报 <b>{{ fmt(auditData.summary?.total_requested_cases) }}</b> 件</span>
               <span>系统建议 <b class="audit-sug">{{ fmt(auditData.summary?.total_suggested_cases) }}</b> 件</span>
               <span v-if="auditData.summary?.lead_gap_count" class="val-bad">到货前可能断货 {{ auditData.summary.lead_gap_count }} 个</span>
@@ -140,7 +141,7 @@ onMounted(loadAudit)
               <Icon name="info"/> {{ auditData.formula.text }}
               <span v-if="auditData.summary?.no_ratio_count">（有 {{ auditData.summary.no_ratio_count }} 个商品未配「每件数量」，这部分未按件折算）</span>
             </p>
-            <p class="legacy-note">本周期经「确认定稿」即为唯一定稿出口；逐单审批为历史流程，仅用于追溯，不生成采购申请。</p>
+            <p class="legacy-note">本周期以「确认定稿」为准。</p>
             <div class="imp-matrix">
               <table class="tbl">
                 <thead><tr><th>商品</th><th class="num">预报(件)</th><th class="num">库存</th><th class="num">日均</th><th class="num">建议(件)</th><th class="num">到货前缺口</th><th class="num">定稿</th><th>判定</th></tr></thead>
@@ -159,14 +160,23 @@ onMounted(loadAudit)
                       <template v-if="a.lead_gap > 0">{{ a.lead_gap }}<span class="u">{{ a.unit }}</span></template>
                       <span v-else class="hint">够</span>
                     </td>
-                    <td class="num"><input v-if="a.final_qty != null" :value="a.final_qty" class="qty-input" type="text" inputmode="numeric" :title="'按最小单位（' + (a.unit || '件') + '）录入，1' + (a.large_unit || '件') + '=' + (a.case_ratio || 1) + (a.unit || '')" @input="numInput($event, a, 'final_qty')" @change="a.final_qty = parseNumInput($event.target.value)"><span v-else class="hint">—</span></td>
+                    <!-- v948（用户 2026-11-16「全站扫描，同类一并修」）：原实现用 `v-if` 判
+                         `final_qty` 非空才渲染 —— 空值的行**连输入框都不给**，只显示一个「—」，
+                         审核员遇到"没有建议量"的商品就**根本没法录定稿量**（空值与实际值互相拖累）。
+                         改为始终渲染输入框、空值就是空框（`?? ''`），让"没建议"也能手填。
+                         ⚠️ 清空 ⇒ 写回 **null（未定）**，不是 0 —— `parseNumInput('')` 会返回 0，
+                            那等于替用户宣布"这行订 0"，与"还没定"是两件事（v947 同一条纪律）。
+                         🔴 2026-11-17 修：`@change` 必须走 `auditFinalQtyCommit`（先 `_numFlush` 作废
+                            防抖 pending、再按真实值收敛/写 null）。原来内联写 null 会被 `@input` 的
+                            `numInput` 防抖 + document 捕获 `focusout` 随后刷回的 '' 覆盖 ⇒ 存成 0。 -->
+                    <td class="num"><input :value="a.final_qty ?? ''" class="qty-input" type="text" inputmode="numeric" placeholder="—" :title="'按最小单位（' + (a.unit || '件') + '）录入，1' + (a.large_unit || '件') + '=' + (a.case_ratio || 1) + (a.unit || '')" @input="numInput($event, a, 'final_qty')" @change="auditFinalQtyCommit($event, a, 'final_qty')"></td>
                     <td class="audit-verdict"><span :class="verdictCls(a.error || a.verdict)">{{ a.error || a.verdict }}</span></td>
                   </tr>
                 </tbody>
               </table>
             </div>
             <div v-if="auditPaged.length < (auditData.items?.length || 0)" class="audit-more">
-              <button class="btn btn-ghost btn-sm" @click="auditPage++">加载更多 SKU（已显示 {{ auditPaged.length }}/{{ auditData.items.length }}）</button>
+              <button class="btn btn-ghost btn-sm" @click="auditPage++">加载更多商品（已显示 {{ auditPaged.length }}/{{ auditData.items.length }}）</button>
             </div>
             <div class="imp-ft">
               <button class="btn btn-ghost" @click="$emit('close')">关闭</button>

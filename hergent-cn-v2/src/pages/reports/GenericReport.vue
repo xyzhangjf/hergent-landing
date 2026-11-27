@@ -128,7 +128,10 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(r, i) in rows" :key="'r-' + i">
+              <!-- v943（推广清单 C）：报表只读无勾选框，点数据行 = 定住这一行便于对照数字。 -->
+              <tr v-for="(r, i) in rows" :key="'r-' + i"
+                  :class="{ 'gr-row-on': activeIdx === i }"
+                  @click="activeIdx = i">
                 <td class="seq-cell"><span class="seq-num">{{ i + 1 }}</span></td>
                 <td
                   v-for="c in columns"
@@ -217,6 +220,9 @@ const reason = ref('')
 const denied = ref(false)
 const columns = ref([])
 const rows = ref([])
+/* v943（推广清单 C）：点行定住，与本期预报「点格子」同用 --row-selected。
+   报表是只读视图、没有勾选框，点击即定位指示，不做多选。 */
+const activeIdx = ref(-1)
 const totals = ref({})
 const rowCount = ref(0)
 const truncated = ref(false)
@@ -638,6 +644,8 @@ onMounted(load)
 .gr-tilde { color: var(--t3); font-size:var(--fs-sm) }
 .gr-c { text-align: center }
 .gr-card { margin-top: var(--sp-4) }
+/* v943（推广清单 C）：点行定住，与本期预报「点格子」同色；选中行再悬停仍保持选中色。 */
+.gr-card tbody tr.gr-row-on{background:var(--row-selected);--row-bg:var(--row-selected);--t2:var(--t1)}
 /* 图表外壳自带卡片样式，这里只补与明细表之间的间距 */
 .gr-fig { margin-top: var(--sp-4) }
 .gr-sec { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3) }

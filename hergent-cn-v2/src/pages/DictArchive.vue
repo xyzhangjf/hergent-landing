@@ -57,6 +57,7 @@
           <table class="tbl">
             <thead>
               <tr>
+                <th class="seq-th">序号</th>
                 <th v-for="f in visibleFields" :key="f.name"
                     :class="{ num: isNum(f) }">{{ f.label }}</th>
                 <th v-if="hasActiveCol">启停</th>
@@ -64,7 +65,8 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="r in rows" :key="rowKey(r)" :class="{ 'da-off': hasActiveCol && !r.is_active }">
+              <tr v-for="(r, i) in rows" :key="rowKey(r)" :class="{ 'da-off': hasActiveCol && !r.is_active }">
+                <td class="seq-cell"><span class="seq-num">{{ i + 1 }}</span></td>
                 <td v-for="f in visibleFields" :key="f.name" :class="{ num: isNum(f) }">
                   <template v-if="f.type === 'bool'">
                     <span :class="r[f.name] ? 'da-yes' : 'da-no'">{{ r[f.name] ? '是' : '否' }}</span>
@@ -74,6 +76,13 @@
                   </template>
                   <template v-else-if="f.type === 'money'">
                     {{ r[f.name] == null || r[f.name] === '' ? '—' : money(r[f.name]) }}
+                  </template>
+                  <!-- 树形类目（销售类目）：层级靠缩进表达，父级列已 hide_in_table，
+                       所以这里是唯一能看出「谁是谁的下级」的地方。 -->
+                  <template v-else-if="f.name === cur.name_col && r._path">
+                    <span class="da-name da-tree" :style="{ paddingLeft: ((r._level || 1) - 1) * 18 + 'px' }">
+                      <span v-if="(r._level || 1) > 1" class="da-branch">└</span>{{ r[f.name] }}
+                    </span>
                   </template>
                   <template v-else>
                     <span :class="{ 'da-name': f.name === cur.pk || f.name === 'name' }">
@@ -109,8 +118,11 @@
             {{ f.label }}<span v-if="f.required" class="da-req">必填</span>
           </label>
           <select v-if="f.type === 'select'" v-model="form[f.name]" class="input" :aria-label="f.label">
-            <option value="">（不填）</option>
-            <option v-for="o in f.options" :key="o.value" :value="o.value">{{ o.label }}</option>
+            <option v-if="!f.options.some(o => o.value === '' || o.value === 0)" value="">（不填）</option>
+            <option v-for="o in f.options" :key="o.value" :value="o.value"
+                    :disabled="!!editId && f.name === 'parent_id' && String(o.value) === String(editId)">
+              {{ o.label }}
+            </option>
           </select>
           <label v-else-if="f.type === 'bool'" class="da-bool">
             <input type="checkbox" :checked="!!form[f.name]"
@@ -196,7 +208,12 @@ const isBoss = computed(() => {
   return rs.includes('boss') || rs.includes('admin')
 })
 /* admin_only 字段（如账户期初余额、会计科目全部）对非老板隐藏 */
-const visibleFields = computed(() => fields.value.filter(f => !f.admin_only || isBoss.value))
+/* `is_active` 只用来画「启停」那一列 + 行置灰，**不进字段列** ——
+   否则表格里会同时出现「启用：是」和「启停：停用」两列说同一件事（单位档案就是这种）。
+   其他 8 类字典本来就不把 is_active 放进 fields，故这一行对它们是零影响。 */
+/* `hide_in_table` 只影响表格列（销售类目的「上一级」：层级已由缩进表达，再列一遍没意义），
+   表单里照样要能选 —— 故不进这一步过滤的是 `visibleFields`，不是 `editableFields`。 */
+const visibleFields = computed(() => fields.value.filter(f => f.name !== 'is_active' && !f.hide_in_table && (!f.admin_only || isBoss.value)))
 const editableFields = computed(() => fields.value.filter(f => f.name !== 'is_active'))
 const canCreate = computed(() => canDo('data', 'create') && !cur.value.admin_write)
 const canUpdate = computed(() => canDo('data', 'update'))
@@ -275,7 +292,12 @@ watch(() => route.query.type, (t) => {
 
 function blankForm () {
   const o = {}
-  for (const f of editableFields.value) o[f.name] = f.type === 'bool' ? 0 : ''
+  for (const f of editableFields.value) {
+    if (f.type === 'bool') { o[f.name] = 0; continue }
+    /* 下拉里有 0 这个选项（销售类目的「上一级」）时默认落 0，不要落空串 ——
+       空串匹配不到任何 option，老板会看到一个空白的下拉，以为没建成。 */
+    o[f.name] = (f.type === 'select' && (f.options || []).some(x => x.value === 0)) ? 0 : ''
+  }
   return o
 }
 
@@ -394,6 +416,8 @@ onMounted(async () => {
 .da-tablewrap { margin-top: var(--sp-3); overflow: auto; flex: 1 1 0; min-height: 0 }
 .da-off { opacity: .55 }
 .da-name { font-weight: 600; color: var(--t1) }
+.da-tree { display: inline-block }
+.da-branch { margin-right: var(--sp-1); color: var(--t3); font-weight: 400 }
 .da-yes { color: var(--ok) }
 .da-no { color: var(--t3) }
 .da-chip { display: inline-block; padding: var(--sp-1) var(--sp-2); border-radius: var(--radius-sm); background: var(--bg3); color: var(--t2); font-size: var(--fs-sm) }

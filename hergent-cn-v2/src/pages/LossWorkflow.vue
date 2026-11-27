@@ -20,7 +20,7 @@
         <b>我的货损算法</b>
         <span class="badge badge-blue">配方快照 · 可复制给同行业客户</span>
       </div>
-      <p class="lf-tip">这里没有技术参数，只有你熟悉的业务问题。每个客户算法不同，改这 5 项就行。</p>
+      <p class="lf-tip">每个客户算法不同，改这 5 项就行。</p>
 
       <div class="lf-form">
         <label class="lf-field">

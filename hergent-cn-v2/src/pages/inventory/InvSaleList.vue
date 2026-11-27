@@ -1,5 +1,24 @@
 <template>
-  <div class="inv-page">
+  <!-- v1013（阶段 2-1）：根元素与「加载 / 错误 / 空态 / 有数据」四态互斥交给共享外壳
+       `PsiListShell` —— 这一段原本在采购 / 销售 / 调拨三页逐字重复，且写法已经漂移
+       （采购页还在手写 `.state-empty`，本页与调拨页已用 `EmptyState`）。
+       筛选卡 / 页签条 / 表格卡仍是本页自己的（`.isl-*` 前缀挂在 scoped 样式上，
+       壳统一改名会让 scoped 全部失效）。
+       ⚠️ 本页空态图标是 `receipt`（销售单），不是调拨页的 `refresh` —— 壳不猜图标，
+          必须由宿主页给，否则会静默兜底成齿轮。 -->
+  <PsiListShell
+    :loading="loading"
+    :error="err"
+    :empty="!rows.length"
+    empty-icon="receipt"
+    :empty-desc="hasFilter
+      ? '当前条件下没有' + (_kindReturn ? '退货单。' : '销售单。')
+      : (_kindReturn ? '还没有退过货。' : '还没有销售单。')"
+    :empty-action-label="canWrite ? '新建' + title : ''"
+    empty-action-icon="plus"
+    @retry="load()"
+    @empty-action="go(newTo)"
+  >
     <!-- v501：页头（`.page-hd` = 大标题 + 副标题 + 新建/刷新）**整块退役**，与采购 /
          调拨两页同口径 —— 页面身份收归顶部标签栏（v501 已补 `tabTitles` 按
          `type`+`kind` 取标题，否则本页四个入口的标签会**全部同名**叫「销售单」）。
@@ -8,6 +27,7 @@
     <!-- 筛选：常用项一行 + 「更多选项」展开（对齐采购单列表的筛选形态）。
          为什么要把「出货方式 / 客户」收进折叠里：本页有 5 个筛选项挤在同一行，
          小屏会折成三行、把列表推到屏幕外。高频的只有「状态 + 下单日期」。 -->
+    <template #filter>
     <div class="card isl-filter">
       <div class="psi-frow">
         <!-- v498：「状态**下拉**」删除 —— 改由筛选区下方的**状态页签**承载（共享件
@@ -56,7 +76,9 @@
              —— 正是本仓反复付学费的那类。要加必须先解掉「销售员能不能看同事的单」这个业务问题。 -->
       </div>
     </div>
+    </template>
 
+    <template #tabs>
     <!-- v498：状态页签（共享件 StatusTabs，与采购 / 调拨两页同一条）。
          计数来自服务端 `counts`（后端 `sale_order_list` v498 起返回）：忽略 status 筛选、
          保留其余筛选（含订单入口的 `exclude_status='returned'`）⇒ 切页签数字不漂移。 -->
@@ -94,7 +116,9 @@
         </PsiListActions>
       </template>
     </StatusTabs>
+    </template>
 
+    <template #notice>
     <!-- v532：批量结果（逐单回报：失败必须带原因，否则用户无法据此行动）。
          失败行显示**单号**而不是裸 id —— 老板要拿着它去开那张单处理。
          样式走共享 `.psi-bres*`（psi-list.css，三页唯一出处），本页不留第二份。 -->
@@ -108,29 +132,13 @@
       </ul>
       <button class="psi-bres-close" @click="lastBatch = null">知道了</button>
     </div>
+    </template>
 
-    <Skeleton v-if="loading" />
-
-    <div v-else-if="err" class="state-error">
-      <div class="se-ic"><Icon name="alert" :size="22" /></div>
-      <p>{{ err }}</p>
-      <button class="btn btn-ghost btn-sm" style="margin-top:var(--sp-h10)" @click="load()">重试</button>
-    </div>
-
-    <div v-else-if="!rows.length" class="card">
-      <!-- v449：原来写死 `/inventory/sale/new`（不带 `type`）⇒ 在「车销退单」页签下
-           点它会建出一张**自提订单**，而且看不出哪里不对。改成跟页签走（`newTo`），
-           文案也跟页头一致（`新建车销退单`），而不是笼统的「新建销售单」。 -->
-      <EmptyState
-        icon="receipt"
-        :desc="hasFilter ? '当前条件下没有' + (_kindReturn ? '退货单。' : '销售单。') : (_kindReturn ? '还没有退过货。' : '还没有销售单。')"
-        :action-label="canWrite ? '新建' + title : ''"
-        action-icon="plus"
-        @action="go(newTo)"
-      />
-    </div>
-
-    <div v-else class="card isl-card">
+    <!-- v1013：`Skeleton` / 错误态 / 空态三分支已上收 `PsiListShell`（四态互斥在壳里统一），
+         本页只写「有数据」这一支；空态的图标 / 文案 / 动作按钮经壳的 props 传入。
+         🔴 空态文案里 `hasFilter` 那两档**必须原样搬进 props**：它是「当前条件筛空了」与
+            「真的一张单都没有」的区分，壳不重写文案（壳只负责摆位）。 -->
+    <div class="card isl-card">
       <div class="table-wrap">
         <!-- v496：挂 .psi-tbl（全局固定布局 + nowrap/ellipsis，规范 §2.1）+ colgroup
              定宽（宽度唯一权威）+ 冻结序号/单号两列。
@@ -263,7 +271,7 @@
                 :limit="limit" :sizes="PAGE_SIZES"
                 @go="goPage" @size="onSize" />
     </div>
-  </div>
+  </PsiListShell>
 </template>
 
 <script setup>
@@ -283,11 +291,12 @@
         `total` 不减。改成服务端 `exclude_status`（同一件事只有一个说法）。
    ⚠️ 「列设置」本页 v432 起已有（`useColSettings` + `ColMenuPanel`），本轮**只扩列**、
       不换组件 —— 换面板会把用户已存的列配置（云端）丢掉一次。 */
-import Skeleton from '../../components/Skeleton.vue'
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import Icon from '../../components/Icon.vue'
-import EmptyState from '../../components/EmptyState.vue'
+/* v1013（阶段 2-1）：列表页外壳（四态互斥 + 根 `.inv-page`）—— 与采购 / 调拨同一条。
+   `Skeleton` / `EmptyState` 两个 import 随三分支一起上收进壳，本页不再直接引用。 */
+import PsiListShell from '../../components/PsiListShell.vue'
 import { useColSettings } from '../../composables/useColSettings.js'
 import ColMenuPanel from '../../components/ColMenuPanel.vue'
 import { downloadCsv, localDateStamp } from '../../utils/csv'
@@ -969,13 +978,12 @@ onMounted(load)
 </script>
 
 <style scoped>
-/* v511：`.inv-page` 撑满 `.view-wrap` 高度（flex 列），让下方 `.isl-card` 能 flex:1 占满
-   剩余空间、再由 `.table-wrap` 自己滚动 ⇒ 表头 / 合计行冻结。三列表页同口径。 */
-/* v513：原为 `height:100%`，但父级 `.page`（InventoryShell）是 `min-height:100%`（高度 auto），
-   `height:100%` 解析不出确定高度 ⇒ flex 链断裂、`.table-wrap` 从不成为滚动容器、表头/合计行
-   不冻结。改为 `flex:1`：内容不足一屏时撑满 `.page`，卡片随之填到底；内容超高时退化为内容高度、
-   由 `.table-wrap` 的 max-height 兜底滚动。 */
-.inv-page { display: flex; flex-direction: column; min-height: 0; flex: 1 }
+/* v1013：`.inv-page` 规则随根元素收进 `PsiListShell.vue` 的 scoped 块 —— 本页不再留第二份。
+   历史（v511 / v513 的来由，别再踩一遍）：原为 `height:100%`，但父级 `.page`
+   （InventoryShell）是 `min-height:100%`（高度 auto）⇒ 解析不出确定高度、flex 链断裂、
+   `.table-wrap` 从不成为滚动容器、表头/合计行不冻结。改为 `flex:1` 才成立。
+   ⛔ 不能写进全局 psi-list.css：全仓 12 个页面在用这个类，且 4 页是 display:block、
+      3 个建单页是 min-height:100%，同权重只能靠加载顺序决胜（铁律 14）。 */
 /* v501：`.isl-acts`（页头动作组）随 `.page-hd` 一起删除 —— 新建 / 刷新已并入页签行右侧。 */
 /* 筛选
    🔴 v501：筛选行 / 标签 / 控件尺寸 / 按钮组 / 下拉三角的样式已上提 `psi-list.css`
@@ -1029,7 +1037,10 @@ onMounted(load)
 @media print {
   /* v501：`.page-hd` 已删除，`.isl-tb` / `.isl-pager` 已换共享件 ⇒ 三者隐藏规则
      都在 `psi-list.css`（三页唯一出处）。这里只留本页外壳。 */
-  .isl-filter, .col-set-modal, .col-set-overlay { display: none !important }
+  /* v1013：`.col-set-modal / .col-set-overlay` 两条已删 —— 面板由共享件 `ColMenuPanel`
+     渲染，元素带的是它的 scope id，本页 scoped 规则不再匹配（留着就是死选择器）；
+     全局 `styles/col-menu.css` 的 @media print 已有同一条，不需要第二份。 */
+  .isl-filter { display: none !important }
   .isl-card { border: none; box-shadow: none; padding-bottom: 0 }
   .isl-card .table-wrap { overflow: visible; border: none; border-radius: 0 }
   /* 打印稿一次性摊开 ⇒ 回到 auto 布局按纸张宽度收缩 */

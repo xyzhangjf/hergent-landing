@@ -97,6 +97,7 @@ export const DOC_PATHS = {
 const SALE_CFG = {
   [SALE_DOC_TYPES.SELF_PICKUP_ORDER]: {
     title: '新建自提订单',
+    copyTitle: '复制自提订单',   // v999（P3）：?copy= 复制入口
     shortTitle: '自提订单',
     /* 🔴 v458：原 `sub` / `hint` / `tip` 三条内联说明（「客户到仓提货…」「客户与仓库必填…」
        「数量按报单单位…」）已移除，仅保留业务逻辑，界面更简洁。 */
@@ -131,6 +132,7 @@ const SALE_CFG = {
   },
   [SALE_DOC_TYPES.VEHICLE_SALE_ORDER]: {
     title: '新建车销订单',
+    copyTitle: '复制车销订单',   // v999（P3）：?copy= 复制入口
     shortTitle: '车销订单',
     /* 🔴 v459：原 sub/hint 两条内联说明已移除（tip 已于 v458 清掉），仅保留业务逻辑。 */
     whLabel: '销售仓库',
