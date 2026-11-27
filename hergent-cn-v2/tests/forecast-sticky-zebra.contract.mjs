@@ -73,16 +73,21 @@ export function scan(src) {
       // 允许：读 --row-bg、表头/表尾的 bg3、状态色、渐变/无
       if (/var\(--row-bg\b/.test(v)) continue
       if (/var\(--bg3\)/.test(v)) continue
+      // 表尾（.col-total / .foot-row）是**独立第二张表**，自带 --bg4 底色（v873 起），
+      // 冻结列必须跟着表尾走 —— 那里读 --bg4 是正解，不是"写死白底"。
+      if (/var\(--bg4\)/.test(v) && /col-total|foot-row/.test(r.sel)) continue
       if (/var\(--p-bg\)|var\(--danger-bg\)|color-mix\(|none|transparent|linear-gradient/.test(v)) continue
       badBg.push(`${r.sel} → background:${v}`)
     }
   }
-  // 表体行底色规则：含 tbody + tr + background:var(--bg*) ⇒ 必须同块下发 --row-bg。
+  // 表体行底色规则：含 tbody + tr + background:var(--bg* / --row-hover) ⇒ 必须同块下发 --row-bg。
   // ⚠️ 只算**刷在 tr 上**的规则。`> td` 的规则（如 .new-row > td）直接落到每个格子上，
   //    冻结列天然被覆盖 ⇒ 不需要也不该要求它下发变量（要求了就是假失败）。
+  // 🔴 v935 起悬停底改用专用 token `--row-hover`（不再复用 --bg3），本条判据跟着放宽一格；
+  //    否则两条 hover 规则会被漏计（"找到 2 条（预期 ≥4）"就是这条陈旧期望造成的假失败）。
   const rowPaint = rs.filter(
     (r) => /tbody/.test(r.sel) && /\btr\b/.test(r.sel) && !/>\s*td/.test(r.sel)
-      && bgValues(r.body).some((v) => /var\(--bg[0-9]?\)/.test(v))
+      && bgValues(r.body).some((v) => /var\(--(bg[0-9]?|row-hover)\)/.test(v))
   )
   const missingVar = rowPaint.filter((r) => !/--row-bg\s*:/.test(r.body)).map((r) => r.sel)
   return { stickyMain, badBg, rowPaint, missingVar }
@@ -108,8 +113,8 @@ ok(base.rowPaint.length >= 4, `找到 ${base.rowPaint.length} 条行底色规则
 ok(base.missingVar.length === 0, '每条都下发了 --row-bg', base.missingVar.join(' ; '))
 ok(base.rowPaint.some((r) => /\.zebra/.test(r.sel) && /--row-bg\s*:\s*var\(--bg2\)/.test(r.body)),
   '斑马纹把 --row-bg 设为 --bg2')
-ok(base.rowPaint.some((r) => /:hover/.test(r.sel) && /--row-bg\s*:\s*var\(--bg3\)/.test(r.body)),
-  'hover 把 --row-bg 设为 --bg3')
+ok(base.rowPaint.some((r) => /:hover/.test(r.sel) && /--row-bg\s*:\s*var\(--row-hover\)/.test(r.body)),
+  'hover 把 --row-bg 设为 --row-hover（v935 起不再复用 --bg3）')
 ok(base.rowPaint.some((r) => /edit-tbl/.test(r.sel) && /nth-child\(even\)/.test(r.sel)),
   '改单网格的 nth-child(even) 也在名单里（否则改单态序号列同样脱节）')
 

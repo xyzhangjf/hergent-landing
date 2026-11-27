@@ -22,10 +22,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import url from 'node:url'
+import { readProductSrc } from './_product-src.mjs'
 
 const HERE = path.dirname(url.fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..')
-const VUE = path.join(ROOT, 'src/pages/ProductArchive.vue')
+/* v979：编辑弹窗已拆到 components/product/ 下，本组判据横跨「字段表白名单 + 模板输入框 +
+   saveEdit 校验 + CSS 提示色」四处，天然分散在页面与子组件两侧 ⇒ 必须走拼接读取器。
+   单文件路径会让这组断言在拆分后静默失效（详见 tests/_product-src.mjs 顶部说明）。 */
 const PROD = path.resolve(ROOT, '..', '.workbuddy/stage0/prod-src-latest')
 const DATA_PY = path.join(PROD, 'routers/data.py')
 const QUERIES_PY = path.join(PROD, 'db/queries/products.py')
@@ -43,7 +46,7 @@ const stripComments = (s) => s
   .replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/(^|[^:\w])\/\/[^\n]*/g, '$1')
 
-const vueRaw = read(VUE)
+const vueRaw = readProductSrc()
 const vue = stripComments(vueRaw)
 const py = read(DATA_PY)
 const qpy = read(QUERIES_PY)

@@ -1323,6 +1323,28 @@ if (has('skip-sfc')) {
   results.push({ name: '单据选项维护', ok: r.code === 0, code: r.code })
 }
 
+/* T2 价格方案：命名价盘 + 整套套客户 —— 钉住「套用只写 customer_prices、只覆盖填了的档、
+   预览与执行同一份计算、建表在租户库、开单取价端点真的在（它曾长期 404）」。 */
+{
+  console.log('\n── 价格方案（T2）──')
+  const r = run('price-schemes.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '价格方案', ok: r.code === 0, code: r.code })
+}
+
+/* v989 信用管控方案：把 v107 起就躺着、零界面零作用的三档额度模板接成能用的 ——
+   钉住「套用写 contacts 而非第二套真相、逐条走 contact_update 不裸批改、
+   非老板入队审批不直写、模板只落 2 个字段、已欠/立刻超限必须进预览、
+   finance.py 三个曾必 500 的死端点已指向真实实现」。 */
+{
+  console.log('\n── 信用管控方案（v989）──')
+  const r = run('credit-schemes.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '信用管控方案', ok: r.code === 0, code: r.code })
+}
+
 /* S3 期初建账：7 项 + 平衡校验 + 锁定状态机 —— 钉住「锁了不能写 / 解锁留痕 /
    不平不许锁 / 库存期初不覆盖在跑库存 / 读接口不建表」。 */
 {
@@ -1341,6 +1363,193 @@ if (has('skip-sfc')) {
   const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
   console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
   results.push({ name: '商品标签+自定义字段', ok: r.code === 0, code: r.code })
+}
+
+/* v992（P0-1）进销存三列表「底部合计」必须来自服务端 —— 钉住「合计不再对当前页求和」：
+   采购页早就走 summary，销售/调拨两页却是前端算「本页合计」，10 条/页时老板看到的
+   销售总额是错的（差几十倍、零提示）。本契约同时盯前端取数与后端 summary 键，
+   并拦「pageTotals 求和」这个会静默跑通的旧实现复活。 */
+{
+  console.log('\n── 进销存列表合计来自服务端（v992 / P0-1）──')
+  const r = run('psi-list-summary.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '列表合计来自服务端', ok: r.code === 0, code: r.code })
+}
+
+/* v993（P1-D1）单据中心：CTE UNION 五类单据 + 服务端净额 + 只读页面。
+   钉住「退货记负 / 调拨不编钱 / 同一 WHERE 驱动合计 / 前端不求和 / 无创建入口」。 */
+{
+  console.log('\n── 单据中心只读混合流水（v993 / P1-D1）──')
+  const r = run('documents-center.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '单据中心只读混合流水', ok: r.code === 0, code: r.code })
+}
+
+/* v994（P1）销售详情六项改造：两页签 / 信用条 / 混合单位 / 待审核水印 /
+   货款收款视角 / 上下一条，且空数据严格不编数（null → —，不显示假 ¥0.00）。 */
+{
+  console.log('\n── 销售详情六项改造（v994 / P1）──')
+  const r = run('sale-detail-v994.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '销售详情六项改造', ok: r.code === 0, code: r.code })
+}
+
+/* v995（P1 剩余项）销售退货单详情：独立路由 + 单张只读端点 + 明细换算派生 +
+   相邻单据 + 列表跳详情，且空值诚实（原单号/混合量空显示 —，不编数）。 */
+{
+  console.log('\n── 销售退货单详情（v995 / P1）──')
+  const r = run('sale-return-detail-v995.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '销售退货单详情', ok: r.code === 0, code: r.code })
+}
+
+/* v996（P2）调拨单详情：独立路由（transfer/detail/:id，不能是 transfer/:id）+
+   单张只读端点 + 明细换算派生 + 相邻单据 + 审批链唯一实现 + 金额诚实（null 不是 0）。 */
+{
+  console.log('\n── 调拨单详情（v996 / P2）──')
+  const r = run('transfer-detail-v996.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '调拨单详情', ok: r.code === 0, code: r.code })
+}
+
+/* v997（P2+P3）调拨列表口径与建单快捷键：
+   大/中/小分档（不折小单位、三档不相加、历史单落 none 档）+ 合计共享同一段 JOIN +
+   假排序下架 + 批量「追加备注」（追加不覆盖、逐条 UPDATE）+ 勾选浮条 + Ctrl+S/Enter 三闸门。 */
+{
+  console.log('\n── 调拨列表分档与建单快捷键（v997）──')
+  const r = run('transfer-tier-v997.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '调拨分档与快捷键', ok: r.code === 0, code: r.code })
+}
+
+/* v998（D+E）逾期应收「单条脏数据不连坐」+ 演示数据防复发：
+   due_date 空串不再让整块逾期卡片消失（改前 tenant_10 逾期卡 0 张）+ 两处口径统一到
+   overdue_ar + seed 脚本的 products 换算补 unit/order_unit 并幂等守卫。 */
+{
+  console.log('\n── 逾期应收静默失效与演示数据防复发（v998）──')
+  const r = run('overdue-ar-v998.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '逾期应收口径', ok: r.code === 0, code: r.code })
+}
+
+/* v999：五项改动（批量标记 DDL / 待审核水印 / 复制单据 / 综合订单 / 账龄标注）。 */
+{
+  console.log('\n── 五项改动源码契约（v999）──')
+  const r = run('v999-five-items.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: 'v999 五项改动', ok: r.code === 0, code: r.code })
+}
+
+/* v1000-B：采购明细补到「单据×商品行」级，89 万差额显式标注。 */
+{
+  console.log('\n── 采购明细商品行级契约（v1000-B）──')
+  const r = run('purchase-detail-items-v1000.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '采购明细商品行级', ok: r.code === 0, code: r.code })
+}
+
+/* v1000-A：采购汇总升级多维，明细口径 + 89 万差额显式标注，不放无数据假列。 */
+{
+  console.log('\n── 采购汇总多维契约（v1000-A）──')
+  const r = run('purchase-dim-summary-v1000.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '采购汇总多维', ok: r.code === 0, code: r.code })
+}
+
+/* v1001：采购汇总 P2 两项 —— 展开组合汇总 + 展示方式（原单位 / 小单位）。
+   🔴 小单位按商品档案三档现值算（不用单据里导入默认的 base_qty）；折不出来的行单独计数，不硬折。 */
+{
+  console.log('\n── 采购汇总组合与数量口径契约（v1001）──')
+  const r = run('purchase-dim-v1001.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '汇总组合与数量口径', ok: r.code === 0, code: r.code })
+}
+
+/* v1002：真机验收回修 —— 计数不带两位小数、KPI 跟随数量口径、维度/组合/口径进地址栏。
+   🔴 这三条静态契约与渲染探针都测不出来（是格式与跟随层面），只能靠真实登录态目视发现。 */
+{
+  console.log('\n── 采购汇总真机验收回修契约（v1002）──')
+  const r = run('purchase-dim-v1002.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '汇总真机回修', ok: r.code === 0, code: r.code })
+}
+
+/* v1003：销售汇总表（8 维度 × 单数/数量/退货/净额）。口径边界由生产库核验定死：
+   退货是负数明细行、出库率与结算口径与成本毛利均无数据支撑故不做。 */
+{
+  console.log('\n── 销售汇总表多维契约（v1003）──')
+  const r = run('sales-dim-v1003.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '销售汇总多维', ok: r.code === 0, code: r.code })
+}
+
+/* v1004：销售订单明细双视图（按单据 / 按商品行）+ 服务端合计。
+   边界同样由生产库核验定死：unit 全空不列、received_amount 全 0 不下发、
+   两套金额口径差额显式上报、赠品只计数量不计金额。 */
+{
+  console.log('\n── 销售明细双视图契约（v1004）──')
+  const r = run('sales-detail-v1004.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '销售明细双视图', ok: r.code === 0, code: r.code })
+}
+
+// ── 销售汇总表：笔单价 + 片区/渠道对照基准（v1005）──────────────
+{
+  console.log('\n── 销售汇总对照基准契约（v1005）──')
+  const r = run('sales-peer-v1005.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '销售汇总对照基准', ok: r.code === 0, code: r.code })
+}
+
+// ── 资金模块：词汇归一化 + 服务端合计（v1012）──────────────
+{
+  console.log('\n── 资金模块词汇/合计契约（v1012）──')
+  const r = run('funds-vocab-summary.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '资金词汇与合计', ok: r.code === 0, code: r.code })
+}
+
+// ── 列表页外壳抽取（阶段 2-1 / v1013）───────────────────────
+/* 为什么需要它：三条都是「改了不报错、下次一定出事」——
+   ① `.inv-page` 被顺手"上提"到全局（全仓 12 页在用、声明还不一致 ⇒ 靠加载顺序决胜）；
+   ② 四态分支又长回宿主页里（壳退化成多套一层 div，比不抽更糟）；
+   ③ 云端列设置 page 键被统一大小写（= 用户调过的列宽/冻结/顺序全变成孤儿行）。 */
+{
+  console.log('\n── 列表页外壳契约（v1013 / 阶段 2-1）──')
+  const r = run('psi-list-shell.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '列表页外壳', ok: r.code === 0, code: r.code })
+}
+
+// ── 采购列表列设置面板迁入共享件（阶段 2-1 第二段 / v1013）──
+/* 为什么需要它：四条都是「改了不报错、下次一定出事」——
+   ① 面板又长回第二份（迁之前就是这个状态，v881/v1008 每次都得改两处）；
+   ② `is-default-on` 被注掉 ⇒「恢复默认勾选」把 29 列全勾上（横向炸开，按钮名字还叫"恢复默认"）；
+   ③ 拖拽拿过滤后的序列回写 colOrder ⇒ 退货视图拖一下，采购单专属列静默消失；
+   ④ 「恢复默认顺序」判据退回 `canReorder || canFreeze` ⇒ 又变成点了没反应的假控件。 */
+{
+  console.log('\n── 采购列设置面板契约（v1013 / 阶段 2-1）──')
+  const r = run('purchase-colmenu-shared.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '采购列设置面板', ok: r.code === 0, code: r.code })
 }
 
 // ── 汇总 ────────────────────────────────────────────────────

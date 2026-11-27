@@ -29,6 +29,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { productFiles } from './_product-src.mjs'
 
 const ROOT = path.resolve(process.cwd())
 const SRC = path.join(ROOT, 'src')
@@ -259,7 +260,9 @@ console.log('\n【7】单据详情回显（老单无 unit 值也要显示得出�
    ================================================================ */
 console.log('\n【8】商品档案「默认开单单位」（配置项真的被读，界面上说清作用）')
 {
-  const s = read(path.join(SRC, 'pages/ProductArchive.vue'))
+  /* v979：商品档案拆成「页面 + 编辑弹窗 + 子表」后，`默认开单单位` 与 `staleUnitWarning`
+     都搬进了 components/product/ProductEditModal.vue ⇒ 走商品域拼接源码（已剥注释）。 */
+  const s = productFiles().map(f => read(path.join(SRC, f))).join('\n')
   ok(/默认开单单位/.test(s), '字段名已改为「默认开单单位」（不是含混的「默认单位」）')
   for (const k of ['default_sale_unit', 'default_purchase_unit', 'default_gift_unit']) {
     ok(new RegExp('editForm\\.' + k).test(s), `${k} 有可编辑控件`)

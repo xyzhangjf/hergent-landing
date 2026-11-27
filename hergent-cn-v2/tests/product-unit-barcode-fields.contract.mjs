@@ -23,10 +23,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import url from 'node:url'
+import { readProductSrc } from './_product-src.mjs'
 
 const HERE = path.dirname(url.fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..')
-const VUE = path.join(ROOT, 'src/pages/ProductArchive.vue')
+/* v979：三档条码框在「包装单位」页签（现位于 components/product/ProductEditModal.vue），
+   而白名单在后端 db/queries/products.py ⇒ 本组本来就要跨文件对账，走拼接读取器。 */
 const PROD = path.resolve(ROOT, '..', '.workbuddy/stage0/prod-src-latest')
 const DATA_PY = path.join(PROD, 'routers/data.py')
 const QUERIES_PY = path.join(PROD, 'db/queries/products.py')
@@ -44,7 +46,7 @@ const stripComments = (s) => s
   .replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/(^|[^:\w])\/\/[^\n]*/g, '$1')
 
-const vueRaw = read(VUE)
+const vueRaw = readProductSrc()
 const vue = stripComments(vueRaw)
 const py = read(DATA_PY)
 const qpy = read(QUERIES_PY)

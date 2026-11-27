@@ -83,6 +83,10 @@ ok(/UNIQUE\(module, entity_id, field_id\)/.test(beDb), 'D4 值表按 (module, en
 ok(/ON CONFLICT\(module,entity_id,field_id\)/.test(beFields), 'D5 值是 upsert（改一次存一次，不叠重复行）')
 ok(/_is_admin\(u\)/.test(beFields), 'D6 定义的增改删限老板/管理员')
 
+console.log('\n[D2] 视觉对齐（v990 P4：自定义字段表补序号列）')
+ok(/<th class="seq-th">序号<\/th>/.test(fieldsPage), 'D2-1 自定义字段表有序号列')
+ok(/v-for="\(f, i\) in rows"/.test(fieldsPage), 'D2-2 行循环带索引 i（序号数据源）')
+
 console.log('\n[E] 路由登记与模板 DDL')
 ok(/"\/api\/custom-field-values": "data"/.test(beServer), 'E1 值接口登记模块')
 ok(/"\/api\/fields": "data"/.test(beServer), 'E2 字段元数据接口登记模块')

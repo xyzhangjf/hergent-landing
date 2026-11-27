@@ -206,10 +206,12 @@ const identical = samePath.filter(([, xs]) => new Set(xs.map((x) => F.entryKey(x
 /* v984：+1 组 —— `/archive/dicts` 一个页面 8 个业务入口（账户管理 / 费用类别 / … /
    标签维护），同 path、靠 `q.type` 区分。它们**必须**两两可分，否则点「结算期限」
    会把「账户管理」也点亮（正是本契约防的那种串扰）。 */
-ok(varying.length === 10, '同 path 且需按身份区分的组共 10 组（含 v960 算工资三入口、v984 单据选项 8 入口）', '实际 ' + varying.length)
+ok(varying.length === 10, '同 path 且需按身份区分的组共 10 组（含 v960 算工资三入口、销售类目后单据选项 9 入口）', '实际 ' + varying.length)
 const dictGroup = varying.find(([p]) => p === '/archive/dicts')
 const dictKeys = dictGroup ? new Set(dictGroup[1].map((x) => F.entryKey(x))) : new Set()
-ok(dictKeys.size === 8, '单据选项 8 个入口身份两两不同（q.type 各异 ⇒ 不会一开全亮）', dictKeys.size)
+/* T1（2026-11-22）：第 10 类「销售类目」也挂 `/archive/dicts` ⇒ 8 → 9。
+   它照样必须有一无二的 `q.type`，否则点「销售类目」会把「账户管理」也点亮。 */
+ok(dictKeys.size === 9, '单据选项 9 个入口身份两两不同（q.type 各异 ⇒ 不会一开全亮）', dictKeys.size)
 for (const [p, xs] of varying) {
   const keys = xs.map((x) => F.entryKey(x))
   ok(new Set(keys).size === xs.length, `  ${p} 的 ${xs.length} 条身份两两可分`, keys.join(' , '))
@@ -225,8 +227,15 @@ for (const [p, xs] of identical) {
    166 = +v965 提成页签（第 4 个 payroll 入口，前序会话新增时未同步本数字）。
    167 = +S1.2 单位档案（阶段四，档案管理商品相关组新增只读入口）。
    177 = 170 + 7：v984 把原「基础字典」一个入口摊成 8 个业务入口（账户管理 / 费用类别 /
-   收入类别 / 调账类型 / 结算期限 / 会计科目 / 业务类型 / 标签维护）= 净 +7。 */
-ok(all.length === 177, '弹窗入口总数 177（170 + 单据选项摊成 8 个业务入口净增 7）', '实际 ' + all.length)
+   收入类别 / 调账类型 / 结算期限 / 会计科目 / 业务类型 / 标签维护）= 净 +7。
+   178 = +T1 销售类目（2026-11-22，档案管理 › 商品相关，复用 `/archive/dicts?type=product_categories`）。
+   179 = +T2 价格方案（2026-11-22，档案管理 › 商品相关，独立页 `/archive/price-schemes`）。
+   180 = +v989 信用方案（2026-11-22，档案管理 › 往来相关，独立页 `/archive/credit-schemes`）。
+         注意它**同 path 之外的独立页**，靠 path 区分 ⇒ 与客户档案各亮各的。
+   181 = +v993 单据中心（2026-11-23，进销存 › 综合，独立页 `/inventory/documents`，只读视图）。 */
+/* v999：综合订单入口挂「综合」列（与单据中心同级）⇒ 181 → 182。
+   v1003：数据报表 › 业财报表 新增「销售汇总表」（`/reports/sales-dim`，独立页）⇒ 182 → 183。 */
+ok(all.length === 183, '弹窗入口总数 183（170 + 单据选项摊成 8 个 + 销售类目 1 + 价格方案 1 + 信用方案 1 + 单据中心 1 + 综合订单 1 + 销售汇总表 1）', '实际 ' + all.length)
 
 /* ③ 行为场景：打开 / 关闭 / 多开 */
 const dots = () => all.filter((x) => F.isTabOpen(x)).map((x) => x.area + ' › ' + x.name)
@@ -244,7 +253,7 @@ const label = (x) => x.area + ' › ' + x.name
 
 console.log('\n③ 本期预报复现路径')
 reset()
-ok(dots().length === 0, '什么都没打开 ⇒ 177 个入口一个圆点都没有')
+ok(dots().length === 0, '什么都没打开 ⇒ 181 个入口一个圆点都没有')
 open('/forecast', {})
 eq(dots(), [label(find('/forecast', ''))], '打开「本期预报」⇒ 全站只有这一条亮')
 // 旧版判据对照：同样的状态，旧的「只比 path」实现会把整组点亮

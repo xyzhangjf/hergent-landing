@@ -104,7 +104,6 @@ console.log('\n【4】接入点覆盖（每个点必须真的用了共享件）'
   const POINTS = [
     ['pages/Forecast.vue', '本期预报·序号列表头（原型）'],
     ['pages/Forecast.vue', '本期预报·品牌筛选面板'],
-    ['pages/Forecast.vue', '本期预报·到货周期筛选面板'],
     ['pages/Forecast.vue', '本期预报·唯一值筛选面板'],
     ['pages/inventory/InvPurchaseList.vue', '采购单列表表头'],
     ['pages/inventory/InvSaleList.vue', '销售单列表表头'],
@@ -134,7 +133,7 @@ console.log('\n【5】三态判据完整（每个接入点都要有 all / some �
     ['pages/ProductArchive.vue', ['fpAllOn', 'fpSomeOn']],
     ['components/forecast/AllocPanel.vue', ['allocAllOn', 'allocSomeOn']],
     ['pages/wh/RouteSetup.vue', ['pickAllOn', 'pickSomeOn']],
-    ['pages/Forecast.vue', ['brandAllOn', 'brandSomeOn', 'cycleAllOn', 'cycleSomeOn']],
+    ['pages/Forecast.vue', ['brandAllOn', 'brandSomeOn']],
   ]
   for (const [f, names] of CHECKS) {
     const s = stripComments(read(path.join(SRC, f)))

@@ -50,11 +50,13 @@ ok(/\{\s*path: 'dicts', component: Archive/.test(router), 'A5 router 登记 dict
 /* S6（v984）：侧栏不再是一个笼统入口，而是摊成 8 个业务项 —— 账户管理 / 费用类别 /
    收入类别 / 调账类型 / 结算期限 / 会计科目 / 业务类型 / 标签维护。
    它们同 path、靠 `q.type` 区分（`entryMatches` 逐键比 ⇒ 各亮各的，不会一开全亮）。 */
+/* T1（2026-11-22）：第 10 类「销售类目」也挂在同 path 上（`?type=product_categories`），
+   故入口数 8 → 9。**不是新增页面** —— 一个页服务 10 类这条结构没变。 */
 const dictNav = shell.match(/path: '\/archive\/dicts',\s*q: \{ type: '[a-z_]+' \}/g) || []
-ok(dictNav.length === 8, 'A6 侧栏把 8 类摊成业务入口（每项带 q.type）', dictNav.length)
+ok(dictNav.length === 9, 'A6 侧栏把 9 类摊成业务入口（每项带 q.type）', dictNav.length)
 ok(['accounts', 'expense_categories', 'income_categories', 'adjustment_types',
-    'payment_terms', 'chart_of_accounts', 'business_types', 'tags']
-     .every(k => shell.includes(`type: '${k}'`)), 'A7 8 个入口齐全，一类不少（不自行简化）')
+    'payment_terms', 'chart_of_accounts', 'business_types', 'tags', 'product_categories']
+     .every(k => shell.includes(`type: '${k}'`)), 'A7 9 个入口齐全，一类不少（不自行简化）')
 ok(!/基础字典/.test(pages + shell + archive + pageSrc), 'A8 「基础字典」已从全部文案里清零（换成经销商看得懂的业务名）')
 
 console.log('\n[B] 一个页服务 8 类（前端不写第二份字典清单）')
@@ -77,10 +79,22 @@ ok(/_tag_ref_count/.test(beDicts), 'C5 标签引用按文本列 LIKE 统计（co
 ok(/改名/.test(beDicts) && /contacts/.test(beDicts) && /products/.test(beDicts),
    'C6 标签改名同步已打标的客户与商品（否则旧名成野值）')
 
+console.log('\n[C2] 视觉对齐（v990 P4：与 L 族列表四段式统一序号列）')
+ok(/<th class="seq-th">序号<\/th>/.test(pageSrc), 'C2-1 字典表有序号列（对齐 L 族客户/商品档案）')
+ok(/<td class="seq-cell"><span class="seq-num">\{\{ i \+ 1 \}\}<\/span><\/td>/.test(pageSrc),
+   'C2-2 序号用 seq-cell/seq-num 令牌（全局列宽与等宽数字，非手写样式）')
+ok(/v-for="\(r, i\) in rows"/.test(pageSrc), 'C2-3 行循环带索引 i（序号数据源）')
+
 console.log('\n[D] 后端结构约束')
 ok(/APIRouter\(prefix="\/api"/.test(beDicts), 'D1 路由前缀 /api（与既有 router 一致）')
 ok(/from db\.connection import get_db/.test(beDicts), 'D2 走统一连接（租户库自动切换）')
-ok(!/get_db_{0,1}\(\)[\s\S]{0,200}CREATE TABLE/.test(beDicts), 'D3 不在字典读写里建表（8 张表早已存在）')
+/* 🔴 D3 必须**先剥 Python 的 `#` 行注释**再断言。
+   否则源码注释里那句「`get_db()` 的 finally 是 rollback…`CREATE TABLE` 在 sqlite3 下会隐式提交」
+   会让这条判据变成假红 —— 注释里本来就该能讨论 CREATE TABLE，那不是"在读写函数里建表"。
+   （只剥 `#` 行注释，**不剥三引号字符串**：建表语句就在三引号里，剥了会变成永远为真的假绿。） */
+const beDictsNoHash = beDicts.replace(/^\s*#.*$/gm, '')
+ok(!/get_db_{0,1}\(\)[\s\S]{0,200}CREATE TABLE/.test(beDictsNoHash),
+   'D3 不在字典读写里建表（10 张表早已存在）')
 ok(/accounts/.test(beDicts) && /expense_categories/.test(beDicts) && /income_categories/.test(beDicts)
    && /adjustment_types/.test(beDicts) && /payment_terms/.test(beDicts) && /business_types/.test(beDicts)
    && /chart_of_accounts/.test(beDicts) && /tag_definitions/.test(beDicts),
@@ -99,6 +113,45 @@ ok(!/pp\b|\) pp|%p/.test(page), 'F1 界面无英文缩写（pp / mo / avg 之类
    这条判据就是防止"照英文习惯写 cash/bank"把既有 343 行科目全变成匹配不上的孤儿。 */
 ok(/\("现金", "现金"\)/.test(beDicts) && /\("资产", "资产"\)/.test(beDicts) && /\("customer", "客户"\)/.test(beDicts),
    'F2 选项值与生产真实存值一致（中文账户/科目 + 英文费用类型）')
+
+/* ==========================================================================
+   G 组 — 销售类目（T1，2026-11-22）
+   钉住的都是「查了真库才发现的坑」，不是通用规范：
+     ① `products.category` 存的是**斜杠全路径**（生产 312 个商品实测），
+        改名必须按路径段级联 —— 写成 `WHERE category=旧名` 会 0 行命中，
+        接口还照样 200（这是本项目第 4 次踩「静默不生效」）。
+     ② 表结构必须与生产 5 列对齐（`PRAGMA table_info` 实测），
+        `IF NOT EXISTS` 对老库跳过 ⇒ 少一列只有新租户炸。
+     ③ 树形写操作要防环 + 同级重名，否则一支会从树上掉下来、下拉里出现两行同名。
+     ④ 商品分类改下拉，但**绝不静默清空**历史野值。
+   ========================================================================== */
+console.log('\n[G] 销售类目（路径式分类树）')
+const editModal = stripComments(read(path.join(ROOT, 'src/components/product/ProductEditModal.vue')))
+const tabTitles = read(path.join(ROOT, 'src/constants/tabTitles.js'))
+ok(/\"product_categories\": \{/.test(beDicts) && /path_mode/.test(beDicts),
+   'G1 后端登记 product_categories 且走路径模式（不是普通字典）')
+ok(/_cascade_cat_path/.test(beDicts) && /LIKE \?/.test(beDicts) && /substr\(category/.test(beDicts),
+   'G2 改名按路径前缀级联（= old OR LIKE old/%，substr 保留尾部）—— 不是等值 UPDATE')
+ok(/CREATE TABLE IF NOT EXISTS product_categories/.test(beDicts)
+   && /name TEXT DEFAULT ''/.test(beDicts) && /parent_id INTEGER DEFAULT 0/.test(beDicts)
+   && /sort_order INTEGER DEFAULT 0/.test(beDicts) && /is_active INTEGER DEFAULT 1/.test(beDicts),
+   'G3 懒建表语句与生产 5 列逐列对齐（少一列只有新租户炸）')
+ok(/_is_descendant/.test(beDicts) && /不能选它自己的下级/.test(beDicts),
+   'G4 换上级防环（选自己的下级会让这一支脱离整棵树）')
+ok(/_inject_parent_options/.test(beDicts) && /（不选 = 一级大类）/.test(beDicts),
+   'G5 「上一级」下发为下拉选项（值=id、标签=全路径），老板不用填数字')
+ok(/hide_in_table/.test(beDicts) && /hide_in_table/.test(pageSrc),
+   'G6 hide_in_table 只藏表格列、不藏表单（层级已由缩进表达）')
+ok(/da-tree/.test(pageSrc) && /_level/.test(pageSrc),
+   'G7 表格按层级缩进显示（否则看不出谁是谁的下级）')
+ok(/api\('\/api\/dicts\/product_categories/.test(editModal) && /<select v-if=\"catReady\"/.test(editModal),
+   'G8 商品档案「分类」改成下拉（取值来自销售类目树）')
+ok(/catLegacy/.test(editModal) && /不在分类表里/.test(editModal) && /v-else v-model=\"editForm\.category\"/.test(editModal),
+   'G9 野值不当场清空 + 类目表拉不到时退回手填（不给老板断路）')
+ok(/product_categories: '销售类目'/.test(tabTitles),
+   'G10 标签栏登记销售类目（不登记会并排 9 条同名的「单据选项」）')
+ok(/_path_ref_count/.test(beDicts) && /category LIKE \?/.test(beDicts),
+   'G11 引用体检按路径前缀数（含子孙节点上的商品）')
 
 console.log(fail ? `\n  ❌ ${fail} / ${pass + fail} 项未通过` : `\n  ✅ 全部 ${pass} 项通过`)
 process.exit(fail ? 1 : 0)

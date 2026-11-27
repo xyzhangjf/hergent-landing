@@ -98,14 +98,24 @@ for (const m of raw.matchAll(/\{\{([^}]*)\}\}/g)) {
 /* ②‑0：`v-for` 的**迭代变量**是模板局部作用域，本来就不在 bindings 里 ——
    逐个写进白名单既脆弱又会放过真缺陷（v629 实测：改成"只认顶层标识符"之后
    剩下的噪声几乎全是它）⇒ **从本文件的 v-for 表达式里自动抽取**，一个都不猜。 */
-const vForLocals = new Set()
+/* 模板局部作用域变量集合（不在 <script setup> bindings 里，也不该被当成缺失）：
+   ① v-for 迭代变量 ② 箭头函数形参 ③ **作用域插槽的解构变量**。 */
+const tplLocals = new Set()
 for (const m of raw.matchAll(/v-for\s*=\s*"([^"]*)"/g)) {
   const head = m[1].split(/\bin\b/)[0] || ''
-  for (const n of head.matchAll(/([A-Za-z_$][\w$]*)/g)) vForLocals.add(n[1])
+  for (const n of head.matchAll(/([A-Za-z_$][\w$]*)/g)) tplLocals.add(n[1])
 }
 /* 表达式里的**箭头函数形参**（`x => …`）—— 同样是局部作用域。
    v629 实测 FundsReconcile.vue 的 `.map(h => …)` 就差这一条。 */
-for (const m of raw.matchAll(/([A-Za-z_$][\w$]*)\s*=>/g)) vForLocals.add(m[1])
+for (const m of raw.matchAll(/([A-Za-z_$][\w$]*)\s*=>/g)) tplLocals.add(m[1])
+/* 🔴 v1013：作用域插槽的解构变量（`<template #name-extra="{ col }">`）——
+   它是**合法 Vue 语法**，`col` 由插槽父级传入，不在 script setup 的 bindings 里。
+   不抽取就会把插槽内的 `v-if="renameKey === col.key"` 判成「未定义 col」。
+   抽取方式照 v-for 的做法（从本文件真实写法里取，不猜、不维护白名单）：
+   `#slot="..."` 与 `v-slot:slot="..."` 两种写法都要覆盖。 */
+for (const m of raw.matchAll(/(?:v-slot(?::[\w.-]+)?|#[\w.-]+)\s*=\s*"([^"]*)"/g)) {
+  for (const n of m[1].matchAll(/([A-Za-z_$][\w$]*)/g)) tplLocals.add(n[1])
+}
 
 const ALLOW = new Set([
   'true', 'false', 'null', 'undefined', 'in', 'of', 'new', 'typeof', 'instanceof', 'return',
@@ -123,7 +133,7 @@ const ALLOW = new Set([
 ])
 
 function report(title, set, strict) {
-  const miss = [...set].filter(n => !ALLOW.has(n) && !names.has(n) && !vForLocals.has(n))
+  const miss = [...set].filter(n => !ALLOW.has(n) && !names.has(n) && !tplLocals.has(n))
   console.log(`\n${title}：共 ${set.size} 个，未定义 ${miss.length} 个`)
   if (miss.length) console.log('   ', miss.join(', '))
   return miss

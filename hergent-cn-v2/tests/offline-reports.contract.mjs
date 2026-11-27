@@ -128,10 +128,13 @@ const listHits = otherSrc.filter((p) => {
 ok(listHits.length === 0, '其它源码不另写下线名单', listHits.map((p) => path.relative(ROOT, p)))
 ok(/isOfflineReport|offlineReportName/.test(router), 'router 消费的是配置源判据而非硬编码 path')
 
-/* v984：177 = 170 + 7 —— 原「基础字典」一个入口摊成 8 个业务入口（净增 7）。 */
-console.log('\n── 入口数量（全站 177、报表区 38→36）──')
+/* v984：177 = 170 + 7 —— 原「基础字典」一个入口摊成 8 个业务入口（净增 7）。
+   T1：178 = + 销售类目（2026-11-22，档案管理 › 商品相关）。
+   T2：179 = + 价格方案（独立页 /archive/price-schemes）。 */
+const ALL_NAV = 179
+console.log('\n── 入口数量（全站 179、报表区 38→36）──')
 const { all } = loadNav(shell)
-ok(all.length === 177, '全站侧栏入口 177（170 + v984 单据选项摊成 8 个业务入口净增 7）', all.length)
+ok(all.length === ALL_NAV, '全站侧栏入口 179（170 + 单据选项摊成 8 个 + 销售类目 1 + 价格方案 1）', all.length)
 const reportArea = all.filter((x) => x.area === '数据报表')
 ok(reportArea.length === 36, '数据报表区入口 36', reportArea.length)
 ok(chk.rp.length === 27, 'REPORT_PAGES 27 条（原 29 − 2）', chk.rp.length)

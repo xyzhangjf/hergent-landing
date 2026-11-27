@@ -19,11 +19,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import url from 'node:url'
+import { readProductSrc } from './_product-src.mjs'
 
 const HERE = path.dirname(url.fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..')
-const FILE = path.join(ROOT, 'src/pages/ProductArchive.vue')
-
+/* v979：本组钉的是「结构上只有一个弹窗」，判据横跨页面（开放入口）与编辑弹窗组件
+   （formMode / isAdd / hasUnsaved / 遮罩与页签）。弹窗已拆到 components/product/ 下 ⇒
+   走拼接读取器；写死单文件路径会让「不存在第二个弹窗」这类**否定断言**恒真（假绿）。 */
 let pass = 0
 let fail = 0
 const ok = (cond, label, extra) => {
@@ -37,7 +39,7 @@ const stripComments = (s) => s
   .replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/(^|[^:\w])\/\/[^\n]*/g, '$1')
 
-const raw = read(FILE)
+const raw = readProductSrc()
 const s = stripComments(raw)
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -61,7 +63,22 @@ ok((s.match(/class="pa-overlay"/g) || []).length === 3,
 const openAddBody = (s.match(/function openAdd\(\)\s*\{[\s\S]*?\n\}/) || [''])[0]
 ok(/editForm\.value\s*=/.test(openAddBody), 'openAdd 填的是同一个 editForm（不是另一份表单）')
 ok(/editBaseline\.value\s*=/.test(openAddBody), 'openAdd 同时设了 diff 基线（dirtyCount 才能算）')
-ok(/detailOpen\.value\s*=\s*true/.test(openAddBody), 'openAdd 打开的是同一个弹窗（detailOpen）')
+/* v979：编辑弹窗拆成 components/product/ProductEditModal.vue 之后，「新增打开的是**同一个**
+   弹窗」这件事从「都设 detailOpen」变成了结构性事实：全仓只有一个编辑弹窗组件，
+   两个入口只负责摆好 mode/target 再 open。判据随之改成下面两条（判别力不降反升：
+   以前多一个弹窗只要它不叫 detailOpen 就抓不到，现在一数 <ProductEditModal 就露馅）。 */
+const modalTagCount = (s.match(/<ProductEditModal\b/g) || []).length
+ok(modalTagCount === 1, '全仓只有一个编辑弹窗实例（新增与编辑共用它）', modalTagCount)
+/* v990：入口改为 router.push 全屏路由，fill* 函数承担原「切 mode + 开弹窗」职责。
+   断言随之更新 —— 仍守住「新增/编辑共用同一个编辑组件」这一核心语义。 */
+ok(/function startAdd \(\) \{\s*router\.push\('\/archive\/products\/new'\)/.test(s),
+  '新增入口走全屏路由（v990）')
+ok(/function startEdit \(p\) \{\s*router\.push\('\/archive\/products\/' \+ p\.id/.test(s),
+  '编辑入口走全屏路由（v990）')
+ok(/function fillAdd \(\) \{[^}]*editMode\.value = 'add'[^}]*editOpen\.value = true/.test(s),
+  'fillAdd 仍切 mode=add 并打开同一个编辑组件')
+ok(/function fillEdit \(p\) \{[^}]*editMode\.value = 'edit'[^}]*editOpen\.value = true/.test(s),
+  'fillEdit 仍切 mode=edit 并打开同一个编辑组件')
 ok(/formMode\.value\s*=\s*'add'/.test(openAddBody), "openAdd 把模式切成 'add'")
 ok(/formMode\.value\s*=\s*'edit'/.test((s.match(/function openDetail\([\s\S]*?\n\}/) || [''])[0]),
   "openDetail 把模式切回 'edit'（否则编辑别人时会带着新增的空表单）")
@@ -87,7 +104,11 @@ ok(!/v-if="!isAdd"/.test(tabsBlock) && !/v-if="isAdd"/.test(tabsBlock),
   '页签条本身不按模式隐藏（新增也能切 4 个页签）')
 
 /* 关键分组必须两种模式都在：业务范围 / 包装单位三档 / 默认开单单位 / 价格矩阵 */
-const bodyHtml = s.slice(s.indexOf('class="pa-modal-body"'), s.indexOf('class="pa-modal-ft"'))
+/* v979：编辑弹窗拆到组件后，页面里第一个 `class="pa-modal-body"` 已经是「下单日」弹层的了
+   ⇒ 用全量 indexOf 会切错窗口（bodyHtml 里当然找不到「业务范围」）→ 判据假红/假绿的温床。
+   改成先锚编辑弹窗独有的标题 id（pa-edit-title），再取它之后的 body 段。 */
+const _anchor = s.indexOf('id="pa-edit-title"')
+const bodyHtml = _anchor < 0 ? '' : s.slice(_anchor, s.indexOf('class="pa-modal-ft"', _anchor))
 for (const [kw, label] of [
   ['业务范围', '业务范围（可销售/可退货/可采购）'],
   ['小单位（基础单位）', '包装单位·小单位'],
@@ -148,6 +169,36 @@ ok(/const\s+canSaveAdd\s*=\s*computed\(/.test(s), '存在 canSaveAdd（名称没
 ok(/!canSaveAdd/.test(s), '新增模式下保存按钮受 canSaveAdd 控制')
 
 /* ══════════════════════════════════════════════════════════════════════
+   ③.5 保存成功后的关窗路径（v979 拆分时真出过这个回归）
+   ──────────────────────────────────────────────────────────────────────
+   拆分后弹窗自带 `tryClose()`，开头一行是 `if (saving.value) return`。
+   若在 try 里直接 `tryClose(true)`，那一刻 saving 还是 true ⇒
+   **请求 200、toast「已保存」也弹了，弹窗却纹丝不动**，用户只会说「保存没反应」。
+   老代码是父级直接置 `detailOpen = false`，所以拆分前不存在这个坑。
+
+   两条硬判据：
+     ① 强关窗只允许出现在 finally 里、且用 quiet 模式（第二条参数 true），
+        否则「已保存」之后还会补一句「已放弃 N 处未保存的改动」——**同一件事说两遍且说反**；
+     ② 保存成功后必须把 editBaseline 跟着挪（否则 dirtyCount 仍 > 0，关窗时误报「已放弃」）。
+
+   ⚠️ 这一组是「禁止某写法」⇒ 必须单文件读。走拼接读取器的话，只要**任一**文件没写
+      该写法断言就成立，等于永远为真（假绿）。
+   ══════════════════════════════════════════════════════════════════════ */
+console.log('\n③.5 保存成功后的关窗路径')
+{
+  const modalSrc = stripComments(read(path.join(ROOT, 'src/components/product/ProductEditModal.vue')))
+  const strongCloses = (modalSrc.match(/tryClose\(true[^)]*\)/g) || [])
+  ok(strongCloses.filter(x => x === 'tryClose(true, true)').length === 2,
+    '编辑 / 新增两条保存路径都走静默强关 tryClose(true, true)', strongCloses)
+  ok(!/if \(priceOk\) tryClose\(true\)/.test(modalSrc),
+    '保存路径不再在 try 里直接关窗（会被 saving 守卫挡下 ⇒ 弹窗不关）')
+  ok(/function tryClose\(force, quiet/.test(modalSrc),
+    'tryClose 有 quiet 参数（保存后关窗不该再说「已放弃」）')
+  ok(/for \(const k of Object\.keys\(body\)\) b\[k\] = body\[k\]/.test(modalSrc),
+    '保存成功后 editBaseline 跟着挪（否则关窗误报「已放弃 N 处改动」）')
+}
+
+/* ══════════════════════════════════════════════════════════════════════
    ④ 坏样本自证（注回缺陷必须判红）
    ══════════════════════════════════════════════════════════════════════ */
 console.log('\n④ 坏样本自证（注回缺陷必须判红）')
@@ -171,6 +222,21 @@ console.log('\n④ 坏样本自证（注回缺陷必须判红）')
   /* E. 保存按钮直连旧函数 ⇒ 必须被判红 */
   const badBtn = `<button @click="saveEdit()">保存</button>`
   ok(/@click="saveEdit\(\)"/.test(badBtn), '坏样本：按钮直连 saveEdit 时本判据能抓到（应为 true）')
+
+  /* F. 回到「try 里直接关窗」（v979 拆分的原回归形态）⇒ ③.5 必须判红 */
+  const badClose = `const priceOk = true
+    if (priceOk) tryClose(true)
+  } catch (e) { toast('保存失败', 'err') }
+  finally { saving.value = false }`
+  ok(/if \(priceOk\) tryClose\(true\)/.test(badClose),
+    '坏样本：try 里直接关窗时「不再在 try 里关窗」判据能抓到')
+  ok(!/tryClose\(true, true\)/.test(badClose),
+    '坏样本：没有静默强关时「两条路径都静默强关」判据能抓到')
+
+  /* G. 保存后不挪基线 ⇒ 关窗会误报「已放弃 N 处改动」，判据必须抓到 */
+  const badBaseline = `Object.assign(p, body)`
+  ok(!/for \(const k of Object\.keys\(body\)\) b\[k\] = body\[k\]/.test(badBaseline),
+    '坏样本：不挪基线时「基线跟着挪」判据能抓到')
 }
 
 console.log(`\n组 ㉒ 结果：${pass} 通过 / ${fail} 失败`)
