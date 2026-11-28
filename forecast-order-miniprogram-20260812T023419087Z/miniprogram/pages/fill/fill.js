@@ -1025,7 +1025,7 @@ Page({
       if (!it || !it.id || !(it.qty > 0)) continue
       const unit = it.unit || '件'
       const key = it.id + '|' + unit
-      this.cartMap[key] = { key, id: it.id, name: it.name, spec: it.spec || '', unit, qty: it.qty }
+      this.cartMap[key] = { key, id: it.id, name: it.name, spec: it.spec || '', unit, qty: it.qty, brand_key: String(it.brand_key || '') }
     }
     /* v765：上次报单里的商品，这一期可能正落在「不在报单日」的品牌里 ⇒ 先剔再进车。
        🔴 这一条不能省着"反正 setQty 会挡"：这里**根本不走 setQty**（直接建 cartMap），
@@ -1159,7 +1159,8 @@ Page({
         this.cartMap[key] = {
           key, id: it.product_id,
           name: it.product_name || ('#' + it.product_id),
-          spec: it.spec || '', unit, qty: Number(it.quantity) || 0
+          spec: it.spec || '', unit, qty: Number(it.quantity) || 0,
+          brand_key: String(it.brand_key || '')
         }
       }
       /* v765：样单/继续修改同样**绕过 setQty** ⇒ 同一道剔除，见 `_bwPurgeCart()`。
@@ -1509,6 +1510,13 @@ Page({
           bwBrands: brands,
           bwBanner: String((d && d.banner) || '')
         })
+        /* v842：品牌判据到位 ⇒ 补跑一次清理。上一单里落在**未加载页**的不可报品牌，
+           行级判据（只认已铺开的行）够不着；这里用刚拿到的 bwBrands 按品牌键补剔。
+           清掉同期次标记，让 `_bwPurgeCartOnLoad` 真的执行（它内部按 pid 短路）。
+           🔴 两个接口谁先回来都不漏：商品先回 ⇒ 第一次用行级、这次用品牌级；
+              品牌先回 ⇒ 这次就按品牌剔干净，商品回来那次自然剔不到。 */
+        this._bwPurgePid = ''
+        this._bwPurgeCartOnLoad(p)
       })
       .catch(e => {
         /* 🔴 静默降级，且**不阻塞报单**：这是装饰性信息（与 pending / avg-target 同族）。
@@ -1566,13 +1574,29 @@ Page({
   _bwPurgeCart() {
     const blocked = {}
     let n = 0
+    const bw = this.data.bwBrands || {}
     for (const k of Object.keys(this.cartMap || {})) {
       const c = this.cartMap[k]
-      const i = (this._prodIndex || {})[String(c && c.id)]
-      if (i === undefined) continue                 // 不在已加载行里 ⇒ 无判据，放行（同 fail-open）
-      const p = this.data.products[i]
-      if (!p || p.orderable !== false) continue
-      blocked[String(p.brand || '未分类')] = 1
+      if (!c) continue
+      /* v842：**品牌级判据优先**。购物车项自带 `brand_key` ⇒ 不依赖商品是否铺开。
+         🔴 判据仍是服务端 `bwBrands`（唯一实现，见 loadBrandWindows），前端只做映射，
+            不在本地推星期 —— 否则又多一份会漂的口径。
+         🔴 只认 `orderable === false`：字段缺失（品牌没配规则 / 窗口还没回来）按可报，
+            与 setQty / 行内禁用同一把尺子。 */
+      const bk = String(c.brand_key || '')
+      const b = bk ? bw[bk] : null
+      let locked = !!(b && b.orderable === false)
+      let brand = String(c.brand || bk || '未分类')
+      /* 行级兜底：历史购物车项没有 brand_key、或品牌窗口比商品清单晚回来时，
+         仍用服务端下发的行级 `orderable` 兜住（原 v841 判据，一字不改）。 */
+      const i = (this._prodIndex || {})[String(c.id)]
+      const p = i === undefined ? null : this.data.products[i]
+      if (!locked && p && p.orderable === false) {
+        locked = true
+        brand = String(p.brand || brand)
+      }
+      if (!locked) continue
+      blocked[brand] = 1
       delete this.cartMap[k]
       n++
     }
@@ -2300,7 +2324,9 @@ Page({
     const key = p.id + '|' + (p.unit || '件')
     if (qty > 0) {
       if (this.cartMap[key]) this.cartMap[key].qty = qty
-      else this.cartMap[key] = { key, id: p.id, name: p.name, spec: p.spec || '', unit: p.unit || '件', qty }
+      /* v842：购物车项带上品牌键（服务端 fill-search 下发），供 `_bwPurgeCart()`
+         在"商品未铺开"时也能按品牌级判据剔除。只增键，不改既有字段语义。 */
+      else this.cartMap[key] = { key, id: p.id, name: p.name, spec: p.spec || '', unit: p.unit || '件', qty, brand_key: String(p.brand_key || '') }
     } else {
       delete this.cartMap[key]
     }
@@ -2350,7 +2376,16 @@ Page({
     const cart = Object.keys(this.cartMap).map(k => this.cartMap[k])
     const qtyMap = {}
     let cartQty = 0
-    for (const c of cart) { qtyMap[c.id] = c.qty; cartQty += c.qty }
+    for (const c of cart) {
+      /* v842：旧版 storage 里的购物车项没有品牌键 ⇒ 从已铺开行补一次，
+         让品牌级判据对它同样生效（补不到就留空，仍由行级判据兜底）。只增键。 */
+      if (!c.brand_key && this._prodIndex) {
+        const i = this._prodIndex[String(c.id)]
+        const p = i === undefined ? null : this.data.products[i]
+        if (p && p.brand_key) c.brand_key = String(p.brand_key)
+      }
+      qtyMap[c.id] = c.qty; cartQty += c.qty
+    }
     this._qtyMap = qtyMap
     this.setData({ cart, cartCount: cart.length, cartQty })
     this._schedulePersist(cart, this._cartKey())
@@ -2700,14 +2735,21 @@ Page({
        只存名字剔不了 —— 同一个商品可能有箱/件两种键，按名字反查一定会漏或错。 */
     const bwBadKeys = []
     const bwByBrand = {}
+    /* v842：与 `_bwPurgeCart()` 同一把尺子 —— 品牌级判据优先（不依赖商品是否已铺开），
+       行级 `orderable` 兜底。两条写入口过去都只看已加载行，未加载页的上一单品牌会
+       一路混到提交；这里补上后，提交数据只剩本期允许报的品牌。 */
+    const bw = this.data.bwBrands || {}
     for (const c of cart) {
+      const bk = String(c.brand_key || '')
+      const b = bk ? bw[bk] : null
       const i = (this._prodIndex || {})[String(c.id)]
-      if (i === undefined) continue
-      const p = this.data.products[i]
-      if (!p || p.orderable !== false) continue
+      const p = i === undefined ? null : this.data.products[i]
+      if (!(b && b.orderable === false) && !(p && p.orderable === false)) continue
       bwBad.push(c.name)
       bwBadKeys.push(c.key)
-      bwByBrand[String(p.brand || '未分类')] = this._bwMsg(p)
+      bwByBrand[String((p && p.brand) || bk || '未分类')] = p
+        ? this._bwMsg(p)
+        : ((b && b.lock_msg) || '本期不可提报')
     }
     if (bwBad.length) {
       const lines = Object.keys(bwByBrand).map(k => '· ' + bwByBrand[k]).join('\n')
@@ -2816,7 +2858,8 @@ Page({
           periodId: period.id, periodName: period.name || '',
           at,
           count: kept.length, qty: total,
-          items: kept.map(c => ({ id: c.id, name: c.name, spec: c.spec, unit: c.unit, qty: c.qty }))
+          items: kept.map(c => ({ id: c.id, name: c.name, spec: c.spec, unit: c.unit, qty: c.qty,
+                                  brand_key: String(c.brand_key || '') }))
         }
         wx.setStorageSync(this._lastKey(), snapshot)
         wx.setStorageSync(this._subKey(), { sid, count: kept.length, qty: total, at })
