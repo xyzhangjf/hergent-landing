@@ -1326,22 +1326,52 @@ let _closeTimer = null
       的 mouseleave。补偿 = 弹窗自己挂 `mouseenter`（取消收起计时器）+ `mouseleave`，
       配合本来就要做的 180ms 延时，指针跨过那段 8px 缝隙时不会闪断。 */
 const popStyle = ref({ top: '0px', left: '0px' })
-function _placePop(ev) {
+/* v1016（2026-11-29）：**底部三区改为「向上展开」**（对齐舟谱交互，实测截图见
+   `~/Documents/舟谱截图/侧边栏弹窗截图/数据报表弹窗截图.png`：数据报表/档案/系统
+   这几个最靠下的职能区，弹窗底边贴着触发行、整体向上铺开，顶边留一点视口边距）。
+   🔴 为什么只这三区：它们在侧栏最下方，`top = r.top - 6` 向下展开时视口底只剩
+      一二百像素，`Math.max(160, ...)` 的高度上限把七列内容挤进 160px ⇒ 弹窗内部
+      出现上下滚动条、内容还被屏底挡住。其余 8 区在视口上半部，向下展开空间充足，
+      一字不动（最小改动面）。
+   ⚠️ 判定只用 `key`（`NAV` 里稳定定义），不靠 getBoundingClientRect 猜屏幕位置 ——
+      同一区在不同屏高下位置会变，用坐标当判据会让展开方向随窗口抖动。 */
+const UPWARD_POP_KEYS = new Set(['reports', 'archive', 'system'])
+function _placePop(ev, key) {
   const el = ev && ev.currentTarget
   if (!el) return
   const r = el.getBoundingClientRect()
+  const vh = window.innerHeight
   /* v395：弹窗从 168px 窄条变成**横向多列面板** ⇒ 宽度不再固定（列数越多越宽）。
      这里按「到视口右边缘还剩多少」给一个上限（留 24px 余量）：列数多到放不下时，
      由 `.sb-pop` 的 `flex-wrap` 折行，绝不把列挤没或溢出屏幕。 */
   const maxW = Math.max(280, window.innerWidth - r.right - 24)
-  /* v643：补**纵向**夹取（改之前只算了宽度 ⇒ 列长的区在小屏会溢出屏底、且无法滚动）。
-     逻辑与横向同构：先算 top（最小 8px 贴边保护），再用「视口底 − top − 16px 余量」给
-     高度上限，配 `.sb-pop{overflow-y:auto}` ⇒ 内容超长时弹窗**内部滚动**，永不溢出视口。 */
-  const top = Math.max(8, r.top - 6)
-  const maxH = Math.max(160, window.innerHeight - top - 16)
-  popStyle.value = {
-    top: top + 'px', left: (r.right + 8) + 'px',
-    maxWidth: maxW + 'px', maxHeight: maxH + 'px',
+  const left = (r.right + 8) + 'px'
+  if (UPWARD_POP_KEYS.has(key)) {
+    /* 向上展开：只给 `bottom`、不给 `top` ⇒ 弹窗**底边**锚在触发行下沿附近，
+       内容向上生长（CSS fixed 定位，底边固定时高度向上撑开）。
+       · 锚点 `bottom = max(8, vh - r.bottom - 8)`：底边 = 触发行底 + 8px，
+         贴着菜单项；`max(8,...)` 保证触发行贴到屏底时弹窗也不越界。
+       · 再夹一道 `bottom ≤ vh - 168`：上方至少留 160px（8px 顶边距 + 160px 内容），
+         避免触发行万一靠近视口顶部时高度下限把弹窗顶出屏幕 —— 这正是向下模式
+         原来 `Math.max(160,...)` 把内容挤在屏底的老毛病，向上模式不复现。
+         这三区在侧栏最下方，正常滚动下这条不生效，只是不同屏高的兜底。
+       · 高度上限 `vh - bottom - 8` ⇒ 顶边留 8px 视口边距，弹窗**完整落在视口内**，
+         不产生页面级上下滚动条；内容再长也只在 `.sb-pop` 内部滚动（overflow-y:auto）。
+       · 不写 `top`：若同时给 top+bottom，fixed 元素会被拉成两端对齐，向上展开失效。 */
+    const bottom = Math.min(Math.max(8, vh - r.bottom - 8), Math.max(8, vh - 168))
+    const maxH = Math.max(120, vh - bottom - 8)
+    popStyle.value = {
+      bottom: bottom + 'px', left,
+      maxWidth: maxW + 'px', maxHeight: maxH + 'px',
+    }
+  } else {
+    /* v643：其余 8 区维持原向下定位（top 贴触发行顶、高度按视口底夹取、内部滚动）。 */
+    const top = Math.max(8, r.top - 6)
+    const maxH = Math.max(160, vh - top - 16)
+    popStyle.value = {
+      top: top + 'px', left,
+      maxWidth: maxW + 'px', maxHeight: maxH + 'px',
+    }
   }
 }
 
@@ -1350,7 +1380,7 @@ function areaKeep() {
 }
 function areaEnter(key, ev) {
   areaKeep()
-  _placePop(ev)
+  _placePop(ev, key)
   openArea.value = key
 }
 function areaLeave() {
@@ -1361,7 +1391,7 @@ function areaLeave() {
 /** 触屏兜底：点一级项 = 固定/取消固定弹窗（一级项本身**不是页面**，所以不导航）。 */
 function areaToggle(key, ev) {
   if (pinnedArea.value === key) { pinnedArea.value = ''; openArea.value = '' }
-  else { _placePop(ev); pinnedArea.value = key; openArea.value = key }
+  else { _placePop(ev, key); pinnedArea.value = key; openArea.value = key }
 }
 /** 弹窗里点走一个页签后收起（无论固定与否）—— 否则弹窗会一直挂在屏幕上。 */
 function areaClose() {

@@ -1157,6 +1157,19 @@ if (has('skip-sfc')) {
   results.push({ name: '侧栏弹窗版式', ok: r.code === 0, code: r.code })
 }
 
+// ── 侧栏底部三区弹窗「向上展开」契约（v1016）────────────────
+/* 老板提：数据报表/档案管理/系统三区在侧栏最下方，弹窗向下展开被屏底挡住、
+   还挤出上下滚动条。改为底边锚定触发行、内容向上铺开，顶边留白完整在视口内。
+   定位对错「构建不报错、只有眼睛看得出」⇒ 静态契约钉死 + 9 个坏样本自证，
+   真实像素另由 sidebar-pop-upward-render-check.mjs 多视口覆盖。 */
+{
+  console.log('\n── 侧栏底部三区向上展开契约（数据报表/档案/系统）──')
+  const r = run('sidebar-pop-upward.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '侧栏弹窗向上展开', ok: r.code === 0, code: r.code })
+}
+
 // ── W0/T0 口径单一事实源契约（v855）─────────────────────────
 /* §4 五条拍板口径只能有一处代码定义。共性问题 #3 是「10 张经营报表各自取数
    ⇒ 同一指标互相打架」；本契约钉住 8 项取值、冻结、禁止项与下线名单，
