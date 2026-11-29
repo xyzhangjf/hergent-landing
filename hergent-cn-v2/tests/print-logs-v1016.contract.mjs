@@ -73,11 +73,16 @@ ok(/page:\s*page\.value,\s*page_size:\s*limit\.value/.test(list), 'C4 分页参�
 ok(/summary\.value\s*=\s*d\.summary/.test(list), 'C5 汇总读服务端 summary，不前端手算')
 ok(!/reduce\(/.test(list) && !/\.slice\(0,\s*\d+\)\.reduce/.test(list), 'C6 无前端本地手算汇总')
 const dtBlock = list.match(/const DOC_TYPES\s*=\s*\[([\s\S]*?)\]/)?.[1] || ''
-ok(/'purchase_order'/.test(dtBlock) && /'sale_order'/.test(dtBlock),
-  'C7 doc_type 下拉只给真实两值')
+// v1018：与后端渲染引擎的 5 类对齐（P1-3）。原来只给 2 类，退货/调拨的打印记录筛不出来。
+const DT_REAL = ['', 'sale_order', 'purchase_order', 'sale_return', 'purchase_return', 'transfer']
+ok(DT_REAL.slice(1).every(v => new RegExp(`'${v}'`).test(dtBlock)),
+  'C7 doc_type 下拉给 5 类真实单据')
 const dtValues = [...dtBlock.matchAll(/value:\s*'([^']*)'/g)].map(m => m[1])
-ok(dtValues.every(v => v === '' || v === 'purchase_order' || v === 'sale_order'),
-  'C8 doc_type 下拉无臆造枚举')
+ok(dtValues.length === DT_REAL.length && dtValues.every(v => DT_REAL.includes(v)),
+  'C8 doc_type 下拉 = 全部 + 5 类，无臆造枚举')
+const TYPE_MAP = list.match(/const TYPE_TEXT\s*=\s*\{([\s\S]*?)\}/)?.[1] || ''
+ok(DT_REAL.slice(1).every(v => new RegExp(`${v}:`).test(TYPE_MAP)),
+  'C8b 类型中文名映射覆盖 5 类（否则列里显示英文 key）')
 ok(/<PsiPager/.test(list) && /@go="goPage"/.test(list) && /@size="onSize"/.test(list),
   'C9 分页用共享件 PsiPager 且接线 go/size')
 ok(/<EmptyState/.test(list) && /hasFilter\s*\?/.test(list), 'C10 有筛选/无筛选空态文案区分')

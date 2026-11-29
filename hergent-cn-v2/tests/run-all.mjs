@@ -1619,6 +1619,26 @@ if (has('skip-sfc')) {
   results.push({ name: '套打设计器', ok: r.code === 0, code: r.code })
 }
 
+// v1018：渲染一致性。同一份模板 + 同一份数据交两端跑，比 @page/定位元素/表头/单元格/文本
+// —— 套打「编辑器对齐了、打出来错位」只有这条能挡住（前提是 fixture 唯一）。
+{
+  console.log('\n── 渲染一致性契约（v1018）──')
+  const r = run('print-parity-v1017.contract.mjs', [], { timeout: 90000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '渲染一致性', ok: r.code === 0, code: r.code })
+}
+
+// v1018：打印设置完整性。纸张拆单据/报表两套（旧扁平值必须能读）、手机端分享模板
+// 映射的服务端校验、is_default 修复脚本只预演不写库。
+{
+  console.log('\n── 打印设置完整性契约（v1018）──')
+  const r = run('print-settings-v1018.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '打印设置完整性', ok: r.code === 0, code: r.code })
+}
+
 // ── 汇总 ────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('\n' + '='.repeat(66))

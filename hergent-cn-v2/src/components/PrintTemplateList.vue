@@ -196,7 +196,9 @@ async function loadMeta() {
     variables.value = (varsR && varsR.data) || []
     const sizes = (sizesR && (sizesR.data || sizesR)) || []
     paperSizes.value = sizes.length ? sizes : [{ id: 'A4', name: 'A4' }]
-    paperConfig.value = (cfgR && cfgR.data) || null
+    // v1018：纸张拆了「单据/报表」两套，模板打印属于单据那一套
+    const cfg = (cfgR && cfgR.data) || null
+    paperConfig.value = cfg && cfg.doc ? cfg.doc : cfg
   } catch (e) {
     variables.value = []
     paperSizes.value = [{ id: 'A4', name: 'A4' }]

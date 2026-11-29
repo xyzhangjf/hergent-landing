@@ -107,7 +107,7 @@
 <script setup>
 /* M3 打印记录页。关键纪律：
    1. 筛选参数原样透传给服务端（后端 _where_clause 统一构造），汇总与列表同批数据。
-   2. doc_type 只给后端渲染引擎真实支持的两个值（purchase_order / sale_order），不臆造枚举。
+   2. doc_type 给后端渲染引擎真实支持的五类（与 utils/printTemplateRender.DOC_TYPES 逐字一致）。
    3. 默认不限日期、按打印时间倒序 —— 打印日志是新表，避免打开即空。
    4. 分页用共享件 PsiPager，页码窗算法与进销存列表一致（在父组件算，组件只发动作）。 */
 import { ref, reactive, computed, onMounted } from 'vue'
@@ -120,10 +120,16 @@ import Icon from './Icon.vue'
 /* 与后端 _load_record_data / _VARIABLE_GROUPS 支持的 doc_type 逐字对应（铁律 11）。 */
 const DOC_TYPES = [
   { value: '', text: '全部类型' },
-  { value: 'purchase_order', text: '采购单' },
   { value: 'sale_order', text: '销售单' },
+  { value: 'purchase_order', text: '采购单' },
+  { value: 'sale_return', text: '销售退货单' },
+  { value: 'purchase_return', text: '采购退货单' },
+  { value: 'transfer', text: '调拨单' },
 ]
-const TYPE_TEXT = { purchase_order: '采购单', sale_order: '销售单' }
+const TYPE_TEXT = {
+  sale_order: '销售单', purchase_order: '采购单',
+  sale_return: '销售退货单', purchase_return: '采购退货单', transfer: '调拨单',
+}
 const CHANNEL_TEXT = { browser: '电脑浏览器', mobile: '手机', plugin: '打印插件' }
 const PAGE_SIZES = [20, 50, 100, 200]
 

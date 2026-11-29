@@ -52,6 +52,27 @@
               <input class="input" v-model="draft.mobile.footer_image" @input="mark('mobile')" placeholder="选填，图片链接">
             </label>
           </div>
+
+          <!-- 分享模板映射（v1018）：手机开单后分享给客户时套用哪个模板 -->
+          <div class="pr-block">
+            <div class="pr-block-hd">分享模板</div>
+            <p class="pr-note">
+              手机开单后分享给客户看的单子，按单据类型套用哪个模板。不选就用该类型的默认模板。
+            </p>
+            <div class="pr-grid">
+              <label v-for="s in SHARE_MAP" :key="s.key" class="pr-fld">
+                <span class="pr-lb">{{ s.label }}分享模板</span>
+                <select class="input" v-model="draft.mobile.doc_template_map[s.key]" @change="mark('mobile')">
+                  <option value="">不指定（用默认模板）</option>
+                  <option v-for="t in mapOptions(s.key)" :key="t.id" :value="t.id">{{ t.name }}</option>
+                </select>
+              </label>
+            </div>
+            <p v-if="!templates.length" class="pr-note">
+              这里没读到模板。先到「打印模板」页确认该单据类型下已有模板，再回来选。
+            </p>
+          </div>
+
           <div class="pr-ft">
             <button class="btn btn-primary btn-sm" :disabled="saving.mobile || !dirty.mobile" @click="save('mobile')">
               {{ saving.mobile ? '保存中…' : '保存手机版' }}
@@ -92,72 +113,78 @@
           </div>
         </div>
 
-        <!-- 纸张设置 -->
+        <!-- 纸张设置（v1018：单据打印 / 报表打印两套，各存一份、互不覆盖） -->
         <div class="card pr-card">
           <div class="panel-hd">
             <b>纸张设置</b>
-            <span class="page-sub">单据打印的纸张、方向与页边距 · 改后建议重新预览模板</span>
+            <span class="page-sub">单据打印与报表打印各存一套，改一个不影响另一个</span>
+          </div>
+          <div class="pr-subtabs" role="tablist">
+            <button v-for="t in PAPER_TABS" :key="t.key" class="pr-subtab"
+                    :class="{ on: paperTab === t.key }" role="tab"
+                    :aria-selected="paperTab === t.key" @click="paperTab = t.key">
+              {{ t.label }}
+            </button>
           </div>
           <div class="pr-grid">
             <label class="pr-fld">
               <span class="pr-lb">纸张大小</span>
-              <select class="input" v-model="draft.paper.default_paper" @change="mark('paper')">
+              <select class="input" v-model="draft.paper[paperTab].default_paper" @change="mark('paper')">
                 <option v-for="s in paperSizes" :key="s.id" :value="s.id">{{ s.name }}</option>
                 <option v-if="!paperSizes.length" value="A4">A4</option>
               </select>
             </label>
             <label class="pr-fld">
               <span class="pr-lb">纸张方向</span>
-              <select class="input" v-model="draft.paper.orientation" @change="mark('paper')">
+              <select class="input" v-model="draft.paper[paperTab].orientation" @change="mark('paper')">
                 <option value="portrait">竖向</option>
                 <option value="landscape">横向</option>
               </select>
             </label>
             <label class="pr-fld">
               <span class="pr-lb">打印类型</span>
-              <select class="input" v-model="draft.paper.print_type" @change="mark('paper')">
+              <select class="input" v-model="draft.paper[paperTab].print_type" @change="mark('paper')">
                 <option value="none">无边距</option>
                 <option value="margin">有边距</option>
                 <option value="custom">自定义</option>
               </select>
             </label>
             <label class="pr-fld check">
-              <input type="checkbox" v-model="draft.paper.print_page_no" @change="mark('paper')">
+              <input type="checkbox" v-model="draft.paper[paperTab].print_page_no" @change="mark('paper')">
               <span>打印页码</span>
             </label>
             <label class="pr-fld check">
-              <input type="checkbox" v-model="draft.paper.repeat_header" @change="mark('paper')">
+              <input type="checkbox" v-model="draft.paper[paperTab].repeat_header" @change="mark('paper')">
               <span>每页打印表头</span>
             </label>
-            <label class="pr-fld check">
-              <input type="checkbox" v-model="draft.paper.repeat_footer" @change="mark('paper')">
-              <span>每页打印表尾</span>
-            </label>
           </div>
-          <div class="pr-grid" v-if="draft.paper.print_type !== 'none'">
+          <div class="pr-grid" v-if="draft.paper[paperTab].print_type !== 'none'">
             <label class="pr-fld">
               <span class="pr-lb">上边距（毫米）</span>
-              <input class="input" type="number" min="0" max="50" v-model.number="draft.paper.margin_top" @input="mark('paper')">
+              <input class="input" type="number" min="0" max="50" v-model.number="draft.paper[paperTab].margin_top" @input="mark('paper')">
             </label>
             <label class="pr-fld">
               <span class="pr-lb">右边距（毫米）</span>
-              <input class="input" type="number" min="0" max="50" v-model.number="draft.paper.margin_right" @input="mark('paper')">
+              <input class="input" type="number" min="0" max="50" v-model.number="draft.paper[paperTab].margin_right" @input="mark('paper')">
             </label>
             <label class="pr-fld">
               <span class="pr-lb">下边距（毫米）</span>
-              <input class="input" type="number" min="0" max="50" v-model.number="draft.paper.margin_bottom" @input="mark('paper')">
+              <input class="input" type="number" min="0" max="50" v-model.number="draft.paper[paperTab].margin_bottom" @input="mark('paper')">
             </label>
             <label class="pr-fld">
               <span class="pr-lb">左边距（毫米）</span>
-              <input class="input" type="number" min="0" max="50" v-model.number="draft.paper.margin_left" @input="mark('paper')">
+              <input class="input" type="number" min="0" max="50" v-model.number="draft.paper[paperTab].margin_left" @input="mark('paper')">
             </label>
           </div>
-          <p class="pr-note">纸张参数与模板排版相关，修改后建议打开模板预览确认效果。</p>
+          <p class="pr-note">
+            四边距按毫米填写（套打微调需要 1 毫米精度）。纸张参数与模板排版相关，改后建议打开模板预览确认。
+          </p>
           <div class="pr-ft">
             <button class="btn btn-primary btn-sm" :disabled="saving.paper || !dirty.paper" @click="save('paper')">
               {{ saving.paper ? '保存中…' : '保存纸张设置' }}
             </button>
             <span v-if="savedAt.paper" class="pr-saved">已保存 {{ savedAt.paper }}</span>
+            <span v-if="dirty.paper" class="pr-saved">两套一起保存</span>
           </div>
         </div>
       </template>
@@ -186,14 +213,37 @@ const tab = computed(() => {
   return TABS.includes(q) ? q : TABS[0]
 })
 
+/* 纸张设置两套 —— key 与后端 print_db.PAPER_TABS 逐字对应。 */
+const PAPER_TABS = [
+  { key: 'doc', label: '单据打印' },
+  { key: 'report', label: '报表打印' },
+]
+/* 分享模板可配的单据类型 —— 与后端 print_db.SHARE_MAP_KEYS 逐字对应。
+   我方没有访销/车销/自提业态，只保留真实存在的三类。 */
+const SHARE_MAP = [
+  { key: 'sale_order', label: '销售单' },
+  { key: 'purchase_order', label: '采购单' },
+  { key: 'sale_return', label: '退货单' },
+]
+
 const loading = ref(false)
 const error = ref('')
 const paperSizes = ref([])
+const templates = ref([])
+const paperTab = ref('doc')
 const savedAt = reactive({ mobile: '', desktop: '', paper: '' })
 const saving = reactive({ mobile: false, desktop: false, paper: false })
 const dirty = reactive({ mobile: false, desktop: false, paper: false })
 // 页头「有未保存修改」标记：dirty 是对象恒真，必须用三段任一为真实判断。
 const hasDirty = computed(() => Object.values(dirty).some(Boolean))
+
+function paperSeg() {
+  return {
+    default_paper: 'A4', orientation: 'portrait', print_type: 'margin',
+    margin_top: 10, margin_right: 10, margin_bottom: 10, margin_left: 10,
+    print_page_no: false, repeat_header: true,
+  }
+}
 
 /* 三段默认值 —— 与后端 print_db._SECTION_DEFAULTS 逐字对应（改一处必须同步另一处）。 */
 function blank() {
@@ -207,12 +257,7 @@ function blank() {
       shop_name: '', company_address: '', order_phone: '',
       price_decimals: 2, remote_print_enabled: false,
     },
-    paper: {
-      default_paper: 'A4', orientation: 'portrait', print_type: 'margin',
-      margin_top: 10, margin_right: 10, margin_bottom: 10, margin_left: 10,
-      print_page_no: false, page_offset: 0, page_x: 0, page_y: 0,
-      repeat_header: true, repeat_footer: false, border_style: 'solid',
-    },
+    paper: { doc: paperSeg(), report: paperSeg() },
   }
 }
 const draft = reactive(blank())
@@ -223,11 +268,34 @@ function mark(section) {
   dirty[section] = true
 }
 
+function mapOptions(docType) {
+  return templates.value.filter((t) => (t.doc_type || '') === docType)
+}
+
+/* 空串键不落库：后端会把 '' 当「没选」，但存一堆空键没必要。 */
+function pruneShareMap(m) {
+  const out = {}
+  for (const k of Object.keys(m || {})) {
+    if (m[k] !== '' && m[k] !== null && m[k] !== undefined) out[k] = m[k]
+  }
+  return out
+}
+
 function applyConfig(data) {
   const d = data || {}
-  for (const k of ['mobile', 'desktop', 'paper']) {
+  for (const k of ['mobile', 'desktop']) {
     if (d[k] && typeof d[k] === 'object') Object.assign(draft[k], d[k])
   }
+  // 纸张：后端返回 {doc:{…}, report:{…}}；若拿到历史扁平值则整体当单据那一套
+  const p = d.paper
+  if (p && typeof p === 'object') {
+    const nested = p.doc || p.report
+    for (const t of ['doc', 'report']) {
+      const seg = (nested && p[t]) || (nested ? null : p)
+      if (seg && typeof seg === 'object') Object.assign(draft.paper[t], seg)
+    }
+  }
+  draft.mobile.doc_template_map = { ...(draft.mobile.doc_template_map || {}) }
   dirty.mobile = dirty.desktop = dirty.paper = false
 }
 
@@ -248,17 +316,35 @@ async function loadConfig() {
       paperSizes.value = (r && (r.data || r)) || []
     } catch { /* 纸张清单拉取失败不影响表单：用默认 A4 兜底 */ }
   }
+  if (!templates.value.length) {
+    try {
+      const r = await printApi.templates()
+      templates.value = (r && (r.data || r)) || []
+    } catch { /* 模板清单拉取失败只影响分享模板下拉，不挡整页 */ }
+  }
 }
 
 async function save(section) {
   saving[section] = true
   try {
-    const r = await printApi.saveConfig(section, draft[section])
+    const payload = section === 'mobile'
+      ? { ...draft.mobile, doc_template_map: pruneShareMap(draft.mobile.doc_template_map) }
+      : draft[section]
+    const r = await printApi.saveConfig(section, payload)
     const now = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
     savedAt[section] = now
     // 保存成功才挪基线（与编辑格子纪律一致：失败不认账）。
     // 只回填本段、只清本段脏标记 —— 其它两段的未保存改动原样保留。
-    if (r && r.data && typeof r.data === 'object') Object.assign(draft[section], r.data)
+    const back = r && r.data && typeof r.data === 'object' ? r.data : null
+    if (back) {
+      if (section === 'paper' && (back.doc || back.report)) {
+        for (const t of ['doc', 'report']) {
+          if (back[t] && typeof back[t] === 'object') Object.assign(draft.paper[t], back[t])
+        }
+      } else {
+        Object.assign(draft[section], back)
+      }
+    }
     dirty[section] = false
   } catch (e) {
     error.value = `保存失败：${e.message || e}`
@@ -282,6 +368,14 @@ watch(tab, (t) => { if (t === 'settings' && !Object.values(dirty).some(Boolean))
 .pr-desc { font-size: var(--fs-base); color: var(--t2); line-height: var(--lh-normal); margin: var(--sp-3) 0 }
 .pr-foot { font-size: var(--fs-sm); color: var(--t3) }
 .pr-note { font-size: var(--fs-sm); color: var(--t3); margin: var(--sp-3) 0 0 }
+/* 纸张两套子页签：与模板列表的 ptl-subtab 同一视觉语言 */
+.pr-subtabs { display: flex; gap: var(--sp-1); margin: var(--sp-3) 0 0; border-bottom: 1px solid var(--line) }
+.pr-subtab { padding: var(--sp-2) var(--sp-4); font-size: var(--fs-base); color: var(--t2);
+  background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer }
+.pr-subtab.on { color: var(--brand); border-bottom-color: var(--brand); font-weight: 600 }
+/* 卡片内分块（分享模板）：一条细分隔线，不再套一层卡片 */
+.pr-block { margin-top: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--line) }
+.pr-block-hd { font-size: var(--fs-base); font-weight: 600; color: var(--t1) }
 .pr-ft { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-4) }
 .pr-saved { font-size: var(--fs-sm); color: var(--t3) }
 @media (max-width: 720px) { .pr-grid { grid-template-columns: 1fr } }
