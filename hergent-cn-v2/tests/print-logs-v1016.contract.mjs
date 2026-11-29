@@ -58,9 +58,11 @@ ok(/get_db_tx\(\)/.test(pdb) && /finally/.test(pdb), 'A6 写走事务、读连�
 ok(/@router\.get\("\/logs"\)/.test(rt), 'B1 GET /logs 端点存在')
 ok(/data\["summary"\]\s*=\s*print_db\.log_summary/.test(rt), 'B2 端点把 summary 一并返回（与 list 同参）')
 ok(/print_logs_list\([\s\S]*?page_size:\s*int\s*=\s*50/.test(rt), 'B3 端点接收 page/page_size 参数')
-// doc_type 渲染引擎真实只认这两个（_load_record_data 的分支）
-ok(/doc_type\s*==\s*"sale_order"/.test(rt) && /doc_type\s*==\s*"purchase_order"/.test(rt),
-  'B4 后端渲染引擎 doc_type 真实枚举 = purchase_order / sale_order')
+// v1017 扩到 5 类（销售单/采购单/销售退货/采购退货/调拨），四类同族走 cfg 表分派。
+// 断言改认「5 类都在渲染引擎里」，比原来的字面量 == 更贴近事实。
+ok(/doc_type\s*==\s*"sale_order"/.test(rt)
+  && /"purchase_order"\s*,\s*"purchase_return"\s*,\s*"sale_return"\s*,\s*"transfer"/.test(rt),
+  'B4 后端渲染引擎 doc_type 真实枚举 = 销售单/采购单/销售退货/采购退货/调拨')
 
 // ── C 前端记录页 ─────────────────────────────────────────────
 ok(fs.existsSync(path.join(FE, 'src/components/PrintLogList.vue')), 'C0 记录页组件文件存在')

@@ -32,6 +32,8 @@ const loading = ref(false)
 const err = ref('')
 
 // 拼接完整 HTML 文档，注入 @page 纸张与页边距。
+// 🔴 套打模板（v1017）渲染出的 HTML 自带 `@page{size:206mm 117mm}`，
+//    这里再注入一次会互相打架（后写的覆盖前者 ⇒ 三联单被打成 A4）。带 @page 就原样用。
 const doc = computed(() => {
   const p = props.paper || {}
   const size = p.default_paper || 'A4'
@@ -44,8 +46,9 @@ const doc = computed(() => {
   } else if (p.print_type === 'none') {
     margin = '0'
   }
-  const pageCss = `@page { size: ${size} ${orientation}; margin: ${margin}; }`
-  const footerCss = p.print_page_no ? `body::after { content: counter(page); }` : ''
+  const ownPage = /@page/.test(props.html || '')
+  const pageCss = ownPage ? '' : `@page { size: ${size} ${orientation}; margin: ${margin}; }`
+  const footerCss = (!ownPage && p.print_page_no) ? `body::after { content: counter(page); }` : ''
   return `<!doctype html><html><head><meta charset="utf-8"><style>${pageCss}\n${footerCss}\nbody{margin:0}\n</style></head><body>${props.html || ''}</body></html>`
 })
 

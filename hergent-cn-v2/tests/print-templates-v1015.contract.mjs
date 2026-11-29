@@ -62,7 +62,9 @@ ok(/_ONATTR_RE/.test(rt) && /_ONATTR_RE\.sub\("",/.test(rt), 'B3 清洗去 on* �
 ok(/_JSURL_RE/.test(rt) && /javascript:/.test(rt), 'B4 清洗去 javascript: 伪协议')
 ok(/_IFRAME_RE/.test(rt) && /iframe\|object\|embed/.test(rt), 'B5 清洗去 iframe/object/embed')
 ok(/_CSS_IMPORT_RE/.test(rt) && /@import/.test(rt), 'B6 清洗去 CSS @import 外链')
-const sanitizeCalls = (rt.match(/_sanitize_html\(_render_template\(/g) || []).length
+// v1017 起三条出口统一走 _render_document（内部按 print_mode 分派套打/设计器/旧 HTML），
+// 出口处的清洗位置随之改变 —— 断言改认新入口，语义不变：三个出口都必须过清洗。
+const sanitizeCalls = (rt.match(/_sanitize_html\(_render_document\(/g) || []).length
 ok(sanitizeCalls >= 3, `B7 三条渲染出口都过清洗（preview/output/direct，实际 ${sanitizeCalls} 处）`)
 
 // ── C 明细单元格转义 ─────────────────────────────────────────

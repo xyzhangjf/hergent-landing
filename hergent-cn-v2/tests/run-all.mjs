@@ -1599,6 +1599,26 @@ if (has('skip-sfc')) {
   results.push({ name: '打印记录M3', ok: r.code === 0, code: r.code })
 }
 
+// v1017：打印常量（对应舟谱自定义字段）。钉住独立表不复用 custom_fields、
+// 上限 30/10/16、重名与超限中文提示、$Z{} 真的能进渲染；缺任一处 = 商超编码印不出被拒收。
+{
+  console.log('\n── 打印常量契约（v1017）──')
+  const r = run('print-constants-v1017.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '打印常量', ok: r.code === 0, code: r.code })
+}
+
+// v1017：套打 + 设计器。钉住 15 列迁移（含生产缺的 updated_at）、三级回落、
+// $F 成列与补空行、前后端渲染同构、两套编辑器按 print_mode 路由。
+{
+  console.log('\n── 套打 / 设计器契约（v1017）──')
+  const r = run('print-dot-editor-v1017.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '套打设计器', ok: r.code === 0, code: r.code })
+}
+
 // ── 汇总 ────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('\n' + '='.repeat(66))

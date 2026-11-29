@@ -38,8 +38,16 @@ export const printApi = {
   // 设默认走既有 PUT（后端 print_template_update 事务内取消同类型旧默认），不新增路由。
   setDefault: (id) => api(`/api/print/templates/${id}`, { method: 'PUT', body: { is_default: '1' } }),
   variables: (docType) => api(`/api/print/template-variables?doc_type=${encodeURIComponent(docType || 'purchase_order')}`),
+  // v1017 编辑器字段面板（分组 + 占位 token，与渲染器同源）
+  schema: (docType) => api(`/api/print/template-schema?doc_type=${encodeURIComponent(docType || 'purchase_order')}`),
   preview: (id, recordId) => api(`/api/print/preview/${id}`, { method: 'POST', body: { record_id: recordId || 0 } }),
   paperSizes: () => api('/api/print/paper-sizes'),
+
+  /* —— 打印常量（模板里 $Z{字段名} 引用） —— */
+  constants: () => api('/api/print/constants'),
+  createConstant: (data) => api('/api/print/constants', { method: 'POST', body: data }),
+  updateConstant: (id, data) => api(`/api/print/constants/${id}`, { method: 'PUT', body: data }),
+  deleteConstant: (id) => api(`/api/print/constants/${id}`, { method: 'DELETE' }),
 
   /* —— 打印记录 —— */
   logs: (params) => api(`/api/print/logs${qs(params)}`),
