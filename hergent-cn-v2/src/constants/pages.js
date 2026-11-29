@@ -690,12 +690,14 @@ export const PAGE_RULES = {
   '/settings':        { title: '设置',         module: null,        roles: ADMIN_ROLES, lock: true, cat: 'admin' },
   /* v637（P2 开放API）：租户级 API 令牌控制台，dev 期 boss 硬锁；module:null 同系统/设置区。 */
   '/openapi/console': { title: '开放API 控制台', module: null,      roles: BOSS_ROLES, lock: true, cat: 'admin' },
-  // v395（2026-10-08）：打印 —— 入口先立、页面为占位骨架。
-  //   🔴 `module: null` = **只读页**（v348–351 纪律）：本页现在不写任何数据，
-  //      将来要存打印配置时，必须先给它一个真实模块键再开写 —— 别直接放开。
+  // v1014（2026-11-29）：打印 —— 从**只读占位页**升为**真能力闸门**。
+  //   「打印设置」三块（手机版/电脑版/纸张）已落真实读写，必须挂真模块键才能开写。
+  //   🔴 `module: 'print'` 与后端 `core._ALL_MODULES` / `server._PATH_MODULE_MAP['/api/print']`
+  //      以及 `permView.js` 系统组的勾选行**四处同批**（缺一即「有勾选框但接口 403」或反之）。
+  //   默认只给 boss（admin 持 `["*"]`）⇒ 其余角色看不到入口、也调不动 `/api/print/*`。
   //   🔴 不给 `lock`：它没有「改权限」这类入口，锁的语义（防假入口）不适用；
-  //      ADMIN_ROLES 已经把它收在管理岗。
-  '/print':           { title: '打印',         module: null,        roles: ADMIN_ROLES, cat: 'admin' },
+  //      ADMIN_ROLES 已把它收在管理岗，module 轴再收一层。
+  '/print':           { title: '打印',         module: 'print',     roles: ADMIN_ROLES, cat: 'admin' },
   // 舟谱单据导入：名单来自后端 `zhoupu_documents.py::_guard()`（AST 护栏逐项比对）。
   // 侧栏已撤掉入口（迁进 AI 引擎卡片），但深链与卡片都走本行。
   '/zhoupu-import':   { title: '舟谱单据导入', module: null,        roles: ZHOUPU_IMPORT_ROLES, cat: 'admin' },

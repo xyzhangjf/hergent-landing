@@ -1565,6 +1565,40 @@ if (has('skip-sfc')) {
   results.push({ name: '采购列设置面板', ok: r.code === 0, code: r.code })
 }
 
+// ── 打印设置模块（v1014）────────────────────────────────────
+/* 为什么需要它：四条都是「改了不报错、下次一定出事」——
+   ① `print` 模块四处不同步 ⇒ 有勾选框但接口 403 / boss 看不到入口；
+   ② 保存一段后重新拉全量覆盖 draft ⇒ 丢掉其它段未保存输入（静默）；
+   ③ `?tab=settings` 直达 watch 不触发 ⇒ 页面空白；
+   ④ 后端 DDL 用进程级 True ⇒ tenant_1 建完 tenant_10 `no such table`。 */
+{
+  console.log('\n── 打印设置契约（v1014）──')
+  const r = run('print-settings-v1014.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '打印设置', ok: r.code === 0, code: r.code })
+}
+
+// M2（v1015）：模板列表 + 编辑器 + 预览。钉住变量清单与渲染数据同源、HTML 清洗、
+// 明细转义、预览 sandbox 双保险；缺任一处 = 插入的占位符预览空白 / 模板脚本注入。
+{
+  console.log('\n── 打印模板契约（v1015）──')
+  const r = run('print-templates-v1015.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '打印模板M2', ok: r.code === 0, code: r.code })
+}
+
+// M3（v1016）：打印记录页。钉住 list/summary 同 WHERE、date() 筛选、默认不限日期、
+// 汇总读服务端不手算、doc_type 真实枚举、PsiPager 分页接线；缺任一处 = 汇总少算 / 打开即空。
+{
+  console.log('\n── 打印记录契约（v1016）──')
+  const r = run('print-logs-v1016.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '打印记录M3', ok: r.code === 0, code: r.code })
+}
+
 // ── 汇总 ────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('\n' + '='.repeat(66))

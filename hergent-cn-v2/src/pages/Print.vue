@@ -3,79 +3,286 @@
     <div class="page-hd split">
       <div>
         <h1>打印</h1>
-        <span class="page-sub">单据模板、打印设置与打印记录</span>
+        <span class="page-sub">打印设置、单据模板与打印记录 · 设置仅老板/管理员可改</span>
       </div>
+      <span v-if="tab === 'settings'" class="tag">{{ hasDirty ? '有未保存修改' : '已保存' }}</span>
     </div>
 
-    <!-- 🔴 v396（2026-10-08）**退役模块内页签**（老板 Q3 A）：原来这里一排
-         「打印模板 / 打印设置 / 打印记录」，点侧栏任一条进来都会看到**整组**
-         —— 正是老板说的「点一个字段，把整个模块所有标签全展示出来」。
-         现在三条各自成为一个**标签**（侧栏「系统 › 打印」列已是三条入口，
-         见 `Shell.vue` 的 `NAV`），页内只渲染当前页签的内容。
-         ⚠️ 页签定义表 `TABS` **保留**：退役后它仍有两个用途 ——
-            由 `?tab=` 算出当前页（未知/缺失兜底第一个），以及卡片正文的取数。
-            删了它，`/print` 就没有"当前是哪一页"的概念了。 -->
-    <div class="card pr-card">
-      <div class="pr-hd">
-        <h3>{{ cur.name }}</h3>
-        <span class="tag">开发中</span>
+    <!-- ============ 打印设置（M1 已落地） ============ -->
+    <template v-if="tab === 'settings'">
+      <div v-if="loading" class="card"><div class="skel-line" style="margin:var(--sp-4)"></div><div class="skel-line" style="margin:var(--sp-4)"></div></div>
+      <div v-else-if="error" class="card state-error">
+        {{ error }}
+        <button class="btn btn-sm btn-ghost" style="margin-left:var(--sp-3)" @click="loadConfig">重试</button>
       </div>
-      <p class="pr-desc">{{ cur.desc }}</p>
-      <ul class="pr-plan">
-        <li v-for="s in cur.plan" :key="s"><Icon name="check" :size="14" /><span>{{ s }}</span></li>
-      </ul>
-      <p class="pr-foot">入口与本页已就位，能力按批次补。</p>
-    </div>
+      <template v-else>
+        <!-- 手机版打印 -->
+        <div class="card pr-card">
+          <div class="panel-hd">
+            <b>手机版打印</b>
+            <span class="page-sub">小程序 / 手机打印单据时带上的内容</span>
+          </div>
+          <div class="pr-grid">
+            <label class="pr-fld check">
+              <input type="checkbox" v-model="draft.mobile.print_phone" @change="mark('mobile')">
+              <span>打印手机号</span>
+            </label>
+            <label class="pr-fld check">
+              <input type="checkbox" v-model="draft.mobile.print_time_count" @change="mark('mobile')">
+              <span>打印时间和打印次数</span>
+            </label>
+            <label class="pr-fld">
+              <span class="pr-lb">页头文字</span>
+              <input class="input" v-model="draft.mobile.header_text" @input="mark('mobile')" placeholder="例如：湖北福宝商贸有限公司">
+            </label>
+            <label class="pr-fld">
+              <span class="pr-lb">页尾文字 1</span>
+              <input class="input" v-model="draft.mobile.footer_text_1" @input="mark('mobile')" placeholder="例如：售后电话：18671058882">
+            </label>
+            <label class="pr-fld">
+              <span class="pr-lb">页尾文字 2</span>
+              <input class="input" v-model="draft.mobile.footer_text_2" @input="mark('mobile')" placeholder="选填">
+            </label>
+            <label class="pr-fld">
+              <span class="pr-lb">页头图片地址</span>
+              <input class="input" v-model="draft.mobile.header_image" @input="mark('mobile')" placeholder="选填，图片链接">
+            </label>
+            <label class="pr-fld">
+              <span class="pr-lb">页尾图片地址</span>
+              <input class="input" v-model="draft.mobile.footer_image" @input="mark('mobile')" placeholder="选填，图片链接">
+            </label>
+          </div>
+          <div class="pr-ft">
+            <button class="btn btn-primary btn-sm" :disabled="saving.mobile || !dirty.mobile" @click="save('mobile')">
+              {{ saving.mobile ? '保存中…' : '保存手机版' }}
+            </button>
+            <span v-if="savedAt.mobile" class="pr-saved">已保存 {{ savedAt.mobile }}</span>
+          </div>
+        </div>
+
+        <!-- 电脑版打印 -->
+        <div class="card pr-card">
+          <div class="panel-hd">
+            <b>电脑版打印信息</b>
+            <span class="page-sub">打印在单据上的商铺信息</span>
+          </div>
+          <div class="pr-grid">
+            <label class="pr-fld">
+              <span class="pr-lb">商铺名称</span>
+              <input class="input" v-model="draft.desktop.shop_name" @input="mark('desktop')" placeholder="打印在单据页头">
+            </label>
+            <label class="pr-fld">
+              <span class="pr-lb">公司地址</span>
+              <input class="input" v-model="draft.desktop.company_address" @input="mark('desktop')" placeholder="打印在单据页头或页尾">
+            </label>
+            <label class="pr-fld">
+              <span class="pr-lb">订货电话</span>
+              <input class="input" v-model="draft.desktop.order_phone" @input="mark('desktop')" placeholder="打印在单据页头或页尾">
+            </label>
+            <label class="pr-fld">
+              <span class="pr-lb">价格小数位数</span>
+              <input class="input" type="number" min="0" max="4" v-model.number="draft.desktop.price_decimals" @input="mark('desktop')">
+            </label>
+          </div>
+          <div class="pr-ft">
+            <button class="btn btn-primary btn-sm" :disabled="saving.desktop || !dirty.desktop" @click="save('desktop')">
+              {{ saving.desktop ? '保存中…' : '保存电脑版' }}
+            </button>
+            <span v-if="savedAt.desktop" class="pr-saved">已保存 {{ savedAt.desktop }}</span>
+          </div>
+        </div>
+
+        <!-- 纸张设置 -->
+        <div class="card pr-card">
+          <div class="panel-hd">
+            <b>纸张设置</b>
+            <span class="page-sub">单据打印的纸张、方向与页边距 · 改后建议重新预览模板</span>
+          </div>
+          <div class="pr-grid">
+            <label class="pr-fld">
+              <span class="pr-lb">纸张大小</span>
+              <select class="input" v-model="draft.paper.default_paper" @change="mark('paper')">
+                <option v-for="s in paperSizes" :key="s.id" :value="s.id">{{ s.name }}</option>
+                <option v-if="!paperSizes.length" value="A4">A4</option>
+              </select>
+            </label>
+            <label class="pr-fld">
+              <span class="pr-lb">纸张方向</span>
+              <select class="input" v-model="draft.paper.orientation" @change="mark('paper')">
+                <option value="portrait">竖向</option>
+                <option value="landscape">横向</option>
+              </select>
+            </label>
+            <label class="pr-fld">
+              <span class="pr-lb">打印类型</span>
+              <select class="input" v-model="draft.paper.print_type" @change="mark('paper')">
+                <option value="none">无边距</option>
+                <option value="margin">有边距</option>
+                <option value="custom">自定义</option>
+              </select>
+            </label>
+            <label class="pr-fld check">
+              <input type="checkbox" v-model="draft.paper.print_page_no" @change="mark('paper')">
+              <span>打印页码</span>
+            </label>
+            <label class="pr-fld check">
+              <input type="checkbox" v-model="draft.paper.repeat_header" @change="mark('paper')">
+              <span>每页打印表头</span>
+            </label>
+            <label class="pr-fld check">
+              <input type="checkbox" v-model="draft.paper.repeat_footer" @change="mark('paper')">
+              <span>每页打印表尾</span>
+            </label>
+          </div>
+          <div class="pr-grid" v-if="draft.paper.print_type !== 'none'">
+            <label class="pr-fld">
+              <span class="pr-lb">上边距（毫米）</span>
+              <input class="input" type="number" min="0" max="50" v-model.number="draft.paper.margin_top" @input="mark('paper')">
+            </label>
+            <label class="pr-fld">
+              <span class="pr-lb">右边距（毫米）</span>
+              <input class="input" type="number" min="0" max="50" v-model.number="draft.paper.margin_right" @input="mark('paper')">
+            </label>
+            <label class="pr-fld">
+              <span class="pr-lb">下边距（毫米）</span>
+              <input class="input" type="number" min="0" max="50" v-model.number="draft.paper.margin_bottom" @input="mark('paper')">
+            </label>
+            <label class="pr-fld">
+              <span class="pr-lb">左边距（毫米）</span>
+              <input class="input" type="number" min="0" max="50" v-model.number="draft.paper.margin_left" @input="mark('paper')">
+            </label>
+          </div>
+          <p class="pr-note">纸张参数与模板排版相关，修改后建议打开模板预览确认效果。</p>
+          <div class="pr-ft">
+            <button class="btn btn-primary btn-sm" :disabled="saving.paper || !dirty.paper" @click="save('paper')">
+              {{ saving.paper ? '保存中…' : '保存纸张设置' }}
+            </button>
+            <span v-if="savedAt.paper" class="pr-saved">已保存 {{ savedAt.paper }}</span>
+          </div>
+        </div>
+      </template>
+    </template>
+
+    <!-- ============ 打印模板（M2 已落地：列表 + 编辑器 + 预览） ============ -->
+    <PrintTemplateList v-else-if="tab === 'templates'" />
+
+    <!-- ============ 打印记录（M3 已落地：服务端汇总 + 筛选 + 分页） ============ -->
+    <PrintLogList v-else-if="tab === 'logs'" />
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, reactive, ref, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import Icon from '../components/Icon.vue'
+import { printApi } from '../api/print.js'
+import PrintTemplateList from '../components/PrintTemplateList.vue'
+import PrintLogList from '../components/PrintLogList.vue'
 
-/* 🔴 页签唯一源：`key` 与 `Shell.vue` NAV 里那三条的 `tab` **逐字对应** ——
-   改任一处都得同步（两边不一致 = 点进去页签不亮）。
-
-   ⚠️ v395（2026-10-08）：本页是**占位骨架**（老板拍板「先立入口、打印很重要」）。
-   目的只有一个：让入口点了有去处、URL 先占住，而不是造一个假功能页
-   ⇒ 每个页签都**明写「开发中」**，并把计划能力列出来（不装作已完成）。 */
-const TABS = [
-  {
-    key: 'templates', name: '打印模板',
-    desc: '销售单、采购单、送货单、小票的样式模板 —— 抬头、页脚、列宽、是否带单价。',
-    plan: ['单据抬头与页脚（公司名、电话、单据编号）', '列宽与纸张方向（横版 / 竖版）', '小票模板（窄条、只列关键字段）']
-  },
-  {
-    key: 'settings', name: '打印设置',
-    desc: '默认纸张、默认打印份数、默认打印机（蓝牙小票机 / 针式打印机）。',
-    plan: ['默认纸张与份数', '打印机选择与默认机', '打印前是否预览']
-  },
-  {
-    key: 'logs', name: '打印记录',
-    desc: '谁在什么时候打了哪张单 —— 便于追溯「单子打了几遍、谁打的」。',
-    plan: ['按单据与时间筛选', '打印次数与操作人', '异常打印（重复打印）提醒']
-  }
-]
-
+/* 页签唯一源：`key` 与 `Shell.vue` NAV 三条、`tabTitles.js` 逐字对应。 */
+const TABS = ['templates', 'settings', 'logs']
 const route = useRoute()
-/* 未知 / 缺失的 tab 落回第一个 —— 手敲 URL 也不白屏（与 Archive/Forecast 同一兜底）。 */
 const tab = computed(() => {
   const q = String((route.query && route.query.tab) || '')
-  return (TABS.find(t => t.key === q) || TABS[0]).key
+  return TABS.includes(q) ? q : TABS[0]
 })
-const cur = computed(() => TABS.find(t => t.key === tab.value))
+
+const loading = ref(false)
+const error = ref('')
+const paperSizes = ref([])
+const savedAt = reactive({ mobile: '', desktop: '', paper: '' })
+const saving = reactive({ mobile: false, desktop: false, paper: false })
+const dirty = reactive({ mobile: false, desktop: false, paper: false })
+// 页头「有未保存修改」标记：dirty 是对象恒真，必须用三段任一为真实判断。
+const hasDirty = computed(() => Object.values(dirty).some(Boolean))
+
+/* 三段默认值 —— 与后端 print_db._SECTION_DEFAULTS 逐字对应（改一处必须同步另一处）。 */
+function blank() {
+  return {
+    mobile: {
+      print_phone: false, print_time_count: false,
+      header_text: '', footer_text_1: '', footer_text_2: '',
+      header_image: '', footer_image: '', doc_template_map: {},
+    },
+    desktop: {
+      shop_name: '', company_address: '', order_phone: '',
+      price_decimals: 2, remote_print_enabled: false,
+    },
+    paper: {
+      default_paper: 'A4', orientation: 'portrait', print_type: 'margin',
+      margin_top: 10, margin_right: 10, margin_bottom: 10, margin_left: 10,
+      print_page_no: false, page_offset: 0, page_x: 0, page_y: 0,
+      repeat_header: true, repeat_footer: false, border_style: 'solid',
+    },
+  }
+}
+const draft = reactive(blank())
+
+function mark(section) {
+  // 🔴 按段精确标脏：三块各自独立保存。保存 A 段时绝不能覆盖 B 段未保存的输入
+  //   —— 这正是「编辑格子纪律」里「保存成功才认账」的同类要求。
+  dirty[section] = true
+}
+
+function applyConfig(data) {
+  const d = data || {}
+  for (const k of ['mobile', 'desktop', 'paper']) {
+    if (d[k] && typeof d[k] === 'object') Object.assign(draft[k], d[k])
+  }
+  dirty.mobile = dirty.desktop = dirty.paper = false
+}
+
+async function loadConfig() {
+  loading.value = true
+  error.value = ''
+  try {
+    const data = await printApi.config()
+    applyConfig(data && data.data ? data.data : data)
+  } catch (e) {
+    error.value = `打印设置加载失败：${e.message || e}`
+  } finally {
+    loading.value = false
+  }
+  if (!paperSizes.value.length) {
+    try {
+      const r = await printApi.paperSizes()
+      paperSizes.value = (r && (r.data || r)) || []
+    } catch { /* 纸张清单拉取失败不影响表单：用默认 A4 兜底 */ }
+  }
+}
+
+async function save(section) {
+  saving[section] = true
+  try {
+    const r = await printApi.saveConfig(section, draft[section])
+    const now = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+    savedAt[section] = now
+    // 保存成功才挪基线（与编辑格子纪律一致：失败不认账）。
+    // 只回填本段、只清本段脏标记 —— 其它两段的未保存改动原样保留。
+    if (r && r.data && typeof r.data === 'object') Object.assign(draft[section], r.data)
+    dirty[section] = false
+  } catch (e) {
+    error.value = `保存失败：${e.message || e}`
+  } finally {
+    saving[section] = false
+  }
+}
+
+// 🔴 `?tab=` 直达时 watch 不因初值触发 ⇒ onMounted 显式加载（v1003 铁律）。
+onMounted(() => { if (tab.value === 'settings') loadConfig() })
+watch(tab, (t) => { if (t === 'settings' && !Object.values(dirty).some(Boolean)) loadConfig() })
 </script>
 
 <style scoped>
-/* 只补本页特有的三处排版，容器/页签/卡片一律用全局件（UI-SPEC §6.2：
-   同一视觉语言不写第二份）。 */
-.pr-card { padding: var(--sp-5) var(--sp-5); max-width: 720px }
-.pr-hd { display: flex; align-items: center; gap: var(--sp-h10); margin-bottom: var(--sp-2) }
-.pr-hd h3 { font-size:var(--fs-lg); font-weight: 600; color: var(--t1) }
-.pr-desc { font-size:var(--fs-base); color: var(--t2); line-height: var(--lh-normal); margin-bottom: var(--sp-4) }
-.pr-plan { list-style: none; padding: 0; margin: 0 0 var(--sp-4); display: grid; gap: var(--sp-2) }
-.pr-plan li { display: flex; align-items: center; gap: var(--sp-2); font-size:var(--fs-base); color: var(--t2) }
-.pr-plan li svg { color: var(--p-ink); flex-shrink: 0 }
-.pr-foot { font-size:var(--fs-sm); color: var(--t3) }
+/* 只补本页排版；容器/卡片/按钮/输入/标签一律用全局件（UI-SPEC §6.2）。 */
+.pr-card { margin-bottom: var(--sp-4); padding: var(--sp-5) }
+.pr-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3) var(--sp-5); margin-top: var(--sp-3) }
+.pr-fld { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-base); color: var(--t2) }
+.pr-fld.check { flex-direction: row; align-items: center; gap: var(--sp-2); cursor: pointer }
+.pr-lb { color: var(--t2); font-size: var(--fs-sm) }
+.pr-desc { font-size: var(--fs-base); color: var(--t2); line-height: var(--lh-normal); margin: var(--sp-3) 0 }
+.pr-foot { font-size: var(--fs-sm); color: var(--t3) }
+.pr-note { font-size: var(--fs-sm); color: var(--t3); margin: var(--sp-3) 0 0 }
+.pr-ft { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-4) }
+.pr-saved { font-size: var(--fs-sm); color: var(--t3) }
+@media (max-width: 720px) { .pr-grid { grid-template-columns: 1fr } }
 </style>

@@ -1,0 +1,47 @@
+/* ============================================================
+   print.js — 打印设置 / 打印模板 / 打印记录 API 封装（v1014，2026-11-29）
+   ------------------------------------------------------------
+   后端 = `hergent-erp/server/routers/print_templates.py`（prefix `/api/print`），
+   数据层 `print_db.py`（租户级）。全部走已映射前缀 `/api/print`，前端可见性在
+   `pages.js::/print` 用 `module:'print'` + `ADMIN_ROLES` 表达，与权限页「系统 › 打印」
+   勾选行同源。默认只给老板/管理员。
+
+   ⚠️ 契约同 `client.js`：`api()` 成功返回 `data.data`（无该字段则返回整包）；
+      失败抛 `Error`（挂 `err.status`）。页面必须显示错误，不许 `catch {}` 吞掉。
+   ============================================================ */
+import { api } from './client.js'
+
+function qs(params) {
+  const p = new URLSearchParams()
+  Object.entries(params || {}).forEach(([k, v]) => {
+    if (v === undefined || v === null || v === '' || v === false || v === 0) return
+    p.append(k, String(v))
+  })
+  const s = p.toString()
+  return s ? `?${s}` : ''
+}
+
+export const printApi = {
+  /* —— 打印设置三段（mobile / desktop / paper） —— */
+  // section 省略 → 返回 {mobile, desktop, paper} 全量
+  config: (section) => api(`/api/print/config${section ? `?section=${encodeURIComponent(section)}` : ''}`),
+  saveConfig: (section, data) => api(`/api/print/config/${encodeURIComponent(section)}`,
+    { method: 'PUT', body: data }),
+
+  /* —— 打印模板（既有能力） —— */
+  templates: (docType) => api(`/api/print/templates${docType ? `?doc_type=${encodeURIComponent(docType)}` : ''}`),
+  template: (id) => api(`/api/print/templates/${id}`),
+  createTemplate: (data) => api('/api/print/templates', { method: 'POST', body: data }),
+  updateTemplate: (id, data) => api(`/api/print/templates/${id}`, { method: 'PUT', body: data }),
+  duplicateTemplate: (id) => api(`/api/print/templates/${id}/duplicate`, { method: 'POST' }),
+  deleteTemplate: (id) => api(`/api/print/templates/${id}`, { method: 'DELETE' }),
+  // 设默认走既有 PUT（后端 print_template_update 事务内取消同类型旧默认），不新增路由。
+  setDefault: (id) => api(`/api/print/templates/${id}`, { method: 'PUT', body: { is_default: '1' } }),
+  variables: (docType) => api(`/api/print/template-variables?doc_type=${encodeURIComponent(docType || 'purchase_order')}`),
+  preview: (id, recordId) => api(`/api/print/preview/${id}`, { method: 'POST', body: { record_id: recordId || 0 } }),
+  paperSizes: () => api('/api/print/paper-sizes'),
+
+  /* —— 打印记录 —— */
+  logs: (params) => api(`/api/print/logs${qs(params)}`),
+  addLog: (data) => api('/api/print/logs', { method: 'POST', body: data }),
+}
