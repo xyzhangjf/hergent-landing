@@ -208,7 +208,8 @@
         <Icon name="print" :size="14" /> 打印
       </button>
     </div>
-    <iframe ref="pvFrame" class="pde-pv-frame" :srcdoc="pvDoc" sandbox="allow-modals" title="套打预览"></iframe>
+    <iframe ref="pvFrame" class="pde-pv-frame" :srcdoc="pvDoc"
+            sandbox="allow-modals allow-same-origin" title="套打预览"></iframe>
   </Modal>
 </template>
 

@@ -175,6 +175,7 @@ import { psiApi } from '../../api/psi'
 import { approvalApi } from '../../api/approvals'
 import { canDo, toast, confirm, prompt, store } from '../../store'
 import { TRANSFER_STATUS, textOf, tagOf, fmtMoney } from '../../constants/psiLabels'
+import { printDocument } from '../../utils/printDoc.js'
 import { canAct, currentNodeName, progressText, chainNames } from './transferApproval.js'
 
 const route = useRoute()
@@ -305,7 +306,14 @@ async function doPost () {
   } finally { busy.value = false }
 }
 
-function doPrint () { window.print() }
+/* v1019：按模板出纸（原来 window.print() 打的是整张详情页）。 */
+async function doPrint () {
+  if (busy.value) return
+  busy.value = true
+  try {
+    await printDocument('transfer', tid.value, { docNo: o.value.order_no || '' })
+  } finally { busy.value = false }
+}
 function back () { router.push('/inventory/transfer') }
 onMounted(load)
 </script>

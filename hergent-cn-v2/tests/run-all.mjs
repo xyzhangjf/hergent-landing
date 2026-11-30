@@ -1639,6 +1639,15 @@ if (has('skip-sfc')) {
   results.push({ name: '打印设置完整性', ok: r.code === 0, code: r.code })
 }
 
+// v1019：打印闭环。执行端点权限 / 六处单据入口 / 记录回写 / 五条阻断修复。
+{
+  console.log('\n── 打印闭环契约（v1019）──')
+  const r = run('print-exec-v1019.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '打印闭环', ok: r.code === 0, code: r.code })
+}
+
 // ── 汇总 ────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('\n' + '='.repeat(66))

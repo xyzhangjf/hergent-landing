@@ -48,8 +48,9 @@
              🔴 为什么做成**菜单**而不是再排两个按钮：动作区已有 6 个按钮，再平铺两个
                 （打印 / 直接打印）会让人分不清区别；收进主按钮右侧的小箭头里，
                 主按钮仍是「一按就打印」的默认路径（不改老习惯）。
-             ⚠️ **没有「选择模板」这一项**：系统里没有打印模板实体（也没有模板表），
-                给了就是假功能。等有了模板表再加，这一栏已经留好位置。
+             v1019：打印已改走统一执行器（按该类型默认模板出纸）。要换模板请到
+                「设置 › 打印设置」里设默认；这一栏刻意不放「选择模板」，避免每次
+                打印都弹一次选择框。
              ⚠️ `@click.stop` 必须留着：外层有 document 点击关闭监听，不 stop 的话
                 点菜单内部会先把菜单关掉（看起来像"点了没反应"）。 -->
         <div class="ipd-pm" @click.stop>
@@ -991,6 +992,7 @@ import { approvalApi } from '../../api/approvals'
 import { canDo, toast, store, confirm, prompt } from '../../store'
 import { PO_STATUS, textOf, tagOf, PSI_NOTES, fmtMoney } from '../../constants/psiLabels'
 import { downloadCsv, localDateStamp } from '../../utils/csv'
+import { printDocument } from '../../utils/printDoc.js'
 /* v415（P2-7）采购单自定义字段。定义归一 / 取值读取都在 composable 里
    （列表页与新建页共用同一份）⇒ 本页不重复实现"怎么读一个自定义字段的值"。 */
 import { usePurchaseCustomFields, extraValOf } from '../../composables/purchaseCustomFields.js'
@@ -1801,11 +1803,15 @@ function doEdit () {
        互斥由调用方负责：`doPrint` 自己判一次，`doApprove` 用它自己那一层。 */
 async function _printNow (count = true) {
   printOpen.value = false
-  if (count) await psiApi.printPurchase(oid.value)
-  /* `nextTick` 让菜单（`v-if="printOpen"`）先完成一次卸载 —— 否则
-     `window.print()` 截取页面时，下拉菜单可能还画在页头上被一起印出来。 */
+  /* v1019：改走统一打印执行器（按模板出纸）。`nextTick` 让菜单先卸载。
+     🔴 业务打印数只在**纸真的打出来后**才 +1：以前是先记数再 window.print()，
+        模板渲染失败时会出现「记了数、没出纸」。 */
   await nextTick()
-  window.print()
+  const ok = await printDocument('purchase_order', oid.value, {
+    docNo: o.value.order_no || '', count,
+  })
+  if (!ok) return
+  if (count) await psiApi.printPurchase(oid.value)
 }
 
 async function doPrint (count = true) {

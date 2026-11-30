@@ -53,23 +53,12 @@
             </label>
           </div>
 
-          <!-- 分享模板映射（v1018）：手机开单后分享给客户时套用哪个模板 -->
+          <!-- v1019：小程序端目前不读取这份映射（全仓搜不到 doc_template_map）。
+               留着配置 UI 会让人以为设了就生效 ⇒ 先收起标「暂未开放」，配置和接口保留。 -->
           <div class="pr-block">
-            <div class="pr-block-hd">分享模板</div>
+            <div class="pr-block-hd">分享模板 <span class="pr-soon">手机暂不支持</span></div>
             <p class="pr-note">
-              手机开单后分享给客户看的单子，按单据类型套用哪个模板。不选就用该类型的默认模板。
-            </p>
-            <div class="pr-grid">
-              <label v-for="s in SHARE_MAP" :key="s.key" class="pr-fld">
-                <span class="pr-lb">{{ s.label }}分享模板</span>
-                <select class="input" v-model="draft.mobile.doc_template_map[s.key]" @change="mark('mobile')">
-                  <option value="">不指定（用默认模板）</option>
-                  <option v-for="t in mapOptions(s.key)" :key="t.id" :value="t.id">{{ t.name }}</option>
-                </select>
-              </label>
-            </div>
-            <p v-if="!templates.length" class="pr-note">
-              这里没读到模板。先到「打印模板」页确认该单据类型下已有模板，再回来选。
+              手机上分享给客户的单据，目前统一用默认模板，不能按单据类型分别指定。这里已保存的选择会留着，以后支持后直接生效。
             </p>
           </div>
 
@@ -376,6 +365,7 @@ watch(tab, (t) => { if (t === 'settings' && !Object.values(dirty).some(Boolean))
 /* 卡片内分块（分享模板）：一条细分隔线，不再套一层卡片 */
 .pr-block { margin-top: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--line) }
 .pr-block-hd { font-size: var(--fs-base); font-weight: 600; color: var(--t1) }
+.pr-soon { font-size: var(--fs-xs); font-weight: 400; color: var(--t3); margin-left: var(--sp-2) }
 .pr-ft { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-4) }
 .pr-saved { font-size: var(--fs-sm); color: var(--t3) }
 @media (max-width: 720px) { .pr-grid { grid-template-columns: 1fr } }

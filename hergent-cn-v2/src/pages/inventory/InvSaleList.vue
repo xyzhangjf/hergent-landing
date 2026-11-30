@@ -300,6 +300,7 @@ import PsiListShell from '../../components/PsiListShell.vue'
 import { useColSettings } from '../../composables/useColSettings.js'
 import ColMenuPanel from '../../components/ColMenuPanel.vue'
 import { downloadCsv, localDateStamp } from '../../utils/csv'
+import { printDocument } from '../../utils/printDoc.js'
 import { psiApi } from '../../api/psi'
 /* v685：客户筛选下拉也要拉全量 —— 生产 702 个客户，原来 limit=200 会截断
    （筛不到某些客户的单据，且界面完全正常 = 静默失效）。 */
@@ -948,20 +949,13 @@ async function runBatch (op, text) {
   }
 }
 
-/* ---- 打印（浏览器打印，纯前端）----
-   🔴 与采购单列表的**唯一差异**：采购单有「打印数」列（后端 `batchPurchases('print')` 记数），
-      销售单**没有**这个后端能力 ⇒ 这里不调任何接口、也不显示打印数。⛔ 不要为了"对齐"
-      造一个前端自增的假计数：刷新即归零，那一列等于假的。
-   打印由 `window.print()` 完成，`@media print` 决定纸上留什么（见文件末）。
-   v510：工具栏批量打印入口已移除（与采购页同口径），仅保留操作列逐行 `rowPrint`。 */
+/* ---- 打印（v1019：走模板执行器，不再 window.print 当前表格）----
+   🔴 销售单没有业务「打印数」列 ⇒ 不造前端自增的假计数；统一打印记录由执行器写。 */
 async function rowPrint (r) {
   if (printing.value) return
   printing.value = true
   try {
-    printOnly.value = r.id
-    await nextTick()
-    window.print()
-    setTimeout(() => { printOnly.value = 0 }, 800)
+    await printDocument('sale_order', r.id, { docNo: r.order_no || '' })
   } finally {
     printing.value = false
   }

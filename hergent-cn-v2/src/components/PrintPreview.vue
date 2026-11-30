@@ -1,6 +1,8 @@
 <template>
-  <!-- M2 · 模板预览：sandbox iframe 展示后端渲染并清洗后的 HTML + 浏览器打印。
-       双保险：后端 _sanitize_html 去脚本 + iframe sandbox 不给 allow-scripts/allow-same-origin。 -->
+  <!-- M2 · 模板预览：iframe 展示后端渲染并清洗后的 HTML + 浏览器打印。
+       双保险：后端 _sanitize_html 去脚本 + iframe 不给 allow-scripts。
+       v1019：给 allow-same-origin 是必要的 —— 否则父页读 contentWindow 会 SecurityError，
+       三个打印入口全部打不出纸；同源但不给脚本，安全边界仍然成立。 -->
   <Modal :show="show" :width="820" :title="title" @close="$emit('close')">
     <div class="ppv-bar">
       <span class="ppv-hint">预览用样例数据；实际打印会替换成单据真实内容</span>
@@ -10,7 +12,8 @@
     </div>
     <div v-if="loading" class="ppv-loading">正在生成预览…</div>
     <div v-else-if="err" class="ppv-err" role="alert">{{ err }}</div>
-    <iframe v-else ref="frame" class="ppv-frame" :srcdoc="doc" sandbox="allow-modals" title="打印模板预览"></iframe>
+    <iframe v-else ref="frame" class="ppv-frame" :srcdoc="doc"
+            sandbox="allow-modals allow-same-origin" title="打印模板预览"></iframe>
   </Modal>
 </template>
 

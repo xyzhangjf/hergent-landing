@@ -78,12 +78,13 @@ ok(/raise ValueError/.test(pdb.split('def _check_template_map')[1]?.slice(0, 180
 ok(/merged\["doc_template_map"\] = _check_template_map/.test(pdb),
   'B6 保存 mobile 段时接上校验')
 
-ok(/const SHARE_MAP\s*=\s*\[/.test(pvue), 'B7 前端三类下拉常量')
-ok(/draft\.mobile\.doc_template_map\[s\.key\]/.test(pvue), 'B8 下拉直接绑映射表')
-ok(/mapOptions\(s\.key\)/.test(pvue) && /t\.doc_type/.test(pvue),
-  'B9 下拉选项按单据类型过滤（不给选错的机会）')
-ok(/function pruneShareMap/.test(pvue), 'B10 空值不落库')
-ok(/不指定（用默认模板）/.test(pvue), 'B11 留了「不指定」出口')
+ok(/const SHARE_MAP\s*=\s*\[/.test(pvue), 'B7 前端三类下拉常量仍在（配置保留）')
+// v1019：小程序端不读 doc_template_map，选了也不生效 ⇒ UI 收起，避免误导。
+// 映射表 / 过滤 / 空值清理函数全部保留，等手机端接上直接恢复 UI 即可。
+ok(/手机暂不支持/.test(pvue), 'B8 分享模板区如实标注手机暂不支持')
+ok(/draft\.mobile\.doc_template_map/.test(pvue), 'B9 映射配置仍保留在草稿里')
+ok(/function mapOptions/.test(pvue) && /function pruneShareMap/.test(pvue), 'B10 过滤与空值清理逻辑保留')
+ok(!/v-model="draft\.mobile\.doc_template_map\[s\.key\]"/.test(pvue), 'B11 不再展示假生效的下拉')
 
 // ── C is_default 修复脚本 ────────────────────────────────────
 console.log('\n[C] 默认模板修复脚本')

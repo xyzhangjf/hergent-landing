@@ -304,6 +304,7 @@ import PsiListShell from '../../components/PsiListShell.vue'
 import { useColSettings } from '../../composables/useColSettings.js'
 import ColMenuPanel from '../../components/ColMenuPanel.vue'
 import { downloadCsv, localDateStamp } from '../../utils/csv'
+import { printDocument } from '../../utils/printDoc.js'
 import { psiApi } from '../../api/psi'
 import { approvalApi } from '../../api/approvals'
 import { canDo, toast, store, confirm, prompt } from '../../store'
@@ -816,12 +817,13 @@ async function runBatch (op, text, extra = {}) {
   }
 }
 
-/* ---- 打印（纯前端 `window.print()`）---- 没有打印数（后端无计数接口）。
-   v510：工具栏批量打印入口已移除（与采购 / 销售页同口径），仅保留操作列逐行 `rowPrint`。 */
+/* ---- 打印（v1019：走模板执行器）---- 没有业务打印数字段，统一记录由执行器写。 */
 async function rowPrint (r) {
   if (printing.value) return
   printing.value = true
-  try { printOnly.value = r.id; await nextTick(); window.print(); setTimeout(() => { printOnly.value = 0 }, 800) } finally { printing.value = false }
+  try {
+    await printDocument('transfer', r.id, { docNo: r.order_no || '' })
+  } finally { printing.value = false }
 }
 
 /* ---- 过账（草稿 → 已过账，真正移库）---- 唯一真后端行内动作；带确认（动了库存不可逆）。 */

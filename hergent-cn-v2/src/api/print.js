@@ -40,7 +40,14 @@ export const printApi = {
   variables: (docType) => api(`/api/print/template-variables?doc_type=${encodeURIComponent(docType || 'purchase_order')}`),
   // v1017 编辑器字段面板（分组 + 占位 token，与渲染器同源）
   schema: (docType) => api(`/api/print/template-schema?doc_type=${encodeURIComponent(docType || 'purchase_order')}`),
-  preview: (id, recordId) => api(`/api/print/preview/${id}`, { method: 'POST', body: { record_id: recordId || 0 } }),
+  // 🔴 v1019：后端返回 {success, html, data}，其中 `data` 是**单据数据**不是信封。
+  //    client.js 默认取 `data.data` ⇒ 拿到单据数据、html 丢失 ⇒ 点预览必弹「预览内容为空」。
+  //    这里必须 raw:true 取整包，调用方读 res.html。
+  preview: (id, recordId) => api(`/api/print/preview/${id}`,
+    { method: 'POST', body: { record_id: recordId || 0 }, raw: true }),
+  // 执行端点走 /api/psi ⇒ 随单据权限；返回 {html, template}（已取 data.data）。
+  render: (docType, recordId, templateId = 0) => api(
+    `/api/psi/print/render/${encodeURIComponent(docType)}/${recordId}?template_id=${templateId || 0}`),
   paperSizes: () => api('/api/print/paper-sizes'),
 
   /* —— 打印常量（模板里 $Z{字段名} 引用） —— */

@@ -148,7 +148,8 @@ export function buildDotDocument(template, data, constants) {
 
   const pw = mm(t.paper_w, 0) || 206
   const ph = mm(t.paper_h, 0) || 117
-  const mt = mm(t.margin_top), mr = mm(t.margin_right)
+  // v1019：高度偏移加到上边距 —— 套打打歪时唯一的校准手段；前后端必须一致。
+  const mt = mm(t.margin_top) + mm(t.height_offset), mr = mm(t.margin_right)
   const mb = mm(t.margin_bottom), ml = mm(t.margin_left)
   const items = (data && data.items) || []
 

@@ -27,6 +27,10 @@
         <span v-if="navErr" class="isd-note">{{ navErr }}</span>
         <!-- v945：本单操作日志（字段级留痕；AI 建单会标成「AI（真人姓名）」） -->
         <button class="btn btn-ghost btn-sm" @click="openSaleLog"><Icon name="list" :size="14"/> 日志</button>
+        <!-- v1019：打印走统一执行器，按该类型默认模板出纸（不再 window.print 当前表格）。 -->
+        <button class="btn btn-ghost btn-sm" :disabled="busy" @click="doPrint">
+          <Icon name="print" :size="14"/> 打印
+        </button>
         <!-- v525（P1-2 多级可配审批）：销售单三段式，逻辑与采购详情同源。
              销售单没有「审核并打印」场景，故只 通过/驳回。审完落 `approved` → 才能「发货」。 -->
         <button v-if="canWrite && o.status === 'draft'" class="btn btn-primary btn-sm" :disabled="busy" @click="doSubmit">
@@ -243,6 +247,7 @@ import Icon from '../../components/Icon.vue'
 import ColMenuPanel from '../../components/ColMenuPanel.vue'
 import ChangeLogDialog from '../../components/ChangeLogDialog.vue'
 import { useColSettings } from '../../composables/useColSettings.js'
+import { printDocument } from '../../utils/printDoc.js'
 import { psiApi } from '../../api/psi'
 import { approvalApi } from '../../api/approvals'
 import { api } from '../../api/client'
@@ -474,6 +479,15 @@ async function doSign () {
   } finally {
     busy.value = false
   }
+}
+
+/* v1019：打印（按模板）。销售单没有业务打印数字段，这里只写统一打印记录。 */
+async function doPrint () {
+  if (busy.value) return
+  busy.value = true
+  try {
+    await printDocument('sale_order', oid.value, { docNo: o.value.order_no || '' })
+  } finally { busy.value = false }
 }
 
 /* v525 销售单审批（与采购详情同引擎）。销售单没有「审核并打印」场景，故只 通过/驳回。 */

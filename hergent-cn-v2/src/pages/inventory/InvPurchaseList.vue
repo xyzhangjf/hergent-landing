@@ -545,6 +545,7 @@ import { PO_STATUS, PO_SOURCE, PO_SOURCE_OPTIONS, textOf, tagOf, fmtMoney } from
    改判据只改 `docTypes.js` 一处，不在这里再抄一遍 `kind === 'return'`）。 */
 import { legacyPurchasePath } from './new/docTypes.js'
 import { downloadCsv, localDateStamp } from '../../utils/csv'
+import { printDocument } from '../../utils/printDoc.js'
 /* v408：列设置菜单的开合与定位走**唯一实现**（UI-SPEC §2.6.1「三、」）。
    本页与 `/forecast` 同属齿轮宿主白名单（§2.6.1「五、D」）⇒ 共用同一份契约，不另写一份。 */
 // v411（P2-4）：列设置云端持久化。此前只在 localStorage ⇒ 换设备 / 清缓存即丢且零提示。
@@ -1643,11 +1644,12 @@ async function rowPrint (r) {
   if (printing.value) return
   printing.value = true
   try {
+    // v1019：按模板出纸；成功才记业务打印数。
+    // 🔴 退货视图的 id 是另一套空间，绝不能拿去 bumpPrint（会把打印数记到同号采购单上）。
+    const ok = await printDocument(isReturn.value ? 'purchase_return' : 'purchase_order',
+      r.id, { docNo: r.order_no || '' })
+    if (!ok || isReturn.value) return
     await bumpPrint([r.id])
-    printOnly.value = r.id
-    await nextTick()
-    window.print()
-    setTimeout(() => { printOnly.value = 0 }, 800)
   } finally {
     printing.value = false
   }

@@ -92,7 +92,9 @@ ok(/function addElement/.test(dot) && /function applyPreset/.test(dot), 'D4 点�
 for (const k of ['detail_rows', 'margin_top', 'bg_image', 'bg_opacity', 'print_qrcode', 'height_offset']) {
   ok(new RegExp(k).test(dot), `D5 纸张设置含 ${k}`)
 }
-ok(/sandbox="allow-modals"/.test(dot) && !/allow-scripts/.test(dot), 'D6 套打预览 iframe 不给脚本权限')
+// v1019：放开同源是为了让父页能调 contentWindow.print()（否则 SecurityError 打不出来）；
+// 脚本权限仍然不给 —— 后端 _sanitize_html 已去脚本，这里再挡一层。
+ok(/sandbox="allow-modals allow-same-origin"/.test(dot) && !/allow-scripts/.test(dot), 'D6 套打预览 iframe 可打印但不给脚本权限')
 ok(/elements_json:\s*JSON\.stringify/.test(dot), 'D7 保存写 elements_json')
 ok(/print_mode:\s*'dot'/.test(dot), 'D8 保存标记 print_mode=dot')
 
@@ -100,7 +102,7 @@ ok(fs.existsSync(path.join(FE, 'src/components/PrintCanvasEditor.vue')), 'D9 设
 ok(/function addBlock/.test(canvas) && /text'[\s\S]{0,200}'image'/.test(canvas),
   'D10 设计器含 文本/字段/图片/表格 控件')
 ok(/blocks_json:\s*JSON\.stringify/.test(canvas), 'D11 保存写 blocks_json')
-ok(/sandbox="allow-modals"/.test(canvas) && !/allow-scripts/.test(canvas), 'D12 设计器预览同样 sandbox')
+ok(/sandbox="allow-modals allow-same-origin"/.test(canvas) && !/allow-scripts/.test(canvas), 'D12 设计器预览同样 sandbox')
 
 // ── E 列表 ───────────────────────────────────────────────────
 ok(/<PrintDotEditor/.test(list) && /<PrintCanvasEditor/.test(list), 'E1 列表串起两套编辑器')

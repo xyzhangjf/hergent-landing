@@ -268,6 +268,7 @@ async function doPreview(r) {
   previewTitle.value = `预览 · ${r.name}`
   try {
     const res = await printApi.preview(r.id, 0)
+    if (res && res.success === false) throw new Error(res.error || '预览生成失败')
     previewHtml.value = (res && res.html) || ''
     if (!previewHtml.value) toast('预览内容为空，请检查模板内容', 'error')
   } catch (e) {

@@ -64,8 +64,11 @@ ok(/_IFRAME_RE/.test(rt) && /iframe\|object\|embed/.test(rt), 'B5 清洗去 ifra
 ok(/_CSS_IMPORT_RE/.test(rt) && /@import/.test(rt), 'B6 清洗去 CSS @import 外链')
 // v1017 起三条出口统一走 _render_document（内部按 print_mode 分派套打/设计器/旧 HTML），
 // 出口处的清洗位置随之改变 —— 断言改认新入口，语义不变：三个出口都必须过清洗。
+// v1019：假 PDF 的 /output /direct 已下线（返 410），新增执行端点 /api/psi/print/render。
+// 清洗要求不变：预览与执行端点都必须过 _sanitize_html。
 const sanitizeCalls = (rt.match(/_sanitize_html\(_render_document\(/g) || []).length
-ok(sanitizeCalls >= 3, `B7 三条渲染出口都过清洗（preview/output/direct，实际 ${sanitizeCalls} 处）`)
+ok(sanitizeCalls >= 2, `B7 渲染出口都过清洗（preview/执行端点，实际 ${sanitizeCalls} 处）`)
+ok((rt.match(/HTTPException\(410/g) || []).length >= 2, 'B7b 假 PDF 两个出口已下线')
 
 // ── C 明细单元格转义 ─────────────────────────────────────────
 const renderTpl = rt.match(/def _render_template[\s\S]*?def _load_record_data/)?.[0] || ''
@@ -94,9 +97,10 @@ ok(/<textarea/.test(editor) && !/contenteditable/.test(editor), 'E4 内容用纯
 
 const previewRaw = read(path.join(FE, 'src/components/PrintPreview.vue'))
 const preview = strip(previewRaw)
-ok(/sandbox="allow-modals"/.test(preview), 'E5 预览 iframe sandbox 只允许打印弹窗')
+ok(/sandbox="allow-modals allow-same-origin"/.test(preview), 'E5 预览 iframe sandbox 可打印')
 // 🔴 用 strip 后的正文判，注释里写着「不给 allow-scripts」会被原文误命中（本契约首版假红）。
-ok(!/allow-scripts/.test(preview) && !/allow-same-origin/.test(preview), 'E6 预览 iframe 不给脚本/同源权限')
+// v1019：放开同源才能让父页调 print()；脚本权限仍绝不给。
+ok(!/allow-scripts/.test(preview) && /allow-same-origin/.test(preview), 'E6 预览 iframe 不给脚本权限、保留同源')
 ok(/contentWindow/.test(preview) && /\.print\(\)/.test(preview), 'E7 预览打印走 iframe.contentWindow.print()')
 ok(/@page/.test(preview) && /size:/.test(preview), 'E8 预览注入 @page 纸张设置')
 
