@@ -18,6 +18,11 @@
     empty-action-icon="plus"
     @retry="load()"
     @empty-action="goNew()"
+    :selection-count="selected.length"
+    :selection-actions="selBarActions"
+    :selection-busy="busyOp"
+    @selection-action="k => pickBatch(actOf(k))"
+    @selection-clear="selected = []"
   >
     <!-- v501：页头（`.page-hd` = 大标题「采购单」+ 副标题 + 新建/刷新）**整块退役** ——
          它与顶部标签栏显示的是**同一个名字**，是重复的页面标识（老板原话：「删除页面
@@ -47,7 +52,7 @@
           <span class="ipl-draft-id">#{{ d.id }}</span>
           <span class="ipl-draft-sup">{{ d.supplier_name || '—' }}</span>
           <span class="ipl-draft-wh">{{ d.warehouse_name || '—' }}</span>
-          <span class="ipl-draft-amt">¥{{ fmtMoney(d.total_amount) }}</span>
+          <span class="ipl-draft-amt">{{ fmtAmount(d.total_amount) }}</span>
           <span class="ipl-draft-date">{{ String(d.order_date || d.created_at || '').slice(0, 10) }}</span>
           <button class="btn btn-primary btn-sm" :disabled="approvingId === d.id" @click="approveDraft(d)">
             {{ approvingId === d.id ? '审核中…' : '审核' }}
@@ -540,7 +545,7 @@ import { useRouter, useRoute } from 'vue-router'
 import Icon from '../../components/Icon.vue'
 import { psiApi } from '../../api/psi'
 import { canDo, toast, confirm } from '../../store'
-import { PO_STATUS, PO_SOURCE, PO_SOURCE_OPTIONS, textOf, tagOf, fmtMoney } from '../../constants/psiLabels'
+import { PO_STATUS, PO_SOURCE, PO_SOURCE_OPTIONS, textOf, tagOf, fmtMoney, fmtAmount } from '../../constants/psiLabels'
 /* v449：采购侧的两个独立建单页路径（`legacyPurchasePath(kind)` 只做一次判据 ——
    改判据只改 `docTypes.js` 一处，不在这里再抄一遍 `kind === 'return'`）。 */
 import { legacyPurchasePath } from './new/docTypes.js'
@@ -1206,9 +1211,10 @@ function cellVal (r, k) {
 const MONEY_COLS = ['total_amount', 'received_amount', 'paid_amount', 'unpaid', 'return_amount', 'ref_amount']
 function moneyCell (r, k) {
   if ((k === 'received_amount' || k === 'unpaid') && !r.has_items) return '—'
-  if (k === 'unpaid') return '¥' + fmtMoney(Number(r.received_amount || 0) - Number(r.paid_amount || 0))
-  if (k === 'return_amount') return '¥' + fmtMoney(Number(r.return_total || 0))
-  return '¥' + fmtMoney(r[k])
+  /* v1020（A-3）：统一走 `fmtAmount` —— 负数写成 `-¥`，缺失写 `—`，不再手拼 `'¥' + fmtMoney`。 */
+  if (k === 'unpaid') return fmtAmount(Number(r.received_amount || 0) - Number(r.paid_amount || 0))
+  if (k === 'return_amount') return fmtAmount(Number(r.return_total || 0))
+  return fmtAmount(r[k])
 }
 
 /* v1007（阶段 0-2）：**合计行不许出现「合计 ¥0.00」这种假数**。
@@ -1227,7 +1233,7 @@ function ftMoney (v) {
   if (Number(summary.value.count || 0) === 0) return '—'
   if (v === undefined || v === null || v === '') return '—'
   const n = Number(v)
-  return Number.isFinite(n) ? '¥' + fmtMoney(n) : '—'
+  return Number.isFinite(n) ? fmtAmount(n) : '—'
 }
 
 /* ── v1010（P1-2）：**表头实时合计** ─────────────────────────────────────────
@@ -1422,6 +1428,16 @@ const tabs = computed(() => {
 
 /* 批量操作菜单（对齐舟谱「批量操作 ▾」展开后的 7 项）。
    `input` = 需要先填内容；`danger` = 有业务后果，先弹确认。 */
+/* v1021（A-1/A-4）：勾选浮条只搬**已有**动作，执行仍走 `pickBatch`（含二次确认 + 逐单回报）。
+   条子本身在 `PsiListShell`，本页不再自建一份。 */
+function actOf (op) { return BATCH_ACTIONS.find(a => a.op === op) || { op, text: op } }
+const selBarActions = computed(() => [
+  { key: 'print', label: '单据打印', disabled: !canUpdate.value },
+  { key: 'note', label: '添加备注', disabled: !canUpdate.value },
+  { key: 'mark', label: '单据标记', disabled: !canUpdate.value },
+  { key: 'approve', label: '单据审核', disabled: !canUpdate.value },
+])
+
 const BATCH_ACTIONS = [
   { op: 'print', text: '单据打印' },
   { op: 'note', text: '添加备注', input: 'note', label: '备注内容', ph: '例如：已催货，周五到' },

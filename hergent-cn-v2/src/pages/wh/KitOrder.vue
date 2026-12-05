@@ -352,6 +352,7 @@
 
 import Skeleton from '../../components/Skeleton.vue'
 import { ref, computed, onMounted } from 'vue'
+import { fmtAmount } from '../../constants/psiLabels'
 import Icon from '../../components/Icon.vue'
 import { whApi } from '../../api/wh'
 import { toast, confirm } from '../../store'
@@ -438,7 +439,9 @@ function fmtQty (n) {
   const v = Number(n || 0)
   return Number.isInteger(v) ? v.toLocaleString('zh-CN') : v.toFixed(2)
 }
-function fmtMoney (n) { return '¥' + Number(n || 0).toFixed(2) }
+/* v1020（A-3）：原本这里是 `'¥' + toFixed(2)` —— 没有千分位、缺失写成 ¥0.00。
+   现在走全站唯一实现 `constants/psiLabels.js::fmtAmount`（¥ + 千分位 + 2 位，缺失 —）。 */
+const fmtMoney = fmtAmount
 function whName (id) {
   const w = warehouses.value.find(x => Number(x.id) === Number(id))
   return w ? w.name : ('仓库#' + id)

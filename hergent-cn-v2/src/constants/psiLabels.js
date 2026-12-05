@@ -190,6 +190,22 @@ export function fmtMoney(n) {
   return Number(n || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
+/* ---- 金额显示（带币种，**列表表体与表尾的唯一实现**）--------------------------
+   🔴 v1020（2026-12-05，A-3 金额收口）：此前 `fmtAmount` 在 3 个页面各写一份、
+      `'¥' + fmtMoney(...)` 在另外 30 多处手拼，负数的写法还不一致
+      （`¥-1,234.00` vs `-¥1,234.00`）⇒ 收敂到这里，一条规则只有一个实现。
+   ⚠️ 语义（全站统一）：**千分位 + 两位小数 + 币种符号在数字前**；
+      **负数写成 `-¥1,234.00`**（符号在币种前，与人民币书写习惯一致，也不产生 `¥-` 这种读不通的串）；
+      **`null / '' / undefined / 非数字` 一律 `—`**（本仓铁律「没有 ≠ 是零」——真 0 才显示 ¥0.00）。
+   ⛔ 不要用它做 KPI 大数字 / 图表轴标签：那些地方按"万"缩写是既有密度设计（见报表页），
+      换成本函数会把一行数字撑爆。它管的是**表格单元格与表尾合计**。 */
+export function fmtAmount(n) {
+  if (n === null || n === undefined || n === '') return '—'
+  const v = Number(n)
+  if (!Number.isFinite(v)) return '—'
+  return (v < 0 ? '-¥' : '¥') + fmtMoney(Math.abs(v))
+}
+
 /* ---- 复用的说明文案（避免同一句话在多个页面各写一份）----
    ⚠️ 写法受 `hergent-ui-copy-guard` 约束：不讲实现细节（版本号 / 表名 / 内部流程名）、
       不复述眼前已有的按钮或表头。只保留「用户不看就会做错事」的信息。 */

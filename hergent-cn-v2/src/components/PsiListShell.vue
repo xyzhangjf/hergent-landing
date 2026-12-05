@@ -62,6 +62,28 @@
     </div>
 
     <slot v-else />
+
+    <!-- v1021（A-1）：表尾合计的**第二个落点**（可选）。
+         多数页面把合计写在 `<table><tfoot>` 里（结构上属于表格，壳不该吞）；
+         但「合计条」形态（不进表格、贴在表格下方的汇总行）此前没有统一位置，
+         导致每页自己摆一段 —— 这里给一个插槽，不传则零渲染。 -->
+    <slot name="summary" />
+
+    <!-- v1021（A-1/A-4）：**选中态快捷操作条**（对齐舟谱「已选择 N 条记录 + 高频按钮」）。
+         🔴 为什么必须收进壳：批量入口在表格**上方**的工具条菜单里，勾选却发生在表格**下方**
+            ⇒ 勾完 5 张要往回滚一屏才找得到入口，或者以为"勾了没生效"。
+         宿主页只管两件事：传 `selection-count` 与 `selection-actions`；
+         执行仍走该页原有的 `pickBatch`（含二次确认与逐单回报）—— 壳不复制任何业务逻辑。 -->
+    <div v-if="selectionCount > 0" class="isl-selbar" role="region" aria-label="已选单据的批量操作">
+      <span class="isl-selbar-info">已选择 <b>{{ selectionCount }}</b> 条记录</span>
+      <div class="isl-selbar-ops">
+        <button v-for="a in selectionActions" :key="a.key" class="btn btn-ghost btn-sm"
+                :disabled="selectionBusy || !!a.disabled"
+                @click="$emit('selection-action', a.key)">{{ a.label }}</button>
+        <button v-if="selectionClearable" class="btn btn-ghost btn-sm"
+                :disabled="selectionBusy" @click="$emit('selection-clear')">取消选择</button>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -84,9 +106,17 @@ defineProps({
   /** 空态动作按钮文案；空串则不显示按钮（比如没写权限时不摆一个点了 403 的按钮）。 */
   emptyActionLabel: { type: String, default: '' },
   emptyActionIcon: { type: String, default: '' },
+  /** v1021：已勾选条数。0 = 整条不渲染（**不要把"没勾选"做成"0 条记录"的条**）。 */
+  selectionCount: { type: Number, default: 0 },
+  /** v1021：`[{ key, label, disabled? }]` —— 只放**该页已有**的批量动作，不新增动作。 */
+  selectionActions: { type: Array, default: () => [] },
+  /** v1021：批量执行中 ⇒ 条上所有按钮置灰（防连点重复提交）。 */
+  selectionBusy: { type: Boolean, default: false },
+  /** v1021：是否显示「取消选择」。默认显示；"只读批量"页面可关。 */
+  selectionClearable: { type: Boolean, default: true },
 })
 
-defineEmits(['retry', 'empty-action'])
+defineEmits(['retry', 'empty-action', 'selection-action', 'selection-clear'])
 </script>
 
 <style scoped>
@@ -98,4 +128,18 @@ defineEmits(['retry', 'empty-action'])
       谁赢取决于样式加载顺序 —— 构建顺序一变就漂。带 `[data-v-*]` 后权重 (0,2,0)
       稳压宿主页的 (0,1,0)，且只命中壳自己的根元素，零外溢。详见 psi-list.css 同段注释。 */
 .inv-page { display: flex; flex-direction: column; min-height: 0; flex: 1 }
+
+/* v1021：选中条样式**从 `InvTransferList.vue` 逐字搬来**（原 scoped 一份），
+   现为全站唯一实现 ⇒ 三页观感一致，改一处三页同步。
+   ⚠️ 同样留在 scoped 里：`.isl-selbar` 原先在调拨页 scoped 中权重 (0,2,0)，
+      上提到全局会与宿主页同名类同台竞争（见上条同因）。 */
+.isl-selbar {
+  display: flex; align-items: center; gap: var(--sp-3);
+  padding: var(--sp-h6) var(--sp-3); margin-top: var(--sp-2);
+  background: var(--bg); border: 1px solid var(--p);
+  border-radius: var(--radius-sm);
+}
+.isl-selbar-info { font-size: var(--fs-sm); color: var(--t3) }
+.isl-selbar-info b { color: var(--p-ink) }
+.isl-selbar-ops { display: flex; align-items: center; gap: var(--sp-h6); margin-left: auto }
 </style>

@@ -43,6 +43,7 @@
    🔴 不开 `filterable`：/api/reports/sales-leaderboard 不支持 date_from/date_to，开了就是假筛选。 */
 import ReportTable from '../../components/ReportTable.vue'
 import { ref, computed, onMounted } from 'vue'
+import { fmtAmount } from '../../constants/psiLabels'
 import { reportsApi } from '../../api/modules'
 
 const loading = ref(true)
@@ -103,10 +104,10 @@ const kpis = computed(() => [
   { label: '利润口径', value: '暂不可用', sub: '缺进货价' },
 ])
 
-function fmtMoney (n) {
-  const v = Number(n || 0)
-  return '¥' + v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
+/* v1020（A-3）：金额格式的唯一实现在 `constants/psiLabels.js::fmtAmount`
+   （¥ + 千分位 + 2 位小数，缺失写 —）。本页原自备一份副本，已删；
+   保留 `fmtMoney` 这个名字只为了不动模板里的调用点。 */
+const fmtMoney = fmtAmount
 
 async function load () {
   loading.value = true

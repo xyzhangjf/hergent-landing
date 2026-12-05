@@ -53,6 +53,7 @@ import ReportTable from '../../components/ReportTable.vue'
 import Icon from '../../components/Icon.vue'
 import GoLink from '../../components/GoLink.vue'
 import { ref, computed, onMounted } from 'vue'
+import { fmtAmount } from '../../constants/psiLabels'
 import { reportsApi } from '../../api/modules'
 
 const loading = ref(true)
@@ -84,10 +85,10 @@ const kpis = computed(() => [
   { label: '利润口径', value: '暂不可用', sub: '缺进货价' },
 ])
 
-function fmtMoney (n) {
-  const v = Number(n || 0)
-  return '¥' + v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
+/* v1020（A-3）：金额格式的唯一实现在 `constants/psiLabels.js::fmtAmount`
+   （¥ + 千分位 + 2 位小数，缺失写 —）。本页原自备一份副本，已删；
+   保留 `fmtMoney` 这个名字只为了不动模板里的调用点。 */
+const fmtMoney = fmtAmount
 function pct (n) {
   const t = totalRevenue.value
   return t > 0 ? (Number(n || 0) / t * 100).toFixed(1) + '%' : '—'

@@ -63,6 +63,7 @@
       本页 v651 接上内置日期筛选条，参数拼 query 交给后端算，前端绝不本地过滤。 */
 import ReportTable from '../../components/ReportTable.vue'
 import { ref, computed, onMounted } from 'vue'
+import { fmtAmount } from '../../constants/psiLabels'
 import { reportsApi, warehouseApi } from '../../api/modules'
 
 const loading = ref(true)
@@ -106,10 +107,10 @@ const kpis = computed(() => [
   { label: '状态数', value: String(rows.value.length), sub: '不同单据状态' },
 ])
 
-function fmtMoney (n) {
-  const v = Number(n || 0)
-  return '¥' + v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
+/* v1020（A-3）：金额格式的唯一实现在 `constants/psiLabels.js::fmtAmount`
+   （¥ + 千分位 + 2 位小数，缺失写 —）。本页原自备一份副本，已删；
+   保留 `fmtMoney` 这个名字只为了不动模板里的调用点。 */
+const fmtMoney = fmtAmount
 function fmtNum (n) {
   const v = Number(n || 0)
   return v.toLocaleString('zh-CN', { maximumFractionDigits: 2 })

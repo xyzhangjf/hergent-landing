@@ -93,7 +93,7 @@
         <div v-else-if="!canReturn" class="state-empty">{{ retBlockReason }}</div>
 
         <div v-else class="table-wrap freeze-list">
-          <table class="tbl ipn-tbl ipn-ret-tbl">
+          <table class="tbl ipn-tbl ipn-ret-tbl" @keydown="onGridKey">
             <thead>
               <tr>
                 <th class="seq-th">序号</th>
@@ -282,7 +282,7 @@
         <div v-if="!items.length" class="state-empty">还没有明细，点击任意行末尾的 + 按钮添加一行。</div>
 
         <div v-else class="table-wrap freeze-list">
-          <table class="tbl ipn-tbl">
+          <table class="tbl ipn-tbl" @keydown="onGridKey">
             <thead>
               <tr>
                 <th class="seq-th col-gear-th"><button class="col-cfg gear" @click.stop="openColMenu" title="列设置"><Icon name="settings" :size="16" /></button></th>
@@ -422,6 +422,9 @@ import Icon from '../../../components/Icon.vue'
 import ColMenuPanel from '../../../components/ColMenuPanel.vue'
 import { useColSettings } from '../../../composables/useColSettings.js'
 import { useColResize } from '../../../composables/useColResize.js'
+/* v1021（A-1）：建单页键盘流 —— 此前只有采购/销售/调拨三个建单内核接了 `useGridKeys`，
+   本页（采购退货）漏了 ⇒ 录退货明细仍要 鼠标→键盘 来回切。 */
+import { useGridKeys } from '../../../composables/useGridKeys.js'
 import ColResizeHandle from '../../../components/ColResizeHandle.vue'
 import { psiApi } from '../../../api/psi'
 import { toast, store, confirm } from '../../../store'
@@ -490,6 +493,8 @@ const { isVisible, toggleCol, resetCols } = useColSettings('purchase-return-new'
 const panel = ref(null)
 function openColMenu (e) { if (panel.value) panel.value.open(e) }
 const { wStyle, startResize, resetColW } = useColResize('purchase-return-new', DOC_COLS)
+/* v1021：键盘流（挂在两张明细表的 `<table @keydown>` 上，一次绑定覆盖全表）。 */
+const { onGridKey } = useGridKeys()
 
 /* ══ 模式 A 的状态（自 v414 的 `InvPurchaseNew.vue` 原样搬来，语义一字未改）═══════ */
 const retPreview = ref(null)

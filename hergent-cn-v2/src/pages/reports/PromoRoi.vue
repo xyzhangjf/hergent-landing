@@ -150,6 +150,7 @@
 import ReportTable from '../../components/ReportTable.vue'
 import ChartHbar from '../../components/chart/ChartHbar.vue'
 import { ref, computed, onMounted } from 'vue'
+import { fmtAmount } from '../../constants/psiLabels'
 import { reportsApi } from '../../api/modules'
 
 const loading = ref(true)
@@ -221,10 +222,10 @@ function fmtNum (n) {
   return Number(n || 0).toLocaleString('zh-CN')
 }
 /* 金额（元）：¥ + 千分位 + 2 位小数。 */
-function fmtMoney (n) {
-  const v = Number(n || 0)
-  return '¥' + v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
+/* v1020（A-3）：金额格式的唯一实现在 `constants/psiLabels.js::fmtAmount`
+   （¥ + 千分位 + 2 位小数，缺失写 —）。本页原自备一份副本，已删；
+   保留 `fmtMoney` 这个名字只为了不动模板里的调用点。 */
+const fmtMoney = fmtAmount
 /* 万元口径（KPI 用）：≥1 万显示万元保留 1 位小数；否则显示元（2 位小数）。 */
 function fmtWan (n) {
   const v = Number(n || 0)

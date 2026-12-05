@@ -98,7 +98,7 @@
               <td class="seq-cell"></td>
               <td v-for="c in COLS" :key="'ft-' + c.key" :class="{ num: c.num, 'ft-lb': c.key === 'doc_type' }">
                 <template v-if="c.key === 'doc_type'">总计（净额）</template>
-                <template v-else-if="c.key === 'amount'">¥{{ fmtMoney(footNet) }}</template>
+                <template v-else-if="c.key === 'amount'">{{ fmtAmount(footNet) }}</template>
               </td>
             </tr>
           </tfoot>
@@ -124,7 +124,7 @@ import EmptyState from '../../components/EmptyState.vue'
 import PsiPager from '../../components/PsiPager.vue'
 import { psiApi } from '../../api/psi'
 import { downloadCsv, localDateStamp } from '../../utils/csv'
-import { PO_STATUS, SO_STATUS, TRANSFER_STATUS, textOf, tagOf } from '../../constants/psiLabels'
+import { PO_STATUS, SO_STATUS, TRANSFER_STATUS, textOf, tagOf, fmtAmount } from '../../constants/psiLabels'
 
 const SEQ_W = 46
 
@@ -194,15 +194,8 @@ function fmtDate (v) {
   const s = String(v)
   return s.length >= 16 ? s.slice(0, 16) : s
 }
-function fmtMoney (v) {
-  return Number(v || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
-/* 退货金额后端已记负 ⇒ 这里只做展示：负号 + ¥，不做任何再取负。 */
-function fmtAmount (v) {
-  if (v === null || v === undefined || v === '') return '—'
-  const n = Number(v)
-  return (n < 0 ? '-¥' : '¥') + fmtMoney(Math.abs(n))
-}
+/* v1020（A-3）：金额格式化统一走 `constants/psiLabels.js` 的 `fmtAmount`
+   （本页原有两个本地副本已删除 —— 「一条规则只有一个实现」）。 */
 
 async function load (resetPage = true) {
   if (resetPage) offset.value = 0

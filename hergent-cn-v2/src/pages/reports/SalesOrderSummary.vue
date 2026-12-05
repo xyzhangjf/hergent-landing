@@ -92,6 +92,7 @@ import ReportTable from '../../components/ReportTable.vue'
 import ChartLine from '../../components/chart/ChartLine.vue'
 import ChartDonut from '../../components/chart/ChartDonut.vue'
 import { ref, computed, onMounted } from 'vue'
+import { fmtAmount } from '../../constants/psiLabels'
 import { reportsApi } from '../../api/modules'
 import { useSalespersons } from '../../composables/useSalespersons'
 
@@ -112,10 +113,10 @@ const kpis = computed(() => [
   { label: '未收金额', value: fmtMoney(unpaid.value), sub: unpaid.value > 0 ? '总额 − 已收（仍有在途）' : '总额 − 已收（已收清）' },
 ])
 
-function fmtMoney (n) {
-  const v = Number(n || 0)
-  return '¥' + v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
+/* v1020（A-3）：金额格式的唯一实现在 `constants/psiLabels.js::fmtAmount`
+   （¥ + 千分位 + 2 位小数，缺失写 —）。本页原自备一份副本，已删；
+   保留 `fmtMoney` 这个名字只为了不动模板里的调用点。 */
+const fmtMoney = fmtAmount
 
 /* v646：日期筛选（照 SalesDetail.vue 写法）—— 拼 query 给后端算，前端不本地过滤。
    v650：加 salesperson（业务员），后端 /reports/sales 与 /reports/sales-trend 均已支持。 */

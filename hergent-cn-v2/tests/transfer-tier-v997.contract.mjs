@@ -41,6 +41,10 @@ const ok = (cond, msg) => {
 const erpdb = stripPy(read(path.join(BE, 'erp_db.py')))
 const psi = stripPy(read(path.join(BE, 'routers/psi.py')))
 const listVue = stripJs(read(path.join(ROOT, 'src/pages/inventory/InvTransferList.vue')))
+/* v1021（A-1/A-4）：勾选浮条从本页上提到共享壳 `PsiListShell`。
+   H1/H2 的断言对象改为「壳里有那条 UI」+「本页确实把 selected 传进去」——
+   否则契约会因为"代码搬了家"恒红，而它原本防的是"浮条消失/报错条数"。 */
+const shellVue = stripJs(read(path.join(ROOT, 'src/components/PsiListShell.vue')))
 const formVue = stripJs(read(path.join(ROOT, 'src/pages/inventory/new/TransferDocForm.vue')))
 const apiJs = stripJs(read(path.join(ROOT, 'src/api/psi.js')))
 
@@ -129,10 +133,12 @@ ok(/batchTransfers\(op, ids, extra\)/.test(listVue), 'G4 前端把 extra 透传�
 ok(/batchTransfers: \(op, ids, extra = \{\}\)/.test(apiJs), 'G5 API 层已支持第三参 extra')
 
 console.log('\n── H. 前端：勾选浮条 ──')
-ok(/v-if="selected\.length" class="isl-selbar"/.test(listVue), 'H1 有勾选才显示浮条')
-ok(/已选择 <b>\{\{ selected\.length \}\}<\/b> 条记录/.test(listVue), 'H2 浮条报出已选条数')
-ok(/pickBatch\(actOf\('complete'\)\)/.test(listVue) && /pickBatch\(actOf\('note'\)\)/.test(listVue),
-   'H3 浮条两个动作都经 pickBatch（不复制执行逻辑）')
+ok(/v-if="selectionCount > 0" class="isl-selbar"/.test(shellVue)
+   && /:selection-count="selected\.length"/.test(listVue), 'H1 有勾选才显示浮条（壳渲染 + 本页传数）')
+ok(/已选择 <b>\{\{ selectionCount \}\}<\/b> 条记录/.test(shellVue), 'H2 浮条报出已选条数')
+ok(/@selection-action="k => pickBatch\(actOf\(k\)\)"/.test(listVue)
+   && /\$emit\('selection-action', a\.key\)/.test(shellVue),
+   'H3 浮条动作都经 pickBatch（壳只发事件，不复制执行逻辑）')
 ok(/function actOf\s*\(op\)/.test(listVue), 'H4 按 op 取动作定义（文案与菜单同源）')
 ok(/function clearSel\s*\(\)/.test(listVue), 'H5 有显式「取消选择」出口')
 ok(/a\.needText/.test(listVue), 'H6 需要入参的动作先弹输入框')

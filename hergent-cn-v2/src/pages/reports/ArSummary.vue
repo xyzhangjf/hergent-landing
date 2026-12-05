@@ -43,6 +43,7 @@
 import ReportTable from '../../components/ReportTable.vue'
 import Icon from '../../components/Icon.vue'
 import { ref, computed, onMounted } from 'vue'
+import { fmtAmount } from '../../constants/psiLabels'
 import { reportsApi } from '../../api/modules'
 
 const loading = ref(true)
@@ -81,10 +82,10 @@ const kpis = computed(() => [
 /* 全部未核销 ⇒ 余额＝总额，多为历史挂账，必须显式提醒（原「数据完整性提醒」卡）。 */
 const showWarn = computed(() => s.value.bill_count && s.value.paid_amount === 0)
 
-function fmtMoney (n) {
-  const v = Number(n || 0)
-  return '¥' + v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
+/* v1020（A-3）：金额格式的唯一实现在 `constants/psiLabels.js::fmtAmount`
+   （¥ + 千分位 + 2 位小数，缺失写 —）。本页原自备一份副本，已删；
+   保留 `fmtMoney` 这个名字只为了不动模板里的调用点。 */
+const fmtMoney = fmtAmount
 
 async function load () {
   loading.value = true

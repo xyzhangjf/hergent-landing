@@ -37,6 +37,10 @@ const docPy = stripPy(read(path.join(BE, 'db/queries/documents.py')))
 const psi = stripPy(read(path.join(BE, 'routers/psi.py')))
 const server = stripPy(read(path.join(BE, 'server.py')))
 const docVue = stripJs(read(path.join(ROOT, 'src/pages/inventory/InvDocuments.vue')))
+/* v1020（A-3）：金额格式化上提到 `constants/psiLabels.js::fmtAmount`（全站唯一实现），
+   本页只剩调用 ⇒ C5/C6 的断言对象改为「共享实现 + 本页确实用它」，否则契约会因为
+   "代码搬了家"而假红（这正是 R-8「探针全绿但覆盖面被高估」的反面：红也要红在真问题上）。 */
+const labelsJs = stripJs(read(path.join(ROOT, 'src/constants/psiLabels.js')))
 const apiJs = stripJs(read(path.join(ROOT, 'src/api/psi.js')))
 const router = stripJs(read(path.join(ROOT, 'src/router/index.js')))
 const shell = stripJs(read(path.join(ROOT, 'src/components/Shell.vue')))
@@ -82,9 +86,11 @@ ok(/net_amount/.test(docVue) && /footNet/.test(docVue), 'C2 tfoot 经 footNet �
 ok(!/pageTotals/.test(docVue) && !/本页合计/.test(docVue), 'C3 旧「本页合计」求和彻底不存在')
 ok(!/rows\.value\.reduce/.test(docVue) && !/rows\.value\.map\([\s\S]{0,60}?amount[\s\S]{0,60}?\+/.test(docVue),
    'C4 前端不对当前页 rows 求金额合计')
-ok(/v === null \|\| v === undefined/.test(docVue) && /return '—'/.test(docVue),
-   'C5 空金额（调拨）显示破折号，不显示 0 元')
-ok(/n < 0 \? '-¥' : '¥'/.test(docVue), 'C6 退货负数显示 -¥，前端不二次取负')
+ok(/n === null \|\| n === undefined/.test(labelsJs) && /return '—'/.test(labelsJs)
+   && /fmtAmount/.test(docVue),
+   'C5 空金额（调拨）显示破折号，不显示 0 元（共享 fmtAmount + 本页调用）')
+ok(/v < 0 \? '-¥' : '¥'/.test(labelsJs) && /fmtAmount\(r\.amount\)/.test(docVue),
+   'C6 退货负数显示 -¥，前端不二次取负（共享实现 + 本页调用）')
 ok(/STATUS_MAP/.test(docVue) && /textOf\(map, r\.status\)/.test(docVue),
    'C7 状态按 doc_type 选对应词表（各表枚举不同）')
 ok(/关键词|近 7 天|last-7|last7/.test(docVue) === false,

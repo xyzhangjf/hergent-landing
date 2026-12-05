@@ -104,6 +104,7 @@ import GoLink from '../../components/GoLink.vue'
 import ChartDonut from '../../components/chart/ChartDonut.vue'
 import ChartHbar from '../../components/chart/ChartHbar.vue'
 import { ref, computed, onMounted } from 'vue'
+import { fmtAmount } from '../../constants/psiLabels'
 import { reportsApi } from '../../api/modules'
 
 const loading = ref(true)
@@ -193,10 +194,10 @@ function nameOf (r) {
   return (r.name || '—') + suffix
 }
 /* 金额：¥ + 千分位 + 2 位小数（单位元）。毛利率后端已给 1 位小数，只补 %，不重算。 */
-function fmtMoney (n) {
-  const v = Number(n || 0)
-  return '¥' + v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
+/* v1020（A-3）：金额格式的唯一实现在 `constants/psiLabels.js::fmtAmount`
+   （¥ + 千分位 + 2 位小数，缺失写 —）。本页原自备一份副本，已删；
+   保留 `fmtMoney` 这个名字只为了不动模板里的调用点。 */
+const fmtMoney = fmtAmount
 function pctText (n) {
   return Number(n || 0).toFixed(1) + '%'
 }

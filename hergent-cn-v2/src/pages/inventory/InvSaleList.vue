@@ -18,6 +18,11 @@
     empty-action-icon="plus"
     @retry="load()"
     @empty-action="go(newTo)"
+    :selection-count="selected.length"
+    :selection-actions="selBarActions"
+    :selection-busy="busyBatch"
+    @selection-action="k => pickBatch(actOf(k))"
+    @selection-clear="selected = []"
   >
     <!-- v501：页头（`.page-hd` = 大标题 + 副标题 + 新建/刷新）**整块退役**，与采购 /
          调拨两页同口径 —— 页面身份收归顶部标签栏（v501 已补 `tabTitles` 按
@@ -210,7 +215,7 @@
                      @click.stop.prevent="go('/inventory/sale/' + r.id)">{{ r.order_no || ('#' + r.id) }}</a>
                 </template>
                 <template v-else-if="c.key === 'customer'">{{ r.customer_name || '—' }}</template>
-                <template v-else-if="c.key === 'total_amount'">¥{{ fmtMoney(r.total_amount) }}</template>
+                <template v-else-if="c.key === 'total_amount'">{{ fmtAmount(r.total_amount) }}</template>
                 <template v-else-if="c.key === 'status'">
                   <span class="tag" :class="tagOf(SO_STATUS, r.status)">{{ textOf(SO_STATUS, r.status) }}</span>
                 </template>
@@ -244,8 +249,10 @@
               <td v-for="c in visibleCols" :key="'ft-' + c.key"
                   :class="[{ num: c.num }, frzCls(c)]">
                 <!-- 金额列（订单视图「金额」/ 退单视图「退货金额」）走 summary；
-                     其余数值列没有后端口径 ⇒ 留空比落一个「本页数」更诚实。 -->
-                <template v-if="c.key === 'total_amount'">¥{{ fmtMoney(footAmount) }}</template>
+                     其余数值列没有后端口径 ⇒ 留空比落一个「本页数」更诚实。
+                     v1020（A-3）：无匹配单（`total === 0`）显示 `—`，不写 `¥0.00`
+                     —— 「一张都没筛到」与「这几张合计真是 0」是两件事。 -->
+                <template v-if="c.key === 'total_amount'">{{ total ? fmtAmount(footAmount) : '—' }}</template>
               </td>
               <td class="ft-op"></td>
             </tr>
@@ -306,7 +313,7 @@ import { psiApi } from '../../api/psi'
    （筛不到某些客户的单据，且界面完全正常 = 静默失效）。 */
 import { REF_LIMIT } from './new/productPick.js'
 import { canDo, toast, confirm } from '../../store'
-import { SO_STATUS, ORDER_TYPE, ORDER_TYPE_OPTIONS, textOf, tagOf, fmtMoney } from '../../constants/psiLabels'
+import { SO_STATUS, ORDER_TYPE, ORDER_TYPE_OPTIONS, textOf, tagOf, fmtAmount } from '../../constants/psiLabels'
 /* v449：`legacySalePath(type, kind)` 把旧入口的 `?type=&kind=` 解析成**拆分后的独立建单页**
    路径（未知组合 / 调拨退单落自提订单，并 `console.warn`）。列表页「＋」直接用它，
    不必再绕一圈旧路径 `/inventory/sale/new`（那条现在只是给旧书签用的重定向）。 */
@@ -693,6 +700,17 @@ function pickTab (v) { f.value.status = v; load() }
       四项里前三项与后端 op_label **天然同字**（发货 / 签收 / 取消），只有 `reject`
       一项是「驳回」（对齐本页状态列）。建议后端把 reject 的 op_label 改成「驳回」
       （只改一个显示串，不影响单张端点语义），改完两边就完全收敛。 */
+/* v1021（A-1/A-4）：勾选浮条只搬已有批量动作（发货/签收/取消/驳回），
+   执行仍走 `pickBatch`（二次确认 + 逐单回报）；条子由 `PsiListShell` 统一渲染。
+   ⚠️ 退单视图的批量本来就关着（行 id 属另一张表）⇒ 按钮一并置灰。 */
+function actOf (op) { return BATCH_ACTIONS.find(a => a.op === op) || { op, text: op } }
+const selBarActions = computed(() => [
+  { key: 'deliver', label: '发货', disabled: !canUpdate.value || _kindReturn.value },
+  { key: 'sign', label: '签收', disabled: !canUpdate.value || _kindReturn.value },
+  { key: 'cancel', label: '取消', disabled: !canUpdate.value || _kindReturn.value },
+  { key: 'reject', label: '驳回', disabled: !canUpdate.value || _kindReturn.value },
+])
+
 const BATCH_ACTIONS = [
   { op: 'deliver', text: '发货', danger: true },
   { op: 'sign', text: '签收', danger: true },

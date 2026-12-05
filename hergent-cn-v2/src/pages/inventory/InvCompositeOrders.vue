@@ -2,7 +2,11 @@
   <div class="inv-page">
     <!-- v999（P1）综合订单 —— 只读派生：按「客户 + 订单日期」把销售单与退货单合成一行。
          🔴 聚合键是订单日期，不是配送日期：生产 delivery_date 全空，用它会把全公司合成一行。
-         这句口径差异必须在界面上讲清楚，不能让用户以为是「按配送趟次」。 -->
+         这句口径差异必须在界面上讲清楚，不能让用户以为是「按配送趟次」。
+         🔴 与舟谱「销退一体订单」不是同一实体（2026-12-05 老板拍板，计划 v2.2 §0.4）：
+            舟谱那页是实体单据（ZHDD 单号 + 创建 + 审批 + 打印）；本页是派生视图，无单号/无创建/无审批/无打印。
+            ⇒ 勿改名（别改成「销退一体订单」）、勿补「子单编号 / 打印次数」列 —— 那些列在本页永远不存在，
+               改名等于承诺一个没有的功能。若将来真要做实体单据，是新表 + 新路由，不动本页。 -->
     <div class="card isl-filter">
       <div class="psi-frow">
         <div class="psi-f">
@@ -90,15 +94,17 @@
               </td>
             </tr>
           </tbody>
-          <!-- v992 纪律：合计读后端 summary（全部筛选结果），不是本页 rows 求和。 -->
+          <!-- v992 纪律：合计读后端 summary（全部筛选结果），不是本页 rows 求和。
+               v1020（A-3）：没有匹配的单（`total === 0`）显示 `—` 而不是 `¥0.00`
+               —— 「这些单一分钱都不值」和「一张都没筛到」是两件事，不能都写 0。 -->
           <tfoot>
             <tr>
               <td class="seq-cell"></td>
               <td v-for="c in COLS" :key="'ft-' + c.key" :class="{ num: c.num, 'ft-lb': c.key === 'customer_name' }">
                 <template v-if="c.key === 'customer_name'">总计（净额）</template>
-                <template v-else-if="c.key === 'sale_amount'">¥{{ fmtMoney(footSale) }}</template>
-                <template v-else-if="c.key === 'return_amount'">¥{{ fmtMoney(footReturn) }}</template>
-                <template v-else-if="c.key === 'net_amount'">¥{{ fmtMoney(footNet) }}</template>
+                <template v-else-if="c.key === 'sale_amount'">{{ total ? fmtAmount(footSale) : '—' }}</template>
+                <template v-else-if="c.key === 'return_amount'">{{ total ? fmtAmount(footReturn) : '—' }}</template>
+                <template v-else-if="c.key === 'net_amount'">{{ total ? fmtAmount(footNet) : '—' }}</template>
               </td>
             </tr>
           </tfoot>
@@ -124,6 +130,7 @@ import EmptyState from '../../components/EmptyState.vue'
 import PsiPager from '../../components/PsiPager.vue'
 import { psiApi } from '../../api/psi'
 import { downloadCsv, localDateStamp } from '../../utils/csv'
+import { fmtAmount } from '../../constants/psiLabels'
 
 const SEQ_W = 46
 
@@ -164,14 +171,10 @@ const pageNums = computed(() => {
 })
 const hasFilter = computed(() => !!(f.value.date_from || f.value.date_to || f.value.keyword || f.value.only_with_return))
 
-function fmtMoney (v) {
-  return Number(v || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
-/* 后端金额为**正数**（退货也是正），这里只加 ¥，不做取负。 */
-function fmtAmount (v) {
-  if (v === null || v === undefined || v === '') return '—'
-  return '¥' + fmtMoney(v)
-}
+/* v1020（A-3）：金额格式化统一走 `constants/psiLabels.js` 的 `fmtAmount`
+   （本地 `fmtMoney`/`fmtAmount` 两份副本已删 —— 本页原本就是全站唯一的正例，
+   现在规则本身也只有一份实现，模板与 CSV 导出同源）。 */
+/* 后端金额为**正数**（退货也是正），`fmtAmount` 不做取负。 */
 function subText (r) {
   const sale = r.sale_nos || ''
   const ret = r.return_nos || ''

@@ -14,6 +14,11 @@
     empty-action-icon="plus"
     @retry="load()"
     @empty-action="go(newTo)"
+    :selection-count="selected.length"
+    :selection-actions="selBarActions"
+    :selection-busy="busyBatch"
+    @selection-action="k => pickBatch(actOf(k))"
+    @selection-clear="clearSel"
   >
     <!-- 筛选：状态 + 创建日期区间 + 商品关键字（三项均为**后端过滤**，对齐采购/销售列表）。
          ⚠️ 不放「前端 filter」：本页服务端分页，前端过滤只作用于当前页行数 ⇒ 假结果。 -->
@@ -251,27 +256,9 @@
                 :limit="limit" :sizes="PAGE_SIZES"
                 @go="goPage" @size="onSize" />
 
-      <!-- v997（P2）：勾选浮条（对齐舟谱「已选择 N 条记录 ＋ 批量动作」）。
-           🔴 为什么需要：批量入口在**表格上方**的工具栏菜单里，而勾选发生在表格下方
-              ⇒ 勾完 5 张要往回滚一屏才找得到入口，或者以为"勾了没用"。
-              浮条把入口压到视线附近。
-           ⚠️ 只把**已经存在**的两个动作搬过来，不新增动作、不复制逻辑
-              —— `pickBatch` 仍是唯一执行入口（含二次确认与逐单回报）。 -->
-      <div v-if="selected.length" class="isl-selbar" role="region" aria-label="已选单据的批量操作">
-        <span class="isl-selbar-info">已选择 <b>{{ selected.length }}</b> 条记录</span>
-        <div class="isl-selbar-ops">
-          <button class="btn btn-ghost btn-sm" :disabled="!canUpdate || busyBatch"
-                  @click="pickBatch(actOf('complete'))">批量过账</button>
-          <button class="btn btn-ghost btn-sm" :disabled="!canUpdate || busyBatch"
-                  @click="pickBatch(actOf('note'))">追加备注</button>
-          <!-- v999（P2）：批量快捷标签（只改标记，不动库存）。disabled 与其余写动作一致。 -->
-          <button class="btn btn-ghost btn-sm" :disabled="!canUpdate || busyBatch"
-                  @click="pickBatch(actOf('mark'))">加标记</button>
-          <button class="btn btn-ghost btn-sm" :disabled="!canUpdate || busyBatch"
-                  @click="pickBatch(actOf('unmark'))">删标记</button>
-          <button class="btn btn-ghost btn-sm" @click="clearSel">取消选择</button>
-        </div>
-      </div>
+      <!-- v1021（A-1/A-4）：勾选浮条已上收 `PsiListShell` 的 `selection` 能力
+           （`selection-count` + `selection-actions`），本页只传数据与执行回调。
+           ⇒ 采购 / 销售 / 调拨三页现在是**同一份实现**；改样式只改壳一处。 -->
     </div>
   </PsiListShell>
 </template>
@@ -579,6 +566,15 @@ const BATCH_ACTIONS = [
 ]
 /** 按 op 取动作定义 —— 浮条要复用同一份文案，避免"菜单叫追加备注、浮条叫写备注"。 */
 function actOf (op) { return BATCH_ACTIONS.find(a => a.op === op) || { op, text: op } }
+
+/* v1021：选中条上只放**已有**的批量动作（不新增、不复制执行逻辑）。
+   `disabled` 由权限算 —— 条子在、按钮灰，好过"点了才 403"。 */
+const selBarActions = computed(() => [
+  { key: 'complete', label: '批量过账', disabled: !canUpdate.value },
+  { key: 'note', label: '追加备注', disabled: !canUpdate.value },
+  { key: 'mark', label: '加标记', disabled: !canUpdate.value },
+  { key: 'unmark', label: '删标记', disabled: !canUpdate.value },
+])
 
 async function load (resetPage = true) {
   if (resetPage) offset.value = 0
@@ -947,15 +943,7 @@ onMounted(load)
   color: var(--t3); text-align: left;
 }
 /* v997：勾选浮条。边框用主色（不是错误色）—— 它是"有东西被选中了"的状态提示。 */
-.isl-selbar {
-  display: flex; align-items: center; gap: var(--sp-3);
-  padding: var(--sp-h6) var(--sp-3); margin-top: var(--sp-2);
-  background: var(--bg); border: 1px solid var(--p);
-  border-radius: var(--radius-sm);
-}
-.isl-selbar-info { font-size: var(--fs-sm); color: var(--t3) }
-.isl-selbar-info b { color: var(--p-ink) }
-.isl-selbar-ops { display: flex; align-items: center; gap: var(--sp-h6); margin-left: auto }
+/* v1021：`.isl-selbar*` 样式已随组件上提到 `PsiListShell.vue`（scoped），此处不再保留副本。 */
 /* v478：可排序列表头 —— 手型 + 指示器（对齐销售列表 v473） */
 .isl-tbl thead th.isl-sh { cursor: pointer; user-select: none; white-space: nowrap }
 .isl-tbl thead th.isl-sh:hover { color: var(--p-ink) }

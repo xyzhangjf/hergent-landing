@@ -14,7 +14,7 @@
     <template v-else>
       <div class="card kpi-strip cols-2">
         <div class="kpi"><div class="kpi-label">账户数</div><div class="kpi-val">{{ accounts.length }}</div><div class="kpi-sub">已建资金账户</div></div>
-        <div class="kpi"><div class="kpi-label">资金总额</div><div class="kpi-val val-ok">¥{{ fmtMoney(total) }}</div><div class="kpi-sub">全部账户余额合计</div></div>
+        <div class="kpi"><div class="kpi-label">资金总额</div><div class="kpi-val val-ok">{{ ftText(total) }}</div><div class="kpi-sub">全部账户余额合计</div></div>
       </div>
       <div class="card fb-card">
         <!-- v721：空态原先只写「还没有资金账户」但**全站没有建账户的入口**
@@ -33,8 +33,8 @@
               <tr v-for="(a, i) in accounts" :key="a.id">
                 <td class="seq-cell"><span class="seq-num">{{ i + 1 }}</span></td>
                 <td>{{ a.name }}</td><td>{{ a.type }}</td><td>{{ a.bank_name || '—' }}</td>
-                <td class="num">¥{{ fmtMoney(a.opening_balance) }}</td>
-                <td class="num" :class="a.current_balance < 0 ? 'val-bad' : 'val-ok'">¥{{ fmtMoney(a.current_balance) }}</td>
+                <td class="num">{{ fmtAmount(a.opening_balance) }}</td>
+                <td class="num" :class="a.current_balance < 0 ? 'val-bad' : 'val-ok'">{{ fmtAmount(a.current_balance) }}</td>
                 <td class="op-cell"><button class="btn btn-ghost btn-xs" @click="openEdit(a)">编辑</button></td>
               </tr>
             </tbody>
@@ -112,7 +112,7 @@ import Skeleton from '../../components/Skeleton.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import Icon from '../../components/Icon.vue'
 import { fundsApi } from '../../api/funds'
-import { fmtMoney } from '../../constants/psiLabels'
+import { fmtAmount } from '../../constants/psiLabels'
 
 const TYPES = ['现金', '银行', '微信', '支付宝', '其他']
 
@@ -121,10 +121,11 @@ const loading = ref(true), err = ref(''), accounts = ref([]), total = ref(0), op
    此前前端自遍历 accounts 求和 —— 账户表一旦分页/加筛选就只合当前页，
    与 v992 采购/销售/调拨、v1012 资金单据同一类问题。取不到显示 `—`，不显示 0。 */
 const cntText = computed(() => `${accounts.value.length} 个账户`)
+/* v1020（A-3）：金额格式统一走 `fmtAmount`（千分位 + 两位小数 + 负数 `-¥`，缺失 `—`）。
+   `total` / `openingTotal` 是服务端值，取不到时为 `null` ⇒ 必须走同一函数，
+   不能在 KPI 里用 `fmtMoney`（它会把 `null` 吃成 `¥0.00`，黑客户会当成真实余额）。 */
 function ftText(v) {
-  if (v === undefined || v === null) return '—'
-  const n = Number(v)
-  return isFinite(n) ? '¥' + fmtMoney(n) : '—'
+  return fmtAmount(v)
 }
 
 /* ---------------- 新建 / 编辑 ---------------- */
