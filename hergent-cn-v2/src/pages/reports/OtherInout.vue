@@ -5,6 +5,8 @@
     :columns="columns"
     :rows="rows"
     :kpis="kpis"
+    :footer="footer"
+    :footer-note="footerNote"
     :loading="loading"
     :err="err"
     emptyHint="暂无库存变动数据。"
@@ -40,6 +42,17 @@ const kpis = computed(() => [
   { label: '库存变动总笔数', value: fmtInt(total.value.count) },
   { label: '总变动数量', value: fmtNum(total.value.qty) },
 ])
+
+/* B-1（v1024）：表尾合计 —— 取后端 `total`，前端不累加。
+   🔴 金额列**后端没有给合计**（`total` 只有 count / qty）⇒ 传 `null` 渲染成「—」，
+      绝不显示 0：那会让老板以为「金额合计是 0」，而真相是「后端没算这一列」。
+   🔴 `total.count` 是库存流水条数，等于表内各类型「笔数」之和（同一条 WHERE 分组前），
+      所以它可以作为笔数列的合计。 */
+const footer = computed(() => [
+  '合计', total.value.count, total.value.qty, null,
+])
+const footerNote = computed(() =>
+  '笔数与数量按当前筛选条件统计；金额一列系统尚未提供合计，故显示「—」，不代表金额为零。')
 
 function fmtMoney(v) {
   const n = Number(v || 0)

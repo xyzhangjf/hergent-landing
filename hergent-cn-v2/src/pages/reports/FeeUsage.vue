@@ -5,6 +5,8 @@
     :columns="columns"
     :rows="rows"
     :kpis="kpis"
+    :footer="footer"
+    :footer-note="footerNote"
     :loading="loading"
     :err="err"
     emptyHint="暂无费用使用记录。"
@@ -42,6 +44,14 @@ const kpis = computed(() => [
   { label: '记录数', value: fmtInt(total.value.count) },
   { label: '金额', value: fmtMoney(total.value.amount) },
 ])
+
+/* B-1（v1024）：表尾合计 —— 取后端 `total.amount`，前端不累加。
+   🔴 后端 rows 是 `LIMIT 500`、`total` 是同一 WHERE 的全量聚合。 */
+const footer = computed(() => [
+  '合计', total.value.amount, '', '', '', '', '',
+])
+const footerNote = computed(() =>
+  '合计为全部费用申请（表内最多显示 500 条）；金额按当前筛选条件统计。')
 
 function fmtMoney(v) {
   const n = Number(v || 0)

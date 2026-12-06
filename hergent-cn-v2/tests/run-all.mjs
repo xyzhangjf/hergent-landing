@@ -541,6 +541,20 @@ if (has('skip-sfc')) {
   results.push({ name: '诚实空态文案', ok: r.code === 0, code: r.code })
 }
 
+// ── ㉟ 表尾合计取数契约（计划卡 B-1）────────────────────────────
+/* 「合计」是老板最容易拿计算器去对的数字，而本项目列表全是服务端分页 / LIMIT 截断
+   （报表 LIMIT 500、应收 Top 50、客户档案每页 20、调拨明细 LIMIT 200）。
+   一旦有人图省事对当前页 reduce，表尾就只有全量的几分之一、界面却一模一样
+   （v992 修过同款、A-2 虚高 7,717）。本契约把「只读服务端聚合 / 无合计显「—」/
+   骨架不提供求和能力」钉成源码判据，自带 7 个坏样本自证有牙。 */
+{
+  console.log('\n── ㉟ 表尾合计取数契约（计划卡 B-1）──')
+  const r = run('table-footer-summary.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '表尾合计取数', ok: r.code === 0, code: r.code })
+}
+
 // ── ㉝ 护栏注册自检（防「写了但没人跑」的孤儿护栏）──────────────
 /* 🔴 本文件**不自动扫描** tests 目录，每个契约都要在上面的块里显式 `run(...)`。
    代价是：新加的 .contract.mjs 只要忘了注册，就会静默地永远不执行 ——

@@ -6,6 +6,8 @@
     :columns="columns"
     :rows="rows"
     :kpis="kpis"
+    :footer="footer"
+    :footer-note="footerNote"
     :loading="loading"
     :err="err"
     empty-hint="暂无应收数据。"
@@ -70,6 +72,20 @@ const columns = [
 ]
 
 const rows = computed(() => byCustomer.value.map((r, i) => ({ ...r, seq: i + 1 })))
+
+/* B-1（v1024）：表尾合计 —— **全部取后端 `summary`，前端一行都不累加**。
+   🔴 表体是「按客户 余额 Top 50」，`summary` 是**全部**应收：两者口径不同是事实，
+      所以表尾必须配一句说明，否则老板拿计算器对表内 50 行会以为系统算错了。
+   🔴 序号列传 `''`（留空），不传 0 —— 合计行的序号没有意义。 */
+const footer = computed(() => [
+  '',
+  '合计',
+  s.value.bill_count,
+  s.value.total_amount,
+  s.value.ar_balance,
+])
+const footerNote = computed(() =>
+  '合计为全部应收（不只表内余额前 50 名）；笔数 / 应收额 / 应收余额均按当前筛选条件统计。')
 
 const kpis = computed(() => [
   { label: '应收笔数', value: s.value.bill_count, sub: '应收单据数' },

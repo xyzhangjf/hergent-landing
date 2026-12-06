@@ -100,9 +100,27 @@
                 </td>
               </tr>
             </tbody>
+            <!-- B-1（v1024）：表尾合计行。
+                 🔴 数值**必须由调用方从服务端 summary / total 传入**，骨架**不做任何求和**。
+                    骨架一旦提供 `rows.reduce(...)` 这类便捷能力，20 页里必然有人用它算当前页 ——
+                    而本项目列表是服务端分页（LIMIT 500 / Top 50 / 每页 50 行），当前页求和会让
+                    「合计」只有全量的几分之一、界面却长得一模一样（v992 在三个单据列表修过的同款缺陷）。
+                 🔴 传 `null` = 后端没有这个口径的合计 ⇒ 渲染成「—」，绝不显示 0。
+                    传 `''` = 这一格不渲染（用于序号 / 备注这类非合计列）。
+                 🔴 格式跟随列的 `fmt`（money / rmb / num），与表体逐字同款，不另造一套。 -->
+            <tfoot v-if="footer.length">
+              <tr>
+                <td v-for="(c, i) in columns" :key="'ft-' + c.key"
+                    :class="c.cls || ((c.fmt === 'num' || c.fmt === 'money' || c.fmt === 'rmb') ? 'num' : 'ft-lb')">
+                  {{ footer[i] === '' ? '' : fmt(footer[i], c.fmt) }}
+                </td>
+              </tr>
+            </tfoot>
           </table>
         </div>
         <div v-else class="state-empty">{{ emptyHint || '暂无数据。' }}</div>
+        <!-- B-1：合计口径说明（例如「合计为全部应收，不只表内 Top 50」「合计待后端」）。 -->
+        <p v-if="footerNote" class="rpt-sum-note">{{ footerNote }}</p>
       </div>
 
       <!-- v646：`#extra` 插槽 —— 给「主体统一、局部特殊」的报表留口子（合计行 / 维度页签 /
@@ -154,6 +172,13 @@ const props = defineProps({
   /* v1001：行样式回调（r => class 字符串）。仅用于「展开组合汇总」把二级子行做成浅底缩进，
      不传 = 所有行同一样式，历史调用方零影响。🔴 纯样式，不参与任何数值计算。 */
   rowClass: { type: Function, default: null },
+  /* B-1（v1024）：表尾合计行，与 `columns` **按位置对齐**。
+     🔴 只收「调用方已从服务端 summary 取好的值」，骨架不求和、不推导、不兜底成 0。
+        `null` / `undefined` ⇒ 渲染「—」；`''` ⇒ 这一格留空。默认空数组 = 不渲染 tfoot。 */
+  footer: { type: Array, default: () => [] },
+  /* B-1：合计口径说明。表体被 LIMIT / Top N 截断时必须写清「合计是全量」，
+     否则老板会拿计算器对不上（这正是 v992 那类缺陷的现场表现）。 */
+  footerNote: { type: String, default: '' },
 })
 const emit = defineEmits(['reload', 'filter'])
 
@@ -302,6 +327,8 @@ function exportCsv() {
 .rpt-sec { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
 .rpt-foot { margin: var(--sp-4) var(--sp-h2) 0; font-size:var(--fs-sm); line-height: var(--lh-loose); color: var(--t2); }
 .rpt-foot :deep(code) { background: var(--bg2); padding: 1px 5px; border-radius: var(--radius-2xs); font-size:var(--fs-xs); }
+/* B-1：合计口径说明。挂在表卡片内、紧贴表尾，读者对照数字时一眼看得到。 */
+.rpt-sum-note { margin: var(--sp-2) var(--sp-3) 0; font-size:var(--fs-xs); line-height: var(--lh-normal); color: var(--t3); }
 
 /* ===== v701 下探：面包屑 + 单据链接 ===== */
 /* 面包屑：末级是当前位置（不可点），前几级可回跳。刻意不用大字号 —— 它是路径提示，

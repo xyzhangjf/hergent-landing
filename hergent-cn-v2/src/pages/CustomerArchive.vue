@@ -205,7 +205,22 @@
                   </td>
                 </tr>
               </tbody>
+              <!-- B-1（v1024）：表尾合计 —— **显「—」，不造数**。
+                   🔴 本页是**服务端分页**（`/api/contacts?limit=20&offset=…`），后端只回
+                      `{items, total}`，`total` 是**客户数**、不是应收余额合计。
+                      前端把本页 20 行的应收余额加起来 = 全公司的 1/N，而界面写着「合计」——
+                      这就是 v992 在三个单据列表修过的同款缺陷，库存页是漏网的一处。
+                   🔴 也**不能**用「共 N 个客户」去推金额：客户数与应收额没有函数关系。
+                   ⇒ 后端没有应收余额合计 ⇒ 按纪律显「—」并注明「合计待后端」。 -->
+              <tfoot>
+                <tr>
+                  <td class="ft-lb" :colspan="sumColBefore">合计</td>
+                  <td class="num">—</td>
+                  <td :colspan="sumColAfter"></td>
+                </tr>
+              </tfoot>
             </table>
+            <p class="cas-sum-note">合计暂缺：本页每页只显示 {{ pageSize }} 个客户，系统尚未提供「全部客户的应收余额合计」，故此处不显示合计（不代表应收为零）。</p>
 
             <div class="cas-pager" v-if="total > pageSize">
               <button class="btn btn-ghost btn-sm" :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
@@ -722,6 +737,14 @@ const COLS = [
 const { isVisible, toggleCol, resetCols } = useColSettings('CUSTOMER-ARCHIVE', COLS)
 const panel = ref(null)
 function openColMenu (e) { if (panel.value) panel.value.open(e) }
+
+/* B-1（v1024）：表尾合计的列跨度。
+   🔴 表头列是**动态**的（列设置可增减 4 个可选列），所以合计行不能用写死的 colspan，
+      否则一旦用户在列设置里改了列，合计行就会与表体错位、把数字摆到别的列下面。 */
+const sumColBefore = computed(() =>
+  4 + (isVisible('channel') ? 1 : 0) + (isVisible('region') ? 1 : 0)
+    + (isVisible('route') ? 1 : 0) + (isVisible('sales') ? 1 : 0))
+const sumColAfter = computed(() => 1 + (isVisible('last') ? 1 : 0))
 
 /* v291：页内跳转入口同判据。v768：收敛到 useGoPage（唯一实现 + 页名反查）。 */
 import { useGoPage } from '../utils/useGoPage'
@@ -2135,6 +2158,8 @@ onBeforeRouteLeave((_to, _from, next) => {
 .cas-ops{text-align:right;white-space:nowrap}
 
 .cas-pager{display:flex;align-items:center;gap:var(--sp-3);margin-top:var(--sp-4);flex-wrap:wrap}
+/* B-1：合计口径说明，紧贴表尾（分页器之上，读者对照数字时一眼看得到）。 */
+.cas-sum-note{margin:var(--sp-2) var(--sp-3) 0;font-size:var(--fs-xs);line-height:var(--lh-normal);color:var(--t3)}
 .cas-pageinfo{font-size:var(--fs-sm);color:var(--t2)}
 .cas-size{height:30px;width:auto}
 

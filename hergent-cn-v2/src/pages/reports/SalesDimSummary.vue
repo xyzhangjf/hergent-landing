@@ -6,6 +6,8 @@
     :columns="columns"
     :rows="displayRows"
     :kpis="kpis"
+    :footer="footer"
+    :footer-note="footerNote"
     :loading="loading"
     :err="err"
     :row-class="rowClass"
@@ -129,6 +131,29 @@ const dimSum = ref({
 const dimLabel = computed(() => DIM_LABEL[dim.value] || '客户')
 const subLabel = computed(() => DIM_LABEL[sub.value] || '')
 const isCustomer = computed(() => dim.value === 'customer')
+
+/* B-1（v1024）：表尾合计 —— **只读后端 `dimSum`，前端一行都不累加**（本页注释里原有
+   「合计全部走后端 summary」的纪律，这里把它落到表尾）。
+   🔴 笔单价 / 片区笔单价 / 渠道笔单价是**均值不是和**：
+      · 「笔单价」用后端给的**整体**笔单价（`summary.avg_price` = 净销售额 ÷ 销售单数），
+        不把各行的笔单价加起来（那是个没有业务意义的数）；
+      · 「片区 / 渠道笔单价」是逐行的对照基准，**没有整体口径** ⇒ 传 `null` 渲染成「—」。 */
+const footer = computed(() => {
+  const cells = [
+    '合计',
+    dimSum.value.order_count,
+    dimSum.value.qty_gross,
+    dimSum.value.qty_return,
+    dimSum.value.amount_gross,
+    dimSum.value.amount_return,
+    dimSum.value.amount_net,
+    dimSum.value.avg_price ?? null,
+  ]
+  if (isCustomer.value) cells.push(null, null)
+  return cells
+})
+const footerNote = computed(() =>
+  '合计为当前筛选范围内的全部销售；展开组合时表内的二级子行不重复计入。「笔单价」为整体均值（净销售额 ÷ 销售单数），不是各行相加；片区 / 渠道笔单价没有整体口径，显示「—」。')
 const tableTitle = computed(() => (sub.value ? dimLabel.value + ' + ' + subLabel.value + '组合汇总' : dimLabel.value + '销售汇总'))
 
 const subOptions = computed(() => DIMS.filter((d) => d.key !== dim.value))

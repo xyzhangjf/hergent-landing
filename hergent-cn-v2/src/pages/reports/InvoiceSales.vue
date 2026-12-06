@@ -5,6 +5,8 @@
     :columns="columns"
     :rows="rows"
     :kpis="kpis"
+    :footer="footer"
+    :footer-note="footerNote"
     :loading="loading"
     :err="err"
     empty-hint="暂无销项发票。当您在系统中开具或导入销售发票后，这里会按发票号、购方、金额、税额、状态展示台账。"
@@ -19,7 +21,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import ReportTable from '../../components/ReportTable.vue'
 import { reportsApi } from '../../api/modules.js'
 
@@ -39,6 +41,22 @@ const columns = [
   { key: 'red_flush_of', label: '红冲来源' },
 ]
 
+/* B-1（v1024）：后端 summary 原样留着给表尾用（与 KPI 同一份，不另取数）。 */
+const sum = ref({})
+
+/* B-1：表尾合计 —— 取后端 `summary`，前端不累加。
+   🔴 「金额(不含税)」一列后端**没有给合计**（summary 只有 count / total_with_tax / total_tax）
+      ⇒ 传 `null` 渲染成「—」，绝不显示 0。 */
+const footer = computed(() => [
+  '合计', '', '', '',
+  null,
+  sum.value.total_tax,
+  sum.value.total_with_tax,
+  '', '',
+])
+const footerNote = computed(() =>
+  '税额与价税合计按全部销项发票统计；「金额(不含税)」一列系统尚未提供合计，故显示「—」，不代表为零。')
+
 async function load() {
   loading.value = true
   err.value = ''
@@ -47,6 +65,7 @@ async function load() {
     const data = d && d.rows ? d : { rows: [], summary: {} }
     rows.value = Array.isArray(data.rows) ? data.rows : []
     const s = data.summary || {}
+    sum.value = s
     kpis.value = [
       { label: '发票张数', value: (s.count || 0) + ' 张' },
       { label: '价税合计', value: fmtMoney(s.total_with_tax || 0) },

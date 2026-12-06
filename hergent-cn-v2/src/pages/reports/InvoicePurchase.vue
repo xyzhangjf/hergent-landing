@@ -5,6 +5,8 @@
     :columns="columns"
     :rows="rows"
     :kpis="kpis"
+    :footer="footer"
+    :footer-note="footerNote"
     :loading="loading"
     :err="err"
     empty-hint="暂无进项发票。当您录入或导入供应商发票后，这里会按发票号、供应商、金额、税额、勾兑状态展示台账。"
@@ -19,7 +21,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import ReportTable from '../../components/ReportTable.vue'
 import { reportsApi } from '../../api/modules.js'
 
@@ -36,6 +38,18 @@ const columns = [
   { key: 'match_status', label: '勾兑状态' },
 ]
 
+/* B-1（v1024）：后端 summary 原样留着给表尾用（与 KPI 同一份，不另取数）。 */
+const sum = ref({})
+
+/* B-1：表尾合计 —— 取后端 `summary`，前端不累加。 */
+const footer = computed(() => [
+  '合计', '', '',
+  sum.value.total_amount, sum.value.total_tax,
+  '',
+])
+const footerNote = computed(() =>
+  '价税合计与税额按全部进项发票统计。')
+
 async function load() {
   loading.value = true
   err.value = ''
@@ -44,6 +58,7 @@ async function load() {
     const data = d && d.rows ? d : { rows: [], summary: {} }
     rows.value = Array.isArray(data.rows) ? data.rows : []
     const s = data.summary || {}
+    sum.value = s
     kpis.value = [
       { label: '发票张数', value: (s.count || 0) + ' 张' },
       { label: '价税合计', value: fmtMoney(s.total_amount || 0) },

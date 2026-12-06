@@ -5,6 +5,8 @@
     :columns="columns"
     :rows="rows"
     :kpis="kpis"
+    :footer="footer"
+    :footer-note="footerNote"
     :loading="loading"
     :err="err"
     emptyHint="暂无拜访记录。"
@@ -41,6 +43,16 @@ const total = computed(() => raw.value.total || {})
 const kpis = computed(() => [
   { label: '拜访次数', value: fmtInt(total.value.count) },
 ])
+
+/* B-1（v1024）：表尾合计 —— 取后端 `total`，前端不累加。
+   🔴 「时长(分)」一列**后端没有给合计**（`total` 只有 count）⇒ 传 `null` 渲染成「—」。
+      🔴 绝不能前端把表内时长加起来：本页后端 `LIMIT 500`，生产拜访记录远超此数，
+      前端求和只会得到「前 500 条的时长」，而界面写着「合计」—— 那就是 v992 的同款缺陷。 */
+const footer = computed(() => [
+  '合计', '', '', '', '', null, '',
+])
+const footerNote = computed(() =>
+  '拜访次数按全部拜访记录统计；「时长」一列系统尚未提供合计，故显示「—」，不代表时长为零。')
 
 function fmtInt(v) { return Number(v || 0).toLocaleString('zh-CN') }
 

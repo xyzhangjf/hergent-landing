@@ -5,6 +5,8 @@
     :columns="columns"
     :rows="rows"
     :kpis="kpis"
+    :footer="footer"
+    :footer-note="footerNote"
     :loading="loading"
     :err="err"
     emptyHint="暂无费用单数据。"
@@ -89,6 +91,17 @@ const kpis = computed(() => [
   { label: '费用总额', value: fmtMoney(total.value.amount) },
   { label: '已付金额', value: fmtMoney(total.value.paid) },
 ])
+
+/* B-1（v1024）：表尾合计 —— 取后端 `total`，前端不累加。
+   🔴 后端 rows 是 `LIMIT 500`、`total` 是**同一 WHERE 的全量聚合**：两者不是一回事，
+      表尾必须写清，否则老板按表内行数对不上。 */
+const footer = computed(() => [
+  '合计', '', '',
+  total.value.amount, total.value.paid,
+  '', '',
+])
+const footerNote = computed(() =>
+  '合计为当前筛选范围内的全部费用单（表内最多显示 500 条）；金额与已付均按当前筛选条件统计。')
 
 function fmtMoney(v) {
   const n = Number(v || 0)

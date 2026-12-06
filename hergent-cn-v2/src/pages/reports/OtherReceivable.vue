@@ -5,6 +5,8 @@
     :columns="columns"
     :rows="rows"
     :kpis="kpis"
+    :footer="footer"
+    :footer-note="footerNote"
     :loading="loading"
     :err="err"
     emptyHint="暂无其他应收数据。"
@@ -44,6 +46,21 @@ const kpis = computed(() => [
   { label: '应收总额', value: fmtMoney(total.value.amount) },
   { label: '已收金额', value: fmtMoney(total.value.paid) },
 ])
+
+/* B-1（v1024）：表尾合计 —— 取后端 `total`，前端不累加。
+   🔴 后端 rows 是 `LIMIT 500`、`total` 是全量聚合。
+   ⚠️ 口径地雷（本次核查发现，未在本卡修）：后端 `total` 的三条 SQL **没有拼日期条件**
+      （`SELECT COUNT(*) FROM receivables WHERE type != 'ar'`），而 rows 拼了 `dc`。
+      本页当前**没开** `filterable`、不传日期 ⇒ 两者 WHERE 恰好相同，合计可用。
+      一旦有人给本页打开日期筛选，表尾就会变成「全量」而表体是「筛选后」——
+      正是 A-2 那轮虚高 7,717 的同款。届时必须先修后端再开筛选。 */
+const footer = computed(() => [
+  '合计', '',
+  total.value.amount, total.value.paid,
+  '', '', '',
+])
+const footerNote = computed(() =>
+  '合计为全部其他应收（表内最多显示 500 条）；金额与已收按全部其他应收统计。')
 
 function fmtMoney(v) {
   const n = Number(v || 0)

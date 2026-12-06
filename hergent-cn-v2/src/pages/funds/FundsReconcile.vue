@@ -264,7 +264,25 @@
                 </tr>
               </template>
             </tbody>
+            <!-- B-1（v1024）：表尾合计 —— **显「—」，不造数**。
+                 🔴 为什么不能接 `stats.matched_external_amount`：那个数只覆盖 `kind='matched'`，
+                    而表体 `filteredGroups` 随上方筛选在「全部（含已匹配）/ 仅组合候选 / 仅差异」之间变，
+                    还会带上组合候选行。拿「已匹配」去当「表内合计」，在「全部」筛选下必然对不上 ——
+                    这正是 A-2 那轮虚高 7,717 的同款（两个口径不同源却摆在同一列）。
+                 🔴 也**不能**前端把 `filteredGroups` 累加：本页纪律是「匹配判定 100% 走后端」，
+                    前端再算一遍金额等于开第二条口径。
+                 ⇒ 后端没有与表体同源的合计 ⇒ 按纪律显「—」并注明。 -->
+            <tfoot>
+              <tr>
+                <td class="ft-lb" colspan="3">合计</td>
+                <td class="num">—</td>
+                <td class="num">—</td>
+                <td class="num">—</td>
+                <td colspan="3"></td>
+              </tr>
+            </tfoot>
           </table>
+          <p class="frc-sum-note">合计暂缺：当前表格按上方筛选条件显示，而系统只提供「已匹配」这一类的金额合计，两者范围不同，故此处不显示合计（不代表金额为零）。</p>
         </div>
       </div>
     </template>
@@ -559,6 +577,8 @@ function exportCsv() {
 .frc-file-input { font-size:var(--fs-sm); padding: var(--sp-h6) }
 .frc-num { width: 90px }
 .frc-hint { font-size:var(--fs-sm); color: var(--t2) }
+/* B-1：合计口径说明，紧贴表尾。 */
+.frc-sum-note { margin: var(--sp-2) var(--sp-3) 0; font-size:var(--fs-xs); line-height: var(--lh-normal); color: var(--t3) }
 .frc-err { font-size:var(--fs-sm); color: var(--bad); margin: var(--sp-h6) 0 }
 .frc-miss { border-color: var(--bad) }
 .frc-loaded { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; font-size:var(--fs-sm); margin-top: var(--sp-h6) }

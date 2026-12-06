@@ -6,6 +6,8 @@
     :columns="columns"
     :rows="rows"
     :kpis="kpis"
+    :footer="footer"
+    :footer-note="footerNote"
     :loading="loading"
     :err="err"
     empty-hint="暂无状态分布数据。"
@@ -35,11 +37,22 @@
                 <td class="num">{{ fmtMoney(r.handling_fee) }}</td>
               </tr>
             </tbody>
+            <!-- B-1（v1024）：明细表表尾。🔴 后端 details 是 `LIMIT 200`、`summary` 是全量，
+                 两者不是一回事 ⇒ 必须写清，否则老板按表内 200 行对不上。 -->
+            <tfoot>
+              <tr>
+                <td class="ft-lb" colspan="3">合计</td>
+                <td class="num">{{ fmtNum(s.total_quantity) }}</td>
+                <td></td>
+                <td class="num">{{ fmtMoney(s.total_handling_fee) }}</td>
+              </tr>
+            </tfoot>
           </table>
         </div>
         <!-- v725 勘察结论：同 PurchaseSummary —— loading 时整个 #extra 不渲染，
              此空态不会在加载中误报，无需保护。 -->
         <div v-else class="state-empty">暂无调拨单明细。</div>
+        <p class="pts-sum-note">合计为全部调拨单（表内明细最多显示 200 条）；数量与手续费按当前筛选条件统计。</p>
       </div>
     </template>
 
@@ -107,6 +120,15 @@ const kpis = computed(() => [
   { label: '状态数', value: String(rows.value.length), sub: '不同单据状态' },
 ])
 
+/* B-1（v1024）：主表（按状态）表尾 —— 取后端 `summary`，前端不累加。
+   🔴 `by_status` 与 `summary` 是**同一条 WHERE** 下的分组与全量，
+      所以「单数 / 数量」两列的合计与表内各状态之和必然相等，可放心对照。 */
+const footer = computed(() => [
+  '合计', s.value.order_count, s.value.total_quantity,
+])
+const footerNote = computed(() =>
+  '合计按当前筛选条件统计（单数与数量等于表内各状态之和）。')
+
 /* v1020（A-3）：金额格式的唯一实现在 `constants/psiLabels.js::fmtAmount`
    （¥ + 千分位 + 2 位小数，缺失写 —）。本页原自备一份副本，已删；
    保留 `fmtMoney` 这个名字只为了不动模板里的调用点。 */
@@ -151,4 +173,6 @@ defineExpose({ load })
 <style scoped>
 /* 仅保留仍被引用的私有类（第二张表挂在 #extra 插槽，插槽内容在本页作用域编译）。 */
 .pts-card { margin-top: var(--sp-4) }
+/* B-1：明细表合计口径说明，紧贴表尾。 */
+.pts-sum-note { margin: var(--sp-2) var(--sp-3) 0; font-size:var(--fs-xs); line-height: var(--lh-normal); color: var(--t3); }
 </style>

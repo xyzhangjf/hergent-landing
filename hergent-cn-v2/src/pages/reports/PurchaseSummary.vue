@@ -6,6 +6,8 @@
     :columns="columns"
     :rows="displayRows"
     :kpis="kpis"
+    :footer="footer"
+    :footer-note="footerNote"
     :loading="loading"
     :err="err"
     :row-class="rowClass"
@@ -177,6 +179,20 @@ const displayRows = computed(() => {
 })
 
 function rowClass (r) { return r && r._child ? 'ps-child-row' : '' }
+
+/* B-1（v1024）：表尾合计 —— **只读后端 `dimSum`，前端一行都不累加**。
+   🔴 为什么这条在本页尤其要紧：展开组合时 `displayRows` 同时含主行与二级子行，
+      对可见行求和会把同一笔采购算两遍；而后端 summary 是按同一筛选算的全量聚合。
+   🔴 数量列跟随「数量按」切换（最小单位 / 原单位），与表体同口径。 */
+const footer = computed(() => [
+  '合计',
+  dimSum.value.order_count,
+  dimSum.value.item_lines,
+  qtyMode.value === 'base' ? dimSum.value.qty_base : dimSum.value.qty_native,
+  dimSum.value.item_amount,
+])
+const footerNote = computed(() =>
+  '合计为当前筛选范围内的全部采购；展开组合时表内的二级子行不重复计入。')
 
 const columns = computed(() => [
   { key: 'dim_name', label: sub.value ? dimLabel.value + ' / ' + subLabel.value : dimLabel.value },
