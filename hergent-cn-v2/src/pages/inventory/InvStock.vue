@@ -277,7 +277,16 @@ const f = ref({
 const pageFrom = computed(() => (total.value ? offset.value + 1 : 0))
 const pageTo = computed(() => Math.min(offset.value + limit, total.value))
 
+/* v1023：请求序号 —— 防「后发先至」把界面覆盖成上一次筛选的数（弱网必现）。
+   场景：老板先点「总仓」再立刻改「临期仓」，两个请求在飞；若「总仓」那次后返回，
+   它会把 rows / total / summary 覆盖成总仓的数据，而筛选控件显示的是临期仓
+   —— 界面自相矛盾、零报错、且**持久**（不手动再查就一直错）。
+   修法：每次请求领一个号，回来时不是最新的号就**整段丢弃，一个 ref 都不许写**
+   （含 loading：落后的请求不许把加载态关掉，否则界面会在真正的最新请求返回前闪空）。 */
+let _seq = 0
+
 async function load (resetPage = true) {
+  const my = ++_seq
   if (resetPage) offset.value = 0
   loading.value = true
   err.value = ''
@@ -293,14 +302,19 @@ async function load (resetPage = true) {
       }),
       warehouses.value.length ? Promise.resolve(null) : psiApi.refs('warehouses'),
     ])
+    /* 🔴 这一行必须在**所有** ref 赋值之前：晚到的旧响应连 `warehouses` 都不许写
+       （仓库下拉是共用的一份，写错下拉会连带把后面的请求筛选条件带偏）。 */
+    if (my !== _seq) return
     rows.value = d.rows || []
     total.value = Number(d.total || 0)
     summary.value = d.summary || null
     if (refs && Array.isArray(refs.warehouses)) warehouses.value = refs.warehouses
   } catch (e) {
+    /* 落后请求的**失败**同样要丢掉：否则会把最新那次（可能成功）的结果盖成一条错误提示。 */
+    if (my !== _seq) return
     err.value = e.message || '库存读取失败'
   } finally {
-    loading.value = false
+    if (my === _seq) loading.value = false
   }
 }
 

@@ -143,8 +143,12 @@ ok(/const summary = ref\(/.test(stock), 'E1 库存页有 `summary` 响应式容�
 ok(/summary\.value = d\.summary \|\| null/.test(stock), 'E2 加载后写入 `d.summary`')
 ok(!/pageTotals/.test(stock), 'E3 旧客户端求和 `pageTotals` 已彻底移除（不是留着不用）')
 ok(!/本页合计/.test(stock), 'E4 标签不再出现「本页合计」')
-ok(/<em[^>]*class="th-sum"[^>]*>\{\{\s*fmtQty\(summary\.qty\)/.test(stock)
-   || /class="th-sum"/.test(stock), 'E5 表头有合计小字（`.th-sum`）')
+/* v1022（A-2）：数量列的表头小字改走 `tierSumText`，**不再**以 `fmtQty(summary.qty)` 开头。
+   🔴 原断言后面挂着 `|| /class="th-sum"/` 的兜底 —— 那条只要页面**任何位置**出现过
+      `.th-sum` 就绿（连 CSS 注释里提一句都算），等于把「小字被删光但残留一处字符串」
+      也判通过，是**假绿**。现在直接数「表头里的 `<em class="th-sum">` 有几处」（A-2 后应为 4）。 */
+const thSumCount = (stock.match(/<em[^>]*class="th-sum"/g) || []).length
+ok(thSumCount >= 4, 'E5 表头有 4 处合计小字（数量 / 已预留 / 可用 / 金额）')
 /* v1022（A-2）：表尾**数量格**从「直接显示 summary.qty」改成「显示三档文案」
    （`tierSumText(summary.tiers, summary.qty)`）。形态变了，但本条要钉的**同源要求
    不变**：三格必须都读服务端 `summary`，不是各自对当前页求和 ⇒ 允许两种取值形态。 */
@@ -156,6 +160,15 @@ ok(ftCells >= 3,
    「先按商品-仓合并再拆」一致，前端拆会把散数虚高）。 */
 ok(/summary \? tierSumText\(summary\.tiers, summary\.qty\)/.test(stock),
    'E6b 表尾数量格的三档文案取后端 `summary.tiers`（不在前端拆档）')
+/* 🔴 A-2 的核心承诺是「表头小字与表尾合计是**同一个表达式**」——
+   各写一份就会出现「表头 653 整34 中249 散 / 表尾 653 整16 散」这种自相矛盾，
+   且两边谁错都看不出来。这里数**调用次数必须是 2**（表头一处 + 表尾一处）。 */
+const tierCalls = (stock.match(/tierSumText\(summary\.tiers, summary\.qty\)/g) || []).length
+ok(tierCalls === 2, 'E6c 表头与表尾调同一个函数（两处）')
+/* 🔴 表头那处必须真的是三档文案，而不是又退回 `fmtQty(summary.qty)`（总量单值）。
+   断言「`.th-sum` 的内容以 `tierSumText(` 开头」—— 只看有没有 `.th-sum` 抓不到这种回退。 */
+ok(/<em[^>]*class="th-sum"[^>]*>\{\{\s*tierSumText\(/.test(stock),
+   'E6d 数量列表头小字确实是三档文案（`tierSumText`）')
 /* 🔴 表头与表尾必须是**同一个表达式**：表头出现 `summary.qty`、表尾出现 `summary.qty`
    ⇒ 两处必然同值。若有人图省事在表头另写 `rows.reduce(...)`，下面这条会红。 */
 ok(/summary\.qty/.test(stock) && !/reduce\(/.test(stock),
