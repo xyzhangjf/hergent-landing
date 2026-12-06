@@ -13,7 +13,9 @@
        消费即清空，不属于业务状态，放组件内最合适（父页原先的 `jumpTo` / `doJump`
        随本组件上线一并删除，避免留下"从未被执行过的代码"）。 -->
   <div class="psi-pager">
-    <span class="psi-pg-cnt">共 {{ total }} 条记录，第 {{ from }}–{{ to }} 条</span>
+    <!-- v1022：总数加千分位（8,649 而非 8649）—— 与各页表尾「共 5,914 张」同一风格，
+         避免同一屏上「8649 条记录」与「¥-185,734.41」两种数字排版并排。 -->
+    <span class="psi-pg-cnt">共 {{ total.toLocaleString('zh-CN') }} 条记录，第 {{ from }}–{{ to }} 条</span>
     <div class="psi-pg-nums">
       <button class="psi-pg" :disabled="page <= 1" @click="go(page - 1)">‹</button>
       <button v-for="p in pageNums" :key="p" class="psi-pg" :class="{ on: p === page }"

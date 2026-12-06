@@ -30,7 +30,7 @@
         期初 <b>+</b> 入库 <b>−</b> 出库 <b>=</b> 期末。期末取的是<b>当前库存</b>，
         不是自己再算一遍 —— 最后一列拿它跟「期初 + 净变动」对一次，对不上就标红。
         <template v-if="inactiveQty > 0">
-          <br />本页合计包含已停用商品的库存 <b>{{ fmtQty(inactiveQty) }}</b> 件
+          <br />合计包含已停用商品的库存 <b>{{ fmtQty(inactiveQty) }}</b> 件
           （在售 <b>{{ fmtQty(summary.active_close_qty) }}</b> 件）—— 库存查询页只算在售商品，
           所以那页的合计会比这里少这一块，两个数都对。
         </template>

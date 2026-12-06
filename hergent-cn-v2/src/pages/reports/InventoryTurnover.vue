@@ -92,7 +92,7 @@
             </tbody>
             <tfoot>
               <tr>
-                <td class="ft-lb" colspan="3">本页合计</td>
+                <td class="ft-lb" colspan="3">合计</td>
                 <td class="num">{{ fmtNum(tot2.sold_qty) }}</td>
                 <td class="num">{{ fmtMoney(tot2.period_cost) }}</td>
                 <td></td>
@@ -220,7 +220,9 @@ async function load() {
   }
 }
 
-/* 本页合计：可算周转表 / 无库存表各自对可见行的可加总列求和；周转天数 / 次数均为比率，不合计。 */
+/* 合计：可算周转表 / 无库存表各自对**全部**行求和；周转天数 / 次数均为比率，不合计。
+   🔴 v1022：标签去掉「本页」二字、改为「合计」—— 两张表的查询都不带条数上限，
+      `items` / `noStock` 就是当前期间下的全量，写「本页」会让人误以为只统计了眼前几行。 */
 const tot1 = computed(() => {
   let stock_qty = 0, stock_value = 0, period_cost = 0
   for (const r of items.value) {

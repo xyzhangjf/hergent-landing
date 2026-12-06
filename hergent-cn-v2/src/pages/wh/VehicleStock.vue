@@ -73,7 +73,7 @@
             </tbody>
             <tfoot>
               <tr>
-                <td class="ft-lb" colspan="4">本页合计</td>
+                <td class="ft-lb" colspan="4">合计</td>
                 <td class="num">{{ fmtQty(pageTotals.qty) }}</td>
                 <td class="num"></td>
               </tr>
@@ -149,7 +149,9 @@ async function load () {
   }
 }
 
-/* 本页合计：只对当前车辆可见行的「在车数量」求和（成本价为单位成本，不合计）。 */
+/* 合计：对当前车辆的**全部**在车库存行求和（成本价为单位成本，不合计）。
+   🔴 v1022：标签去掉「本页」二字、改为「合计」—— 该查询不带任何条数上限，
+      `items` 就是当前筛选条件下的全量，写「本页」会让人误以为只统计了眼前几行。 */
 const pageTotals = computed(() => {
   let qty = 0
   for (const r of items.value) qty += Number(r.quantity || 0)

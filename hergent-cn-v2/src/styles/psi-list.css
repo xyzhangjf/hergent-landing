@@ -379,7 +379,7 @@ table.tbl.psi-tbl th.psi-chk, table.tbl.psi-tbl td.psi-chk,
   font-variant-numeric: tabular-nums; }
 .table-wrap.freeze-list > table > tfoot td.num { text-align: right }
 /* v770：合计标签也是「短中文文案」，同样不许逐字竖排。
-   资金流水等页的 tfoot 第一列被压到 46px（扣 20px 内距只剩 26px）⇒「本页合计」
+   资金流水等页的 tfoot 第一列被压到 46px（扣 20px 内距只剩 26px）⇒「合计」四字标签
    断成「本页/合计」两行。`FundsBalance.vue` 早就自己补过 `white-space:nowrap`，
    这里上提到共享件，让所有 `.freeze-list` 的合计行用同一条规则（不再逐页抄第二份）。 */
 .table-wrap.freeze-list > table > tfoot .ft-lb { text-align: left; color: var(--t2); white-space:nowrap }

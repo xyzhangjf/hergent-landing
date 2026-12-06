@@ -83,7 +83,7 @@
             </tbody>
             <tfoot>
               <tr>
-                <td class="ft-lb" colspan="4">本页合计</td>
+                <td class="ft-lb" colspan="4">合计</td>
                 <td></td>
                 <td class="num">{{ fmtQty(pageTotals.stock) }}</td>
                 <td class="num">{{ fmtQty(pageTotals.safety) }}</td>
@@ -152,7 +152,9 @@ async function load () {
   }
 }
 
-/* 本页合计：只对当前预警列表可见行的可加总列求和（当前库存 / 安全库存 / 缺口）。 */
+/* 合计：对当前预警列表的**全部**行求和（当前库存 / 安全库存 / 缺口）。
+   🔴 v1022：标签去掉「本页」二字、改为「合计」—— 预警清单查询不带条数上限，
+      `rows` 就是当前筛选条件下的全量，写「本页」会让人误以为只统计了眼前几行。 */
 const pageTotals = computed(() => {
   let stock = 0, safety = 0, gap = 0
   for (const r of rows.value) {

@@ -238,8 +238,8 @@
               </td>
             </tr>
           </tbody>
-          <!-- v992（P0-1）：**总计** = 后端 summary（对全部筛选结果求和，不是当前页）。
-               原先标「本页合计」并前端求和 ⇒ 10 条/页时老板看到的总计是错的。 -->
+          <!-- v992（P0-1）：**总计** = 服务端 summary（对全部筛选结果求和，不是当前页）。
+               原先标签写「本页」并在前端求和 ⇒ 10 条/页时老板看到的总计是错的。 -->
           <tfoot>
             <tr>
               <!-- v532：勾选列的合计格（空）—— 表体多了一列，tfoot 必须同步补一格，
@@ -441,7 +441,7 @@ function frzCls (c) {
   if (frz2On.value && c.key === activeFrozenKey.value) return { 'psi-frz': true, 'psi-frz-4': true }
   return {}
 }
-/* v992（P0-1）：**底部合计改读后端 summary**（原先是对当前页可见行求和、标「本页合计」）。
+/* v992（P0-1）：**底部合计改读服务端 summary**（原先是对当前页可见行求和、标签写「本页」）。
    🔴 为什么必须改：本列表服务端分页（默认 50/页），对当前页求和得到的是"这一页卖了
       多少"，而合计行历来被老板当成当月总额来对账 —— 10 条/页时数字差几十倍，
       且界面上一句提示都没有。这是本板块唯一「现有功能在骗人」的地方。
@@ -1062,7 +1062,7 @@ onMounted(load)
      只会以为"这列坏了"。采购单列表的 print CSS 漏了这一条（齿轮会随序号列印到纸上），
      本页不复制该瑕疵。 */
   .isl-tbl thead .col-cfg, .isl-tbl .isl-sort-ind { display: none !important }
-  /* v511：本页合计行在打印稿里略去（只印当前页部分行、合计没有全局含义，且冻结列回静态后
+  /* v511：合计行在打印稿里略去（只印当前页部分行、合计没有全局含义，且冻结列回静态后
      表头已是静态，合计行再钉底反而错位）。与采购页 `.ipl-tbl tfoot` 同口径。 */
   .isl-tbl tfoot { display: none !important }
   .isl-tbl.print-one tbody tr:not(.print-target) { display: none !important }

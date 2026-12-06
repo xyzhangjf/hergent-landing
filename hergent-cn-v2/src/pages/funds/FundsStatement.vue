@@ -85,7 +85,7 @@ const sub = computed(() => `按${partyLabel.value}归集的实收 / 实付与净
 const loading = ref(true), err = ref(''), rows = ref([]), openRow = ref(-1)
 const f = reactive({ date_from: '', date_to: '' })
 /* 🔴 v1012：合计改读服务端 `summary`（同一 WHERE 的全量）。
-   此前是前端对本页可见行求和，标签却写「本页合计」—— 客户对账单有 436 个对方，
+   此前是前端对本页可见行求和，标签却写「本页」—— 客户对账单有 436 个对方，
    一旦分页/限量，合计就只覆盖一页。取不到就显示 `—`，不显示 0。 */
 const summary = ref({})
 const cntText = computed(() => {

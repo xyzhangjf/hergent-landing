@@ -15,7 +15,8 @@
    本契约钉住前端侧不许回退的六件事：
      A. 资金页面不许再出现 `pageTotals` / 「本页合计」（剥注释后判定）；
      B. 单据页 / 对账单 / 银行对账 / 余额表都要消费服务端 `summary`（余额表是 `opening_total`）；
-     C. 被 limit 截断时必须写出「共 N 条（显示最近 M 条）」，不许静默；
+     C. 被 limit 截断时必须说出来，不许静默 —— 没分页器的页写「共 N 条（显示最近 M 条）」；
+        单据页自 v1022 起接了服务端分页器（能翻到全部），改为钉「PsiPager + 服务端 total」；
      D. 状态文案必须走 `normFundStatus`，别名表必须含「已审核」；
      E. 单据页的状态判断（过账/作废按钮）也要走归一化，不许直接比 `'draft'`；
      F. 对账单不许再叫「应收 / 应付 / 期末余额」—— 本模块只有收付款单据，没有应收台账。
@@ -67,7 +68,13 @@ ok(/opening_total/.test(src['FundsBalance.vue']), 'FundsBalance 读服务端 ope
 ok(/d\.total/.test(src['FundsBalance.vue']), 'FundsBalance 读服务端 total')
 
 console.log('\n── C. 被 limit 截断必须说出来 ──')
-ok(/显示最近/.test(src['FundsDoc.vue']), 'FundsDoc 写出「显示最近 N 张」')
+/* 🔴 v1022：FundsDoc 已接**服务端分页器**（PsiPager，翻页重新请求）—— 用户能自己翻到全部，
+   不再存在「只给最近 50 张、还不告诉你」的静默截断 ⇒ 「显示最近 N 张」这句对单据页
+   **不再适用**（写了反而是错的：用户明明能翻到第 2 页，界面却说只显示最近 50 张）。
+   故单据页这条改为钉「分页器 + 服务端 total」：有分页器 = 用户能看全，比一句提示更强。
+   银行对账 / 资金流水两页**没有**分页器，原判据一字不动。 */
+ok(/PsiPager/.test(src['FundsDoc.vue']) && /total\.value\s*=/.test(src['FundsDoc.vue']),
+  'FundsDoc 接了分页器并读服务端 total（不再静默截断）')
 ok(/显示最近/.test(src['FundsBankReconcile.vue']), '银行对账写出「显示最近 N 条」')
 ok(/共 \$\{/.test(src['FundsFlow.vue']), '资金流水写出「共 N 条」')
 

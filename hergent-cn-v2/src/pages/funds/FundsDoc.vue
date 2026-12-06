@@ -58,7 +58,7 @@
             </thead>
             <tbody>
               <tr v-for="(d, i) in list" :key="d.id">
-                <td class="seq-cell"><span class="seq-num">{{ i + 1 }}</span></td>
+                <td class="seq-cell"><span class="seq-num">{{ offset + i + 1 }}</span></td>
                 <td>{{ d.doc_no }}</td>
                 <td>{{ d.bill_date }}</td>
                 <td v-if="meta.partyType !== 'none'">{{ d.party_name || '—' }}</td>
@@ -80,7 +80,6 @@
                 <td v-if="meta.partyType !== 'none'"></td>
                 <td></td>
                 <td class="num">{{ amtText }}</td>
-                <!-- 🔴 v1012：列表 limit 默认 50，真实账有 8,649 张 —— 不写「共 N 张」就是在骗人 -->
                 <td class="fd-foot-cnt">{{ cntText }}</td>
                 <td class="fd-op"></td>
               </tr>
@@ -88,6 +87,15 @@
           </table>
         </div>
       </div>
+
+      <!-- v1022：分页器。列表是**服务端分页**（`limit` + `offset`），翻页必须重新请求，
+           绝不能前端切片 —— 切片会让「第 2 页」与「共 N 张」对不上，且筛选一改就错位。
+           结构与样式走共享件 `PsiPager`（`.psi-pager` 唯一出处 = `styles/psi-list.css`，
+           与采购 / 销售 / 调拨三页同一条）。 -->
+      <PsiPager v-if="list.length" :total="total" :from="pageFrom" :to="pageTo" :page="page"
+                :page-nums="pageNums" :page-count="pageCount"
+                :limit="limit" :sizes="PAGE_SIZES"
+                @go="goPage" @size="onSize" />
     </template>
 
     <!-- 新建弹窗 -->
@@ -195,10 +203,11 @@
    🔴 金额显示唯一实现 = psiLabels.fmtMoney；状态中文/徽标 = fundLabels 词表。
    🔴 失败显式抛出：api() 抛 Error，页面必显示 .state-error，不许 catch {} 吞。 */
 import Skeleton from '../../components/Skeleton.vue'
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import Icon from '../../components/Icon.vue'
 import Modal from '../../components/Modal.vue'
+import PsiPager from '../../components/PsiPager.vue'
 import { fundsApi } from '../../api/funds'
 import { fmtMoney } from '../../constants/psiLabels'
 import { FUND_DOC_META, fundDocLabel, fundStatusText, fundStatusTag, normFundStatus, FUND_ITEM_COLS } from '../../constants/fundLabels'
@@ -211,6 +220,12 @@ const loading = ref(true)
 const err = ref('')
 const list = ref([])
 const accounts = ref([])
+/* v1022：服务端分页三态。`total` = 服务端在**同一份筛选条件**下数出来的总条数
+   （接口返回的 `total`，与 `summary.count` 同源），不是当前页行数。 */
+const total = ref(0)
+const limit = ref(50)
+const offset = ref(0)
+const PAGE_SIZES = [20, 50, 100]
 
 const f = reactive({ date_from: '', date_to: '', status: 'all', keyword: '' })
 
@@ -223,7 +238,7 @@ const subText = computed(() => {
 
 /* 🔴 v1012：三个 KPI 与表尾合计全部改读服务端 `summary`（同一份 WHERE 的全量数据）。
    旧实现遍历 `list.value` —— 那是**当前页 50 行**，而真实账上有 8,649 张单
-   ⇒「已过账 / 金额合计」严重偏小，表尾却标着「本页合计」让人以为是全部。
+   ⇒「已过账 / 金额合计」严重偏小，表尾标签却让人以为那就是全部。
    与 v992 采购/销售/调拨、v1011 资金流水同一条纪律：合计必须对全量求和。 */
 const summary = ref({})
 const byStatus = computed(() => summary.value.by_status || {})
@@ -240,11 +255,23 @@ const amtText = computed(() => {
   return isFinite(n) ? '¥' + fmtMoney(n) : '—'
 })
 const cntText = computed(() => {
-  const total = Number(summary.value.count || 0)
-  if (!total) return ''
-  const shown = list.value.length
-  const t = total.toLocaleString('zh-CN')
-  return shown < total ? `共 ${t} 张（显示最近 ${shown} 张）` : `共 ${t} 张`
+  const n = Number(total.value || 0)
+  if (!n) return ''
+  return `共 ${n.toLocaleString('zh-CN')} 张`
+})
+
+/* —— 分页器（与采购 / 销售 / 调拨三页同一套算法，不另造第二份）—— */
+const pageCount = computed(() => Math.max(1, Math.ceil(total.value / limit.value)))
+const page = computed(() => Math.floor(offset.value / limit.value) + 1)
+const pageFrom = computed(() => (total.value ? offset.value + 1 : 0))
+const pageTo = computed(() => Math.min(offset.value + limit.value, total.value))
+/* 页码窗：当前页居中，最多 7 个 */
+const pageNums = computed(() => {
+  const n = pageCount.value, cur = page.value
+  if (n <= 7) return Array.from({ length: n }, (_, i) => i + 1)
+  let s = Math.max(1, cur - 3)
+  s = Math.min(s, n - 6)
+  return Array.from({ length: 7 }, (_, i) => s + i)
 })
 
 const itemCols = computed(() => (meta.value.itemMode ? FUND_ITEM_COLS[meta.value.itemMode] : []))
@@ -265,22 +292,38 @@ function num(v) {
 function isDraft(d) { return normFundStatus(d.status) === 'draft' }
 function isVoid(d) { return normFundStatus(d.status) === 'void' }
 
-async function load() {
+async function load(resetPage = true) {
+  if (resetPage) offset.value = 0
   loading.value = true
   err.value = ''
   try {
     const [dl, al] = await Promise.all([
-      fundsApi.docs({ doc_type: docType.value, ...f }),
+      fundsApi.docs({ doc_type: docType.value, ...f, limit: limit.value, offset: offset.value }),
       fundsApi.accounts()
     ])
     list.value = Array.isArray(dl.items) ? dl.items : []
     summary.value = dl.summary || {}
+    /* `total` 与 `summary.count` 是同一个数（服务端同一份筛选条件下的 COUNT）。
+       优先读 `total`；老数据没有该键时回落 `summary.count`，两者都没有才显示 0。 */
+    total.value = Number(dl.total ?? (summary.value || {}).count ?? 0)
     accounts.value = Array.isArray(al.items) ? al.items : []
   } catch (e) {
     err.value = e.message || '加载失败'
   } finally {
     loading.value = false
   }
+}
+
+/* 翻页：钳制到 [1, pageCount]，改 offset 后**重新请求**（不做前端切片）。 */
+function goPage(p) {
+  const n = Math.min(Math.max(1, p), pageCount.value)
+  offset.value = (n - 1) * limit.value
+  load(false)
+}
+/* 改每页条数必须回到第 1 页 —— 否则 offset 还停在第 8 页的位置而总页数已变 ⇒ 落在空白页。 */
+function onSize(n) {
+  limit.value = n
+  goPage(1)
 }
 
 /* —— 新建 —— */
@@ -365,7 +408,12 @@ async function doVoid(d) {
   }
 }
 
-onMounted(load)
+onMounted(() => load())
+/* 🔴 v1022：17 张单据页共用**同一个组件实例**（路由不同、组件相同）⇒ 切单据类型时
+   Vue 不会重建组件，`onMounted` 也不会再跑。此前没有 watch，列表会**停留在上一个类型
+   的数据上**；接上分页器后更糟 —— `offset` 还会停在上一个类型的页码上。
+   故这里显式 watch `docType`，切类型即回到第 1 页重新请求。 */
+watch(docType, () => { load() })
 </script>
 
 <style scoped>

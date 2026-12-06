@@ -1675,6 +1675,19 @@ if (has('skip-sfc')) {
   results.push({ name: '打印闭环', ok: r.code === 0, code: r.code })
 }
 
+// v1022：「本页合计」标签禁令。列表**确实**是全量返回时，把标签写成「本页合计」会让人
+// 误以为那只是眼前这一页 —— 数字没错，但信任被消耗掉了。契约只管**渲染给用户看的文案**
+// （模板文本 / title·placeholder·aria-label / confirm·toast·alert·prompt 字面量），
+// 注释里提到不算（注释大量引用被禁写法本身，算进来只会造出假红）。
+// 自带 8 个坏样本自证有牙；豁免名单登记的是「数字确有分页上限」的真活口页面，只许缩短。
+{
+  console.log('\n── 「本页合计」标签禁令（v1022）──')
+  const r = run('page-total-label.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '本页合计标签禁令', ok: r.code === 0, code: r.code })
+}
+
 // ── 汇总 ────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('\n' + '='.repeat(66))

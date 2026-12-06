@@ -66,9 +66,9 @@
         </p>
       </div>
 
-      <!-- 原 tfoot「本页合计」：只对当前维度可见行的可加总列求和；毛利率为比率，不合计。 -->
+      <!-- 原 tfoot 合计：只对当前维度的可加总列求和；毛利率为比率，不合计。 -->
       <div class="card gpa-tot">
-        <div class="sec-hd"><span>本页合计</span></div>
+        <div class="sec-hd"><span>合计</span></div>
         <div class="gpa-tot-row">
           <span class="gpa-tot-i"><i>销售额</i><b>{{ fmtMoney(rowTotals.revenue) }}</b></span>
           <span class="gpa-tot-i"><i>成本</i><b>{{ fmtMoney(rowTotals.cost) }}</b></span>
@@ -226,7 +226,10 @@ async function load () {
   }
 }
 
-/* 本页合计：只对当前维度可见行的可加总列求和（销售额 / 成本 / 毛利）；毛利率为比率，不合计。 */
+/* 合计：对当前维度的**全部**行求和（销售额 / 成本 / 毛利）；毛利率为比率，不合计。
+   🔴 v1022：标签去掉「本页」二字、改为「合计」—— 该报表查询不带条数上限，
+      `rows` 就是当前维度下的全量（生产实测 394 个商品），写「本页」会让人误以为
+      只统计了眼前几行。 */
 const rowTotals = computed(() => {
   let revenue = 0, cost = 0, profit = 0
   for (const r of rows.value) {

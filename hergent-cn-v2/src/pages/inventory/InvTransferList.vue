@@ -211,8 +211,8 @@
               </td>
             </tr>
           </tbody>
-          <!-- v992（P0-1）：**总计** = 后端 summary（对全部筛选结果求和，不是当前页）。
-               原先标「本页合计」并前端求和 ⇒ 一页装不下时老板看到的调拨总量是错的。 -->
+          <!-- v992（P0-1）：**总计** = 服务端 summary（对全部筛选结果求和，不是当前页）。
+               原先标签写「本页」并在前端求和 ⇒ 一页装不下时老板看到的调拨总量是错的。 -->
           <tfoot>
             <tr>
               <!-- v532：勾选列的合计格（空）—— 表体多了一列，tfoot 必须同步补一格，
@@ -365,7 +365,7 @@ function frzCls (c) {
   if (frz2On.value && c.key === frozenKey.value) return { 'psi-frz': true, 'psi-frz-4': true }
   return {}
 }
-/* v992（P0-1）：**底部合计改读后端 summary**（原先对当前页可见行求和、标「本页合计」）。
+/* v992（P0-1）：**底部合计改读服务端 summary**（原先对当前页可见行求和、标签写「本页」）。
    🔴 为什么必须改：本列表服务端分页（默认 200/页），对当前页求和 = 「这一页调了多少」，
       而合计行写着「总计」⇒ 一页装不下时老板看到的调拨总量是错的，且零提示。
    v997（P2）：合计**改成分档**（大/中/小各自求和）。原口径 `SUM(to_.quantity)` 已作废 ——
@@ -980,7 +980,7 @@ onMounted(load)
   .isl-op-hd, .isl-op { display: none !important }
   /* 齿轮按钮必须在纸上消失：它是交互控件，印出来读者点不动。 */
   .isl-tbl thead .col-cfg, .isl-tbl .isl-sort-ind { display: none !important }
-  /* v511：本页合计行在打印稿里略去（只印当前页部分行、合计没有全局含义，且冻结列回静态后
+  /* v511：合计行在打印稿里略去（只印当前页部分行、合计没有全局含义，且冻结列回静态后
      合计行再钉底反而错位）。与采购页 `.ipl-tbl tfoot` 同口径。 */
   .isl-tbl tfoot { display: none !important }
   .isl-tbl.print-one tbody tr:not(.print-target) { display: none !important }

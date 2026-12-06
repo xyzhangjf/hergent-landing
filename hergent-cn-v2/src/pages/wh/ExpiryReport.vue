@@ -68,9 +68,9 @@
             </tbody>
             <tfoot>
               <tr>
-                <td class="ft-lb" colspan="5">本页合计</td>
+                <td class="ft-lb" colspan="5">合计</td>
                 <td></td>
-                <td class="num">{{ fmtQty(redQty) }}</td>
+                <td class="num">{{ fmtQty(redTotal) }}</td>
               </tr>
             </tfoot>
           </table>
@@ -101,9 +101,9 @@
             </tbody>
             <tfoot>
               <tr>
-                <td class="ft-lb" colspan="5">本页合计</td>
+                <td class="ft-lb" colspan="5">合计</td>
                 <td></td>
-                <td class="num">{{ fmtQty(yellowQty) }}</td>
+                <td class="num">{{ fmtQty(yellowTotal) }}</td>
               </tr>
             </tfoot>
           </table>
@@ -126,7 +126,7 @@
    🔴 本页**只读**、无「新建」入口：库存与效期是采购/销售/补录的**结果**，
       手改要去「库存效期补录」或盘点，不在这里凭空加。 */
 import Skeleton from '../../components/Skeleton.vue'
-import { ref, computed, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import Icon from '../../components/Icon.vue'
 import { whApi } from '../../api/wh'
 
@@ -174,9 +174,11 @@ async function load () {
   }
 }
 
-/* 本页合计：红 / 黄两区各自对可见批次行的「数量」求和；剩余天数为天数，不合计。 */
-const redQty = computed(() => red.value.reduce((s, r) => s + Number(r.quantity || 0), 0))
-const yellowQty = computed(() => yellow.value.reduce((s, r) => s + Number(r.quantity || 0), 0))
+/* 🔴 v1022：表尾「合计」直接读服务端 `red_total` / `yellow_total`（与顶部两个 KPI 同一个数），
+   **删掉原先的前端 reduce** —— 服务端本来就返回这两个字段，前端再求一遍等于多一份真相来源：
+   一旦两边口径漂移，表尾与 KPI 会互相打架，而且不会有任何报错。
+   🔴 标签去掉「本页」二字、改为「合计」：红 / 黄两区都是全量返回（查询不带条数上限），
+      写「本页」会让人误以为只统计了眼前几行。剩余天数为天数，不合计。 */
 onMounted(load)
 defineExpose({ load })
 </script>

@@ -89,7 +89,7 @@ const f = reactive({ account: '', date_from: '', date_to: '' })
    ① **先截断后过滤** —— 后端原来是「全账户取最新 200 条 → 再筛银行账户」，
       真实账上银行流水 5,156 条，若最近 200 条全是现金/微信，本页就是空表。
       已在 SQL 里先按银行账户过滤再 LIMIT（`_flow_where` 的 `accounts`）。
-   ② 表尾「本页合计」是前端求和 —— 现在读服务端 `summary`（同一 WHERE 的全量）。 */
+   ② 表尾合计原先是前端求和、标签写「本页」—— 现在读服务端 `summary`（同一 WHERE 的全量）。 */
 const summary = ref({})
 const totalCount = computed(() => {
   const n = Number(summary.value.count || 0) || rows.value.length
