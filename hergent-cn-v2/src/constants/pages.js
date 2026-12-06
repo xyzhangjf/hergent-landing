@@ -407,7 +407,15 @@ export const PAGE_RULES = {
   /* 🔴 v855（W0/T16，§4.5 决议 5）：「库存上报分析」「个性化报表」两页**已下线**，
      故不在此登记。下线名字与路径的唯一清单在 `constants/bizCaliber.js`
      （`empty_reports_offline` / `OFFLINE_REPORT_PATHS`），路由守卫消费它拦深链。
-     ⚠️ 别把这两行加回来：下方 `REPORT_PAGES` 循环会自动给登记行赋权，下线立刻失效。 */
+     ⚠️ 别把这两行加回来：下方 `REPORT_PAGES` 循环会自动给登记行赋权，下线立刻失效。
+     🔴 A-5（2026-12-06）口径澄清 —— 这两页与 `/mkt/supplier-rebate-calc` **不是一类**，
+        别照着一个模板处理：
+          · `供应商返利试算` = 入口已撤 + **路由与门禁保留** ⇒ 深链能进、侧栏看不见；
+          · `库存上报分析` / `个性化报表` = **已下线** ⇒ 入口撤 + 路由删 + 守卫拦深链，
+            手敲地址回落 /workbench 并弹中文 denied（真机验过：这两条**渲染不出空态页**）。
+        ⇒ 前者不许当死路由清理（删登记 = 放宽门禁）；后者**不许当「隐藏但可直达」
+           复活**（§4.3 明令禁止的假下线）。两页的组件文件保留作历史留痕，
+           但不得被任何路由 import（`tests/offline-reports.contract.mjs` 会判红）。 */
   /* —— v720（2026-10-28 阶段1/M5）：**数据健康自检落真身**的正式登记行 ——
      🔴 `module:'reports'` 与数据源一致：本页读 `GET /api/reports/data-health`，
         该路径命中后端 `_PATH_MODULE_MAP` 的既有 `/api/reports` 前缀（首个 startswith 即停）
@@ -436,6 +444,15 @@ export const PAGE_RULES = {
   '/mkt/rebate-template':     { title: '返利模板',     module: null, roles: BOSS_ROLES, lock: true, cat: 'biz' },
   '/mkt/fee-contract':        { title: '费用合同',     module: null, roles: BOSS_ROLES, lock: true, cat: 'biz' },
   '/mkt/prepay-contract':     { title: '先付协议',     module: null, roles: BOSS_ROLES, lock: true, cat: 'biz' },
+  /* 🔴 A-5（2026-12-06）：本行 = 「入口已撤、门禁保留」的唯一留痕，**不是漏删的死代码**。
+     · 入口已撤：`Shell.vue` 侧栏在 v499 已删掉这一条（老板拍板：返利试算归「目标与返利」），
+       界面上点不到，深链是唯一入口。
+     · 路由与门禁保留：`router/index.js` 仍挂 `MktPlaceholder` ⇒ 深链不 404；
+       本行 `roles: BOSS_ROLES + lock: true` 仍是窄名单 ⇒ 权限不放宽。
+     · 🔴 禁止当死路由清理：`ruleFor()` 对**未登记 path 一律放行**（见本文件头 §四）⇒
+       删掉本行等于把「老板硬锁」放宽成所有角色可深链进入（v499 教训）。
+       真要下线就按 v855 的路子四层走（撤入口 + 删路由 + 守卫拦深链 + 单一名单）；
+       只删这一行是最坏的做法 —— 界面没了，门禁也没了。 */
   '/mkt/supplier-rebate-calc': { title: '供应商返利试算', module: null, roles: BOSS_ROLES, lock: true, cat: 'biz' },
   '/mkt/material':            { title: '物料档案',     module: null, roles: BOSS_ROLES, lock: true, cat: 'biz' },
   '/mkt/material-use':        { title: '物料领用单',   module: null, roles: BOSS_ROLES, lock: true, cat: 'biz' },

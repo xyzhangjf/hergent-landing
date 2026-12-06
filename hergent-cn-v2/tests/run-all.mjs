@@ -528,6 +528,19 @@ if (has('skip-sfc')) {
   results.push({ name: '列设置拖序/冻结+参考成本价（v1008）', ok: r.code === 0, code: r.code })
 }
 
+// ── ㉞ 诚实空态文案契约（计划卡 A-5）────────────────────────────
+/* 空态页文案是纯静态字符串：改坏不报错、构建照样过、接口不受影响，
+   唯一暴露路径是「有人正好点开那一页」⇒ 典型测不出来。
+   本契约把三要素（尚未启用 / 缺什么 / 不是故障）、参数非空、路由带 title、
+   以及「入口撤」的三条口径全部收成源码判据，并自带 13 个坏样本自证有牙。 */
+{
+  console.log('\n── ㉞ 诚实空态文案契约（计划卡 A-5）──')
+  const r = run('empty-state-copy.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '诚实空态文案', ok: r.code === 0, code: r.code })
+}
+
 // ── ㉝ 护栏注册自检（防「写了但没人跑」的孤儿护栏）──────────────
 /* 🔴 本文件**不自动扫描** tests 目录，每个契约都要在上面的块里显式 `run(...)`。
    代价是：新加的 .contract.mjs 只要忘了注册，就会静默地永远不执行 ——
