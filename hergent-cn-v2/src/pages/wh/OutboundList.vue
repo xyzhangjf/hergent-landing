@@ -47,18 +47,19 @@
       <div class="card wob-filter">
         <div class="wob-f">
           <label class="wob-lb">状态</label>
-          <select v-model="f.status" class="input wob-sel">
+          <select v-model="f.status" class="input wob-sel" @change="load">
             <option value="">全部</option>
             <option v-for="o in STATUS" :key="o.value" :value="o.value">{{ o.text }}</option>
           </select>
         </div>
         <div class="wob-f">
           <label class="wob-lb">关键字</label>
-          <input v-model.trim="f.keyword" class="input wob-kw" placeholder="单号 / 客户 / 备注" />
+          <input v-model.trim="f.keyword" class="input wob-kw" placeholder="单号 / 客户 / 备注"
+                 @change="load" @keyup.enter="load" />
         </div>
         <div class="wob-f">
           <label class="wob-lb">发货仓库</label>
-          <select v-model.number="f.warehouse_id" class="input wob-sel">
+          <select v-model.number="f.warehouse_id" class="input wob-sel" @change="load">
             <option :value="0">全部仓库</option>
             <option v-for="w in warehouses" :key="w.id" :value="w.id">{{ w.name }}</option>
           </select>
@@ -118,7 +119,8 @@
             </tbody>
             <tfoot>
               <tr>
-                <td class="ft-lb" colspan="5">本页合计</td>
+                <!-- v1025（B-2）：标签从「当前页合计」改「合计」—— 读的是服务端全量。 -->
+                <td class="ft-lb" colspan="5">合计</td>
                 <td class="num">{{ pageTotals.itemCount }}</td>
                 <td class="num">{{ fmtQty(pageTotals.totalQty) }}</td>
                 <td></td>
@@ -273,16 +275,8 @@ const cnt = computed(() => {
 const hasFilter = computed(() => !!(f.value.status || f.value.keyword || f.value.warehouse_id))
 
 const view = computed(() => {
-  const kw = f.value.keyword.toLowerCase()
-  return rows.value.filter(r => {
-    if (f.value.status && r.status !== f.value.status) return false
-    if (f.value.warehouse_id && Number(r.warehouse_id) !== Number(f.value.warehouse_id)) return false
-    if (kw) {
-      const hay = `${r.order_no || ''} ${r.customer_name || ''} ${r.remark || ''}`.toLowerCase()
-      if (!hay.includes(kw)) return false
-    }
-    return true
-  })
+  /* v1025（B-2）：筛选已下推到服务端，这里**不再本地过滤**（否则表体与表尾不同源）。 */
+  return rows.value
 })
 
 const pageCount = computed(() => Math.max(1, Math.ceil(view.value.length / limit.value)))
@@ -299,16 +293,29 @@ function goPage (p) {
   const n = Math.min(Math.max(1, p), pageCount.value)
   offset.value = (n - 1) * limit.value
 }
-function resetFilter () { f.value = { status: '', keyword: '', warehouse_id: 0 }; goPage(1) }
+function resetFilter () { f.value = { status: '', keyword: '', warehouse_id: 0 }; goPage(1); load() }
 
 async function load () {
   loading.value = true
   err.value = ''
   try {
-    rows.value = await whApi.outboundList({ limit: CAP })
+    /* v1025（B-2）：筛选条件下推到服务端，行与合计**同一次筛选**（理由同 EntryList）。 */
+    const q = {
+      status: f.value.status,
+      warehouse_id: f.value.warehouse_id,
+      keyword: f.value.keyword,
+      limit: CAP,
+    }
+    const [list, tot] = await Promise.all([
+      whApi.outboundList(q),
+      whApi.outboundTotals(q),
+    ])
+    rows.value = list
+    summary.value = tot || {}
     offset.value = 0
   } catch (e) {
     err.value = e.message || '出库单读取失败'
+    summary.value = {}
   } finally {
     loading.value = false
   }
@@ -386,15 +393,14 @@ async function doCancel (r) {
   }
 }
 
-/* 本页合计：只对当前页可见行的可加总列求和（明细行 + 合计数量）。 */
-const pageTotals = computed(() => {
-  let itemCount = 0, totalQty = 0
-  for (const r of pageRows.value) {
-    itemCount += Number(r.item_count || 0)
-    totalQty += Number(r.total_qty || 0)
-  }
-  return { itemCount, totalQty }
-})
+/* v1025（B-2）：合计读服务端全量聚合，**前端不再有任何 reduce**。
+   🔴 原实现 `pageTotals` 对 `pageRows`（当前页那 20 行）逐行累加、标签写「当前页合计」
+      —— 服务端一次给 2000 条、浏览器再切 20 条一页，老板看到的是全量的 1/N。 */
+const summary = ref({})
+const pageTotals = computed(() => ({
+  itemCount: Number(summary.value.item_count || 0),
+  totalQty: Number(summary.value.total_qty || 0),
+}))
 onMounted(async () => {
   await loadRefs()
   await load()

@@ -17,15 +17,22 @@
         因此本页「毛利」＝销售额、毛利率＝100%，<b>不能当作真实盈利</b>。<GoLink to="/archive/products?fp=1">去商品档案补齐进货价</GoLink>，利润口径会自动启用。
       </div>
 
-      <!-- 原 tfoot「本页合计」：只对可见行的可加总列求和；毛利率为比率，不合计。 -->
+      <!-- v1025（B-2）：合计改读服务端全量聚合。
+           🔴 原先是 `rows.reduce(...)`，而 `rows` 来自 `biPivot({limit:300})` ——
+              生产实测客户维度 **427 组 > 300**，表尾只有全量的约 97%，界面却长得一样。
+           ⚠️ 标签从「当前页合计」改成「合计」：这一行不是「当前页」，是当前筛选条件下的全量。 -->
       <div class="card rpt-tot">
-        <div class="sec-hd"><span>本页合计</span></div>
+        <div class="sec-hd"><span>合计</span></div>
         <div class="rpt-tot-row">
           <span class="rpt-tot-i"><i>订单数</i><b>{{ fmtInt(totals.order_count) }}</b></span>
           <span class="rpt-tot-i"><i>销售额</i><b>{{ fmtMoney(totals.revenue) }}</b></span>
           <span class="rpt-tot-i"><i>成本</i><b>{{ fmtMoney(totals.cost) }}</b></span>
           <span class="rpt-tot-i"><i>毛利</i><b>{{ fmtMoney(totals.profit) }}</b></span>
         </div>
+        <p v-if="summaryCount > rows.length" class="rpt-sum-note">
+          表内按销售额从高到低展示前 {{ rows.length }} 家客户；以上合计为全部 {{ summaryCount }} 家客户，
+          不只表内这几家。
+        </p>
       </div>
     </template>
 
@@ -78,13 +85,21 @@ const rows = computed(() => {
   }))
 })
 
+/* v1025（B-2）：合计改读服务端全量聚合，**前端不再有任何 reduce**。
+   🔴 原实现是 `rows.reduce(...)`，而 `rows` 来自 `biPivot({limit:300})` ——
+      生产实测客户维度 **427 组 > 300** ⇒ 表尾只有全量的约 97%（销售额差 ¥49.3 万），
+      界面却长得一模一样。这是 v992 在三个单据列表修过的同款缺陷。
+   🔴 `summary` 与 `rows` **同源**：服务端 `bi_pivot` / `bi_pivot_summary` 逐字共用
+      同一套 WHERE / JOIN / 指标表达式，唯一差别是后者不分组、不排序、不 LIMIT。 */
+const summary = ref({})
+const summaryCount = ref(0)
 const totals = computed(() => {
-  const rs = rows.value
+  const s = summary.value || {}
   return {
-    revenue: rs.reduce((s, r) => s + Number(r.revenue || 0), 0),
-    cost: rs.reduce((s, r) => s + Number(r.cost || 0), 0),
-    profit: rs.reduce((s, r) => s + Number(r.profit || 0), 0),
-    order_count: rs.reduce((s, r) => s + Number(r.order_count || 0), 0),
+    order_count: Number(s.order_count || 0),
+    revenue: Number(s.revenue || 0),
+    cost: Number(s.cost || 0),
+    profit: Number(s.profit || 0),
   }
 })
 const revenueTotal = computed(() => totals.value.revenue)
@@ -102,16 +117,29 @@ async function load() {
   loading.value = true
   err.value = ''
   try {
-    const d = await reportsApi.biPivot({
+    const body = {
       dimensions: ['customer_name'],
       measures: ['order_count', 'revenue', 'cost', 'profit', 'margin_pct'],
       filters: {},
       limit: 300,
-    })
+    }
+    /* 🔴 两次请求**同一个 body**：行与合计必须同维度、同指标、同筛选。
+       ⚠️ 不能只调一次再在前端算 —— 那就是本轮要修的缺陷本身。 */
+    const [d, s] = await Promise.all([
+      reportsApi.biPivot(body),
+      reportsApi.biPivotSummary(body),
+    ])
     raw.value = Array.isArray(d) ? d : (d && Array.isArray(d.rows) ? d.rows : [])
+    summary.value = (s && s.summary) || {}
+    /* 🔴 `group_count` 是服务端给的**全量分组数**（不受 limit 影响）。
+       ⚠️ 绝不能用 `raw.value.length` 顶替：被截断时它是 300，而真实是 427 ——
+          那句「合计为全部 N 家」就会变成假信息。 */
+    summaryCount.value = Number((s && s.summary && s.summary.group_count) || 0)
   } catch (e) {
     err.value = (e && e.message) || '加载失败'
     raw.value = []
+    summary.value = {}
+    summaryCount.value = 0
   } finally {
     loading.value = false
   }
@@ -132,4 +160,6 @@ onMounted(load)
 .rpt-tot-i { display: flex; align-items: baseline; gap: var(--sp-h6); font-size:var(--fs-base); }
 .rpt-tot-i i { font-style: normal; color: var(--t2); }
 .rpt-tot-i b { color: var(--t1); }
+/* v1025（B-2）：合计范围说明（表体被截断时才出现）。 */
+.rpt-sum-note { margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--t2); line-height: var(--lh-normal); }
 </style>

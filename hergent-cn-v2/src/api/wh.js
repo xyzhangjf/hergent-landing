@@ -95,6 +95,11 @@ export const whApi = {
         若哪天要接服务端计数，必须把列表也改成服务端筛选/分页（两条人口径要一致），
         不能只换 KPI 那一侧。 */
   outboundList: (p = {}) => api(`/api/wh/outbound${qs(p)}`).then(_list),
+  /* v1025（B-2）：出库单**全量合计** `{order_count, item_count, total_qty}`。
+     🔴 为什么需要：`outboundList` 是 `LIMIT/OFFSET` 分页查询，而页面一次要 2000 条、
+        再在浏览器里切 20 条一页 —— 表尾若对当前页那 20 行求和，就是全量的 1/N。
+     🔴 与 `outboundList` 同源：服务端两个函数逐字共用同一个 WHERE 构造。 */
+  outboundTotals: (p = {}) => api(`/api/wh/outbound/totals${qs(p)}`),
   outboundGet: (oid) => api(`/api/wh/outbound/${oid}`),
   /* body `{customer_id, warehouse_id, remark, items:[…]}` ⇒ `{success, id, order_no}` */
   outboundCreate: (body) => api('/api/wh/outbound', { method: 'POST', body }),
@@ -107,6 +112,9 @@ export const whApi = {
      ⚠️ 同出库单：后端的 `/entries/summary` 刻意不封装（理由见上）。 */
   entryReasons: (direction) => api(`/api/wh/entries/reasons${qs({ direction })}`).then(_list),
   entryList: (p = {}) => api(`/api/wh/entries${qs(p)}`).then(_list),
+  /* v1025（B-2）：其它出入库**全量合计** `{order_count, item_count, total_qty}`。
+     🔴 与 `entryList` 同源（服务端共用同一个 WHERE 构造），理由同 `outboundTotals`。 */
+  entryTotals: (p = {}) => api(`/api/wh/entries/totals${qs(p)}`),
   entryGet: (eid) => api(`/api/wh/entries/${eid}`),
   /* body `{direction, warehouse_id, reason, remark, items:[…]}` ⇒ `{success, id, entry_no}` */
   entryCreate: (body) => api('/api/wh/entries', { method: 'POST', body }),
@@ -196,6 +204,12 @@ export const whApi = {
         `assembly_confirm` 捕获后 `success:false` + 整单回滚 —— 不再有「静默夹 0 的幽灵行」。
         修之前的症状（多批次下扣不动且不报错）已在页面口径里改写，别再照旧文案提示用户。 */
   kitList: (limit = 200) => api(`/api/assembly/list${qs({ limit })}`).then(_list),
+  /* v1025（B-2）：组拆单列表 —— `type` 交给服务端筛（`assemble` 组合 / `disassemble` 拆分）。
+     🔴 之前是取回 200 条后**前端自己 filter**：① 200 条配额被另一种类型占掉；
+        ② 表尾对「这 200 条里筛出来的行」求和，与全量必然分叉。下推到 SQL 才有唯一说法。 */
+  kitListByType: (limit = 200, type = '') => api(`/api/assembly/list${qs({ limit, type })}`).then(_list),
+  /* v1025（B-2）：组拆单**全量合计** `{order_count, total_qty}`，与 `kitListByType` 同 WHERE。 */
+  kitTotals: (type = '') => api(`/api/assembly/totals${qs({ type })}`),
   /* 同 `freezeGet`：`api()` 已剥一层 `{success,data}`，不能再剥（v465h 探针实测）。 */
   kitGet: (aid) => api(`/api/assembly/${aid}`).then(d => (d && d.id ? d : null)),
   kitCreate: (body) => api('/api/assembly/create', { method: 'POST', body }),
@@ -273,6 +287,11 @@ export const whApi = {
   /* —— 配送任务（= `sale_orders` 里 delivery_status='assigned' 且 order_date=当天）——
      返回 **裸数组**（`erp_db.get_delivery_tasks` 直接 return list，无信封）。 */
   taskList: (date = '') => api(`/api/delivery-tasks${qs({ date })}`).then(_list),
+  /* v1025（B-2）：今日待配送的**全量合计** `{order_count, total_amount}`。
+     🔴 与 `taskList` 同 WHERE（服务端两个函数逐字共用同一个 WHERE 构造）。
+     ⚠️ 单独开端点：`taskList` 返回**裸数组**，`/api/delivery/board` 在直接遍历它，
+        给它加字段会打挂那个调用方。 */
+  taskTotals: (date = '') => api(`/api/delivery-tasks/totals${qs({ date })}`),
   /* —— 配送状态流转：`assigned` 已分车 / `delivered` 已送达 / `signed` 已签收 / `failed` 配送失败
      （后端白名单校验，其它值 400）。id 是 **sale_orders.id**。 */
   taskSetStatus: (id, status) => api(`/api/delivery/${id}/status`, { method: 'POST', body: { status } }),

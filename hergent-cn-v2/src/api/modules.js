@@ -95,6 +95,19 @@ export const reportsApi = {
    *     ⇒ 均单一律用 **revenue ÷ order_count**（两者同为已送达口径），本文件不提供捷径。 */
   biPivot: (body) => api('/api/bi/pivot', { method: 'POST', body }),
 
+  /** BI 全量合计：POST /api/bi/pivot-summary —— body 与 `biPivot` 逐字相同
+   *  （`dimensions` / `measures` / `filters`），只是**不分组、不排序、不 LIMIT**。
+   *  返回 `{summary: {...}}`，字段与 `measures` 一一对应。
+   *
+   *  🔴 为什么必须有它：`biPivot` 是 `LIMIT ?` 的截断结果（生产客户维度 427 组 >
+   *     报表页传的 limit 200/300），前端对拿回来的行 `reduce` 当表尾 ⇒ 合计只有全量的
+   *     几分之一、界面却长得一模一样（v992 在三个单据列表修过的同款缺陷）。
+   *  🔴 与 `biPivot` **同源**：服务端两个函数逐字共用同一套 WHERE / JOIN / 指标表达式，
+   *     唯一差别是去掉 `GROUP BY` / `ORDER BY` / `LIMIT`。
+   *  ⚠️ 比率类指标（`avg_order_value` / `margin_pct`）在这里是**整体**口径，
+   *     不是各行比率的平均 —— 这正是表尾该显示的语义。 */
+  biPivotSummary: (body) => api('/api/bi/pivot-summary', { method: 'POST', body }),
+
   /** BI 排名：POST /api/bi/top —— body { dimension, measure, n, direction, filters }
    *  dimension 取 _BI_DIMS 的键（customer_name / product_name / brand / category / warehouse / month …），
    *  measure 取 _BI_MEASURES 的键（revenue / profit / quantity / order_count …）。 */

@@ -8,10 +8,10 @@
       <div class="dvo-acts">
         <select v-model="scope" class="input dvo-scope" @change="onScopeChange">
           <option value="today">今日待配送</option>
-          <option value="all">全部配送单（近 200 单）</option>
+          <option value="all">全部配送单</option>
         </select>
         <input v-if="scope === 'today'" v-model="date" type="date" class="input dvo-date" @change="loadRows" />
-        <select v-model="statusFilter" class="input dvo-status">
+        <select v-model="statusFilter" class="input dvo-status" @change="loadRows">
           <option value="">全部状态</option>
           <option v-for="s in statuses" :key="s.v" :value="s.v">{{ s.t }}</option>
         </select>
@@ -94,7 +94,8 @@
           </tbody>
             <tfoot>
               <tr>
-                <td class="ft-lb">本页合计</td>
+                <!-- v1025（B-2）：标签从「当前页合计」改「合计」—— 读的是服务端全量。 -->
+                <td class="ft-lb">合计</td>
                 <td></td>
                 <td></td>
                 <td></td>
@@ -115,7 +116,8 @@
         —— 两个视图口径不同，别混着读，否则会以为"今天只有 3 单"其实是别人已签收。
         <br />⚠️ <b>已知限制</b>：① <b>本页不能分车</b>
         ⇒ 本页只能推进状态，分车要在销售单侧完成；
-        ② 「全部配送单」最多 <b>200 单</b>（销售单列表一次请求的上限），不是全量；
+        ② 「全部配送单」的<b>表尾合计是全量</b>（按当前筛选条件统计全部配送单），
+        而表体一次只列最近 {{ ALL_LIMIT }} 单 —— 两者口径不同，表尾不代表表内这几单之和；
         ③ 司机在库里是<b>文本</b>，不是员工档案，重名/空格会被当成两个人；
         ④ 「全部」视图的<b>车辆列恒为 —</b>：<code>/api/sale-orders</code> 只 JOIN 客户表、
            不 JOIN 车辆表（<code>SELECT so.*</code> 没有别名）⇒ 那里没有车辆名，显示
@@ -165,8 +167,8 @@ const statuses = whApi.deliveryStatuses()
 
 const scopeText = computed(() => (scope.value === 'today' ? `今日待配送 · ${date.value}` : '全部配送单（含历史）'))
 const viewRows = computed(() => {
-  if (!statusFilter.value) return rows.value
-  return rows.value.filter(o => o.delivery_status === statusFilter.value)
+  /* v1025（B-2）：筛选已下推到服务端，这里**不再本地过滤**（否则表体与表尾不同源）。 */
+  return rows.value
 })
 const cnt = computed(() => {
   const c = { assigned: 0, delivered: 0, signed: 0, failed: 0 }
@@ -205,17 +207,40 @@ async function loadRows () {
   loading.value = true
   err.value = ''
   try {
+    /* v1025（B-2）：两个视图的筛选**全部下推到服务端**，表尾读服务端全量聚合。
+       🔴 之前 `all` 视图是 `saleOrders({limit: 200})` 取回 200 条后**前端自己**
+          `.filter(o => !!o.delivery_status)`，再叠加一层 `statusFilter` 本地筛选 ——
+          表尾 `dvoTotal` 只能对这几行求和，而脚注自己都写着「最多 200 单，不是全量」。
+       ⚠️ `delivery_status` 三种取值：`__any__` = 只看有配送状态的单（全部配送单视图）、
+          具体状态 = 状态下拉选中的值、空串 = 不筛（销售单列表的原行为）。 */
     if (scope.value === 'today') {
-      rows.value = await whApi.taskList(date.value)
+      /* 今日待配送：后端口径固定 `delivery_status='assigned' AND date(order_date)=date`。
+         状态下拉在今日视图里只能选「已分车」，选别的必然 0 行 —— 这里照实下推，
+         不做「选了别的就忽略」的假处理。 */
+      const [list, tot] = await Promise.all([
+        whApi.taskList(date.value),
+        whApi.taskTotals(date.value),
+      ])
+      rows.value = list
+      summary.value = tot || {}
     } else {
-      /* `SELECT so.*` ⇒ delivery_* 全在；`driver_id` 也是 so 的列。
-         🔴 只筛「有配送状态」的单 —— 自提 / 调拨单没有配送状态，不该出现在配送单页。 */
-      const all = await whApi.saleOrders({ limit: ALL_LIMIT })
-      rows.value = (all || []).filter(o => !!o.delivery_status)
+      const q = {
+        delivery_status: statusFilter.value || '__any__',
+        limit: ALL_LIMIT,
+      }
+      const raw = await whApi.saleOrdersRaw(q)
+      rows.value = (raw && raw.orders) || []
+      /* 🔴 `sale_order_list` 的 `summary.order_amount` 与行查询共用同一个 `w` / `params`
+         （含 delivery_status）⇒ 表尾与表体必然同源。 */
+      summary.value = {
+        total_amount: Number((raw && raw.summary && raw.summary.order_amount) || 0),
+        order_count: Number((raw && raw.summary && raw.summary.count) || 0),
+      }
     }
   } catch (e) {
     err.value = e.message || '配送单读取失败'
     rows.value = []
+    summary.value = {}
   } finally {
     loading.value = false
   }
@@ -235,8 +260,12 @@ async function mark (o, status) {
   }
 }
 
-/* 本页合计：只对当前视图可见配送单的「金额」求和。 */
-const dvoTotal = computed(() => viewRows.value.reduce((s, o) => s + Number(o.total_amount || 0), 0))
+/* v1025（B-2）：合计读服务端全量聚合，**前端不再有任何 reduce**。
+   🔴 原实现 `dvoTotal` 是 `viewRows.value.reduce(...)`，而 `viewRows` 来自
+      `saleOrders({limit: 200})` 再前端两层 filter —— 脚注自己都写着「最多 200 单，
+      不是全量」，表尾却标「当前页合计」，两处自相矛盾。 */
+const summary = ref({})
+const dvoTotal = computed(() => Number(summary.value.total_amount || 0))
 onMounted(loadRows)
 </script>
 

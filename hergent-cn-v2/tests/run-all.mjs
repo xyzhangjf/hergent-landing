@@ -1688,6 +1688,20 @@ if (has('skip-sfc')) {
   results.push({ name: '本页合计标签禁令', ok: r.code === 0, code: r.code })
 }
 
+// v1025（B-2）：7 页表尾合计**必须读服务端全量聚合**，前端不许再对可见行 reduce。
+// 🔴 与上面 ㉟ 的区别：㉟ 管「表尾这一行有没有、取的什么字段」；
+//    本契约管「**取数来源**」—— 表尾那几个 computed 的定义体里不许出现
+//    `rows.reduce(...)` / 逐行累加。生产 0 行的页面现在看不出数字错，
+//    但取数方式错了，一有数据就错，所以必须钉住。
+// 自带 6 个坏样本自证有牙（改回 reduce / 恢复本地 filter / 标签改回「本页合计」）。
+{
+  console.log('\n── 7 页表尾读服务端聚合（v1025 / B-2）──')
+  const r = run('footer-server-agg.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '表尾读服务端聚合', ok: r.code === 0, code: r.code })
+}
+
 // ── 汇总 ────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('\n' + '='.repeat(66))

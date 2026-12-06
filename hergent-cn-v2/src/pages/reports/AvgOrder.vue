@@ -24,14 +24,20 @@
         </div>
       </div>
 
-      <!-- 原 tfoot「本页合计」：只对可见行的可加总列求和（订单数 / 销售额 / 销售件数）。 -->
+      <!-- v1025（B-2）：合计改读服务端全量聚合。
+           🔴 原先标签写「当前页合计」并对 `rows` reduce —— 而「按客户」维度生产有 427 组
+              > limit 200，表尾只有全量的约 84%。标签同步改成「合计」（不是「当前页」）。 -->
       <div class="card rpt-tot">
-        <div class="sec-hd"><span>本页合计</span></div>
+        <div class="sec-hd"><span>合计</span></div>
         <div class="rpt-tot-row">
           <span class="rpt-tot-i"><i>订单数</i><b>{{ fmtInt(totalOrders) }}</b></span>
           <span class="rpt-tot-i"><i>销售额</i><b>{{ fmtMoney(totalRevenue) }}</b></span>
           <span class="rpt-tot-i"><i>销售件数</i><b>{{ fmtNum(totalQty) }}</b></span>
         </div>
+        <p v-if="summaryGroupCount > rows.length" class="rpt-sum-note">
+          表内按销售额从高到低展示前 {{ rows.length }} 项；以上合计为全部 {{ summaryGroupCount }} 项，
+          不只表内这几项。
+        </p>
       </div>
     </template>
 
@@ -96,9 +102,19 @@ const rows = computed(() => {
   }))
 })
 
-const totalOrders = computed(() => rows.value.reduce((s, r) => s + Number(r.order_count || 0), 0))
-const totalRevenue = computed(() => rows.value.reduce((s, r) => s + Number(r.revenue || 0), 0))
-const totalQty = computed(() => rows.value.reduce((s, r) => s + Number(r.quantity || 0), 0))
+/* v1025（B-2）：三个合计一律读服务端全量聚合，**前端不再有任何 reduce**。
+   🔴 原实现是 `rows.reduce(...)`，而 `rows` 来自 `biPivot({limit:200})` ——
+      生产实测客户维度 **427 组 > 200** ⇒ 「按客户」页签的合计只有全量的约 84%
+      （销售额差 ¥142.4 万）。按月份（9 组）/ 按品牌（18 组）不截断，但**仍必须读服务端**：
+      `order_count` 是 `COUNT(DISTINCT so.id)`，按品牌分组时一单含多品牌 ⇒ 各行相加
+      会重复计数（生产实测各行相加 37,674，真实订单数 22,505，虚高 67%），
+      连「不截断」的页签也是错的。
+   🔴 `summary` 与 `rows` 同源：服务端两个函数逐字共用同一套 WHERE / JOIN / 指标表达式。 */
+const summary = ref({})
+const summaryGroupCount = ref(0)
+const totalOrders = computed(() => Number(summary.value.order_count || 0))
+const totalRevenue = computed(() => Number(summary.value.revenue || 0))
+const totalQty = computed(() => Number(summary.value.quantity || 0))
 const avgOrder = computed(() => (totalOrders.value ? totalRevenue.value / totalOrders.value : 0))
 const avgQty = computed(() => (totalOrders.value ? totalQty.value / totalOrders.value : 0))
 
@@ -139,16 +155,25 @@ async function load() {
   err.value = ''
   try {
     const t = tabs.find(x => x.key === dim.value) || tabs[0]
-    const d = await reportsApi.biPivot({
+    const body = {
       dimensions: [t.dim],
       measures: ['order_count', 'revenue', 'quantity'],
       filters: {},
       limit: 200,
-    })
+    }
+    /* 🔴 两次请求**同一个 body**：行与合计必须同维度、同指标、同筛选。 */
+    const [d, s] = await Promise.all([
+      reportsApi.biPivot(body),
+      reportsApi.biPivotSummary(body),
+    ])
     raw.value = Array.isArray(d) ? d : (d && Array.isArray(d.rows) ? d.rows : [])
+    summary.value = (s && s.summary) || {}
+    summaryGroupCount.value = Number((s && s.summary && s.summary.group_count) || 0)
   } catch (e) {
     err.value = (e && e.message) || '加载失败'
     raw.value = []
+    summary.value = {}
+    summaryGroupCount.value = 0
   } finally {
     loading.value = false
   }
@@ -158,6 +183,8 @@ function switchDim(k) {
   if (dim.value === k) return
   dim.value = k
   raw.value = []
+  summary.value = {}
+  summaryGroupCount.value = 0
   load()
 }
 
@@ -175,4 +202,6 @@ onMounted(load)
 .rpt-tot-i { display: flex; align-items: baseline; gap: var(--sp-h6); font-size:var(--fs-base); }
 .rpt-tot-i i { font-style: normal; color: var(--t2); }
 .rpt-tot-i b { color: var(--t1); }
+/* v1025（B-2）：合计范围说明（表体被截断时才出现）。 */
+.rpt-sum-note { margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--t2); line-height: var(--lh-normal); }
 </style>

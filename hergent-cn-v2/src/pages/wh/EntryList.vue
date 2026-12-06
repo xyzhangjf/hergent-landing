@@ -47,25 +47,26 @@
       <div class="card woi-filter">
         <div class="woi-f">
           <label class="woi-lb">状态</label>
-          <select v-model="f.status" class="input woi-sel">
+          <select v-model="f.status" class="input woi-sel" @change="load">
             <option value="">全部</option>
             <option v-for="o in STATUS" :key="o.value" :value="o.value">{{ o.text }}</option>
           </select>
         </div>
         <div class="woi-f">
           <label class="woi-lb">原因</label>
-          <select v-model="f.reason" class="input woi-sel">
+          <select v-model="f.reason" class="input woi-sel" @change="load">
             <option value="">全部</option>
             <option v-for="r in reasons" :key="r" :value="r">{{ r }}</option>
           </select>
         </div>
         <div class="woi-f">
           <label class="woi-lb">关键字</label>
-          <input v-model.trim="f.keyword" class="input woi-kw" placeholder="单号 / 备注" />
+          <input v-model.trim="f.keyword" class="input woi-kw" placeholder="单号 / 备注"
+                 @change="load" @keyup.enter="load" />
         </div>
         <div class="woi-f">
           <label class="woi-lb">仓库</label>
-          <select v-model.number="f.warehouse_id" class="input woi-sel">
+          <select v-model.number="f.warehouse_id" class="input woi-sel" @change="load">
             <option :value="0">全部仓库</option>
             <option v-for="w in warehouses" :key="w.id" :value="w.id">{{ w.name }}</option>
           </select>
@@ -127,7 +128,8 @@
             </tbody>
             <tfoot>
               <tr>
-                <td class="ft-lb" colspan="5">本页合计</td>
+                <!-- v1025（B-2）：标签从「当前页合计」改「合计」—— 读的是服务端全量，不是当前页。 -->
+                <td class="ft-lb" colspan="5">合计</td>
                 <td class="num">{{ pageTotals.itemCount }}</td>
                 <td class="num">{{ fmtQty(pageTotals.totalQty) }}</td>
                 <td></td>
@@ -299,17 +301,10 @@ const cnt = computed(() => {
 const hasFilter = computed(() => !!(f.value.status || f.value.reason || f.value.keyword || f.value.warehouse_id))
 
 const view = computed(() => {
-  const kw = f.value.keyword.toLowerCase()
-  return rows.value.filter(r => {
-    if (f.value.status && r.status !== f.value.status) return false
-    if (f.value.reason && (r.reason || '') !== f.value.reason) return false
-    if (f.value.warehouse_id && Number(r.warehouse_id) !== Number(f.value.warehouse_id)) return false
-    if (kw) {
-      const hay = `${r.entry_no || ''} ${r.remark || ''}`.toLowerCase()
-      if (!hay.includes(kw)) return false
-    }
-    return true
-  })
+  /* v1025（B-2）：筛选已全部下推到服务端（见 load()），这里**不再本地过滤**。
+     🔴 留着本地 filter 会让「表体 = 服务端结果 ∩ 本地筛选」而「表尾 = 服务端合计」，
+        两者不同源 —— 那正是本轮要消灭的缺陷。 */
+  return rows.value
 })
 
 const pageCount = computed(() => Math.max(1, Math.ceil(view.value.length / limit.value)))
@@ -326,17 +321,34 @@ function goPage (p) {
   const n = Math.min(Math.max(1, p), pageCount.value)
   offset.value = (n - 1) * limit.value
 }
-function resetFilter () { f.value = { status: '', reason: '', keyword: '', warehouse_id: 0 }; goPage(1) }
+function resetFilter () { f.value = { status: '', reason: '', keyword: '', warehouse_id: 0 }; goPage(1); load() }
 
 async function load () {
   loading.value = true
   err.value = ''
   try {
-    /* 只按 direction 过滤（服务端），状态/原因/仓库全在本地 —— KPI 与表格同源 */
-    rows.value = await whApi.entryList({ direction: props.direction, limit: CAP })
+    /* v1025（B-2）：筛选条件下推到服务端，行与合计**同一次筛选**。
+       🔴 之前是「只按 direction 过滤（服务端），状态/原因/仓库/关键字全在本地」——
+          本地筛完再切页，表尾只能对当前页求和，与全量必然分叉。
+       ⚠️ 筛选变化时必须重新调 load()（见各控件的 @change），否则表尾与表体不同源。 */
+    const q = {
+      direction: props.direction,
+      status: f.value.status,
+      warehouse_id: f.value.warehouse_id,
+      reason: f.value.reason,
+      keyword: f.value.keyword,
+      limit: CAP,
+    }
+    const [list, tot] = await Promise.all([
+      whApi.entryList(q),
+      whApi.entryTotals(q),
+    ])
+    rows.value = list
+    summary.value = tot || {}
     offset.value = 0
   } catch (e) {
     err.value = e.message || '单据读取失败'
+    summary.value = {}
   } finally {
     loading.value = false
   }
@@ -422,15 +434,17 @@ async function doCancel (r) {
   }
 }
 
-/* 本页合计：只对当前页可见行的可加总列求和（明细行 + 合计数量）。 */
-const pageTotals = computed(() => {
-  let itemCount = 0, totalQty = 0
-  for (const r of pageRows.value) {
-    itemCount += Number(r.item_count || 0)
-    totalQty += Number(r.total_qty || 0)
-  }
-  return { itemCount, totalQty }
-})
+/* v1025（B-2）：合计读服务端全量聚合，**前端不再有任何 reduce**。
+   🔴 原实现 `pageTotals` 是对 `pageRows`（当前页那 20 行）逐行累加，标签写「当前页合计」
+      —— 服务端一次给 2000 条、浏览器再切 20 条一页，老板看到的是全量的 1/N。
+      这是 v992 在销售/调拨/采购三页修过的同款缺陷。
+   🔴 `summary` 与 `rows` 同源：服务端两个函数逐字共用同一个 WHERE 构造（含
+      direction / status / warehouse_id / reason / keyword），唯一差别是 totals 不带 LIMIT。 */
+const summary = ref({})
+const pageTotals = computed(() => ({
+  itemCount: Number(summary.value.item_count || 0),
+  totalQty: Number(summary.value.total_qty || 0),
+}))
 onMounted(async () => {
   await loadRefs()
   await load()

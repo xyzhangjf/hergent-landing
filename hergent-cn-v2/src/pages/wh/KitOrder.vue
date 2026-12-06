@@ -199,7 +199,8 @@
               </tbody>
               <tfoot>
                 <tr>
-                  <td class="ft-lb" colspan="4">本页合计</td>
+                  <!-- v1025（B-2）：标签从「当前页合计」改「合计」—— 读的是服务端全量。 -->
+                  <td class="ft-lb" colspan="4">合计</td>
                   <td class="num">{{ fmtQty(ktTotals) }}</td>
                   <td></td>
                   <td></td>
@@ -461,10 +462,19 @@ async function loadList () {
   loading.value = true
   err.value = ''
   try {
-    const all = await whApi.kitList(LIST_LIMIT)
-    rows.value = (Array.isArray(all) ? all : []).filter(r => (r.type || 'assemble') === props.type)
+    /* v1025（B-2）：`type` 下推到服务端，行与合计**同一次筛选**。
+       🔴 之前是 `kitList(LIST_LIMIT)` 取回 200 条后**前端自己 filter type** ——
+          ① 200 条配额被另一种类型占掉；② 表尾对「这 200 条里筛出来的行」求和，
+          与全量必然分叉。 */
+    const [all, tot] = await Promise.all([
+      whApi.kitListByType(LIST_LIMIT, props.type),
+      whApi.kitTotals(props.type),
+    ])
+    rows.value = Array.isArray(all) ? all : []
+    summary.value = tot || {}
   } catch (e) {
     err.value = e.message || (typeLabel.value + '读取失败')
+    summary.value = {}
   } finally {
     loading.value = false
   }
@@ -597,8 +607,11 @@ async function doVoid () {
   }
 }
 
-/* 本页合计：只对可见组合 / 拆分单行的「数量」求和。 */
-const ktTotals = computed(() => rows.value.reduce((s, r) => s + Number(r.total_quantity || 0), 0))
+/* v1025（B-2）：合计读服务端全量聚合，**前端不再有任何 reduce**。
+   🔴 原实现 `ktTotals` 是 `rows.value.reduce(...)`，而 `rows` 来自 `kitList(200)`
+      再前端 filter type —— 表尾只是「这 200 条里筛出来的那部分」，与全量必然分叉。 */
+const summary = ref({})
+const ktTotals = computed(() => Number(summary.value.total_qty || 0))
 
 onMounted(async () => {
   await Promise.allSettled([loadRefs(), loadList()])
