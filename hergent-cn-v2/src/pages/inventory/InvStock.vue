@@ -85,9 +85,11 @@
                 <th v-if="isVisible('batch')">批次号</th>
                 <th v-if="isVisible('expiry')">到期日</th>
                 <th v-if="isVisible('days')">剩余</th>
-                <th class="num">数量<em v-if="summary" class="th-sum" :title="'全部 ' + summary.row_count + ' 行的数量合计'">{{ fmtQty(summary.qty) }}</em></th>
-                <th class="num" v-if="isVisible('reserved')" title="该商品-仓被拣货波次/销售单锁定的预留量">已预留</th>
-                <th class="num" v-if="isVisible('avail')" title="商品-仓实际总量 − 已预留（非批次级）">可用(商品级)</th>
+                <!-- v1022（A-2）：数量的表头小字改成**三档拆解**（整 / 中 / 散），
+                     口径全部来自后端 `summary.tiers`（服务端分页，前端求和只有 1/6）。 -->
+                <th class="num">数量<em v-if="summary" class="th-sum" :title="tierSumTitle(summary.tiers, summary.row_count)">{{ tierSumText(summary.tiers, summary.qty) }}</em></th>
+                <th class="num" v-if="isVisible('reserved')" title="该商品-仓被拣货波次/销售单锁定的预留量">已预留<em v-if="summary" class="th-sum" :title="'全部 ' + summary.row_count + ' 行的已预留合计（商品-仓级口径：同一商品-仓的多个批次行共用一份预留量，不与数量列逐行相加）'">{{ fmtQty(summary.reserved) }}</em></th>
+                <th class="num" v-if="isVisible('avail')" title="商品-仓实际总量 − 已预留（非批次级）">可用(商品级)<em v-if="summary" class="th-sum" :title="'全部 ' + summary.row_count + ' 行的可用合计（商品-仓级口径：同一商品-仓的多个批次行共用一份可用量，不与数量列逐行相加）'">{{ fmtQty(summary.available) }}</em></th>
                 <th class="num" v-if="isVisible('amount')">金额<em v-if="summary" class="th-sum" :title="'全部 ' + summary.row_count + ' 行的金额合计'">¥{{ fmtMoney(summary.amount) }}</em></th>
                 <th class="num" v-if="isVisible('cost')">成本价</th>
                 <th>状态</th>
@@ -123,7 +125,9 @@
                 <td v-if="isVisible('batch')"></td>
                 <td v-if="isVisible('expiry')"></td>
                 <td v-if="isVisible('days')"></td>
-                <td class="num">{{ summary ? fmtQty(summary.qty) : '—' }}</td>
+                <!-- v1022（A-2）：数量格改成三档文案，与表头**逐字相同**（同一个函数）。
+                     🔴 其余三格（已预留 / 可用 / 金额）不动 —— 它们本来就对。 -->
+                <td class="num">{{ summary ? tierSumText(summary.tiers, summary.qty) : '—' }}</td>
                 <td class="num" v-if="isVisible('reserved')">{{ summary ? fmtQty(summary.reserved) : '—' }}</td>
                 <td class="num" v-if="isVisible('avail')">{{ summary ? fmtQty(summary.available) : '—' }}</td>
                 <td class="num" v-if="isVisible('amount')">{{ summary ? '¥' + fmtMoney(summary.amount) : '—' }}</td>
@@ -320,6 +324,54 @@ function daysText (r) {
 }
 
 function fmtQty (n) { return Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigits: 0 }) }
+/* v1022（A-2）：数量合计的三档文案。口径来自后端 `summary.tiers`，
+   逐字对齐舟谱库存查询页的「当前合计:653 整34 中249 散」。
+   🔴 三档绝不相加（件 + 包 无业务含义）；`unsplittable > 0` 必须明说，不能悄悄吞掉。
+   🔴 表头单元格只有一行、宽度很窄 ⇒ 只放数字与档名（档名用 整 / 中 / 散 ——
+      舟谱原文如此，经销商口语也是「整件 / 中包 / 散袋」），完整口径走 title 悬浮。
+   🔴 没有量一律显示 `—` 而不是 `0`：本仓铁律「没有 ≠ 是零」。 */
+function tierSumText (t, total) {
+  /* 后端未升级（响应里没有 `summary.tiers`）：退回旧形态的「总量」而不是 `—` ——
+     `—` 在本仓的意思是「没有量」，把 653 袋显示成 `—` 比少两档更误导。
+     这种情况只会出现在前后端版本错开的窗口里。 */
+  if (!t) return Number(total || 0) ? fmtQty(total) : '—'
+  const large = Number(t.large || 0)
+  const medium = Number(t.medium || 0)
+  const small = Number(t.small || 0)
+  const unsplit = Number(t.unsplittable || 0)
+  if (!large && !medium && !small && !unsplit) return '—'
+  const parts = [fmtQty(total)]
+  if (large) parts.push('整' + fmtQty(large))
+  if (medium) parts.push('中' + fmtQty(medium))
+  if (small) parts.push('散' + fmtQty(small))
+  if (unsplit) parts.push('+' + fmtQty(unsplit) + ' 档位算不出')
+  return parts.join(' ')
+}
+
+/* 三档文案的悬浮说明：把「三档为什么不能相加」与「哪一堆算不出档」讲清楚。
+   `rowCount` = 全部匹配行数（服务端给的 `summary.row_count`，不是当前页行数）。 */
+function tierSumTitle (t, rowCount) {
+  const head = '全部 ' + Number(rowCount || 0) + ' 行的数量合计，按「商品-仓」合并后拆成'
+    + '整件 / 中包 / 散三档（同一商品-仓的多个批次行先合并装箱，再拆档）'
+  if (!t) return head
+  const bits = [head + '。三档不可相加：整、中、散是不同计量单位，只作展示，不参与任何计算。']
+  /* 🔴 `inventory.quantity` 有带小数的行（生产实测 6 行、合计 70674.578）⇒ 散档可能是
+     `2.578` 这种。本页数字一律按整数显示（与「数量」列同一个 `fmtQty`，口径必须一致），
+     ⇒ 三档各自四舍五入后与总量之间可能有 1 以内的尾差，这句要写出来，别让老板对不上账。
+     不改成「散档保留 3 位小数」：那样表头唯一一行会被撑到换行，且与数量列的显示口径分叉。 */
+  const frac = [t.large, t.medium, t.small, t.unsplittable]
+    .some(v => Number(v || 0) !== Math.round(Number(v || 0)))
+  if (frac) {
+    bits.push('明细里有带小数的数量：本页数字按整数显示（与「数量」列同口径），'
+      + '三档与总量之间可能有 1 以内的尾差。')
+  }
+  const unsplit = Number(t.unsplittable || 0)
+  if (unsplit > 0) {
+    bits.push('另有 ' + fmtQty(unsplit) + ' 件货算不出档位（商品档案缺大 / 中单位换算比），'
+      + '已单列在此，没有并进「散」。')
+  }
+  return bits.join('')
+}
 /* 旧 `pageTotals`（对当前页 50 行求和）已删除 —— 见 `summary` 处注释。
    🔴 不要为了「后端没返回时也显示个数」而把它加回来：宁可显示 `—`，
       也不能让「本页 50 行」冒充「全部行」。（`summary` 为 null 时表尾就是 `—`） */

@@ -145,8 +145,17 @@ ok(!/pageTotals/.test(stock), 'E3 旧客户端求和 `pageTotals` 已彻底移�
 ok(!/本页合计/.test(stock), 'E4 标签不再出现「本页合计」')
 ok(/<em[^>]*class="th-sum"[^>]*>\{\{\s*fmtQty\(summary\.qty\)/.test(stock)
    || /class="th-sum"/.test(stock), 'E5 表头有合计小字（`.th-sum`）')
-ok((stock.match(/summary \? fmtQty\(summary\./g) || []).length >= 3,
+/* v1022（A-2）：表尾**数量格**从「直接显示 summary.qty」改成「显示三档文案」
+   （`tierSumText(summary.tiers, summary.qty)`）。形态变了，但本条要钉的**同源要求
+   不变**：三格必须都读服务端 `summary`，不是各自对当前页求和 ⇒ 允许两种取值形态。 */
+const ftCells = (stock.match(/summary \? (?:fmtQty\(summary\.|tierSumText\(summary\.)/g) || []).length
+ok(ftCells >= 3,
    'E6 表尾数量/预留/可用三格都读 `summary`（不是各自求和）')
+/* 🔴 三档必须由后端算：数量格的第一个参数只准是 `summary.tiers`。
+   若有人图省事在读数据时自己按批次行拆档，这里会红（拆档口径必须与后端
+   「先按商品-仓合并再拆」一致，前端拆会把散数虚高）。 */
+ok(/summary \? tierSumText\(summary\.tiers, summary\.qty\)/.test(stock),
+   'E6b 表尾数量格的三档文案取后端 `summary.tiers`（不在前端拆档）')
 /* 🔴 表头与表尾必须是**同一个表达式**：表头出现 `summary.qty`、表尾出现 `summary.qty`
    ⇒ 两处必然同值。若有人图省事在表头另写 `rows.reduce(...)`，下面这条会红。 */
 ok(/summary\.qty/.test(stock) && !/reduce\(/.test(stock),
