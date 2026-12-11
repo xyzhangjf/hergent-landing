@@ -92,6 +92,47 @@ function clearTenantCookie() {
   } catch { /* 非浏览器环境或禁用了 cookie：忽略，后续由 api() 自愈兜底 */ }
 }
 
+/* ---- 会话失效时的 cookie 清理（v1025，2026-12-11）----------------------------
+   🔴 缺陷原样（P0，生产已复现）：服务端会话已失效，浏览器里 `hergent_auth=1`
+      却还在 ⇒ `auth.hasSession` 恒为 true ⇒ 路由守卫把 `#/login` 又弹回首页
+      ⇒ 首页在 `perms === null`（拉不到）且 `role === ''`（未赋值）下 fail-open
+      ⇒ **侧栏渲染全部菜单**，等于给一个普通会计画出了 boss 的界面。
+      原先 401 分支只清了 `auth.token` / `auth.tenant`（前者 setter 是空实现），
+      **一个 cookie 都没清**，于是"已登出"这件事在浏览器里从未真正发生过。
+
+   清谁 / 不清谁：
+     hergent_auth   登录标记（非 httpOnly）—— 必须清，它是 `hasSession` 的唯一来源
+     hergent_tenant 租户上下文（非 httpOnly）—— 一并清，否则残留租户会锁死后续请求
+     csrf_token     非 httpOnly 兜底 CSRF —— 会话都没了，留着只会让下次登录前误发头
+     __Host-csrf    非 httpOnly 主 CSRF —— 同上
+     erp_token      httpOnly ⇒ **JS 清不掉**，必须由后端在 401 响应里 Set-Cookie 清
+                    （见 server.py 两处 401 出口）；这也是"客户端缓存了旧前端也安全"
+                    的根本保障，前端这层只是让它更快生效。
+   -------------------------------------------------------------------------- */
+/** 清掉所有**可被 JS 清除**的登录/租户/CSRF cookie。会话确认失效时调用。 */
+export function clearAuthCookies() {
+  try {
+    const host = window.location.hostname
+    // 与后端 set_cookie 对齐：生产是 https + Secure。Secure 不参与 cookie 身份
+    // （身份只看 name/domain/path），但带上可避开个别浏览器对"安全 cookie 用非安全
+    // 方式删除"的保守处理。
+    const secure = window.location.protocol === 'https:' ? '; Secure' : ''
+    for (const name of ['hergent_auth', 'hergent_tenant', 'csrf_token', '__Host-csrf']) {
+      const base = `${name}=; Max-Age=0; path=/; SameSite=lax${secure}`
+      // `__Host-` 前缀按规范**禁止**带 Domain 属性（带了浏览器直接丢弃整条 Set-Cookie），
+      // 所以只写不带 domain 的那一次；其余 cookie 三种作用域各写一遍，
+      // 覆盖「后端当时写在 host」与「写在 .host」两种历史情况。
+      if (name.startsWith('__Host-')) {
+        document.cookie = base
+        continue
+      }
+      document.cookie = base
+      document.cookie = `${base}; domain=${host}`
+      document.cookie = `${base}; domain=.${host}`
+    }
+  } catch { /* 非浏览器环境 / 禁用了 cookie：忽略，后端 401 响应会兜底清 */ }
+}
+
 /** 清空本地租户上下文（localStorage + cookie） */
 export function resetTenantContext() {
   auth.tenant = ''
@@ -294,8 +335,25 @@ export async function api(path, opts = {}) {
       }
       auth.token = ''
       auth.tenant = ''
+      /* v1025：**会话真的失效了** —— 必须把登录标记 cookie 也清掉，否则
+         `auth.hasSession` 仍为 true，路由守卫（router/index.js）会把刚跳到的
+         `#/login` 立刻踢回首页，形成"永远回不到登录页"的死循环，
+         而首页在权限未知时 fail-open ⇒ 显示全部菜单（P0 越权展示）。
+         ⚠️ 位置：必须在改 hash 之前 —— 同一次事件循环内先让 hasSession 变 false，
+            守卫重新求值时才不会把人弹回去。 */
+      clearAuthCookies()
       if (!silent401 && !window.location.hash.startsWith('#/login')) window.location.hash = '#/login'
-      throw new Error('登录已过期，请重新登录')
+      /* v1025：把「会话已确认失效」这件事显式标在错误上。
+         🔴 为什么不能只靠 `status === 401` 区分：上面 `probeSession()` 返回 true 的
+            分支（本文件 `if (alive)` 那段，偶发 401 保护）**同样**抛 `status = 401` 的错误 —— 它的语义
+            恰恰相反：「复核后会话仍然有效，只是本次请求失败」。若上层按 `status === 401`
+            收紧，就会把**健康会话**也清掉，正是那个保护要防的事。
+            所以用一个独立的布尔量 `sessionExpired` 表达"复核确认已死"，
+            上层（`store.loadPerms()`）只认它。`status` 仍保留 401（语义上确实如此）。 */
+      const err401 = new Error('登录已过期，请重新登录')
+      err401.status = 401
+      err401.sessionExpired = true
+      throw err401
     }
     const data = await res.json().catch(() => ({}))
     if (res.status === 403 && data.error_code === 'TENANT_FORBIDDEN' && !opts._tenantRetried) {

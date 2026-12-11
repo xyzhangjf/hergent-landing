@@ -10,7 +10,7 @@
    ============================================================ */
 import { createPinia, defineStore } from 'pinia'
 import { reactive, ref } from 'vue'
-import { api, auth } from '../api/client'
+import { api, auth, clearAuthCookies } from '../api/client'
 
 /* Pinia 实例在模块级创建，main.js 复用同一实例 app.use(pinia)。
    这样 store/index.js 可在 createApp 之前被 import（setTheme 等）。 */
@@ -279,6 +279,29 @@ export const useAppStore = defineStore('app', () => {
       permsRev.value = ''
       // v335：动作轴同理 —— 拉不到就是"不知道"，`canDo()` 放行（不藏按钮）。
       permActs.value = null
+      /* v1025（2026-12-11）：**只对"会话已确认失效"收紧**，其余错误一律保持上面的 fail-open。
+         🔴 为什么这类错误要区别对待：`api()` 的 401 分支里，"复核后仍 401" 抛出的错误带
+            `sessionExpired = true`，那是**服务端明确否认了这个会话**（会话已被销毁 /
+            空闲超时 / 绝对过期），不是"网络抖了一下"。此时如果继续沿用 fail-open，就会
+            发生 P0 越权展示：`perms === null` ⇒ `canModule()` 恒 true，`user.role === ''`
+            ⇒ `roleGateOpen()` 首句 `if (!r.roles) return true` 放行 ⇒ 侧栏画出全部菜单。
+            两轴同时失效，一个会计看到的就是 boss 的界面（生产已实测）。
+         🔴 为什么用 `sessionExpired` 而**不是** `status === 401`：`api()` 里
+            `probeSession()` 判定"会话仍有效"时抛的错误**也**带 `status = 401`
+            （那是「偶发 401 不毁会话」的保护）。按 status 收紧会把健康会话清掉，
+            等于推翻那个保护 —— 首屏并发请求就会把正常用户弹回登录页。
+            `sessionExpired` 只在"复核确认已死"这一条路径上置位，是唯一的判据。
+         🔴 为什么**必须**清 cookie 而不是只跳转：只跳 `#/login` 的话，`hergent_auth`
+            还在 ⇒ 路由守卫 `if (token && to.path === '/login') return '/'` 立刻把人
+            弹回首页 ⇒ 死循环。清掉标记才是"真的登出"。
+         🔴 网络失败 / 5xx / 超时（无 `sessionExpired`）**一字不改**：一次抖动就把
+            老板的菜单藏起来，比员工多点一下（随后被后端 403 兜住）坏得多。 */
+      if (e && e.sessionExpired === true) {
+        clearAuthCookies()
+        // 防重复：api() 的 401 分支通常已经改过 hash，这里只兜住 `silent401` 场景
+        // （轮询/心跳类请求不跳转，但会话确实死了）。
+        if (!window.location.hash.startsWith('#/login')) window.location.hash = '#/login'
+      }
     }
     return perms.value
   }
