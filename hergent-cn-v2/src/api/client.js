@@ -106,10 +106,21 @@ function clearTenantCookie() {
      csrf_token     非 httpOnly 兜底 CSRF —— 会话都没了，留着只会让下次登录前误发头
      __Host-csrf    非 httpOnly 主 CSRF —— 同上
      erp_token      httpOnly ⇒ **JS 清不掉**，必须由后端在 401 响应里 Set-Cookie 清
-                    （见 server.py 两处 401 出口）；这也是"客户端缓存了旧前端也安全"
-                    的根本保障，前端这层只是让它更快生效。
+                    （见 core.py `_clear_auth_cookies`，三处 401 出口共用）；这也是
+                    "客户端缓存了旧前端也安全"的根本保障，前端这层只是让它更快生效。
+     + localStorage `hergent_v2_user` —— 见下方函数内的说明（清的是"上一个登录者的身份
+       缓存"，不清会让右上角显示别人的姓名）。
+
+   🔴 关于会话/ cookie **时长**（2026-12-11 追加结论，勿再"顺手对齐"）：
+      曾有一版把 cookie 的 `max_age` 从 86400 改成 7 天以对齐 `sessions.expires_at`，
+      **该改动已撤销**，理由是方向反了：假登录态的存活窗口 = 「服务端会话已死」到
+      「浏览器 cookie 过期」之间的距离。会话空闲超时 12 小时（生产 SESSION_IDLE_MINUTES=720）
+      而 cookie 24 小时 ⇒ 窗口最长约 15 小时；改成 7 天 ⇒ 窗口最长约 6.5 天，
+      等于把要消灭的那个状态**延长 11 倍**。而这个问题本来就不该靠"缩短时长"解决 ——
+      真正的解法是「死会话在下一个请求就被 401 + 清 cookie 纠正」，即本函数 + 后端
+      `_clear_auth_cookies`。**时长维持 86400（与 sso.py 的下发一致）**。
    -------------------------------------------------------------------------- */
-/** 清掉所有**可被 JS 清除**的登录/租户/CSRF cookie。会话确认失效时调用。 */
+/** 清掉所有**可被 JS 清除**的登录残留（cookie + 本地身份缓存）。会话确认失效时调用。 */
 export function clearAuthCookies() {
   try {
     const host = window.location.hostname
@@ -130,6 +141,15 @@ export function clearAuthCookies() {
       document.cookie = `${base}; domain=${host}`
       document.cookie = `${base}; domain=.${host}`
     }
+    /* 🔴 必须同时清掉身份缓存 `hergent_v2_user`（`auth.user` 的落盘处，见本文件
+       `get user()` / `set user(v)`）。不清的后果：`Shell.vue` 用
+       `auth.user.display_name` 回填 `store.user.name` ⇒ 会话失效后右上角仍显示
+       **上一个登录者的姓名**（QA 实测）。它不参与任何权限判定（权限只认
+       `perms` / `role`，二者此时已清空），但"明明该重新登录，名字却是别人的"
+       在观感上极像"登成了别人的账号"，会加重这类事故的误解。
+       走 `auth.user = null` 而不是直接 `removeItem`：setter 是这条键的唯一定义处，
+       将来键名改动不必再改这里（本仓反复栽在"同一条规则抄两份"）。 */
+    auth.user = null
   } catch { /* 非浏览器环境 / 禁用了 cookie：忽略，后端 401 响应会兜底清 */ }
 }
 
