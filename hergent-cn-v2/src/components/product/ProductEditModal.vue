@@ -30,6 +30,7 @@
  */
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import Icon from '../Icon.vue'
+import SuggestInput from '../SuggestInput.vue'
 // v983（S5）：自定义字段（客户/商品/供应商三类共用这一块）
 import CustomFieldsPanel from '../CustomFieldsPanel.vue'
 import StatusBadge from '../StatusBadge.vue'
@@ -68,18 +69,31 @@ const saving = ref(false)
 const confirmActive = ref(false)      // 停用/启用 的内联二次确认
 const savingActive = ref(false)
 /* 单位档案（S8）：弹窗开关 + 三档单位名的候选列表。
-   候选只做 datalist 提示，**不做校验** —— 字典没建、或商品历史单位名不在字典里时，
-   输入框照旧能自由填（不因为字典缺一条就把老商品卡住不让人保存）。 */
+   候选只做**建议提示**（2026-12-11 起用自绘候选组件，不再是原生 datalist），**不做校验** ——
+   字典没建、或商品历史单位名不在字典里时，输入框照旧能自由填
+   （不因为字典缺一条就把老商品卡住不让人保存）。 */
 const unitDictOpen = ref(false)
 const unitSuggest = ref([])
+/* 🔴 2026-12-11：静默失败**不等于**没有数据。原先 `catch` 里直接把数组清空，
+   面板上就只剩一句「没有候选」，用户分不清「单位档案还没建」和「接口没读到 / 没权限」——
+   前者该去建字典，后者该重试或找管理员。这里改成只记状态、不弹 toast，
+   由候选组件把两种情况说成两句不同的话。 */
+const unitSuggestLoading = ref(false)
+const unitSuggestError = ref(false)
 
 async function loadUnitSuggest () {
+  unitSuggestLoading.value = true
+  unitSuggestError.value = false
   try {
     const d = await api('/api/dicts/units?limit=500')
     unitSuggest.value = Array.isArray(d.items) ? d.items : []
   } catch (e) {
     // 拿不到候选不算错误：输入框退化成自由输入（与改造前一致），故不弹 toast 打扰。
+    // 但要留下 `unitSuggestError`，让面板说清是「读取失败」而不是「没有单位」。
     unitSuggest.value = []
+    unitSuggestError.value = true
+  } finally {
+    unitSuggestLoading.value = false
   }
 }
 /* T1（2026-11-22）：销售类目下拉 —— 商品档案的「分类」从手填文本改成从类目树里选。
@@ -1143,16 +1157,24 @@ defineExpose({ tryClose, openPriceTab })
           <span class="pa-unit-entry-tx">单位名可以从「单位档案」里挑；<b>换算比</b>在下面三张卡片里填。</span>
           <button type="button" class="btn btn-ghost btn-sm" @click="unitDictOpen = true">单位档案</button>
         </div>
-        <!-- 三档单位名共用的候选（来自单位档案字典）。字典为空时这里就是个空 datalist，
-             ⇒ 输入框行为与改造前完全一致（仍可自由输入），不会因为字典没建就填不了。 -->
-        <datalist id="pa-unit-suggest">
-          <option v-for="u in unitSuggest" :key="u.id" :value="u.name" />
-        </datalist>
+        <!-- 🔴 2026-12-11：这里原来是一个 `<datalist id="pa-unit-suggest">`，三档单位名共用。
+             删掉它的原因（真机取证，不是审美问题）：
+               ① 原生 datalist 的过滤是浏览器固有行为 —— 小单位默认值「件」一进框，
+                  聚焦后候选就只剩「件」一条（用户报的「下拉只有件」正是这个，
+                  字典本身有 10 条、接口 200）。它做到"聚焦即全量"这件事，没有开关。
+               ② 原生弹窗是浏览器私有 UI，CSS 与主题变量都改不到 ⇒ 浅色模式下按
+                  操作系统深色模式渲染成黑底。
+             现在改成通用自绘组件 `SuggestInput`：聚焦无条件全量、输入按包含过滤、
+             匹配不到也不拦自由输入。三档各自一个实例（候选池共享同一份字典）。 -->
         <!-- 小单位（基础单位）卡片 -->
         <div class="sub-card">
           <div class="sub-card-hd">小单位（基础单位）</div>
           <div class="pa-form">
-            <label class="pa-f"><span>单位名</span><input v-model="editForm.unit" class="input" list="pa-unit-suggest" placeholder="件"></label>
+            <label class="pa-f"><span>单位名</span>
+              <SuggestInput v-model="editForm.unit" :options="unitSuggest" :loading="unitSuggestLoading"
+                            :load-error="unitSuggestError" placeholder="件" list-label="单位候选"
+                            empty-text="单位档案里还没有单位，可直接输入"
+                            error-text="单位档案读取失败，可直接输入" /></label>
             <label class="pa-f"><span>条码</span><input :value="editForm.barcode || '—'" class="input" readonly aria-readonly="true" title="小单位条码就是这个商品的条码，在「基本信息」页签填或改"></label>
             <label class="pa-f"><span>换算比</span><input class="input" value="1" readonly aria-readonly="true" title="小单位是基准单位，换算比恒为 1"></label>
           </div>
@@ -1161,7 +1183,11 @@ defineExpose({ tryClose, openPriceTab })
         <div class="sub-card">
           <div class="sub-card-hd">中单位</div>
           <div class="pa-form">
-            <label class="pa-f"><span>中单位名<span class="pa-hint">如 条 / 组 / 板；留空 = 无中单位层级</span></span><input v-model="editForm.medium_unit" class="input" maxlength="8" list="pa-unit-suggest" placeholder="如 条"></label>
+            <label class="pa-f"><span>中单位名<span class="pa-hint">如 条 / 组 / 板；留空 = 无中单位层级</span></span>
+              <SuggestInput v-model="editForm.medium_unit" :options="unitSuggest" :loading="unitSuggestLoading"
+                            :load-error="unitSuggestError" maxlength="8" placeholder="如 条" list-label="中单位候选"
+                            empty-text="单位档案里还没有单位，可直接输入"
+                            error-text="单位档案读取失败，可直接输入" /></label>
             <label class="pa-f"><span>中单位条码<span class="pa-hint">选填，扫中包装码用</span></span>
               <input v-model="editForm.medium_barcode" class="input" data-f="medium_barcode"
                      :class="{err: !!errors.medium_barcode}" :aria-invalid="!!errors.medium_barcode"
@@ -1175,7 +1201,11 @@ defineExpose({ tryClose, openPriceTab })
         <div class="sub-card">
           <div class="sub-card-hd">大单位</div>
           <div class="pa-form">
-            <label class="pa-f"><span>大单位名<span class="pa-hint">如 件 / 箱；留空 = 无大单位层级</span></span><input v-model="editForm.large_unit" class="input" maxlength="8" list="pa-unit-suggest" placeholder="如 件"></label>
+            <label class="pa-f"><span>大单位名<span class="pa-hint">如 件 / 箱；留空 = 无大单位层级</span></span>
+              <SuggestInput v-model="editForm.large_unit" :options="unitSuggest" :loading="unitSuggestLoading"
+                            :load-error="unitSuggestError" maxlength="8" placeholder="如 件" list-label="大单位候选"
+                            empty-text="单位档案里还没有单位，可直接输入"
+                            error-text="单位档案读取失败，可直接输入" /></label>
             <label class="pa-f"><span>大单位条码<span class="pa-hint">选填，扫箱码用</span></span>
               <input v-model="editForm.large_barcode" class="input" data-f="large_barcode"
                      :class="{err: !!errors.large_barcode}" :aria-invalid="!!errors.large_barcode"

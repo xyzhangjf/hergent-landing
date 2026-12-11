@@ -1702,6 +1702,21 @@ if (has('skip-sfc')) {
   results.push({ name: '表尾读服务端聚合', ok: r.code === 0, code: r.code })
 }
 
+// 2026-12-11：新建商品 → 包装单位 → 「小单位」下拉只有「件」+ 浅色下弹窗黑底。
+// 根因全是原生 datalist（过滤行为不可关、弹窗是浏览器私有 UI 不可样式化），
+// 已换成自绘候选组件 `src/components/SuggestInput.vue`。本契约钉住它的行为底线：
+// 聚焦无条件全量 / 包含匹配 / 自由输入不被削 / 只用仓内主题变量 / 回车不提交 /
+// 空态三种说清；并守住「其余 8 处 datalist 这轮不许顺手动」。
+// 自带 6 个坏样本自证有牙（去掉 typed 闸门 / 改前缀 / 底色写死 / 回车不拦 /
+// 静默 trim / 空态塞英文缩写）。
+{
+  console.log('\n── 候选输入框行为契约（v1026）──')
+  const r = run('unit-suggest.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '候选输入框契约', ok: r.code === 0, code: r.code })
+}
+
 // ── 汇总 ────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('\n' + '='.repeat(66))
