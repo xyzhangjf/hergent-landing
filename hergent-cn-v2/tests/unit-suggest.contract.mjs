@@ -223,6 +223,166 @@ function judgeNoTemplateRefilter (tpl) {
   return !/v-(?:show|if)\s*=\s*"[^"]*includes\s*\(/.test(tpl)
 }
 
+/** ⑪ 焦点选择器不许**裸匹配** `tabindex`（QA 2026-12-11 二报，一个字符的雷）。
+ *  为什么必须带 `:not([tabindex="-1"])`：`tabindex="-1"` 的语义是「可编程聚焦的**焦点兜底
+ *  容器**」，不是「用户想操作它」；而 `closest()` 是**向上爬**的 —— 只要浮层压在模态卡片上的
+ *  任意位置（卡片背景 / 卡片标题 / 页脚），裸 `[tabindex]` 就会命中模态根
+ *  `<div class="pa-modal pa-edit" tabindex="-1">`，于是整张卡片被当成一个可操作控件，
+ *  压在上面的候选**全部让路**（实测：全屏 pa-full 下 30 条候选只有 1 条能点）。
+ *  🔴 这条只做「文本级」是不够的，但它抓的是「选择器写法」这个唯一入口，够硬。 */
+function judgeFocusSelExcludesTabindexMinus1 (script) {
+  const m = script.match(/const\s+FOCUSABLE_SEL\s*=\s*'([^']*)'/)
+  if (!m) return false
+  const sel = m[1]
+  // ⚠️ `[tabindex]` 这个子串在正确写法里也**存在**（`[tabindex]:not([tabindex="-1"])`
+  //    的开头就是它），所以不能直接用 `/\[tabindex\]/` 判裸匹配 —— 要判「后面没跟 :not 豁免」。
+  if (/\[tabindex\](?!:not\(\[tabindex="-1"\]\))/.test(sel)) return false
+  return /\[tabindex\]:not\(\[tabindex="-1"\]\)/.test(sel)
+}
+
+/** ⑫ **行为级**：浮层底下压着的若是「焦点兜底容器」（模态根 `tabindex="-1"`），
+ *  必须当成「底下没有控件」—— 候选照常选中、不 close、不置 passThrough。
+ *  同时喂一个「底下真的是可编辑输入框」的桩做对照：那一路必须**确实让路**
+ *  （两条分支行为一样 ⇒ 判据本身失效，也算红）。
+ *
+ *  ⚠️ 这里用 `new Function` 直接跑源码的函数体，所以**整段必须是同步的**：
+ *     函数体里一旦出现 `await` / `async`，非 async 的编译环境直接解析失败 ⇒ **假红**。
+ *     假红最危险 —— 后来的人会「顺手放宽判据」把它压绿，真回归就再也拦不住。
+ *     因此本判据遇到 `await` / `async` 一律判红（组件这段逻辑本身也必须是全同步的：
+ *     让路与还原不许跨 await，这是硬约束）。
+ *  ⚠️ 唯一的重写：把 `passThrough` 改名为 `st.passThrough`（**只改名、不动逻辑**），
+ *     好让外层看见这个一次性标记。除此之外喂进去的都是源码原文。 */
+function judgeContainerNotStolen (script) {
+  const need = ['isContainer', 'usableControl', 'focusableOf', 'onPanelPointerDown', 'pick']
+  const bodies = {}
+  for (const n of need) {
+    const b = fnBody(script, n)
+    if (!b) return false
+    if (/\bawait\b/.test(b) || /\basync\b/.test(b)) return false
+    bodies[n] = b
+  }
+  const mSel = script.match(/const\s+FOCUSABLE_SEL\s*=\s*'([^']*)'/)
+  const mTxt = script.match(/const\s+TEXTUAL_SEL\s*=\s*'([^']*)'/)
+  if (!mSel || !mTxt) return false
+  const FOCUSABLE_SEL = mSel[1]
+  const TEXTUAL_SEL = mTxt[1]
+
+  let isContainer, usableControl, focusableOf
+  try {
+    // eslint-disable-next-line no-new-func
+    isContainer = new Function('el', bodies.isContainer)
+    // eslint-disable-next-line no-new-func
+    usableControl = new Function('el', bodies.usableControl)
+    // eslint-disable-next-line no-new-func
+    focusableOf = new Function('isContainer', 'usableControl', 'FOCUSABLE_SEL',
+      'return function focusableOf (node, x, y) {' + bodies.focusableOf + '}')(isContainer, usableControl, FOCUSABLE_SEL)
+  } catch (e) {
+    return false
+  }
+
+  /** 桩 1：模态根（`tabindex="-1"` 的焦点兜底容器）—— 卡片背景命中的就是它。 */
+  const mkContainer = () => {
+    const root = {
+      nodeType: 1,
+      id: 'pa-modal',
+      className: 'pa-modal pa-edit',
+      isContentEditable: false,
+      disabled: false,
+      readOnly: false,
+      getAttribute: (k) => (k === 'tabindex' ? '-1' : null),
+      // 容器不是表单控件（isContainer 的第一道判断就是它）
+      matches: () => false,
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 900, height: 700, right: 900, bottom: 700 }),
+    }
+    // 模拟「选择器里只要出现 [tabindex]（不管有没有 :not）就命中容器」——
+    // 相当于再过一道：即使选择器写法退化，容器型保险也该兜住。
+    root.closest = (sel) => (String(sel).includes('[tabindex]') ? root : null)
+    return root
+  }
+  /** 桩 2：真的「中单位」输入框 —— 这一路必须让路（不取候选、把焦点交过去）。 */
+  const mkEditableInput = () => {
+    const inp = {
+      nodeType: 1,
+      id: 'si-mid-input',
+      isContentEditable: false,
+      disabled: false,
+      readOnly: false,
+      getAttribute: () => null,
+      matches: (sel) => String(sel).includes('input'),
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 32, right: 200, bottom: 32 }),
+    }
+    inp.closest = (sel) => (String(sel).includes('input') ? inp : null)
+    return inp
+  }
+
+  const run = (underNode) => {
+    const st = { passThrough: false }
+    const log = { close: 0, focus: 0, prevent: 0, refocus: 0, emit: [] }
+    // 本实例的触发输入框：与「底下那个控件」必须是**不同**的对象（同一对象不该让路）
+    const inpEl = { value: { nodeType: 1, id: 'si-small-input' } }
+    const close = () => { log.close += 1 }
+    const refocusInput = () => { log.refocus += 1 }
+    const emit = (name, v) => { log.emit.push([name, v]) }
+    const elementUnder = () => ({ node: underNode, x: 400, y: 300 })
+    // 点在浮层里的一条候选上（target 是 li 内的文字，closest('.si-opt') 命中）
+    const li = { nodeType: 1, closest: (sel) => (sel === '.si-opt' ? li : null) }
+    const target = { nodeType: 1, closest: (sel) => (sel === '.si-opt' ? li : null) }
+    const ev = { button: 0, target, clientX: 400, clientY: 300, preventDefault: () => { log.prevent += 1 } }
+
+    let onDown, pickFn
+    try {
+      const downBody = bodies.onPanelPointerDown.replace(/\bpassThrough\b/g, 'st.passThrough')
+      // eslint-disable-next-line no-new-func
+      onDown = new Function('e', 'st', 'close', 'inpEl', 'elementUnder', 'focusableOf',
+        'TEXTUAL_SEL', 'refocusInput',
+        'return function onPanelPointerDown (e) {' + downBody + '}')(ev, st, close, inpEl,
+        elementUnder, focusableOf, TEXTUAL_SEL, refocusInput)
+      const pickBody = bodies.pick.replace(/\bpassThrough\b/g, 'st.passThrough')
+      // eslint-disable-next-line no-new-func
+      pickFn = new Function('st', 'emit', 'close',
+        'return function pick (v) {' + pickBody + '}')(st, emit, close)
+    } catch (e) {
+      return null
+    }
+    onDown(ev)
+    const afterDown = { passThrough: st.passThrough, close: log.close, prevent: log.prevent }
+    pickFn('箱')       // 模拟随后的 @mousedown.prevent="pick(v)"
+    return { afterDown, picked: log.emit.some(([n, v]) => n === 'update:modelValue' && v === '箱') }
+  }
+
+  const asContainer = run(mkContainer())
+  if (!asContainer) return false
+  // 容器不是控件：不让路、不 close、不拦默认动作，候选正常写进值里
+  if (asContainer.afterDown.passThrough !== false) return false
+  if (asContainer.afterDown.close !== 0) return false
+  if (asContainer.afterDown.prevent !== 0) return false
+  if (asContainer.picked !== true) return false
+
+  // 对照：底下真的是可编辑输入框 ⇒ 必须让路（否则这条判据对「真控件」失灵）
+  const asInput = run(mkEditableInput())
+  if (!asInput) return false
+  if (asInput.afterDown.passThrough !== true) return false
+  if (asInput.afterDown.close !== 1) return false
+  if (asInput.afterDown.prevent !== 1) return false
+  return asInput.picked === false      // 放行标记生效 ⇒ 候选没被写进去
+}
+
+/** ⑬ 「只收面板」那一支必须**把焦点收回输入框**：浮层是 Teleport 到 body 的，
+ *  按下的默认动作会把焦点交给「焦点兜底容器」（模态根 `tabindex="-1"`）——
+ *  用户接着打字就打到空处（QA 二报实测）。收焦点还不许顺手把面板重开。 */
+function judgeBlankKeepsFocus (script) {
+  const body = fnBody(script, 'onPanelPointerDown')
+  if (!body) return false
+  if (!/refocusInput\s*\(\s*\)/.test(body)) return false
+  const rf = fnBody(script, 'refocusInput')
+  if (!rf) return false
+  if (!/inpEl\.value/.test(rf)) return false
+  if (!/keepFocus/.test(rf)) return false
+  const onF = fnBody(script, 'onFocus')
+  if (!onF) return false
+  return /if\s*\(keepFocus\)\s*return/.test(onF)
+}
+
 /** ⑥ 自由输入不被削：输入即原样上抛，不许 trim / 截断 / 改写。 */
 function judgeFreeInput (script) {
   if (!/emit\('update:modelValue',\s*e\.target\.value\)/.test(script)) return false
@@ -296,6 +456,13 @@ console.log('\n【6】空态文案：三种「没有」必须说清，且中文�
 console.log('\n【6b】浮层不许替用户做决定（QA 2026-12-11：点中单位却改了小单位）')
 {
   ok(judgePassThrough(cmpTpl, cmpScr), 'pointerdown 先探查浮层底下是什么：命中的是别的可聚焦控件就交还焦点、不取候选')
+}
+
+console.log('\n【6c】浮层底下的「焦点兜底容器」不算控件（QA 2026-12-11 二报：9/10 候选点不中）')
+{
+  ok(judgeFocusSelExcludesTabindexMinus1(cmpScr), 'FOCUSABLE_SEL 带 :not([tabindex="-1"])，不裸匹配 [tabindex]')
+  ok(judgeContainerNotStolen(cmpScr), '行为级：底下是模态根（tabindex="-1"）→ 不让路、不 close、候选照常选中；底下是输入框才让路')
+  ok(judgeBlankKeepsFocus(cmpScr), '点浮层空白/内边距只收面板，且把焦点收回原输入框（不重开面板）')
 }
 
 console.log('\n【7】接入点：只动这一页的三档单位名')
@@ -406,6 +573,23 @@ console.log('\n【9】坏样本自证（判据有牙）')
   const badN = cmpScr.replace('  void el.offsetHeight\n', '')
   ok(badN !== cmpScr, '坏样本 N 确实被改动')
   ok(judgePassThrough(cmpTpl, badN) === false, '坏样本 N：不强制样式刷新 → 判据 ⑧ 判红')
+
+  // P（QA 二报的那个字符）：FOCUSABLE_SEL 改回裸 [tabindex] ⇒ 模态根被当成控件、候选全让路
+  const badP = cmpScr.replace('[tabindex]:not([tabindex="-1"])', '[tabindex]')
+  ok(badP !== cmpScr, '坏样本 P 确实被改动')
+  ok(judgeFocusSelExcludesTabindexMinus1(badP) === false, '坏样本 P：焦点选择器裸匹配 [tabindex] → 判据 ⑪ 判红')
+
+  // Q：把 focusableOf 里那道「容器型」保险去掉 ⇒ 选择器再退化时无人兜底
+  const badQ = cmpScr
+    .replace('if (isContainer(node)) return null', '')
+    .replace('if (ctl && !isContainer(ctl)) return ctl', 'if (ctl) return ctl')
+  ok(badQ !== cmpScr && !/isContainer\(node\)/.test(badQ), '坏样本 Q 确实被改动')
+  ok(judgeContainerNotStolen(badQ) === false, '坏样本 Q：去掉容器保险 → 判据 ⑫ 判红')
+
+  // R：「只收面板」后不还焦点 ⇒ 焦点停在模态根，用户接着打字打到空处
+  const badR = cmpScr.replace('  close()\n  refocusInput()\n', '  close()\n')
+  ok(badR !== cmpScr, '坏样本 R 确实被改动', 'mutator 与源码写法脱节（这一支的写法变了就同步改这里）')
+  ok(judgeBlankKeepsFocus(badR) === false, '坏样本 R：只收面板不还焦点 → 判据 ⑬ 判红')
 }
 
 console.log('\n【10】收尾：源码未被本测试污染')

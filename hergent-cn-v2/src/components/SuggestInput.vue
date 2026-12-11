@@ -136,6 +136,9 @@ const panelEl = ref(null)
 /* 「这一下是点在浮层底下那个控件上」的一次性标记：pointerdown 判定完 → mousedown 若仍落在
    某条候选项上，pick() 必须放行而不是写值。每次 openPanel 复位，避免陈旧值吞掉下一次真选。 */
 let passThrough = false
+/* 「这次 focus 是我们自己把焦点收回来，不要顺手重开面板」的一次性标记。
+   focus() 是同步派发的，所以只在 refocusInput() 里亮一下、立刻灭。 */
+let keepFocus = false
 
 const open = ref(false)
 /** 是否由用户敲键触发过滤。聚焦时为 false ⇒ 展示全量（这就是「聚焦无条件全量」的落点）。 */
@@ -245,7 +248,11 @@ function close () {
 
 /* ---------------- 事件 ---------------- */
 
-function onFocus () { openPanel() }
+function onFocus () {
+  // 收回焦点这一下不要顺手把面板重开（否则「点浮层内边距 = 只收面板」就变成了「收完又开」）
+  if (keepFocus) return
+  openPanel()
+}
 
 function onInput (e) {
   // 🔴 原样上抛（含前端已有空格），组件不 trim、不纠正 —— 自由输入语义不许被削
@@ -330,13 +337,33 @@ function pick (v) {
    🔴 只让**能编辑**的控件优先：本页的「条码」「小单位换算比」都是 `readonly`，
       点它们没有任何用处，用户不可能是在点它 —— 它们不该把这一下从候选手上抢走
       （真机实测：不排除 readonly 时，小单位浮层里前两条候选正好压在自己的换算比上，
-       点下去只是把焦点挪到那个只读框，候选选不中）。 */
+       点下去只是把焦点挪到那个只读框，候选选不中）。
+   🔴 `[tabindex]` 必须带 `:not([tabindex="-1"])`（QA 2026-12-11 二报复验，一个字符的雷）：
+      `tabindex="-1"` 是「可编程聚焦的**焦点兜底容器**」，不是「用户想操作的控件」。
+      模态根 `<div class="pa-modal pa-edit" tabindex="-1">` 正是这么写的，而 `closest()`
+      是**向上爬**的 —— 只要浮层压在这块卡片上的任意位置（卡片背景、标题、页脚），
+      `closest('[tabindex]')` 都会命中模态根，于是整张卡片被当成一个可操作控件、候选全部让路。
+      实测：全屏模式下中/大单位面板 10 条候选 **0 条**能点；改掉这一个字符后 8/10。 */
 
-const FOCUSABLE_SEL = 'input, select, textarea, button, a[href], [tabindex]'
+const FOCUSABLE_SEL = 'input, select, textarea, button, a[href], [tabindex]:not([tabindex="-1"])'
 /* 「这次按下只需要把焦点交给它、别的不需要」的控件：文本框类。
    对它们要 preventDefault，否则按下的默认动作会在我们 focus() 之后又把焦点抢回去
    （真机实测：焦点最终落回原来的输入框，用户以为没反应）。 */
 const TEXTUAL_SEL = 'input:not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]):not([type=reset]), textarea'
+
+/** 容器型节点（模态根 / 抽屉根 / 页面根 / 表格壳）：**能聚焦，但不是「用户想操作它」**。
+ *  有些容器挂 `tabindex="-1"` 只为「打开时把焦点兜进去」「Esc 能收全局键」，
+ *  点它等于点空白。命中这类节点一律按「底下没有控件」处理 ⇒ 候选正常选中。
+ *  两道保险：选择器里已经排除 `tabindex="-1"`，这里再挡一次 —— 将来谁写出别的容器
+ *  （例如带 `contenteditable=false` 的壳、或者又给容器加了 `tabindex="-1"`）也不会重演。 */
+function isContainer (el) {
+  if (!el || el.nodeType !== 1) return false
+  if (typeof el.matches !== 'function') return false
+  if (el.matches('input, select, textarea')) return false      // 表单控件永远不算容器
+  if (el.isContentEditable) return false                       // 可编辑区算「能操作」
+  if (el.getAttribute('tabindex') === '-1') return true
+  return false
+}
 
 /** 这一下真正压在浮层底下的是什么（浮层先让路，命中完立刻还原 —— 全程同步）。
  *  返回 `{ node, x, y }`：`x / y` 是**真正用来探查的那个点**（可能是退路点，不一定是指针坐标），
@@ -398,10 +425,12 @@ function usableControl (el) {
  *     判不出来就往安全的一侧倒。 */
 function focusableOf (node, x, y) {
   if (!node || node.nodeType !== 1) return null
+  // 命中容器本身或容器内部（卡片背景 / 标题 / 页脚）⇒ 底下没有「用户想点的控件」
+  if (isContainer(node)) return null
   const ctl = usableControl(node.closest(FOCUSABLE_SEL))
-  if (ctl) return ctl
+  if (ctl && !isContainer(ctl)) return ctl
   const lb = node.closest('label')
-  if (!lb || !usableControl(lb.control)) return null
+  if (!lb || !usableControl(lb.control) || isContainer(lb.control)) return null
   const hasPoint = typeof x === 'number' && typeof y === 'number' && (x || y)
   if (!hasPoint) return lb.control
   const r = lb.control.getBoundingClientRect()
@@ -439,7 +468,25 @@ function onPanelPointerDown (e) {
     return
   }
   if (onOption) return        // 底下没别的控件 ⇒ 就是来选候选的，交给 @mousedown.prevent="pick"
-  close()                     // 点在浮层空白 / 边缘 / 滚动条上，底下也没有控件 ⇒ 只收面板
+  // 点在浮层空白 / 内边距 / 边缘 / 滚动条上，底下也没有控件 ⇒ 只收面板。
+  // 🔴 但**不许顺手把焦点丢掉**：浮层是 Teleport 到 body 的，按下的默认动作会把焦点交给
+  //    那个「焦点兜底容器」（模态根 `tabindex="-1"`）—— 用户接着打字就打到空处
+  //    （QA 二报复验实测）。所以既拦掉默认动作，又显式把焦点收回输入框。
+  e.preventDefault()
+  close()
+  refocusInput()
+}
+
+/** 把焦点收回本组件自己的输入框，且**不重开面板**（走 keepFocus 一次性标记）。 */
+function refocusInput () {
+  const el = inpEl.value
+  if (!el) return
+  if (document.activeElement === el) return
+  keepFocus = true
+  try { el.focus({ preventScroll: true }) } catch (err) {
+    try { el.focus() } catch (err2) { /* 不可聚焦就算了 */ }
+  }
+  keepFocus = false
 }
 
 /* ---------------- 外部关闭 / 跟随滚动 ---------------- */
