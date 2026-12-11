@@ -30,7 +30,7 @@
       :placeholder="placeholder"
       :aria-expanded="open ? 'true' : 'false'"
       aria-autocomplete="list"
-      :aria-controls="listId"
+      :aria-controls="open ? listId : null"
       :aria-activedescendant="activeDescendant"
       @input="onInput"
       @focus="onFocus"
@@ -44,17 +44,25 @@
          层级取 `--z-sug-pop`（1150，本仓「建议浮层」语义档），高于页面模态，
          与 Forecast 商品名建议浮层同档 —— 同一语义不该有两个层级。 -->
     <Teleport to="body">
+      <!-- 🔴 `@pointerdown` 是「别让浮层替用户做决定」那一条的落点（2026-12-11 QA 复报）：
+           浮层盖住下一行的输入框时，用户点那个框，命中的却是一条候选项 ——
+           实测把小单位从「件」改成了「盒」，而用户根本没想改它。
+           处理办法：按下瞬间先临时让路，问一句「这一下真正压着谁」，
+           底下若是**别的可聚焦控件**就把焦点交给它、绝不取候选。细节见 onPanelPointerDown。 -->
       <div
         v-if="open"
         ref="panelEl"
         class="si-pop"
         :style="panelStyle"
         :data-placement="pos.up ? 'up' : 'down'"
+        @pointerdown="onPanelPointerDown"
       >
         <!-- 空态三种，文案必须区分开：用户看到「没有」时要知道是"确实没建"还是"没读到"，
              两者的处置完全不同（前者去建字典，后者重试 / 找管理员）。 -->
         <div v-if="panelMsg" class="si-empty" role="status">{{ panelMsg }}</div>
-        <ul v-else :id="listId" class="si-list" role="listbox" :aria-label="listLabel">
+        <!-- 🔴 列表**始终渲染**（空态时就是空的）：`aria-controls` 指向的 id 必须真的存在，
+             否则屏读器报「悬空引用」。空态文案放在 listbox 外面，避免往 listbox 里塞非 option 子节点。 -->
+        <ul :id="listId" class="si-list" role="listbox" :aria-label="listLabel">
           <li
             v-for="(v, i) in filtered"
             :id="optId(i)"
@@ -125,6 +133,9 @@ const optId = (i) => `${uid}-opt-${i}`
 
 const inpEl = ref(null)
 const panelEl = ref(null)
+/* 「这一下是点在浮层底下那个控件上」的一次性标记：pointerdown 判定完 → mousedown 若仍落在
+   某条候选项上，pick() 必须放行而不是写值。每次 openPanel 复位，避免陈旧值吞掉下一次真选。 */
+let passThrough = false
 
 const open = ref(false)
 /** 是否由用户敲键触发过滤。聚焦时为 false ⇒ 展示全量（这就是「聚焦无条件全量」的落点）。 */
@@ -222,6 +233,7 @@ function openPanel () {
   open.value = true
   typed.value = false
   idx.value = -1
+  passThrough = false
   place()
 }
 
@@ -295,10 +307,139 @@ function onKeydown (e) {
 }
 
 function pick (v) {
+  // 这一下已经被判定为「用户其实在点下层的控件」⇒ 不许把候选写进值里
+  if (passThrough) { passThrough = false; return }
   if (v == null) return
   emit('update:modelValue', v)
   emit('pick', v)
   close()
+}
+
+/* ---------------- 浮层挡住的其实是别的控件（QA 2026-12-11 复报） ----------------
+   症状：小单位候选开着 → 用户去点下面的「中单位」输入框 → 命中浮层里的候选项 →
+        小单位被改成那个候选（实测「件」→「盒」），用户根本没想改小单位。
+   为什么不能用 click 判：click 时元素早已拿到焦点、默认行为也发生了，来不及。
+   为什么要在同一个同步块里让路再还原：中间只要过一次 await / 微任务，
+   这次按下的后续事件就已经落到旧 DOM 上，等于白让一次。
+
+   ⚠️ 取舍（重要，别当成 bug 再改回去）：判据是「这一下底下压着一个**别的、真能操作的控件**」，
+      此时优先把焦点交给那个控件、不取候选。代价是——当某条候选项正好压在邻座**可编辑**
+      控件的框体上时，那一条不能用鼠标点（键盘 ↑↓ 和直接输入照样可选）。
+      反过来如果优先取候选，用户「点下面那个框」就永远是被改成错值，两种错里这是更坏的那种。
+      所以判定顺序是：**底下的可编辑控件优先 > 候选项 > 只收面板**。
+   🔴 只让**能编辑**的控件优先：本页的「条码」「小单位换算比」都是 `readonly`，
+      点它们没有任何用处，用户不可能是在点它 —— 它们不该把这一下从候选手上抢走
+      （真机实测：不排除 readonly 时，小单位浮层里前两条候选正好压在自己的换算比上，
+       点下去只是把焦点挪到那个只读框，候选选不中）。 */
+
+const FOCUSABLE_SEL = 'input, select, textarea, button, a[href], [tabindex]'
+/* 「这次按下只需要把焦点交给它、别的不需要」的控件：文本框类。
+   对它们要 preventDefault，否则按下的默认动作会在我们 focus() 之后又把焦点抢回去
+   （真机实测：焦点最终落回原来的输入框，用户以为没反应）。 */
+const TEXTUAL_SEL = 'input:not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]):not([type=reset]), textarea'
+
+/** 这一下真正压在浮层底下的是什么（浮层先让路，命中完立刻还原 —— 全程同步）。
+ *  返回 `{ node, x, y }`：`x / y` 是**真正用来探查的那个点**（可能是退路点，不一定是指针坐标），
+ *  后面的「这个控件算不算用户要点的那个」要按这个点判，不能拿指针坐标硬套。
+ *  🔴 `void el.offsetHeight` 不是凑数：只改 style 而不强制一次样式刷新，`elementFromPoint`
+ *     有可能仍按**旧值**命中浮层自己（实测就是这样：探针永远返回浮层 ⇒ 判定永远走不到
+ *     「底下是别的控件」那一支）。读一次布局属性把样式刷下去，代价是一次同步 reflow。
+ *  🔴 兜底：万一探针还是命中浮层内部，返回 null 让上层走「只收面板」——
+ *     宁可这一下不选，也绝不错改用户的值。 */
+function elementUnder (e) {
+  const el = panelEl.value
+  if (!el) return null
+  const prev = el.style.pointerEvents
+  el.style.pointerEvents = 'none'
+  void el.offsetHeight
+  const target = e.target
+  /** 退路点：这一条候选自己的矩形（横向只取靠左 24px —— 候选文字就在那儿） */
+  const targetPoint = () => {
+    if (!target || typeof target.getBoundingClientRect !== 'function') return null
+    const r = target.getBoundingClientRect()
+    if (!r || (!r.width && !r.height)) return null
+    return { x: r.left + Math.min(r.width / 2, 24), y: r.top + r.height / 2 }
+  }
+  // 坐标缺失（个别输入通道给 0,0）时不要拿 (0,0) 去探 —— 那会探到页面左上角，
+  // 得出「底下没控件」的错误结论，进而把候选写进值里。直接用退路点。
+  let pt = (e.clientX || e.clientY) ? { x: e.clientX, y: e.clientY } : targetPoint()
+  let node = pt ? document.elementFromPoint(pt.x, pt.y) : null
+  if (!node || el.contains(node)) {
+    // 还是浮层自己（含「点的是内边距 / 滚动条」这类情形）⇒ 换候选自己的矩形再探一次
+    const alt = targetPoint()
+    if (alt && (!pt || alt.x !== pt.x || alt.y !== pt.y)) {
+      pt = alt
+      node = document.elementFromPoint(alt.x, alt.y)
+    }
+  }
+  el.style.pointerEvents = prev
+  if (!node || el.contains(node)) return null
+  return { node, x: pt.x, y: pt.y }
+}
+
+/** 这个控件**真的能操作**吗（≠「能聚焦」）。
+ *  本页的「条码」「小单位换算比」都是 `readonly`：能聚焦，但点了什么也做不了 ——
+ *  用户不可能是在点它，所以它不该把这一下从候选手上抢走。`disabled` 同理（本来就聚焦不了）。
+ *  button / a / [tabindex] 上没有 readOnly 属性（undefined），照旧算数。 */
+function usableControl (el) {
+  if (!el || el.nodeType !== 1) return null
+  if (el.disabled) return null
+  if (el.readOnly) return null
+  return el
+}
+
+/** 命中的节点 → 它代表的可操作控件（含 <label> 包着的那个）。
+ *  🔴 `<label>` 这一支**只认框体本身压着这一下**的情形（指针落在那个输入框的矩形里）。
+ *     为什么加这条限制：浮层盖住的往往是一整条 `label`（字段名 + 提示 + 输入框 + 报错行），
+ *     若整条 label 都算「用户想点的控件」，浮层里压在这条 label 上的那几行候选就点不动了
+ *     （点下去只是把焦点挪走，值没变）—— 那是把「误改」换成了「点不中」，一样是坏的。
+ *     只认输入框矩形，能把让路的面积从「整条 label」缩到「那一个框」。
+ *  🔴 坐标拿不到时**按控件处理**（不按候选）：这一支的全部意义是别擅自写值，
+ *     判不出来就往安全的一侧倒。 */
+function focusableOf (node, x, y) {
+  if (!node || node.nodeType !== 1) return null
+  const ctl = usableControl(node.closest(FOCUSABLE_SEL))
+  if (ctl) return ctl
+  const lb = node.closest('label')
+  if (!lb || !usableControl(lb.control)) return null
+  const hasPoint = typeof x === 'number' && typeof y === 'number' && (x || y)
+  if (!hasPoint) return lb.control
+  const r = lb.control.getBoundingClientRect()
+  if (!r || (!r.width && !r.height)) return null
+  const inside = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
+  return inside ? lb.control : null
+}
+
+function onPanelPointerDown (e) {
+  if (e.button != null && e.button !== 0) return   // 右键 / 中键不接管
+  passThrough = false
+  const hit = e.target
+  const onOption = !!(hit && hit.closest && hit.closest('.si-opt'))
+
+  const under = elementUnder(e)
+  const ctl = under ? focusableOf(under.node, under.x, under.y) : null
+  if (ctl && ctl !== inpEl.value) {
+    // 用户要的是底下那个控件：收面板 + 把焦点交过去，**不取候选**
+    passThrough = true
+    close()
+    // 文本框类：按下的默认动作会把焦点又送回原控件（实测焦点最终落回「小单位」），
+    // 所以这里必须拦掉默认动作，只保留我们自己给的焦点。
+    // select / button / a 这类「点它就是要它自己动作」的不拦，让 click 正常发生。
+    if (typeof ctl.matches === 'function' && ctl.matches(TEXTUAL_SEL)) e.preventDefault()
+    try { ctl.focus({ preventScroll: true }) } catch (err) { try { ctl.focus() } catch (err2) { /* 不可聚焦就算了 */ } }
+    // 🔴 兜底再补一次：同一次按下里浏览器还会跑默认动作（可能把焦点送回去）。
+    //    放到下一个任务里校正一次，这才保证「点哪个框，焦点就在哪个框」。
+    //    只在真的跑偏时才动手，正常情况不干扰浏览器。
+    const goal = ctl
+    setTimeout(() => {
+      if (document.activeElement !== goal && document.contains(goal)) {
+        try { goal.focus({ preventScroll: true }) } catch (err) { /* 不可聚焦就算了 */ }
+      }
+    }, 0)
+    return
+  }
+  if (onOption) return        // 底下没别的控件 ⇒ 就是来选候选的，交给 @mousedown.prevent="pick"
+  close()                     // 点在浮层空白 / 边缘 / 滚动条上，底下也没有控件 ⇒ 只收面板
 }
 
 /* ---------------- 外部关闭 / 跟随滚动 ---------------- */
