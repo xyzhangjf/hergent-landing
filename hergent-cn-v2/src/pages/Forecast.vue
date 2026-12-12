@@ -3019,6 +3019,8 @@ import { normRole, roleName, isCanonicalRole, ROLE_VIEW_TOKEN_NAMES, canViewFore
 import { fmt, fmtBox, statFmt, toHalfNum, parseNumInput } from '../utils/forecast/format.js'
 import { rowSum, rowSumAll, rowExtraQty, rowFinalQty, factoryPrice, perCase, boxesOf, rowBoxes, boxMissing, boxText, priceAuto, priceInherit, inheritPeriodLabel, pricePerCase, pricePh, priceTitle, amountValue, allocOfStore, rowHasAlloc, intAllocSmall, roundDirOf, extraShowSmall, extraIsAuto, extraAlignSmall, extraSaveBox, prefillExtraSmall } from '../utils/forecast/calc.js'
 import { fmtDate, addDaysStr, shiftPeriodNameDates, parseArrivalWeekdays, countWeekdayArrivalsInWindow, parsePeriodDates, buildPeriodName, periodNameHasBothDates, ARR_WEEKDAY_CN } from '../utils/forecast/date.js'
+// v1032：导出/复制口径里「数值 0 留空」的唯一判据（行为级契约钉在 tests/forecast-export-zero-blank.contract.mjs）
+import { blankZero } from '../utils/forecast/cellValue.js'
 
 const periods = ref([])
 /* 🔴 purchase_orders.status 是后端英文枚举（DDL CHECK：draft / pending_approval /
@@ -4540,23 +4542,32 @@ function cellRaw(it, col) {
   const r = it && it.r ? it.r : it
   if (!r) return ''
   if (col.type === 'seq') return it && it.seq != null ? it.seq : ''
-  /* 🔴 无报单 = **空串**，不是 0：屏幕那一格本来就是空白（客户列是跨期名册，谁没报就是空）。
-     写 0 会把「没报」和「报了 0」混为一谈，主管的均值/计数全被污染。 */
+  /* 🔴 无报单 = **空串**，不是 0（v1032 补齐另一半）。
+     v703 只写了「缺这个键 ⇒ 空」，但真实数据里大量是**显式 0**而不是缺键：
+       · `addUnit()` 新增客户列时给每一行 `qtyByUnit[v] = 0`；
+       · 草稿恢复 / 复制行也显式写 0。
+     于是导出文件满屏 0、屏幕却是空白 —— 这是主管报障「报单数据是 0 的请做成空」的直接来源。
+     现在「缺键」与「显式 0」两种来源都收敛成空串：屏幕那一格本来就是空白（客户列是跨期名册，
+     谁没报就是空）；0 在 Excel 里是视觉噪音，会盖住真正要看的数；而 0 与空在
+     求和/均值/计数上等价，留空**不产生语义损失**。判据统一走 `blankZero()`。
+     🔴 负数（减单/退单造成的最终下单为负）必须原样进文件 —— `blankZero` 只吞 0，不吞负数。
+     🔴 主档列（type === 'master'）的 0 不动：那里的 0 是**真实档案值**（档案售价就是 0 元），
+        留空会被读成"没录"，属于另一类语义，本轮不涉及。序号列（type === 'seq'）同理不动。 */
   if (col.type === 'qty') {
     const v = r.qtyByUnit ? r.qtyByUnit[col.key] : undefined
-    return v == null ? '' : v
+    return blankZero(v)
   }
   if (col.type === 'master') {
     const v = masterVal(r, col)          // 与页面同一个函数（含 '—' 占位）
     return v === '—' ? '' : v            // '—' 是视觉占位，不是数据
   }
-  if (col.key === 'qty') return r.total == null ? '' : r.total
-  if (col.key === 'boxes') return boxMissing(r) ? '' : rowBoxes(r)   // '缺规格' 不进文件
-  if (col.key === 'ai') return r.suggestAudited && r.suggest != null ? r.suggest : ''
-  if (col.key === 'extra') return rowExtraQty(r)
-  if (col.key === 'final') return rowFinalQty(r)
-  if (col.key === 'price') { const pc = pricePerCase(r); return pc == null ? '' : pc }
-  if (col.key === 'amount') { const av = amountValue(r); return av == null ? '' : av }
+  if (col.key === 'qty') return blankZero(r.total)
+  if (col.key === 'boxes') return boxMissing(r) ? '' : blankZero(rowBoxes(r))   // '缺规格' 不进文件
+  if (col.key === 'ai') return r.suggestAudited && r.suggest != null ? blankZero(r.suggest) : ''
+  if (col.key === 'extra') return blankZero(rowExtraQty(r))
+  if (col.key === 'final') return blankZero(rowFinalQty(r))
+  if (col.key === 'price') { const pc = pricePerCase(r); return pc == null ? '' : blankZero(pc) }
+  if (col.key === 'amount') { const av = amountValue(r); return av == null ? '' : blankZero(av) }
   return ''
 }
 /* 行序 = 屏幕上从上到下。`flatItems` 已含 sortedRows（表头排序）+ rowFilterPass
@@ -10422,6 +10433,9 @@ function copyQty() {
      · 行序 = 屏幕从上到下（含排序、品牌/到货周期/搜索/列筛选、分组折叠的影响）；
      · 无报单格**留空**（TSV 里是两个连续制表符），**绝不写 0** —— 屏幕就是空白，
        写 0 会把「没报」与「报了 0」混为一谈，主管算均值/计数全被污染。
+       v1032：这句话原来的实现只挡了「缺这个键」，挡不住数据里大量存在的**显式 0**
+       （`addUnit()` 建列时给每行塞 0、草稿恢复/复制行也写 0）⇒ 粘出来满屏 0。
+       现在缺键与显式 0 都走 `blankZero()` 收敛成空，负数原样保留（见 `cellRaw()` 的同一段注释）。
    格式 = TSV（`\t` 分列、`\r\n` 分记录）：Excel 粘贴零调整的唯一稳妥格式 ——
      逗号会被 Excel 按 CSV 猜列，中文列名一多就错位；`\r\n` 比 `\n` 在 Windows Excel 里更稳。
    🔴 因为**不含商品名**，粘贴位置必须与页面行序对齐（主管的表里已有商品行）。
@@ -10435,7 +10449,13 @@ function copyReportMatrix() {
   const clean = v => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ')
   const lines = items.map(it => units.map(u => {
     const q = it.r.qtyByUnit ? it.r.qtyByUnit[u.name] : undefined
-    return q == null ? '' : clean(q)
+    /* v1032：与 `cellRaw()` 同一判据 —— **显式 0 也留空**，不只是缺键。
+       用户说"导出"，但一键复制粘进 Excel 是同一个意图、同一批数据；
+       只改导出的话，主管换个按钮又是满屏 0，会再来一轮。
+       🔴 顺序不能反：先 `blankZero` 判空、非空再过 `clean`（clean 只负责清制表符/换行，
+          它在 `null` 上是靠 `v == null` 兜的，别指望它顺手吞 0）。 */
+    const b = blankZero(q)
+    return b === '' ? '' : clean(b)
   }).join('\t'))
   const first = items[0].r.name || '—'
   const last = items[items.length - 1].r.name || '—'

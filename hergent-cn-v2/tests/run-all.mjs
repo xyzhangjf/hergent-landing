@@ -555,6 +555,20 @@ if (has('skip-sfc')) {
   results.push({ name: '表尾合计取数', ok: r.code === 0, code: r.code })
 }
 
+// ── ㊱ 导出/复制「数值 0 留空」契约（v1032）────────────────────
+/* 报障：「主管在导出预报订单进行修改时，报单数据是 0 的请把它做成是空，不要显示 0。」
+   根因不是漏了判空，而是 v703 的判据只挡「缺这个键」（`v == null`），挡不住数据里大量
+   存在的**显式 0**（`addUnit()` 建客户列时给每行塞 0、草稿恢复/复制行也写 0）。
+   本契约钉：判据行为（0 留空 / 负数原样）+ 8 个数值分支全部接线 + 主档列与序号列
+   **不许**被误伤 + 一键复制同源 + 屏幕口径（cellText）不动，自带 3 个坏样本自证有牙。 */
+{
+  console.log('\n── ㊱ 导出/复制「数值 0 留空」契约（v1032）──')
+  const r = run('forecast-export-zero-blank.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '导出零值留空', ok: r.code === 0, code: r.code })
+}
+
 // ── ㉝ 护栏注册自检（防「写了但没人跑」的孤儿护栏）──────────────
 /* 🔴 本文件**不自动扫描** tests 目录，每个契约都要在上面的块里显式 `run(...)`。
    代价是：新加的 .contract.mjs 只要忘了注册，就会静默地永远不执行 ——
