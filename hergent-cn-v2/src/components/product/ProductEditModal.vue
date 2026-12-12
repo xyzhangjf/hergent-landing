@@ -1117,7 +1117,16 @@ defineExpose({ tryClose, openPriceTab })
             <input v-if="isAdd" v-model="editForm.product_code" class="input" data-f="product_code" placeholder="选填，上游厂家编码">
             <input v-else :value="detailTarget?.product_code || '—'" class="input" readonly aria-readonly="true" title="厂家编码由上游同步，不可修改">
           </label>
-          <label class="pa-f"><span>品牌<span class="pa-hint">保存时自动归一</span></span><input v-model="editForm.brand" class="input" list="pa-brand-list" placeholder="可手填或选已有"></label>
+          <!-- 2026-12-12：品牌候选原来靠 `<input list="pa-brand-list">`，而那个候选清单节点
+               **不在本组件里**，它挂在 `ProductArchive.vue` 的模板底部（另一个 1500 多行的
+               页面文件），意味着：本弹窗被别的页面复用时品牌候选会静默消失，且「组件依赖父页
+               模板里某个全局 id」这种耦合查起来极难。现在改成读本组件已有的 `brandOptions`
+               prop（来源 `/api/brands`，ProductArchive 已在传），跨文件耦合就此解除。 -->
+          <label class="pa-f"><span>品牌<span class="pa-hint">保存时自动归一</span></span>
+            <SuggestInput v-model="editForm.brand" :options="brandOptions" placeholder="可手填或选已有"
+                          list-label="品牌候选"
+                          empty-text="品牌档案里还没有品牌，可直接输入"
+                          error-text="品牌候选读取失败，可直接输入" /></label>
           <label class="pa-f"><span>别名<span class="pa-hint">逗号分隔的俗称，用于智能匹配</span></span><input v-model="editForm.alias" class="input" placeholder="如 纯甄,蒙牛纯甄"></label>
           <!-- v983（S4）：商品标签 —— 与「客户标签」共用一套字典（tag_definitions.tag_type='product'），
                不另立第二份打标。保存时按逗号文本写回 products.tags（后端白名单已放行）。 -->
@@ -1157,8 +1166,8 @@ defineExpose({ tryClose, openPriceTab })
           <span class="pa-unit-entry-tx">单位名可以从「单位档案」里挑；<b>换算比</b>在下面三张卡片里填。</span>
           <button type="button" class="btn btn-ghost btn-sm" @click="unitDictOpen = true">单位档案</button>
         </div>
-        <!-- 🔴 2026-12-11：这里原来是一个 `<datalist id="pa-unit-suggest">`，三档单位名共用。
-             删掉它的原因（真机取证，不是审美问题）：
+        <!-- 🔴 2026-12-11：这里原来是一个原生候选清单节点（`datalist`，id=`pa-unit-suggest`），
+             三档单位名共用。删掉它的原因（真机取证，不是审美问题）：
                ① 原生 datalist 的过滤是浏览器固有行为 —— 小单位默认值「件」一进框，
                   聚焦后候选就只剩「件」一条（用户报的「下拉只有件」正是这个，
                   字典本身有 10 条、接口 200）。它做到"聚焦即全量"这件事，没有开关。
@@ -1501,6 +1510,12 @@ defineExpose({ tryClose, openPriceTab })
 /* v241：34px 是全站**独有的第三档**（全局只有 .input=40px 与 .fld=32px 两档）。
    弹窗表单密集 ⇒ 取紧凑档 32px，内距对齐 .fld(0 10px)，消除第三档。 */
 .pa-f .input{height:32px;padding:0 var(--sp-h10)}
+/* 🔴 2026-12-12：品牌 / 三档单位名改用 `SuggestInput` 后，input 套在子组件根节点那层
+   `.si` div 里；scoped 的 data-v 只落到子组件**根节点**，落不进内部 input ⇒
+   上面那条 32px 够不到它，它退回全局 `.input` 的 40px 高 + 16px 内边距 ⇒
+   同一张卡片里「单位名」比隔壁「条码 / 换算比」高 8px（真机实测 40 vs 32，全屏态很明显）。
+   :deep() 把同一套尺寸补进去 —— 只补尺寸，颜色 / 边框 / 圆角仍由全局 `.input` 提供。 */
+.pa-f :deep(.si-input){height:32px;padding:0 var(--sp-h10)}
 
 /* v241：11px + --t3 的实测对比度只有 **2.5:1**（WCAG AA 正文要求 4.5:1，11px 不属
    「大字」无豁免）⇒ 说明性文字对弱视用户基本不可读。字号提到 --fs-sm(12px)、

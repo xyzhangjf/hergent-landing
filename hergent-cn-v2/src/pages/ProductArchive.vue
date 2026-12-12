@@ -146,8 +146,16 @@
                       @click="canEdit && openOrd(p)">未设</span>
               </td>
               <td v-if="isVisible('brand')" class="pa-brand-cell">
-                <input v-if="editingId === p.id" v-model="editBrand" class="input pa-brand-input" list="pa-brand-list"
-                       @keyup.enter="saveBrand(p)" @blur="saveBrand(p)">
+                <!-- 2026-12-12：行内改品牌原来用 `<input list="pa-brand-list">` 指向本页底部那个
+                     共享 datalist。原生面板聚焦时按框内既有品牌名过滤（改「蒙牛纯甄」只能看到
+                     它自己一条），且面板是浏览器私有 UI、本仓主题令牌够不到。
+                     现在候选直接由 `:options="brandOptions"` 交给自绘组件，`@keyup.enter` /
+                     `@blur` 两个保存时机逐字保留（组件把 $attrs 绑到内部 input 上，事件照旧派发）。 -->
+                <SuggestInput v-if="editingId === p.id" v-model="editBrand" class="pa-brand-input"
+                              :options="brandOptions" list-label="品牌候选"
+                              empty-text="品牌档案里还没有品牌，可直接输入"
+                              error-text="品牌候选读取失败，可直接输入"
+                              @keyup.enter="saveBrand(p)" @blur="saveBrand(p)" />
                 <span v-else class="pa-brand" @click="startEditBrand(p)">{{ p.brand || '—' }}</span>
               </td>
               <!-- S4：商品标签（只读展示，勾选在编辑弹窗「基本信息」里的标签组） -->
@@ -468,10 +476,9 @@
       </Transition>
     </Teleport>
 
-    <!-- 共享品牌候选 datalist：仅一份，避免每行重复渲染造成 DOM 爆炸（沿用 Forecast 修复范式） -->
-    <datalist id="pa-brand-list">
-      <option v-for="b in brandOptions" :key="b" :value="b"></option>
-    </datalist>
+    <!-- 🔴 2026-12-12：这里原来有一个全页共享的原生候选清单节点（`datalist`，
+         id=`pa-brand-list`，行内改品牌 + 编辑弹窗的品牌字段共用）。两处都已改用
+         `SuggestInput`，候选各自从 `brandOptions` 直接传入 ⇒ 本页不再需要这个全局节点。 -->
   </div>
 </template>
 
@@ -522,6 +529,9 @@ import { orderRuleText, orderRuleFull, orderRuleHit, parseOrderRule } from '../u
 /* v887：进价的「元/件 ↔ 元/小单位」换算 —— 唯一实现在 utils/productPack.js（编辑弹窗也用同一份） */
 import { packUnit, packUnitText, _packRatio } from '../utils/productPack.js'
 import ProductEditModal from '../components/product/ProductEditModal.vue'
+/* 2026-12-12：行内改品牌的候选原靠本页一个全局 `datalist`（id=`pa-brand-list`），
+   现改用自绘候选输入框（聚焦即全量、不被框内既有品牌过滤；面板配色跟随本仓令牌）。 */
+import SuggestInput from '../components/SuggestInput.vue'
 
 /* 🔴 列设置（齿轮）：替换「序号」表头，可选列默认全开，核心列恒显。 */
 const COLS = [
@@ -1461,6 +1471,12 @@ watch(() => route.path, () => { syncEditFromRoute() })
 .pa-brand{display:inline-block;min-width:48px;padding:var(--sp-h2) var(--sp-2);border-radius:var(--radius-sm);background:var(--bg2);color:var(--t1);cursor:pointer;transition:var(--dur-base)}
 .pa-brand:hover{background:rgba(var(--p-rgb,111,173,168),.14);color:var(--p-ink)}
 .pa-brand-input{height:32px;min-width:120px}
+/* 🔴 2026-12-12：行内改品牌改用 `SuggestInput` 后，input 套在子组件根节点那层 `.si`
+   div 里；scoped 的 data-v 只落到子组件**根节点**，落不进内部 input ⇒ 上面那条
+   `.pa-brand-input`（32px 高 + min-width:120px）**整条失效**，值只剩全局 `.input` 的
+   40px 高，且没有最小宽度兜底（表格里改品牌时格子会随品牌名长短跳）。
+   用 :deep() 把同一条规则补到内部 input 上。 */
+.pa-brand-cell :deep(.pa-brand-input){height:32px;min-width:120px}
 /* v717：前景色改用状态胶囊令牌 —— 原 --suc(#34c759) 对本浅绿底仅 2.01:1，
    商品档案单页 46 个「启用」是浅字印浅纸，老板核对时读不出来。底色不动。 */
 .pa-ops{white-space:nowrap}

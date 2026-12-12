@@ -96,7 +96,12 @@
       <div class="sup-form sup-form-3">
         <label class="sup-f"><span>供应商名称 <i>*</i></span>
           <input v-model="form.name" class="input" :class="{ err: nameErr }" placeholder="必填，如「蒙牛低温奶事业部」" @input="nameErr = false"></label>
-        <label class="sup-f"><span>供应商类别</span><input v-model="form.supplier_category" class="input" list="sup-cat-list" placeholder="如 常温奶"></label>
+        <label class="sup-f"><span>供应商类别</span>
+          <SuggestInput v-model="form.supplier_category" :options="catOptions"
+                        :loading="optLoading" :load-error="optError"
+                        placeholder="如 常温奶" list-label="供应商类别候选"
+                        empty-text="供应商类别还没有可选值，可直接输入"
+                        error-text="类别候选读取失败，可直接输入" /></label>
         <label class="sup-f"><span>对接人</span><input v-model="form.contact_person" class="input" placeholder="如 王经理"></label>
         <label class="sup-f"><span>联系电话</span><input v-model="form.phone" class="input"></label>
         <label class="sup-f"><span>开户行</span><input v-model="form.bank_name" class="input"></label>
@@ -109,7 +114,19 @@
       <div v-if="showMore" class="sup-form sup-form-3">
         <label v-for="k in ['code','mnemonic','settlement_method','credit_days','business_license','tax_id','license_type','license_expiry']" :key="k" class="sup-f">
           <span>{{ ({ code:'编码', mnemonic:'助记码', settlement_method:'结算方式', credit_days:'付款账期（天）', business_license:'营业执照号', tax_id:'税号', license_type:'证照类型', license_expiry:'证照到期日' })[k] }}</span>
-          <input v-model="form[k]" class="input" :type="k === 'license_expiry' ? 'date' : 'text'">
+          <!-- 🔴 2026-12-12：结算方式这一格**多一支**（其余 7 格仍是原样的 `<input>`，循环结构没动）。
+               为什么必须在这里补：这一块是 `v-for` 循环出来的，历史上「结算方式」只在
+               **弹窗版**（下方 Modal）那一份模板里挂了候选清单，循环版一直是裸 input。
+               而本页 `openAdd()` / `openEdit()` 都是 `router.push('/archive/suppliers/new')`
+               ⇒ `isFullPage` 恒真、弹窗版**根本渲染不到**（等于那处候选一直是死代码）。
+               所以不补这一支，「结算方式能选已有」这件事在全屏编辑页上仍然不存在。
+               其它 7 格没有候选来源，保持原样，不要顺手加。 -->
+          <SuggestInput v-if="k === 'settlement_method'" v-model="form[k]"
+                        :options="settleOptions" :loading="optLoading" :load-error="optError"
+                        placeholder="如 现结 / 月结" list-label="结算方式候选"
+                        empty-text="还没有可选的结算方式，可直接输入"
+                        error-text="结算方式候选读取失败，可直接输入" />
+          <input v-else v-model="form[k]" class="input" :type="k === 'license_expiry' ? 'date' : 'text'">
         </label>
       </div>
       <CustomFieldsPanel v-if="editTarget" module="suppliers" :entity-id="editTarget.id" title="供应商自定义字段" />
@@ -130,7 +147,11 @@
                  :aria-invalid="nameErr ? 'true' : 'false'"
                  aria-describedby="sup-name-err" @input="nameErr = false"></label>
         <label class="sup-f"><span>供应商类别 <em>选已有或手填</em></span>
-          <input v-model="form.supplier_category" class="input" list="sup-cat-list" placeholder="如 常温奶 / 包装物"></label>
+          <SuggestInput v-model="form.supplier_category" :options="catOptions"
+                        :loading="optLoading" :load-error="optError"
+                        placeholder="如 常温奶 / 包装物" list-label="供应商类别候选"
+                        empty-text="供应商类别还没有可选值，可直接输入"
+                        error-text="类别候选读取失败，可直接输入" /></label>
         <label class="sup-f"><span>对接人</span>
           <input v-model="form.contact_person" class="input" placeholder="如 王经理"></label>
         <label class="sup-f"><span>联系电话</span>
@@ -159,7 +180,11 @@
              （`contacts.channel` 当年被固定 6 项逼出 12 种同义不同字的业态，代价已付过）。
              给供应商固定「现结 / 赊账」两项也会造出"现实塞回格子"的同一个毛病。 -->
         <label class="sup-f"><span>结算方式 <em>选已有或手填</em></span>
-          <input v-model="form.settlement_method" class="input" list="sup-settle-list" placeholder="如 现结 / 月结"></label>
+          <SuggestInput v-model="form.settlement_method" :options="settleOptions"
+                        :loading="optLoading" :load-error="optError"
+                        placeholder="如 现结 / 月结" list-label="结算方式候选"
+                        empty-text="还没有可选的结算方式，可直接输入"
+                        error-text="结算方式候选读取失败，可直接输入" /></label>
         <label class="sup-f"><span>付款账期（天）<em>我们多久付一次</em></span>
           <input v-model="form.credit_days" class="input" type="text" inputmode="numeric" placeholder="0 = 货到即付"></label>
         <label class="sup-f"><span>营业执照号</span>
@@ -194,9 +219,10 @@
       </template>
     </Modal>
 
-    <!-- 表单字段的「已有值」候选（datalist）：选项来自后端现取，不是前端硬编码 -->
-    <datalist id="sup-cat-list"><option v-for="v in catOptions" :key="'sc' + v" :value="v"></option></datalist>
-    <datalist id="sup-settle-list"><option v-for="v in settleOptions" :key="'ss' + v" :value="v"></option></datalist>
+    <!-- 🔴 2026-12-12：这里原有两个原生候选清单节点（`datalist`，id 分别是 `sup-cat-list` /
+         `sup-settle-list`），已并入 `SuggestInput`（自绘候选）。删掉它们的原因见组件头注释：
+         原生候选的过滤是浏览器固有行为（框里已有默认值时只剩一条），且弹层是浏览器私有 UI、
+         主题变量够不到。现在候选池直接走 `<SuggestInput :options="...">`，本页不再需要全局节点。 -->
   </div>
 </template>
 
@@ -206,6 +232,9 @@ import Modal from '../components/Modal.vue'
 import LicenseExpiryAlert from '../components/LicenseExpiryAlert.vue'
 // v983（S5）：自定义字段面板（客户/商品/供应商三类共用）
 import CustomFieldsPanel from '../components/CustomFieldsPanel.vue'
+/* 2026-12-12：「供应商类别」「结算方式」两个字段的候选原本靠浏览器原生候选清单，
+   现改用自绘候选输入框（聚焦即全量，不受框内既有值过滤；面板配色跟随本仓令牌）。 */
+import SuggestInput from '../components/SuggestInput.vue'
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 /* v990：全屏编辑壳 —— 只换外层骨架，字段/校验/diff 逻辑沿用本页。 */
@@ -230,6 +259,11 @@ const totalPages = computed(() => Math.max(1, Math.ceil((total.value || 0) / pag
 /* ---- 表单的「已有值」候选 ---- */
 const catOptions = ref([])
 const settleOptions = ref([])
+/* 候选读取中 / 读取失败：与「档案里确实还没有这个值」必须分开说 ——
+   前者该重试、后者该去建字典，把两者混成一句「暂无可选项」会让人白找一圈。
+   （原来挂 datalist 时没这个区分，因为原生面板根本不让我们说话。） */
+const optLoading = ref(false)
+const optError = ref(false)
 
 /* ---- ERP 同步 ---- */
 const chanjetLinked = ref(false)
@@ -323,12 +357,19 @@ async function loadList() {
 }
 
 async function loadOptions() {
+  optLoading.value = true
+  optError.value = false
   try {
     const d = await api('/api/contacts/options?type=supplier')
     const o = (d && d.options) || {}
     catOptions.value = o.supplier_category || []
     settleOptions.value = o.settlement_method || []
-  } catch (e) { /* 候选是增强项，失败不影响主流程 */ }
+  } catch (e) {
+    /* 候选是增强项，失败不影响主流程；但要留痕，让候选面板说清是「没读到」而不是「没有」 */
+    optError.value = true
+  } finally {
+    optLoading.value = false
+  }
 }
 
 let _t = null
@@ -550,6 +591,13 @@ onBeforeUnmount(() => { clearTimeout(_t) })
 .sup-f i{color:var(--dan);font-style:normal}
 .sup-f em{font-size:var(--fs-xs);color:var(--t3);font-style:normal}
 .sup-f .input{height:32px;padding:0 var(--sp-h10)}
+/* 🔴 2026-12-12：「供应商类别」「结算方式」改用 `SuggestInput` 后，input 不再直接挂在
+   `.sup-f` 下，而是套在子组件根节点那层 `.si` div 里。scoped 的 data-v 只落到**子组件的
+   根节点**，落不进它内部的 input ⇒ 上面那条 32px 够不到它，它退回全局 `.input` 的
+   40px 高 + 16px 内边距。真机实测：同一行里这个字段比隔壁「对接人」高 8px、文字右偏 6px
+   （40 vs 32，肉眼一眼看出来）。下面用 :deep() 把同一套尺寸补进去 —— 只补尺寸，
+   不碰颜色 / 边框 / 圆角（那些仍由全局 `.input` 提供）。 */
+.sup-f :deep(.si-input){height:32px;padding:0 var(--sp-h10)}
 .sup-f-full{grid-column:1 / -1}
 .sup-ta{height:auto;min-height:60px;padding:var(--sp-2) var(--sp-h10);line-height:var(--lh-normal);resize:vertical;font-family:inherit}
 .sup-more{width:100%;margin-top:var(--sp-3);padding:var(--sp-2);border:1px dashed var(--border-subtle);border-radius:var(--radius-sm);

@@ -281,8 +281,19 @@
           </select>
           <div v-else-if="FM(k).ro" class="cas-ro">{{ roText(k) }}</div>
           <textarea v-else-if="FM(k).area" v-model="form[k]" class="input cas-ta" :placeholder="FM(k).ph || ''"></textarea>
+          <!-- 🔴 候选来源改自绘组件（原来靠 `<input :list>` 指向 4 个全局候选清单节点）。
+               原有四支（options / ro / area / 兜底 input）的**顺序与条件一个没动**，
+               新这一支只是插在最后那句兜底 `<input>` 之前：`FM(k).list` 只有 4 个字段有值，
+               其余字段走不到这里、仍落到原来那个 `<input>` 上。
+               `SuggestInput` 恒为 `type="text"` —— 这 4 个字段（业态/片区/负责业务员/配送线路）
+               在 FIELD_META 里都没有 `type`，不存在 number/date 被改坏类型的情形。 -->
+          <SuggestInput v-else-if="FM(k).list" v-model="form[k]" :options="optsForList(FM(k).list)"
+                        :loading="optLoading" :load-error="optError"
+                        :placeholder="FM(k).ph || ''" :list-label="FM(k).label + '候选'"
+                        empty-text="档案里还没有这个候选，可直接输入"
+                        error-text="候选读取失败，可直接输入" />
           <input v-else v-model="form[k]" class="input" :type="FM(k).type || 'text'"
-                 :inputmode="FM(k).mode || null" :list="FM(k).list || null" :placeholder="FM(k).ph || ''">
+                 :inputmode="FM(k).mode || null" :placeholder="FM(k).ph || ''">
         </label>
       </div>
 
@@ -370,9 +381,15 @@
           <div v-else-if="FM(k).ro" class="cas-ro">{{ roText(k) }}</div>
           <textarea v-else-if="FM(k).area" v-model="form[k]" class="input cas-ta"
                     :placeholder="FM(k).ph || ''"></textarea>
+          <!-- 同上（全屏编辑页这一份字段模板）：候选走自绘组件，插在原 `<input v-else>` 之前 -->
+          <SuggestInput v-else-if="FM(k).list" v-model="form[k]" :options="optsForList(FM(k).list)"
+                        :loading="optLoading" :load-error="optError"
+                        :placeholder="FM(k).ph || ''" :list-label="FM(k).label + '候选'"
+                        empty-text="档案里还没有这个候选，可直接输入"
+                        error-text="候选读取失败，可直接输入" />
           <input v-else v-model="form[k]" class="input"
                  :type="FM(k).type || 'text'" :inputmode="FM(k).mode || null"
-                 :list="FM(k).list || null" :placeholder="FM(k).ph || ''">
+                 :placeholder="FM(k).ph || ''">
         </label>
       </div>
 
@@ -629,9 +646,15 @@
         </template>
       </div>
       <div v-else-if="batchNeedsValue" class="cas-batch-field">
-        <input v-model="batchValue" class="input"
-               :list="batchField === 'region' ? 'cas-region-list' : 'cas-emp-list'"
-               :placeholder="batchField === 'region' ? '如 樊城（可手填新片区）' : '选已有业务员，或手填姓名'">
+        <!-- 候选跟着 `batchField` 走：切「片区」给片区档案，切「业务员」给业务员档案。
+             原来靠 `:list="..."` 在两个全局 datalist 之间切换，现在直接换 `:options`。 -->
+        <SuggestInput v-model="batchValue"
+                      :options="batchField === 'region' ? regionOptions : salesOptions"
+                      :loading="optLoading" :load-error="optError"
+                      :placeholder="batchField === 'region' ? '如 樊城（可手填新片区）' : '选已有业务员，或手填姓名'"
+                      :list-label="batchField === 'region' ? '片区候选' : '业务员候选'"
+                      empty-text="档案里还没有这个候选，可直接输入"
+                      error-text="候选读取失败，可直接输入" />
       </div>
       <p class="cas-tip">
         每个客户<b>各记一条修改记录</b>，事后能查到是谁、什么时候改的。
@@ -683,11 +706,11 @@
       </template>
     </Modal>
 
-    <!-- 表单字段的「已有值」候选（datalist）：选项来自后端现取，不是前端硬编码 -->
-    <datalist id="cas-biz-list"><option v-for="b in bizOptions" :key="'b' + b" :value="b"></option></datalist>
-    <datalist id="cas-region-list"><option v-for="r in regionOptions" :key="'r' + r" :value="r"></option></datalist>
-    <datalist id="cas-emp-list"><option v-for="s in salesOptions" :key="'s' + s" :value="s"></option></datalist>
-    <datalist id="cas-route-list"><option v-for="r in routeOptions" :key="'rt' + r" :value="r"></option></datalist>
+    <!-- 🔴 2026-12-12：这里原有 4 个原生候选清单节点（`datalist`：业态 / 片区 / 业务员 /
+         配送线路），已全部并入 `SuggestInput`（自绘候选）。删掉的原因见组件头注释：
+         原生候选的过滤是浏览器固有行为（框里已有值时只剩一条），且面板是浏览器私有 UI、
+         本仓主题令牌够不到 ⇒ 浅色主题下按系统深色渲染成黑底。
+         候选池现在由 `optsForList(FM(k).list)` 与「批量修改」那处直接传入。 -->
   </div>
 </template>
 
@@ -705,6 +728,10 @@ import ContactApprovals from '../components/customer/ContactApprovals.vue'
 import CreditOverview from '../components/customer/CreditOverview.vue'
 // v983（S5）：自定义字段面板（与商品/供应商三类共用同一个组件）
 import CustomFieldsPanel from '../components/CustomFieldsPanel.vue'
+/* 2026-12-12：业态 / 片区 / 负责业务员 / 配送线路四个字段的候选原本靠浏览器原生候选清单，
+   现改用自绘候选输入框（聚焦即全量、不被框内既有值过滤；面板配色跟随本仓令牌）。
+   「批量修改」那一处的候选也跟着 `batchField` 走同一个组件。 */
+import SuggestInput from '../components/SuggestInput.vue'
 import { useColSettings } from '../composables/useColSettings.js'
 import ColMenuPanel from '../components/ColMenuPanel.vue'
 import ImportMapping from '../components/ImportMapping.vue'
@@ -848,6 +875,22 @@ const regionOptions = ref([])
 const salesOptions = ref([])
 const routeOptions = ref([])
 const levelOptions = ref([])
+/* 候选读取中 / 读取失败：与「档案里确实还没有这个值」分开说（处置完全不同：
+   前者重试、后者去建字典）。原来挂 datalist 时说不出这个区别。 */
+const optLoading = ref(false)
+const optError = ref(false)
+
+/** FIELD_META 里的 `list` 标识 → 对应候选池。
+ *  🔴 只认 FIELD_META 现在真在用的这 4 个 id，**不泛化**：多写一个兼容分支就等于
+ *     默许以后有人往 FIELD_META 里塞新的 datalist id（那正是本轮要清掉的东西）。
+ *     认不出的 id 返回空数组 ⇒ 面板显示「暂无可选项，可直接输入」，自由输入照旧。 */
+function optsForList (id) {
+  if (id === 'cas-biz-list') return bizOptions.value
+  if (id === 'cas-region-list') return regionOptions.value
+  if (id === 'cas-emp-list') return salesOptions.value
+  if (id === 'cas-route-list') return routeOptions.value
+  return []
+}
 
 /* ---- ERP 同步 ---- */
 const chanjetLinked = ref(false)
@@ -1280,6 +1323,8 @@ function isRegionOn(r) {
 }
 
 async function loadOptions() {
+  optLoading.value = true
+  optError.value = false
   try {
     const d = await api('/api/contacts/options?type=customer')
     const o = (d && d.options) || {}
@@ -1288,7 +1333,12 @@ async function loadOptions() {
     salesOptions.value = o.assigned_salesperson || []
     routeOptions.value = o.delivery_route || []
     levelOptions.value = o.level || []
-  } catch (e) { /* 候选是增强项，失败不影响主流程 */ }
+  } catch (e) {
+    /* 候选是增强项，失败不影响主流程；但要留痕，让候选面板说清是「没读到」而不是「没有」 */
+    optError.value = true
+  } finally {
+    optLoading.value = false
+  }
 }
 
 /* ---- v978：标签字典 / 所属连锁 的数据加载 ---- */
@@ -2184,6 +2234,12 @@ onBeforeRouteLeave((_to, _from, next) => {
 .cas-f i{color:var(--dan);font-style:normal}
 .cas-f em{font-size:var(--fs-xs);color:var(--t3);font-style:normal}
 .cas-f .input{height:32px;padding:0 var(--sp-h10)}
+/* 🔴 2026-12-12：业态 / 片区 / 负责业务员 / 配送线路改用 `SuggestInput` 后，input 套在
+   子组件根节点那层 `.si` div 里；scoped 的 data-v 只落到子组件**根节点**，落不进内部
+   input ⇒ 上面那条 32px 够不到它，它退回全局 `.input` 的 40px 高 + 16px 内边距，
+   同一行相邻字段一高一矮（真机实测 40 vs 32）。
+   用 :deep() 补同一套尺寸，只补尺寸，不动颜色 / 边框 / 圆角。 */
+.cas-f :deep(.si-input){height:32px;padding:0 var(--sp-h10)}
 .cas-f-full{grid-column:1 / -1}
 /* 只读格：和 input 同高同宽，但底色更淡，一眼看出"这不是用来改的" */
 .cas-ro{height:32px;display:flex;align-items:center;padding:0 var(--sp-h10);
