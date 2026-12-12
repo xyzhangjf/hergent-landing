@@ -343,7 +343,18 @@
         </template>
       </div>
 
-      <CustomFieldsPanel v-show="formTab === 'settle' && editTarget" module="customers"
+      <!-- 🔴 2026-12-12（P0）：这一行原来是 `v-show`，**必然崩**，不是边缘场景。
+           `v-show` 不阻止渲染 —— 元素照旧创建，`:entity-id="editTarget.id"` 在渲染期就求值，
+           而新增态 `editTarget` 是 null ⇒ `null.id` 抛 TypeError，整个 ArchiveEditorShell
+           子树跟着进错误边界（真机：`页面出错了 / Cannot read properties of null (reading 'id')`）。
+           而「新增客户」走的就是 `openAdd() → router.push('/archive/customers/new')`，
+           `isFullPage` 正则命中 `/customers/new` ⇒ 这条路 100% 崩。
+           改成 `v-if`：条件同一条（切到自定义字段页签且已保存过），但**不渲染就不求值**。
+           代价是切页签时才挂载、切走卸载，多一次字段读取 —— 比整页崩可接受得多。
+           下方 Modal 版（第 514 行区）本来就是 `v-if="editTarget"`，改完两处一致。
+           ⚠️ 这个 bug 来自 4c44cf31b（2026-11-27 全屏编辑壳迁移），本轮之前就有，
+              防复发见 tests/archive-null-safe.contract.mjs。 -->
+      <CustomFieldsPanel v-if="formTab === 'settle' && editTarget" module="customers"
                          :entity-id="editTarget.id" title="客户自定义字段" />
     </ArchiveEditorShell>
 

@@ -1717,6 +1717,19 @@ if (has('skip-sfc')) {
   results.push({ name: '候选输入框契约', ok: r.code === 0, code: r.code })
 }
 
+// 2026-12-12（P0）：新「新增客户」页 100% 崩 —— CustomFieldsPanel 写成
+// `v-show="formTab === 'settle' && editTarget"` + `:entity-id="editTarget.id"`。
+// `v-show` **不阻止渲染**，元素照旧创建 ⇒ null.id 在渲染期抛错 ⇒ 整壳进错误边界。
+// 本契约钉住「取了可空 ref 属性的那一层必须是 v-if 且点名判空」，并全仓风控扫
+// `v-show` + 可空属性同元素（当前 0 处）。自带 4 个坏样本 + 1 个对照组自证有牙。
+{
+  console.log('\n── 可空引用渲染期求值契约（P0）──')
+  const r = run('archive-null-safe.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '可空引用空安全', ok: r.code === 0, code: r.code })
+}
+
 // ── 汇总 ────────────────────────────────────────────────────
 const failed = results.filter((r) => !r.ok)
 console.log('\n' + '='.repeat(66))
