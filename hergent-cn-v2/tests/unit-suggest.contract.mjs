@@ -581,8 +581,18 @@ console.log('\n【7】接入点：只动这一页的三档单位名')
   ok(/f\.unit = '件'/.test(modalRaw), '小单位默认值「件」保留（经销商习惯，靠"聚焦即全量"化解过滤问题）')
 }
 
-console.log('\n【8】范围守卫：其余 8 处 datalist 原样不动')
+console.log('\n【8】范围：原生候选清单只剩预报网格一处（另 7 处已迁到自绘组件）')
 {
+  /* 🔴 2026-12-12 口径变更（用户拍板「剩余 8 处全部接过去」）：
+     本节原来锁的是「全站必须仍是 8 处，不许顺手动」—— 那是上一轮「只改包装单位」时的
+     范围守卫。本轮把供应商类别 / 结算方式 / 客户业态·片区·业务员·线路 / 商品品牌（表格
+     行内 + 编辑弹窗）共 7 处迁到 SuggestInput，只剩预报网格那一处**故意不动**（它不是顺手
+     能改的：宿主是几百行 × 每行一个输入框的高频网格，而且 `tests/perf/forecast-style-
+     snapshot.mjs` 会逐节点比对该网格的渲染指纹，多包一层 wrapper 必然打破基线 ——
+     改基线让它变绿正是「改护栏迁就代码」，不做）。
+     ⇒ 守卫改成两个方向同时卡死：
+        正向：全站只许剩 1 处，且必须有且仅有预报网格那一处（防「又有人新加第 9 处」）；
+        反向：已迁走的 4 个文件不许回退（回退 = 两个原始问题一起复发）。 */
   const all = []
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -593,12 +603,35 @@ console.log('\n【8】范围守卫：其余 8 处 datalist 原样不动')
     }
   }
   walk(SRC)
-  let cnt = 0
+  const perFile = []
   for (const f of all) {
     const t = stripHtmlComments(fs.readFileSync(f, 'utf8'))
-    cnt += (t.match(/<datalist\b/g) || []).length
+    const n = (t.match(/<datalist\b/g) || []).length
+    if (n) perFile.push({ rel: path.relative(SRC, f).split(path.sep).join('/'), n })
   }
-  ok(cnt === 8, '全站仍有 8 处 datalist（本轮只迁包装单位，其余不许顺手动）', '实际 ' + cnt)
+  const cnt = perFile.reduce((a, b) => a + b.n, 0)
+  ok(cnt === 1, '全站只剩 1 处原生候选清单节点（预报网格整列共享那一处）', '实际 ' + cnt)
+  ok(perFile.length === 1 && perFile[0].rel === 'components/forecast/ForecastRow.vue',
+    '仅存的那一处就是预报网格 ForecastRow.vue（既证明另 7 处已迁走，也证明没人新加第 9 处）',
+    '实际 ' + JSON.stringify(perFile))
+
+  /* 反向守卫：已迁移的 4 个文件不许回退 —— 不许再出现原生候选清单节点，也不许用 `list="…"`
+     （原生属性）或 `:list="…"`（动态绑定）把候选塞回 input。回退就是两个原始问题一起复发
+     （聚焦后只剩框里那条 + 浅色主题下按系统深色渲染成黑底）。
+     ⚠️ 注释已在上面剥掉，所以这里命中的只有真代码（本仓注释里写满了被禁写法本身）。 */
+  const MIGRATED = [
+    'pages/SupplierArchive.vue',
+    'pages/CustomerArchive.vue',
+    'pages/ProductArchive.vue',
+    'components/product/ProductEditModal.vue',
+  ]
+  const back = []
+  for (const rel of MIGRATED) {
+    const t = stripHtmlComments(read(rel))
+    if (/<datalist\b/.test(t)) back.push(rel + ' 仍有原生候选清单节点')
+    if (/<input[^>]*\s(?::list|list)\s*=/.test(t)) back.push(rel + ' 仍有 input 挂 list 属性')
+  }
+  ok(back.length === 0, '已迁移的 4 个文件没有回退（无原生候选节点、无 input 挂 list）', '实际 ' + back.join('；'))
 }
 
 console.log('\n【9】坏样本自证（判据有牙）')
