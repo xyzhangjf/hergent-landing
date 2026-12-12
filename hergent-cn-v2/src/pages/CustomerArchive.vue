@@ -2245,12 +2245,9 @@ onBeforeRouteLeave((_to, _from, next) => {
 .cas-f i{color:var(--dan);font-style:normal}
 .cas-f em{font-size:var(--fs-xs);color:var(--t3);font-style:normal}
 .cas-f .input{height:32px;padding:0 var(--sp-h10)}
-/* 🔴 2026-12-12：业态 / 片区 / 负责业务员 / 配送线路改用 `SuggestInput` 后，input 套在
-   子组件根节点那层 `.si` div 里；scoped 的 data-v 只落到子组件**根节点**，落不进内部
-   input ⇒ 上面那条 32px 够不到它，它退回全局 `.input` 的 40px 高 + 16px 内边距，
-   同一行相邻字段一高一矮（真机实测 40 vs 32）。
-   用 :deep() 补同一套尺寸，只补尺寸，不动颜色 / 边框 / 圆角。 */
-.cas-f :deep(.si-input){height:32px;padding:0 var(--sp-h10)}
+/* 2026-12-12：`.si-input` 的尺寸基线已收回到 `SuggestInput.vue` 的 scoped 样式里
+   （scoped 的 data-v 只落到子组件根节点，选不中内部 input；同一条规则抄 4 份必然漏，
+   所以收回单点）。这里不再需要 :deep()。 */
 .cas-f-full{grid-column:1 / -1}
 /* 只读格：和 input 同高同宽，但底色更淡，一眼看出"这不是用来改的" */
 .cas-ro{height:32px;display:flex;align-items:center;padding:0 var(--sp-h10);

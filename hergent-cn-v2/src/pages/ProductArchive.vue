@@ -1473,10 +1473,10 @@ watch(() => route.path, () => { syncEditFromRoute() })
 .pa-brand-input{height:32px;min-width:120px}
 /* 🔴 2026-12-12：行内改品牌改用 `SuggestInput` 后，input 套在子组件根节点那层 `.si`
    div 里；scoped 的 data-v 只落到子组件**根节点**，落不进内部 input ⇒ 上面那条
-   `.pa-brand-input`（32px 高 + min-width:120px）**整条失效**，值只剩全局 `.input` 的
-   40px 高，且没有最小宽度兜底（表格里改品牌时格子会随品牌名长短跳）。
-   用 :deep() 把同一条规则补到内部 input 上。 */
-.pa-brand-cell :deep(.pa-brand-input){height:32px;min-width:120px}
+   `.pa-brand-input{height:32px}` 只量到了外层 div，高度这一档现在由组件自己给
+   （`SuggestInput.vue` 里 `.si-input{height:32px;…}`，全站单点，不再逐页抄）。
+   这里只留**表格特有**的那一项：最小宽度 —— 品牌名长短不一时格子不许跳。 */
+.pa-brand-cell :deep(.pa-brand-input){min-width:120px}
 /* v717：前景色改用状态胶囊令牌 —— 原 --suc(#34c759) 对本浅绿底仅 2.01:1，
    商品档案单页 46 个「启用」是浅字印浅纸，老板核对时读不出来。底色不动。 */
 .pa-ops{white-space:nowrap}

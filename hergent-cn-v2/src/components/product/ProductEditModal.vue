@@ -1510,12 +1510,9 @@ defineExpose({ tryClose, openPriceTab })
 /* v241：34px 是全站**独有的第三档**（全局只有 .input=40px 与 .fld=32px 两档）。
    弹窗表单密集 ⇒ 取紧凑档 32px，内距对齐 .fld(0 10px)，消除第三档。 */
 .pa-f .input{height:32px;padding:0 var(--sp-h10)}
-/* 🔴 2026-12-12：品牌 / 三档单位名改用 `SuggestInput` 后，input 套在子组件根节点那层
-   `.si` div 里；scoped 的 data-v 只落到子组件**根节点**，落不进内部 input ⇒
-   上面那条 32px 够不到它，它退回全局 `.input` 的 40px 高 + 16px 内边距 ⇒
-   同一张卡片里「单位名」比隔壁「条码 / 换算比」高 8px（真机实测 40 vs 32，全屏态很明显）。
-   :deep() 把同一套尺寸补进去 —— 只补尺寸，颜色 / 边框 / 圆角仍由全局 `.input` 提供。 */
-.pa-f :deep(.si-input){height:32px;padding:0 var(--sp-h10)}
+/* 2026-12-12：`.si-input` 的尺寸基线已收回到 `SuggestInput.vue` 的 scoped 样式里
+   （scoped 的 data-v 只落到子组件根节点，选不中内部 input；同一条规则抄 4 份必然漏，
+   所以收回单点）。这里不再需要 :deep()。 */
 
 /* v241：11px + --t3 的实测对比度只有 **2.5:1**（WCAG AA 正文要求 4.5:1，11px 不属
    「大字」无豁免）⇒ 说明性文字对弱视用户基本不可读。字号提到 --fs-sm(12px)、

@@ -432,6 +432,16 @@ onBeforeUnmount(() => {
    ⚠️ 令牌禁止带 hex 兜底值：`scripts/check-tokens.mjs` 会把新文件里的 hex 直接判红。 */
 .si { position: relative; width: 100%; display: block; }
 
+/* 🔴 尺寸基线只在这里写一次（2026-12-12 收回）：内部 input 的 32px 高 + 10px 左右内边距。
+   为什么非得写在组件里：scoped 的 `data-v` 只落到子组件**根节点**（`.si` 那层 div），
+   **落不进下面的 <input>**，所以宿主页写 `.sup-f .input{height:32px}` 根本选不中它，
+   它会退回全局 `.input` 的 40px / 16px —— 同一行相邻字段一高一矮，真机 40 vs 32。
+   此前这段规则在 4 个宿主页各抄了一份 `:deep(.si-input){…}`，逐字相同；改一处漏三处
+   是必然的，所以收回到组件单点。
+   性能级：`.si-input[data-v]` = (0,2,0) > 全局 `.input` = (0,1,0)，够用；
+   宿主若确有特殊覆盖，仍可用 `:deep()`（(0,3,0)）压过这里，不必改本文件。 */
+.si-input { height: 32px; padding: 0 var(--sp-h10); }
+
 .si-pop {
   position: fixed;
   z-index: var(--z-sug-pop);

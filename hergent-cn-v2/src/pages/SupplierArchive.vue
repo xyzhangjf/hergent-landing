@@ -591,13 +591,10 @@ onBeforeUnmount(() => { clearTimeout(_t) })
 .sup-f i{color:var(--dan);font-style:normal}
 .sup-f em{font-size:var(--fs-xs);color:var(--t3);font-style:normal}
 .sup-f .input{height:32px;padding:0 var(--sp-h10)}
-/* 🔴 2026-12-12：「供应商类别」「结算方式」改用 `SuggestInput` 后，input 不再直接挂在
-   `.sup-f` 下，而是套在子组件根节点那层 `.si` div 里。scoped 的 data-v 只落到**子组件的
-   根节点**，落不进它内部的 input ⇒ 上面那条 32px 够不到它，它退回全局 `.input` 的
-   40px 高 + 16px 内边距。真机实测：同一行里这个字段比隔壁「对接人」高 8px、文字右偏 6px
-   （40 vs 32，肉眼一眼看出来）。下面用 :deep() 把同一套尺寸补进去 —— 只补尺寸，
-   不碰颜色 / 边框 / 圆角（那些仍由全局 `.input` 提供）。 */
-.sup-f :deep(.si-input){height:32px;padding:0 var(--sp-h10)}
+/* 2026-12-12：`.si-input` 的尺寸基线已收回到 `SuggestInput.vue` 的 scoped 样式里。
+   原来这里有一条 `:deep(.si-input){height:32px;padding:0 var(--sp-h10)}` ——
+   scoped 的 data-v 只落到子组件根节点，选不中内部 input，所以当时只能 :deep 补；
+   但同一条逐字相同的规则被抄在 4 个宿主页上，改一处漏三处，于是收回单点。 */
 .sup-f-full{grid-column:1 / -1}
 .sup-ta{height:auto;min-height:60px;padding:var(--sp-2) var(--sp-h10);line-height:var(--lh-normal);resize:vertical;font-family:inherit}
 .sup-more{width:100%;margin-top:var(--sp-3);padding:var(--sp-2);border:1px dashed var(--border-subtle);border-radius:var(--radius-sm);
