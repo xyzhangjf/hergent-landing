@@ -569,6 +569,17 @@ if (has('skip-sfc')) {
   results.push({ name: '导出零值留空', ok: r.code === 0, code: r.code })
 }
 
+/* 导出「加减单」列单位错位（v1035）：屏幕显示小单位、旧导出写箱数，差一个装箱数。
+   契约钉：cellRaw 的 extra 分支走 extraShowSmall（屏幕同源）、保留 blankZero（0 留空不回退），
+   自带坏样本自证（rowExtraQty=-0.5 箱 vs extraShowSmall=-6 瓶）。 */
+{
+  console.log('\n── 导出「加减单」小单位口径契约（v1035）──')
+  const r = run('forecast-export-extra-unit.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '导出加减单小单位', ok: r.code === 0, code: r.code })
+}
+
 // ── ㉝ 护栏注册自检（防「写了但没人跑」的孤儿护栏）──────────────
 /* 🔴 本文件**不自动扫描** tests 目录，每个契约都要在上面的块里显式 `run(...)`。
    代价是：新加的 .contract.mjs 只要忘了注册，就会静默地永远不执行 ——

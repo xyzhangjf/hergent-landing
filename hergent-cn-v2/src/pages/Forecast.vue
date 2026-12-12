@@ -4564,7 +4564,11 @@ function cellRaw(it, col) {
   if (col.key === 'qty') return blankZero(r.total)
   if (col.key === 'boxes') return boxMissing(r) ? '' : blankZero(rowBoxes(r))   // '缺规格' 不进文件
   if (col.key === 'ai') return r.suggestAudited && r.suggest != null ? blankZero(r.suggest) : ''
-  if (col.key === 'extra') return blankZero(rowExtraQty(r))
+  /* v1035（2026-12-12）：加减单导出改走 `extraShowSmall`（屏幕唯一口径，小单位）。
+     旧写法 `rowExtraQty(r)` 导出的是**箱**（库里存的），但表头写「加减单(小单位)」⇒
+     屏幕显示 12（件/瓶），Excel 里却是 1（箱），差一个装箱数，主管照着文件改就填错。
+     🔴 必须保留 blankZero 外壳：0 留空是 v1032 的既定规则，负数（减单）原样。 */
+  if (col.key === 'extra') return blankZero(extraShowSmall(r))
   if (col.key === 'final') return blankZero(rowFinalQty(r))
   if (col.key === 'price') { const pc = pricePerCase(r); return pc == null ? '' : blankZero(pc) }
   if (col.key === 'amount') { const av = amountValue(r); return av == null ? '' : blankZero(av) }
