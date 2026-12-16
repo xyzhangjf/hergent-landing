@@ -224,7 +224,7 @@
           <i class="ss-dot"></i>{{ saveState.text }}
         </span>
       </div>
-      <div v-if="(advToolsOpen && editMode) || exportMenuOpen || brandPopOpen || copyMenuOpen || batchMenuOpen || roundPopOpen" class="pop-overlay" @click="advToolsOpen=false; exportMenuOpen=false; brandPopOpen=false; copyMenuOpen=false; batchMenuOpen=false; roundPopOpen=false"></div>
+      <div v-if="(advToolsOpen && editMode) || exportMenuOpen || brandPopOpen || cyclePopOpen || copyMenuOpen || batchMenuOpen || roundPopOpen" class="pop-overlay" @click="advToolsOpen=false; exportMenuOpen=false; brandPopOpen=false; cyclePopOpen=false; copyMenuOpen=false; batchMenuOpen=false; roundPopOpen=false"></div>
 
       <!-- v918：整期「取整方式」下拉 —— **全页唯一一份面板**，查看态 / 改单态共用一个。
            为什么不各放一份：两态各一份等于把选项文案复制两遍，"两份口径"就是从模板层
@@ -634,12 +634,27 @@
               </div>
               </Teleport>
             </div>
-            <!-- v934（2026-11-16）：「到货周期」筛选按钮（v616）已删除。
-                 用户原话：「有『今日下单』按钮后，『到货周期』这个按钮我觉得用不上，请评估一下」
-                 → 评估结论：两者筛的其实是同一批商品（+3天 45 行里 37 行是单号下单、+4天 22 行里
-                 18 行是双号），而且本期 195 行里有 100 行没设周期 —— 一筛就藏掉一半，还得靠一条
-                 黄条去兜「另有 100 个商品已被排除」。**只删筛子**：表格的「到货周期」列、
-                 改单态「批量操作 → 批量设置到货周期」、档案里的字段，全都保留。 -->
+            <!-- v956：到货周期独立筛选按钮（A1 单选面板 / B1 未设提示 / C1 不持久化）。
+                 由来：v934 曾以「与今日下单重合」删掉 v616 的筛子；但新场景是「同一个下单日、
+                 不同到货周期要分开下单」—— 与今日下单正交（今天该下 × 下了几天到）。
+                 复用品牌筛选整套外壳（.tb-pop + Teleport + positionTbPop + .brand-pop CSS），
+                 不新增控件形态。面板里每档右侧行数 = 当前其它筛选下该档的品数，方便确认筛对没有。 -->
+            <div class="tb-pop">
+              <button ref="cycleBtn" class="btn btn-sm btn-ghost" :class="{ on: cycleSel !== 'all' }" :title="cycleToggleTitle" @click="toggleCyclePop">到货周期{{ cycleSel === 'all' ? '' : '：' + cycleSelText }} <Icon name="chevron-down"/></button>
+              <Teleport to="body">
+              <div v-if="cyclePopOpen" class="tb-pop-panel brand-pop" :style="popStyle" @click.stop>
+                <div class="bp-head"><span>按下货周期筛选 · 分开下单</span><button class="link-btn" @click="chooseCycle('all')">全部</button></div>
+                <div class="bp-list">
+                  <label class="bp-item"><input type="radio" name="cyclePick" :checked="cycleSel === 'all'" @change="chooseCycle('all')"> 全部周期 <span class="bp-n">{{ (cross.rows || []).length }}</span></label>
+                  <label v-for="d in cycleCandidates" :key="d" class="bp-item"><input type="radio" name="cyclePick" :checked="cycleSel === d" @change="chooseCycle(d)"> {{ arrivalCycleText(d) }} <span class="bp-n">{{ cycleCountMap[d] || 0 }}</span></label>
+                  <label v-if="cycleUnsetCount" class="bp-item"><input type="radio" name="cyclePick" :checked="cycleSel === 0" @change="chooseCycle(0)"> 未设置 <span class="bp-n">{{ cycleUnsetCount }}</span></label>
+                </div>
+                <!-- B1：选具体档会把未设周期的品排除 —— 明确报数，不静默藏行。 -->
+                <p v-if="cycleSel !== 'all' && cycleSel !== 0 && cycleUnsetCount" class="bp-tip warn">另有 {{ cycleUnsetCount }} 个未设周期的品被排除（它们不属于任何 +N 档）。</p>
+                <p class="bp-tip">与「今日下单」叠加：今天该下 × 该档到货，复制报单也只复制这批。</p>
+              </div>
+              </Teleport>
+            </div>
             <!-- v673：「今日下单」——**纯开关**，不弹面板（不需要候选，判定基准只有一个：今天）。
                  与品牌/到货周期同一行、同一几何（.btn-sm.btn-ghost + on 态），不新增控件形态。
                  文案常显「今日下单」；开启后由汇总条的「· 今日下单（10月31日 周六）」自证，
@@ -668,14 +683,14 @@
               <Teleport to="body">
               <div v-if="copyMenuOpen" class="tb-pop-panel copy-pop" :style="popStyle" @click.stop>
                 <div class="cp-title">复制本期报单<span v-if="copyUnitName" class="cp-title-sub"> · {{ copyUnitName }}</span></div>
-                <p v-if="brandSel.length || todayOnly" class="cp-tip">只复制当前筛选出来的行：<span v-if="todayOnly">今日下单（{{ todayText }}）</span><span v-if="todayOnly && brandSel.length"> · </span><span v-if="brandSel.length">品牌 {{ brandSel.join('、') }}</span></p>
+                <p v-if="brandSel.length || todayOnly || cycleSel !== 'all'" class="cp-tip">只复制当前筛选出来的行：<span v-if="todayOnly">今日下单（{{ todayText }}）</span><span v-if="todayOnly && (brandSel.length || cycleSel !== 'all')"> · </span><span v-if="cycleSel !== 'all'">到货周期 {{ cycleSelText }}</span><span v-if="cycleSel !== 'all' && brandSel.length"> · </span><span v-if="brandSel.length">品牌 {{ brandSel.join('、') }}</span></p>
                 <p class="cp-tip">有报单 = 最终下单(箱)有数量；复制顺序与屏幕一致</p>
                 <div class="cp-unit-btns">
                   <button class="grp-btn cp-act" :disabled="!copyCount" title="复制厂家编码（有报单，按行序）" @click="doCopyCodes"><Icon name="barcode"/> 厂家编码</button>
                   <button class="grp-btn cp-act" :disabled="!copyCount" title="复制最终下单数量（与编码行序一致）" @click="doCopyQty"><Icon name="hash"/> 下单数量</button>
                 </div>
                 <p v-if="copyCount" class="cp-tip ok">共 <b>{{ copyCount }}</b> 个商品有最终下单可复制</p>
-                <p v-else-if="brandSel.length || todayOnly" class="cp-empty">当前筛选下没有「最终下单」有数量的商品</p>
+                <p v-else-if="brandSel.length || todayOnly || cycleSel !== 'all'" class="cp-empty">当前筛选下没有「最终下单」有数量的商品</p>
                 <p v-else class="cp-empty">本期没有「最终下单」有数量的商品</p>
               </div>
               </Teleport>
@@ -1153,8 +1168,24 @@
               </div>
               </Teleport>
             </div>
-            <!-- v934：「到货周期」筛选已删（理由见查看态那一处注释：与「今日下单」几乎重合，
-                 且一半行没设周期）。改单态这份跟着一起删，两态判据仍然只有一套 rowFilterPass。 -->
+            <!-- v956：到货周期独立筛选按钮 —— 与查看态同构、同一份 cycleSel 状态与 rowFilterPass 判据。
+                 两态各一份 DOM 是既有结构（本页工具栏本来就是查看/改单两套），
+                 答案不可能不同：筛选判定只在 rowFilterPass 一处。 -->
+            <div class="tb-pop">
+              <button ref="cycleBtn" class="btn btn-sm btn-ghost" :class="{ on: cycleSel !== 'all' }" :title="cycleToggleTitle" @click="toggleCyclePop">到货周期{{ cycleSel === 'all' ? '' : '：' + cycleSelText }} <Icon name="chevron-down"/></button>
+              <Teleport to="body">
+              <div v-if="cyclePopOpen" class="tb-pop-panel brand-pop" :style="popStyle" @click.stop>
+                <div class="bp-head"><span>按下货周期筛选 · 分开下单</span><button class="link-btn" @click="chooseCycle('all')">全部</button></div>
+                <div class="bp-list">
+                  <label class="bp-item"><input type="radio" name="cyclePick" :checked="cycleSel === 'all'" @change="chooseCycle('all')"> 全部周期 <span class="bp-n">{{ (cross.rows || []).length }}</span></label>
+                  <label v-for="d in cycleCandidates" :key="d" class="bp-item"><input type="radio" name="cyclePick" :checked="cycleSel === d" @change="chooseCycle(d)"> {{ arrivalCycleText(d) }} <span class="bp-n">{{ cycleCountMap[d] || 0 }}</span></label>
+                  <label v-if="cycleUnsetCount" class="bp-item"><input type="radio" name="cyclePick" :checked="cycleSel === 0" @change="chooseCycle(0)"> 未设置 <span class="bp-n">{{ cycleUnsetCount }}</span></label>
+                </div>
+                <p v-if="cycleSel !== 'all' && cycleSel !== 0 && cycleUnsetCount" class="bp-tip warn">另有 {{ cycleUnsetCount }} 个未设周期的品被排除（它们不属于任何 +N 档）。</p>
+                <p class="bp-tip">与「今日下单」叠加：今天该下 × 该档到货，复制报单也只复制这批。</p>
+              </div>
+              </Teleport>
+            </div>
             <!-- v673：改单态同样给「今日下单」（与查看态同构、同判据）。
                  两态各一份是既有结构（本页工具栏本来就是查看/改单两套 DOM），
                  判定走同一个 rowFilterPass ⇒ 不存在「两态答案不同」。 -->
@@ -3404,7 +3435,7 @@ function rowMatchText(r, f) {
       保存退回查看态才突然生效。两份实现 = 迟早再分叉一次。现在新增任何筛选条件只改这里一处，
       两态天然同口径；将来若必须分态判断，也要在这里加参数，而不是另起一份。
    调用面比「渲染」更广：复制报单 / 区间统计 / 跳转到下一行都用它 ⇒ 改语义前先搜调用点。 */
-function rowFilterPass(r) {
+function rowFilterPass(r, skipCycle) {
   if (!r) return false
   const f = (filterText.value || findText.value || '').trim().toLowerCase()
   if (f && !rowMatchText(r, f)) return false
@@ -3419,6 +3450,11 @@ function rowFilterPass(r) {
   if (brandSel.value.length && !brandSelSet.value.has(rowBrand(r))) return false
   // v673：今日下单 —— 只留「今天按它自己的下单日节奏该下单」的行（未设 ⇒ 每天，恒命中）
   if (todayOnly.value && !rowOrderHit(r)) return false
+  /* v956（A1/B1/C1）：到货周期独立筛选 —— 单选档，'all'=不过滤；否则只留该档。
+     🔴 与 rowOrderHit 是**正交且叠加**：今日下单答「哪天该下」，到货周期答「下了几天到」。
+     两个都开着 = 今天该下的、且 +N 天到的 ⇒ 正好给「同一天按到货日拆开下单」用。
+     `skipCycle=true` 只给候选计数用（数某档在全期有多少行），不参与真实筛选。 */
+  if (!skipCycle && cycleSel.value !== 'all' && rowCycle(r) !== cycleSel.value) return false
   return true
 }
 function rowVisible(r) { return rowFilterPass(r) }
@@ -3998,7 +4034,7 @@ const cfOn = computed(() => cfCount() > 0
      点「今日下单」行真的少了、但底部汇总条还挂着「187 个商品」的不带筛选口径
      （= 数字与屏幕不同源，实测就是这样被抓到的）。 */
   || hideZeroReport.value || brandSel.value.length > 0
-  || todayOnly.value)
+  || todayOnly.value || cycleSel.value !== 'all')  // v956：到货周期也是挡行条件，汇总条必须跟着变口径
 const footTotals = computed(() => {
   const rs = liveRows.value.filter(r => rowFilterPass(r))
   const units = cross.value.units
@@ -4627,7 +4663,7 @@ const flatItems = computed(() => {
    这时绝不能落进下面那条「本期还没有商品行 · 去导入 Excel / 从上一期复制」的空态 ——
    那会让人以为数据没了，甚至真的去重新导入一遍。两者必须分开说。 */
 const anyRowFilterOn = computed(() => cfCount() > 0
-  || brandSel.value.length > 0 || todayOnly.value
+  || brandSel.value.length > 0 || todayOnly.value || cycleSel.value !== 'all'
   || !!((filterText.value || findText.value || '').trim()) || hideZeroReport.value)
 const filteredToNone = computed(() => anyRowFilterOn.value && liveRows.value.length > 0
   && !flatItems.value.some(it => it.kind === 'row'))
@@ -4637,6 +4673,7 @@ function clearEveryRowFilter() {
   colFilters.value = {}
   brandSel.value = []
   todayOnly.value = false          // v673：今日下单也是挡行的条件之一，不清它 = 点了「清除」还剩 37 行
+  cycleSel.value = 'all'           // v956：到货周期同理，不清它 = 点了「清除」只剩某一档
   filterText.value = ''
   findText.value = ''
   hideZeroReport.value = false
@@ -6106,6 +6143,7 @@ function afterRowInserted(ri) {
   if (hideZeroReport.value) why.push('「仅显示有报单」')
   if ((filterText.value || '').trim()) why.push('搜索/筛选文本')
   if (todayOnly.value) why.push('「今日下单」')
+  if (cycleSel.value !== 'all') why.push('「到货周期 ' + cycleSelText.value + '」')  // v956
   if (why.length || !rowBaseShown(ri)) {
     toast(`第 ${ri + 1} 行已插入，但当前${why.length ? '' : '筛选条件'}把它隐藏了（${why.join('、') || '当前筛选'}）。请先清掉筛选再补录，或直接在这行填入数量`, 'warn')
     return
@@ -7404,12 +7442,13 @@ function onPaste(e) {
     toast('当前为只读视图，请先点「改单」再粘贴数据', 'warn')
     return
   }
-  /* v785：**不再过滤空白行**。原 `.filter(l => l.trim().length)` 会把源数据里的空白行整段删掉，
+  /* v785：**不再过滤中间的空白行**。原 `.filter(l => l.trim().length)` 会把源数据里的空白行整段删掉，
      N 行压成 M 行且后续行全部上移错位 —— 本次「99 行只进 76 行、第 98 个商品 0 没覆盖旧值 12」
      的直接元凶。
-     ⚠️ 也不能「剥掉末尾空串」：Excel 复制「最后一行是空白单元格」时文本正是以 '\n' 结尾，
-        那个空串就是真实的第 N 行，剥了又丢行。宁可多一行空白（会明确报数），绝不中途截断。 */
-  const lines = text.replace(/\r/g, '').split('\n')
+     2026-12-15 修正（from Excel 复制多一行）：与 parseTSV 同款只剥**末尾恰好一个**行结束符伪影
+        空串（Excel 每行含末行都以 \r\n 结尾，split 后必多一个 ''）。真有空白末行时是 '\n\n'，
+        剥一个后仍留一个 '' 代表真实末行，不会回到 v785 修的「少行」bug。绝不 while 循环剥。 */
+  const lines = stripClipboardTrailingNewline(text.replace(/\r/g, '').split('\n'))
   if (!lines.length) return
   // Q23：先尝试按「商品 × 客户」交叉表粘贴，命中则直接返回
   if (tryPasteCross(lines.map(l => l.split('\t').map(s => s.trim())))) return
@@ -7742,6 +7781,57 @@ function toggleBrandAll (on) { brandSel.value = on ? brandCandidates.value.slice
         且 195 行里 100 行没设周期 —— 一筛就藏掉一半，还要靠一条黄条兜底。
       ⇒ **只删筛子**：字段、列、批量设置全保留，`rowCycle` 因此也必须留着。 */
 function rowCycle(r) { return Number(r && r.arrival_lead_days) || 0 }
+
+/* ===================== v956（2026-12-16）：到货周期独立筛选按钮（A1/B1/C1） =====================
+   诉求原话：「到货周期在下单时是高频操作，同一个下单日，不同到货周期要分开下单」。
+   ⇒ 恢复 v616/v934 删掉的筛选按钮，做成一个**独立入口**：单选一个到货档，
+     表格与该档复制报单同步收窄。与「今日下单」正交且叠加（见 rowFilterPass 注释）。
+   C1（不持久化）：每次进页面都是「全部周期」，绝不把昨天的档位带到今天漏单。
+   A1（单选面板）：候选来自**本期真实出现的档**（+1/+2/+3…）+「未设置」档，不用硬编码。
+   B1（未设提示）：未设周期的行不属于任何 +N 档，选具体档时排除，面板黄字明确报数，
+     并提供「未设置」档让用户能单独把它们捞出来 —— 不静默藏行（v934 的顾虑用"说清楚"化解）。 */
+const cycleSel = ref('all')        // 'all' | 天数(>=1) | 0(未设置档)
+const cycleBtn = ref(null)
+const cyclePopOpen = ref(false)
+const cycleCandidates = computed(() => {
+  const s = new Set()
+  cross.value.rows.forEach(r => { const d = rowCycle(r); if (d > 0) s.add(d) })
+  const list = [...s].sort((a, b) => a - b)
+  /* 若当前档本期没有（跨期次切走），也把它列出来 —— 否则面板里看不到自己选中的档，
+     用户会以为筛丢了；配合空态「清除全部筛选」可一键回全期。 */
+  const cur = cycleSel.value
+  if (cur !== 'all' && cur > 0 && !list.includes(cur)) list.push(cur), list.sort((a, b) => a - b)
+  return list
+})
+/* 每档行数按「当前其它筛选下的行」数（品牌/今日下单/搜索/列筛选/仅显示有报单），
+   但不算周期自己 —— skipCycle=true。这正是 v616 注释说的「+3天 18 = 今天要下多少 SKU」。 */
+const cycleCountMap = computed(() => {
+  const m = {}
+  cross.value.rows.forEach(r => { if (rowFilterPass(r, true)) { const d = rowCycle(r); m[d] = (m[d] || 0) + 1 } })
+  return m
+})
+const cycleUnsetCount = computed(() => cycleCountMap.value[0] || 0)
+const cycleSelText = computed(() => {
+  if (cycleSel.value === 'all') return '全部周期'
+  return cycleSel.value === 0 ? '未设置' : arrivalCycleText(cycleSel.value)
+})
+const cycleToggleTitle = computed(() => {
+  if (cycleSel.value === 'all') {
+    return '按下货周期筛选：同一天把不同到货日的货分开下单。与品牌 / 今日下单叠加生效。'
+  }
+  const n = cycleCountMap.value[cycleSel.value] || 0
+  return `已按「${cycleSelText.value}」筛选：当前 ${n} 个品。再点可改档或回「全部周期」。`
+})
+function toggleCyclePop () {
+  const open = !cyclePopOpen.value
+  _closePopPanes(open ? 'cycle' : '')
+  cyclePopOpen.value = open
+  if (open) nextTick(() => positionTbPop(cycleBtn.value))
+}
+function chooseCycle (v) {
+  cycleSel.value = v
+  cyclePopOpen.value = false
+}
 /* ===================== v673：按「下单日」筛行（今日下单） =====================
    用户场景（原话）：「已经能给每个商品配到货周期，但下单的时候还是得自己算今天该下哪些单品；
    用户点今日下单即可筛出今天可以下单的单品，再通过筛品牌把某品牌今日下单的筛出来，
@@ -7812,6 +7902,8 @@ const rowFilterSourceList = computed(() => {
   }
   // v673：与 rowFilterPass 一一对应 —— 新增一种筛选就必须在这里加一条
   if (todayOnly.value) out.push('今日下单（' + todayText.value + '）')
+  // v956：到货周期档位也要自证 —— 筛完少了行必须说清是谁筛的
+  if (cycleSel.value !== 'all') out.push('到货周期 ' + cycleSelText.value)
   if (cfCount() > 0) out.push('列筛选 ' + cfCount() + ' 项')
   const kw = (filterText.value || findText.value || '').trim()
   if (kw) out.push('搜索「' + kw + '」')
@@ -10406,6 +10498,7 @@ function copyRows() {
 function copyScopeText() {
   const parts = []
   if (todayOnly.value) parts.push('今日下单：' + todayText.value)
+  if (cycleSel.value !== 'all') parts.push('到货周期 ' + cycleSelText.value)  // v956：粘进厂家系统后发现数量不对，这是唯一自查线索
   if (brandSel.value.length) parts.push('品牌：' + brandSel.value.join('、'))
   return parts.length ? `（${parts.join('；')}）` : ''
 }
@@ -10413,7 +10506,7 @@ function copyScopeText() {
 function copyCodes() {
   const rows = copyRows()
   if (!rows.length) {
-    toast((brandSel.value.length || todayOnly.value) ? '当前筛选下没有可复制的厂家编码' : '本期没有可复制的厂家编码（最终下单为空）', 'warn')
+    toast((brandSel.value.length || todayOnly.value || cycleSel.value !== 'all') ? '当前筛选下没有可复制的厂家编码' : '本期没有可复制的厂家编码（最终下单为空）', 'warn')
     return
   }
   _copyText(rows.map(r => _rowCode(r)).join('\n'), 'codes', `已复制 ${rows.length} 个厂家编码${copyScopeText()}`)
@@ -10422,7 +10515,7 @@ function copyCodes() {
 function copyQty() {
   const rows = copyRows()
   if (!rows.length) {
-    toast((brandSel.value.length || todayOnly.value) ? '当前筛选下没有可复制的下单数量' : '本期没有可复制的下单数量（最终下单为空）', 'warn')
+    toast((brandSel.value.length || todayOnly.value || cycleSel.value !== 'all') ? '当前筛选下没有可复制的下单数量' : '本期没有可复制的下单数量（最终下单为空）', 'warn')
     return
   }
   _copyText(rows.map(r => String(rowFinalQty(r))).join('\n'), 'qty', `已复制 ${rows.length} 条下单数量${copyScopeText()}`)
@@ -11497,14 +11590,26 @@ function selectAll() {
   selAxis.value = 'cell'          // v377：全选编辑区 = 单元格轴的满表矩形
   selRange.value = normRange(0, 0, maxR, maxC)
 }
-// 解析 Excel 剪贴板文本：\r\n/\r → \n，按 \n 分行、\t 分列，去行尾空行
+/* 剥掉「剪贴板末尾行结束符」产生的恰好一个伪影空行（2026-12-15 修复：
+   从 Excel 复制粘贴总多一行）。根因：Excel/WPS 复制区域时，每一行（含最后一行）
+   都以 \r\n 结尾，`split('\n')` 后末尾必然多出一个 ''，它不是数据行。
+   🔴 只剥末尾「一个」，绝不 while 循环 —— v785 当年为修「99 行只进 76 行」把
+      尾部空白数据行一并剥掉，故反转成完全不剥；两个极端都不对。真有空白末行时
+      文本是 …\n\n，剥掉一个后仍留一个 '' 占位 ⇒ 真实空白行照旧参与覆盖。
+   判据：末项恰为空串（说明原文以换行符结尾）才剥；无结尾换行的纯文本不剥。 */
+function stripClipboardTrailingNewline(lines) {
+  if (lines.length && lines[lines.length - 1] === '') lines.pop()
+  return lines
+}
+// 解析 Excel 剪贴板文本：\r\n/\r → \n，按 \n 分行、\t 分列，去行尾结束符伪影行
 function parseTSV(text) {
   const norm = String(text).replace(/\r\n/g, '\n').replace(/\r/g, '\n')
-  const lines = norm.split('\n')
-  /* v785：**严格保留源数据全部 N 行**（含空白行、含尾部空白行），一行不删。
+  const lines = stripClipboardTrailingNewline(norm.split('\n'))
+  /* v785：**严格保留源数据全部 N 行**（含空白行、含尾部空白行），一行不删 ——
+     指「真实数据行」一行不删；仅剥掉上面那个行结束符伪影空串。
      v379~v783 这里的 `while (尾部 trim 空) pop()` 会整段剥掉尾部空白数据行 ——
-     Excel 复制 A1:A99 且末行为空时，剪贴板文本正是以 '\n' 结尾，最后那个 ''
-     不是「多余的换行」而是**真实的第 99 行空白**；pop 掉就少一行、目标位置旧值残留。
+     Excel 复制 A1:A99 且末行为空时，剪贴板文本正是以 '\n\n' 结尾，剥一个伪影后
+     仍留一个 '' 代表**真实的第 99 行空白**；循环剥才会少一行、目标位置旧值残留。
      🔴 空白行必须占位并参与覆盖（清空对应格），绝不能在这里过滤。
      ⚠️ 整段空白剪贴板也不在这里拦：v785 起「全空白粘贴」= 逐格覆盖清空，
         pasteRegion 的 toast 会明确报出清空格数（不静默），且要保住 v783 的
@@ -12775,6 +12880,8 @@ function printGrid() {
   if (brandSel.value.length) filt.push('品牌')
   // v673：打印件同样要自证「今日下单」—— 一张看着像全部、其实只是今天该下的单子，拿去对账就出事
   if (todayOnly.value) filt.push('今日下单（' + todayText.value + '）')
+  // v956：到货周期档位同理 —— 打印件才是子集却不写，拿去对账就是谎报
+  if (cycleSel.value !== 'all') filt.push('到货周期 ' + cycleSelText.value)
   if (hideZeroReport.value) filt.push('仅显示有报单')
   openPrintable({
     title: pname + ' · 预报订单汇总表',
@@ -13379,6 +13486,7 @@ function _closePopPanes(except) {
   if (except !== 'adv') advToolsOpen.value = false
   if (except !== 'export') exportMenuOpen.value = false
   if (except !== 'brand') brandPopOpen.value = false
+  if (except !== 'cycle') cyclePopOpen.value = false   // v956：到货周期独立筛选，与品牌/复制同一套互斥
   if (except !== 'copy') copyMenuOpen.value = false
   if (except !== 'addcol') addColPopOpen.value = false
   if (except !== 'batch') batchMenuOpen.value = false
