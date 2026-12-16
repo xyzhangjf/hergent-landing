@@ -202,7 +202,7 @@ const isAdd = computed(() => formMode.value === 'add')
    到货周期在「库存效期」、名称在「基本信息」，若用户当前在别的 Tab，
    只弹 toast 会让人完全找不到错误在哪（这是字段级错误呈现能生效的前提）。 */
 const FIELD_TAB = {
-  name: 'base', barcode: 'base', spec: 'base', category: 'base', brand: 'base', alias: 'base',
+  name: 'base', barcode: 'base', spec: 'base', category: 'base', brand: 'base', factory: 'base', alias: 'base',
   order_seq: 'base', min_order_qty: 'base',
   can_sale: 'base', can_return: 'base', can_purchase: 'base',
   unit: 'pack', medium_unit: 'pack', medium_barcode: 'pack', medium_ratio: 'pack',
@@ -242,7 +242,7 @@ async function focusField(key) {
 const EDIT_FIELDS = [
   'name', 'barcode', 'spec', 'unit', 'order_unit', 'large_unit', 'large_ratio', 'medium_unit', 'medium_ratio',
   'medium_barcode', 'large_barcode',
-  'category', 'brand', 'alias',
+  'category', 'brand', 'factory', 'alias',
   'sale_price', 'purchase_price', 'factory_price', 'dist_price',
   'safety_stock', 'expiry_days', 'arrival_lead_days', 'description',
   // v234 P0/P1：业务范围开关 / 排序号 / 起订量 / 默认单位 / 移动端可见位掩码。
@@ -287,6 +287,8 @@ const EDIT_NUM_FIELDS = new Set([
    映射不到的键**原样显示英文**（不隐藏、不猜）—— 否则下一个人会以为记录丢了。 */
 const FIELD_CN = {
   name: '商品名称', spec: '规格', unit: '单位', barcode: '条码', brand: '品牌',
+  // v1020：分厂（品牌下更细的发货工厂）。预报页按它分开下单；与 brand 同是档案字段但语义不同。
+  factory: '分厂',
   category: '分类', factory_price: '进价', purchase_price: '进价（历史字段）', dist_price: '分销价',
   sale_price: '标准售价', safety_stock: '安全库存', expiry_days: '保质期(天)',
   product_code: '厂家商品编码', arrival_lead_days: '到货周期', alias: '别名',
@@ -1123,10 +1125,15 @@ defineExpose({ tryClose, openPriceTab })
                模板里某个全局 id」这种耦合查起来极难。现在改成读本组件已有的 `brandOptions`
                prop（来源 `/api/brands`，ProductArchive 已在传），跨文件耦合就此解除。 -->
           <label class="pa-f"><span>品牌<span class="pa-hint">保存时自动归一</span></span>
-            <SuggestInput v-model="editForm.brand" :options="brandOptions" placeholder="可手填或选已有"
-                          list-label="品牌候选"
-                          empty-text="品牌档案里还没有品牌，可直接输入"
-                          error-text="品牌候选读取失败，可直接输入" /></label>
+          <SuggestInput v-model="editForm.brand" :options="brandOptions" placeholder="可手填或选已有"
+                        list-label="品牌候选"
+                        empty-text="品牌档案里还没有品牌，可直接输入"
+                        error-text="品牌候选读取失败，可直接输入" /></label>
+          <!-- v1020：分厂 —— 品牌下更细的发货工厂。同一品牌可由不同工厂分别发货、需分开下单。
+               预报页「分厂」筛选按钮按这个值筛行 + 复制报单，所以同一厂的商品要填**完全一样**的字符串。
+               文本字段（非数值），留空 = 未分厂（筛选时归入"未设置"档）。候选值由预报页从本期已有值自动汇总，
+               这里不另立接口，纯手填（同"别名"），避免为一次性小字段引入额外的档案表与维护负担。 -->
+          <label class="pa-f"><span>分厂<span class="pa-hint">同一品牌下的发货工厂，用于预报页分开下单；同厂填相同文字</span></span><input v-model="editForm.factory" class="input" data-f="factory" placeholder="如 蒙牛低温一厂 / 焦作厂"></label>
           <label class="pa-f"><span>别名<span class="pa-hint">逗号分隔的俗称，用于智能匹配</span></span><input v-model="editForm.alias" class="input" placeholder="如 纯甄,蒙牛纯甄"></label>
           <!-- v983（S4）：商品标签 —— 与「客户标签」共用一套字典（tag_definitions.tag_type='product'），
                不另立第二份打标。保存时按逗号文本写回 products.tags（后端白名单已放行）。 -->

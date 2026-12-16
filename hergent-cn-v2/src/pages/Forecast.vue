@@ -224,7 +224,7 @@
           <i class="ss-dot"></i>{{ saveState.text }}
         </span>
       </div>
-      <div v-if="(advToolsOpen && editMode) || exportMenuOpen || brandPopOpen || cyclePopOpen || copyMenuOpen || batchMenuOpen || roundPopOpen" class="pop-overlay" @click="advToolsOpen=false; exportMenuOpen=false; brandPopOpen=false; cyclePopOpen=false; copyMenuOpen=false; batchMenuOpen=false; roundPopOpen=false"></div>
+      <div v-if="(advToolsOpen && editMode) || exportMenuOpen || brandPopOpen || cyclePopOpen || factoryPopOpen || batchMenuOpen || roundPopOpen" class="pop-overlay" @click="advToolsOpen=false; exportMenuOpen=false; brandPopOpen=false; cyclePopOpen=false; factoryPopOpen=false; batchMenuOpen=false; roundPopOpen=false"></div>
 
       <!-- v918：整期「取整方式」下拉 —— **全页唯一一份面板**，查看态 / 改单态共用一个。
            为什么不各放一份：两态各一份等于把选项文案复制两遍，"两份口径"就是从模板层
@@ -655,6 +655,25 @@
               </div>
               </Teleport>
             </div>
+            <!-- v1020：分厂独立筛选按钮（A1 单选 / B1 未设报数 / C1 不持久化）——与到货周期同构。
+                 与今日下单 / 到货周期 / 品牌正交叠加，复制报单只复制这批。 -->
+            <div class="tb-pop">
+              <button ref="factoryBtn" class="btn btn-sm btn-ghost" :class="{ on: factorySel !== 'all' }" :title="factoryToggleTitle" @click="toggleFactoryPop">分厂{{ factorySel === 'all' ? '' : '：' + factorySelText }} <Icon name="chevron-down"/></button>
+              <Teleport to="body">
+              <div v-if="factoryPopOpen" class="tb-pop-panel brand-pop" :style="popStyle" @click.stop>
+                <div class="bp-head"><span>按发货工厂筛选 · 分开下单</span><button class="link-btn" @click="chooseFactory('all')">全部</button></div>
+                <div class="bp-list">
+                  <label class="bp-item"><input type="radio" name="factoryPick" :checked="factorySel === 'all'" @change="chooseFactory('all')"> 全部分厂 <span class="bp-n">{{ (cross.rows || []).length }}</span></label>
+                  <label v-for="f in factoryCandidates" :key="f" class="bp-item"><input type="radio" name="factoryPick" :checked="factorySel === f" @change="chooseFactory(f)"> {{ f }} <span class="bp-n">{{ factoryCountMap[f] || 0 }}</span></label>
+                  <label v-if="factoryUnsetCount" class="bp-item"><input type="radio" name="factoryPick" :checked="factorySel === UNSET_FACTORY" @change="chooseFactory(UNSET_FACTORY)"> 未设分厂 <span class="bp-n">{{ factoryUnsetCount }}</span></label>
+                </div>
+                <!-- B1：选具体分厂会把未设分厂的品排除 —— 明确报数，不静默藏行。 -->
+                <p v-if="factorySel !== 'all' && factorySel !== UNSET_FACTORY && factoryUnsetCount" class="bp-tip warn">另有 {{ factoryUnsetCount }} 个未填分厂的品被排除。</p>
+                <p v-if="!factoryCandidates.length" class="bp-empty">商品档案里还没录分厂（在商品档案 → 基本信息 → 分厂填）。</p>
+                <p class="bp-tip">同一品牌由不同工厂发货时，按厂分开筛、分开复制下单。与今日下单 / 到货周期叠加生效。</p>
+              </div>
+              </Teleport>
+            </div>
             <!-- v673：「今日下单」——**纯开关**，不弹面板（不需要候选，判定基准只有一个：今天）。
                  与品牌/到货周期同一行、同一几何（.btn-sm.btn-ghost + on 态），不新增控件形态。
                  文案常显「今日下单」；开启后由汇总条的「· 今日下单（10月31日 周六）」自证，
@@ -678,20 +697,84 @@
                  z-index:var(--z-page-trigger) 1101（> .pop-overlay 1100；v678 起，此前 1120），
                  故与品牌筛选的互斥点击行为完全一致。
                  v168：此处是**唯一**入口 —— 编辑态（改单）已刻意撤掉，理由是草稿数据未定稿。 -->
+            <!-- v1021（2026-12-16）：「复制报单」由贴按钮的小下拉改为**居中清单模态框**。
+                 诉求：「弹窗里已经把相关条件配置好，我一眼就能看出今天要下几单，直接在每单上分别点击
+                 复制厂商编码和下单数量」。⇒ 从「筛选驱动」改成「清单驱动」，见脚本侧 v1021 注释。
+                 B1（用户拍板）：**直接换掉旧面板**，不保留「仍按当前筛选复制」的次要入口 ——
+                 分组键（品牌×分厂×到货周期）已经覆盖旧面板的全部使用场景。
+                 ⚠️ 模态框不再走 positionTbPop()（居中，不需要贴着触发按钮算坐标）。 -->
             <div class="tb-pop">
-              <button ref="copyBtn" class="btn btn-sm btn-ghost" :class="{on:copyMenuOpen}" @click="toggleCopyMenu" title="复制本期期次报单：厂家编码 / 最终下单数量（分开复制，粘贴到厂家系统下单）">复制报单 <Icon name="chevron-down"/></button>
+              <button ref="copyBtn" class="btn btn-sm btn-ghost" :class="{on:copyMenuOpen}" @click="toggleCopyMenu" title="打开快捷复制：自动按 品牌 × 分厂 × 到货周期 把今天该下的分成几单，逐单复制厂商编码与下单数量">复制报单 <Icon name="chevron-down"/></button>
               <Teleport to="body">
-              <div v-if="copyMenuOpen" class="tb-pop-panel copy-pop" :style="popStyle" @click.stop>
-                <div class="cp-title">复制本期报单<span v-if="copyUnitName" class="cp-title-sub"> · {{ copyUnitName }}</span></div>
-                <p v-if="brandSel.length || todayOnly || cycleSel !== 'all'" class="cp-tip">只复制当前筛选出来的行：<span v-if="todayOnly">今日下单（{{ todayText }}）</span><span v-if="todayOnly && (brandSel.length || cycleSel !== 'all')"> · </span><span v-if="cycleSel !== 'all'">到货周期 {{ cycleSelText }}</span><span v-if="cycleSel !== 'all' && brandSel.length"> · </span><span v-if="brandSel.length">品牌 {{ brandSel.join('、') }}</span></p>
-                <p class="cp-tip">有报单 = 最终下单(箱)有数量；复制顺序与屏幕一致</p>
-                <div class="cp-unit-btns">
-                  <button class="grp-btn cp-act" :disabled="!copyCount" title="复制厂家编码（有报单，按行序）" @click="doCopyCodes"><Icon name="barcode"/> 厂家编码</button>
-                  <button class="grp-btn cp-act" :disabled="!copyCount" title="复制最终下单数量（与编码行序一致）" @click="doCopyQty"><Icon name="hash"/> 下单数量</button>
+              <div v-if="copyMenuOpen" class="qc-overlay" @click="copyMenuOpen=false">
+                <div class="qc-modal" @click.stop>
+                  <div class="qc-head">
+                    <div>
+                      <div class="qc-title">快捷复制报单<span v-if="copyUnitName" class="qc-title-sub"> · {{ copyUnitName }}</span></div>
+                      <div class="qc-sub">{{ quickTodayOnly ? '今天 ' + todayText : '本期全部' }} · 要下 <b>{{ quickTotal.orders }}</b> 单 · 合计 {{ quickTotal.items }} 个品 / {{ fmt(quickTotal.boxes) }} 箱</div>
+                    </div>
+                    <button class="qc-x" title="关闭" @click="copyMenuOpen=false"><Icon name="close"/></button>
+                  </div>
+                  <div class="qc-bar">
+                    <button class="qc-chip" :class="{on:quickTodayOnly}" @click="quickTodayOnly=!quickTodayOnly" :title="quickTodayOnly ? '已开启：只列今天该下的单。点一下看本期全部。' : '当前列的是本期全部。点一下只看今天该下的。'">仅今日下单</button>
+                    <span class="qc-note">按 品牌 × 分厂 × 到货周期 自动分单 · 不受工具栏筛选影响</span>
+                  </div>
+                  <div v-if="quickGroups.length" class="qc-list">
+                    <!-- v1022：明细与卡片拆成两层（.qc-item 包一层）—— 卡片本身是 flex 行，
+                         明细要占满整宽另起一块，不能塞进 flex 行里。 -->
+                    <div v-for="g in quickGroups" :key="g.key" class="qc-item">
+                    <div class="qc-card" :class="{ done: quickIsDone(g.key,'code') && quickIsDone(g.key,'qty'), warn: g.warn }">
+                      <div class="qc-idx">{{ g.idx }}</div>
+                      <div class="qc-main">
+                        <div class="qc-name">{{ g.title }}</div>
+                        <div class="qc-meta">{{ g.count }} 个品 · {{ fmt(g.boxes) }} 箱</div>
+                        <div v-if="g.warn" class="qc-warn">这批{{ g.noFactory ? '没填分厂' : '' }}{{ g.noFactory && g.noCycle ? '、' : '' }}{{ g.noCycle ? '没填到货周期' : '' }}{{ g.noBrand ? (g.noFactory || g.noCycle ? '、' : '') + '没填品牌' : '' }}，无法确认该下给谁、哪天到 —— 仍可复制，建议先补商品档案</div>
+                      </div>
+                      <div class="qc-acts">
+                        <button class="grp-btn qc-btn" :class="{ok:quickIsDone(g.key,'code')}" :title="'复制这一单的厂商编码（' + g.count + ' 个，按行序）'" @click="quickCopyCodes(g)"><Icon name="barcode"/> 厂商编码</button>
+                        <button class="grp-btn qc-btn" :class="{ok:quickIsDone(g.key,'qty')}" :title="'复制这一单的下单数量（与编码逐行对齐）'" @click="quickCopyQty(g)"><Icon name="hash"/> 下单数量</button>
+                        <!-- v1022：明细开关。A 方案 = 每单独立按钮、可多单同时展开（不手风琴）：
+                             核对时往往要两单对着看，强制只开一单反而要多点几次。
+                             ⚠️ 不做成「点卡片整块展开」：复制按钮就在卡片上，整块可点必然误触。 -->
+                        <button class="grp-btn qc-btn qc-more" :class="{on:quickIsOpen(g.key)}" :title="quickIsOpen(g.key) ? '收起这一单的单品明细' : '看这一单具体要下哪 ' + g.count + ' 个单品（只读，不改数量）'" @click="toggleQuickOpen(g.key)"><Icon :name="quickIsOpen(g.key) ? 'chevron-down' : 'chevron-right'"/> 明细</button>
+                      </div>
+                      <span v-if="quickIsDone(g.key,'code') && quickIsDone(g.key,'qty')" class="qc-tag">已复制</span>
+                    </div>
+                    <!-- v1022：这一单的单品明细。**只读** —— 面板里绝不改数量：
+                         改数量只有表格一条路，面板再开一个写入口就等于两套数据源。
+                         🔴 行数据来自 g.rows（与两个复制按钮**同一次取行**，v616 铁律）：
+                             明细里看到的第 N 行，就是复制出去的第 N 个编码 / 第 N 个数量。 -->
+                    <div v-if="quickIsOpen(g.key)" class="qc-detail">
+                      <div class="qc-detail-tip">这一单要下的 {{ g.count }} 个品 · 行序 = 复制顺序（编码与数量逐行对齐）</div>
+                      <div class="qc-tb-wrap">
+                        <table class="qc-tb">
+                          <thead><tr><th class="idx">#</th><th>商品名称</th><th class="code">厂商编码</th><th class="num">下单数量(箱)</th></tr></thead>
+                          <tbody>
+                            <tr v-for="(r, i) in g.rows" :key="i">
+                              <td class="idx">{{ i + 1 }}</td>
+                              <td class="nm">{{ r.name || '（无名称）' }}</td>
+                              <td class="code">{{ _rowCode(r) }}</td>
+                              <td class="num">{{ rowFinalQty(r) }}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                      <div class="qc-detail-foot">
+                        <span>合计 {{ g.count }} 品 / {{ fmt(g.boxes) }} 箱</span>
+                        <span>只读核对 · 有误请回表格改数量后重开面板</span>
+                      </div>
+                    </div>
+                    </div>
+                  </div>
+                  <div v-else class="qc-empty">
+                    <p>{{ quickTodayOnly ? '今天没有该下的单（最终下单有数量、且有厂商编码）' : '本期没有可复制的单（最终下单有数量、且有厂商编码）' }}</p>
+                    <p v-if="quickTodayOnly" class="qc-empty-tip">若你确认今天有货要下，点上面「仅今日下单」切到本期全部看看。</p>
+                  </div>
+                  <div class="qc-foot">
+                    <span>已复制 {{ quickDoneOrders }} / {{ quickTotal.orders }} 单</span>
+                    <span>编码与数量逐行对齐 · 复制顺序与屏幕一致</span>
+                  </div>
                 </div>
-                <p v-if="copyCount" class="cp-tip ok">共 <b>{{ copyCount }}</b> 个商品有最终下单可复制</p>
-                <p v-else-if="brandSel.length || todayOnly || cycleSel !== 'all'" class="cp-empty">当前筛选下没有「最终下单」有数量的商品</p>
-                <p v-else class="cp-empty">本期没有「最终下单」有数量的商品</p>
               </div>
               </Teleport>
             </div>
@@ -1021,7 +1104,7 @@
                  🔴 必须自证口径：只说「合计」会被当成整期的数 ⇒ 前面标「筛选后」，后面给全期对照。 -->
             <span v-if="cfOn" class="mini pin-filtered"
                   :title="'上面的合计只统计筛出来的行。当前筛选来源：' + (rowFilterSources || '—') + '（点右侧「清除」恢复全期）'">
-              筛选后 <b>{{ footTotals.rows }}</b> / 共 {{ footTotals.total }} 行<span v-if="rowFilterShort" class="pin-src"> · {{ rowFilterShort }}</span><button class="pin-clr" title="清掉品牌 / 到货周期 / 列筛选 / 搜索，恢复全期" @click="clearEveryRowFilter">清除</button>
+              筛选后 <b>{{ footTotals.rows }}</b> / 共 {{ footTotals.total }} 行<span v-if="rowFilterShort" class="pin-src"> · {{ rowFilterShort }}</span><button class="pin-clr" title="清掉品牌 / 到货周期 / 分厂 / 列筛选 / 搜索，恢复全期" @click="clearEveryRowFilter">清除</button>
             </span>
             <span v-if="cfOn" class="mini pin-all" title="不带筛选时这一期的合计">全期：合计 {{ fmt(cross.grand.qty) }} · ¥{{ fmt(cross.grand.amount) }}</span>
             <span v-if="!cfOn" class="mini">{{ cross.grand.sku }} 个商品 · {{ cross.reportedUnits }} 个报单单元</span>
@@ -1183,6 +1266,23 @@
                 </div>
                 <p v-if="cycleSel !== 'all' && cycleSel !== 0 && cycleUnsetCount" class="bp-tip warn">另有 {{ cycleUnsetCount }} 个未设周期的品被排除（它们不属于任何 +N 档）。</p>
                 <p class="bp-tip">与「今日下单」叠加：今天该下 × 该档到货，复制报单也只复制这批。</p>
+              </div>
+              </Teleport>
+            </div>
+            <!-- v1020：分厂独立筛选按钮 —— 与查看态同构、同一份 factorySel 状态与 rowFilterPass 判据。 -->
+            <div class="tb-pop">
+              <button ref="factoryBtn" class="btn btn-sm btn-ghost" :class="{ on: factorySel !== 'all' }" :title="factoryToggleTitle" @click="toggleFactoryPop">分厂{{ factorySel === 'all' ? '' : '：' + factorySelText }} <Icon name="chevron-down"/></button>
+              <Teleport to="body">
+              <div v-if="factoryPopOpen" class="tb-pop-panel brand-pop" :style="popStyle" @click.stop>
+                <div class="bp-head"><span>按发货工厂筛选 · 分开下单</span><button class="link-btn" @click="chooseFactory('all')">全部</button></div>
+                <div class="bp-list">
+                  <label class="bp-item"><input type="radio" name="factoryPick" :checked="factorySel === 'all'" @change="chooseFactory('all')"> 全部分厂 <span class="bp-n">{{ (cross.rows || []).length }}</span></label>
+                  <label v-for="f in factoryCandidates" :key="f" class="bp-item"><input type="radio" name="factoryPick" :checked="factorySel === f" @change="chooseFactory(f)"> {{ f }} <span class="bp-n">{{ factoryCountMap[f] || 0 }}</span></label>
+                  <label v-if="factoryUnsetCount" class="bp-item"><input type="radio" name="factoryPick" :checked="factorySel === UNSET_FACTORY" @change="chooseFactory(UNSET_FACTORY)"> 未设分厂 <span class="bp-n">{{ factoryUnsetCount }}</span></label>
+                </div>
+                <p v-if="factorySel !== 'all' && factorySel !== UNSET_FACTORY && factoryUnsetCount" class="bp-tip warn">另有 {{ factoryUnsetCount }} 个未填分厂的品被排除。</p>
+                <p v-if="!factoryCandidates.length" class="bp-empty">商品档案里还没录分厂（在商品档案 → 基本信息 → 分厂填）。</p>
+                <p class="bp-tip">同一品牌由不同工厂发货时，按厂分开筛、分开复制下单。与今日下单 / 到货周期叠加生效。</p>
               </div>
               </Teleport>
             </div>
@@ -3304,6 +3404,8 @@ function asProdRow(src) {
     factory_price: Number(src.factory_price) || 0,
     safety_stock: src.safety_stock || 0, expiry_days: src.expiry_days || 0,
     category: src.category || '', brand: src.brand || '',
+    // v1020：分厂 —— 显式白名单同样要带（停用/删除但本期引用的行靠这里拿到分厂值，否则筛选漏行）。
+    factory: src.factory || '',
     /* v184：到货周期 —— 本函数搬的是**一份显式白名单**，不在这里列出的字段到此为止。
        ⚠️ 而「不在在售档案」的行（已停用/已删除但被本期引用）**不经过 products/grid**，
           它们只从 summary 的 imported_products / rows 里来 ⇒ 漏了这一行，这些行的
@@ -3435,7 +3537,7 @@ function rowMatchText(r, f) {
       保存退回查看态才突然生效。两份实现 = 迟早再分叉一次。现在新增任何筛选条件只改这里一处，
       两态天然同口径；将来若必须分态判断，也要在这里加参数，而不是另起一份。
    调用面比「渲染」更广：复制报单 / 区间统计 / 跳转到下一行都用它 ⇒ 改语义前先搜调用点。 */
-function rowFilterPass(r, skipCycle) {
+function rowFilterPass(r, skipCycle, skipFactory) {
   if (!r) return false
   const f = (filterText.value || findText.value || '').trim().toLowerCase()
   if (f && !rowMatchText(r, f)) return false
@@ -3455,6 +3557,13 @@ function rowFilterPass(r, skipCycle) {
      两个都开着 = 今天该下的、且 +N 天到的 ⇒ 正好给「同一天按到货日拆开下单」用。
      `skipCycle=true` 只给候选计数用（数某档在全期有多少行），不参与真实筛选。 */
   if (!skipCycle && cycleSel.value !== 'all' && rowCycle(r) !== cycleSel.value) return false
+  /* v1020：分厂独立筛选 —— 第三个正交维度（哪个厂发货）。'all'=不过滤；
+     UNSET_FACTORY 档只留未填分厂的行；具体档只留 factory 完全等于该字符串的行。
+     `skipFactory=true` 只给分厂候选计数用（数各厂在其它筛选下有多少行）。 */
+  if (!skipFactory && factorySel.value !== 'all') {
+    const f = rowFactory(r) || UNSET_FACTORY
+    if (f !== factorySel.value) return false
+  }
   return true
 }
 function rowVisible(r) { return rowFilterPass(r) }
@@ -4034,7 +4143,7 @@ const cfOn = computed(() => cfCount() > 0
      点「今日下单」行真的少了、但底部汇总条还挂着「187 个商品」的不带筛选口径
      （= 数字与屏幕不同源，实测就是这样被抓到的）。 */
   || hideZeroReport.value || brandSel.value.length > 0
-  || todayOnly.value || cycleSel.value !== 'all')  // v956：到货周期也是挡行条件，汇总条必须跟着变口径
+  || todayOnly.value || cycleSel.value !== 'all' || factorySel.value !== 'all')  // v956 到货周期 / v1020 分厂都是挡行条件，汇总条必须跟着变口径
 const footTotals = computed(() => {
   const rs = liveRows.value.filter(r => rowFilterPass(r))
   const units = cross.value.units
@@ -4663,7 +4772,7 @@ const flatItems = computed(() => {
    这时绝不能落进下面那条「本期还没有商品行 · 去导入 Excel / 从上一期复制」的空态 ——
    那会让人以为数据没了，甚至真的去重新导入一遍。两者必须分开说。 */
 const anyRowFilterOn = computed(() => cfCount() > 0
-  || brandSel.value.length > 0 || todayOnly.value || cycleSel.value !== 'all'
+  || brandSel.value.length > 0 || todayOnly.value || cycleSel.value !== 'all' || factorySel.value !== 'all'
   || !!((filterText.value || findText.value || '').trim()) || hideZeroReport.value)
 const filteredToNone = computed(() => anyRowFilterOn.value && liveRows.value.length > 0
   && !flatItems.value.some(it => it.kind === 'row'))
@@ -4674,6 +4783,7 @@ function clearEveryRowFilter() {
   brandSel.value = []
   todayOnly.value = false          // v673：今日下单也是挡行的条件之一，不清它 = 点了「清除」还剩 37 行
   cycleSel.value = 'all'           // v956：到货周期同理，不清它 = 点了「清除」只剩某一档
+  factorySel.value = 'all'         // v1020：分厂同理，不清它 = 点了「清除」只剩某一厂
   filterText.value = ''
   findText.value = ''
   hideZeroReport.value = false
@@ -4863,6 +4973,11 @@ const MASTER_COL_DEFS = [
   { key: 'arrival_lead_days', label: '到货周期', cls: 'fc-text fc-cycle', edit: 'days', fixed: true, hideable: true, deletable: false,
     fmt: r => arrivalCycleText(r.arrival_lead_days) },
   { key: 'brand', label: '品牌', cls: 'fc-text', edit: 'text', deletable: true },
+  /* v1020：分厂 —— 品牌下更细的发货工厂（同一品牌由不同工厂分别发货、需分开下单）。
+     档案字段、本页只读（edit:'ro'）：写入口是商品档案页（ProductEditModal），网格 bulk_upsert 不含该键
+     ⇒ 不会把档案值静默清零（同 yonghui_code/order_days 的只读纪律）。
+     消费方：工具栏独立「分厂」筛选按钮（按本列筛行 + 复制报单）。*/
+  { key: 'factory', label: '分厂', cls: 'fc-text', edit: 'ro', deletable: true, after: 'brand' },
   { key: 'barcode', label: '条码', cls: 'fc-code', edit: 'text', deletable: false },
   { key: 'spec', label: '规格', cls: 'fc-text', edit: 'text', deletable: true },
   { key: 'unit', label: '单位', cls: 'fc-text', edit: 'text', deletable: true, options: ['件', '箱', '提', '杯', '袋', '瓶', '盒', '托', '板', '根'] },
@@ -5773,6 +5888,9 @@ async function loadEditGrid() {
            （「放弃修改」/换期次/首次使用）品牌列就整列空白。
            且「条码重复」必须按品牌判定（同产品两个户头不算重复），判据不能建立在本地草稿的残留上。 */
         category: pd.category || '', brand: pd.brand || '',
+        /* v1020：分厂 —— 与品牌同属档案字段，两条加载路径（loadCross/本处 loadEditGrid）都要带，
+           缺本处则改单态「分厂」列整列空白、筛选按钮也筛不到。只读，不进保存载荷。 */
+        factory: pd.factory || '',
         /* v184：到货周期 —— 后端 /api/products/grid 下发的 products.arrival_lead_days。
            0 或缺 = 未设置 ⇒ 该格显示「—」。本列只读，**不进 prodRows 的保存载荷**
            （写入口是导入；网格保存的白名单里没有它，带上去也会被后端丢弃）。 */
@@ -6144,6 +6262,7 @@ function afterRowInserted(ri) {
   if ((filterText.value || '').trim()) why.push('搜索/筛选文本')
   if (todayOnly.value) why.push('「今日下单」')
   if (cycleSel.value !== 'all') why.push('「到货周期 ' + cycleSelText.value + '」')  // v956
+  if (factorySel.value !== 'all') why.push('「分厂 ' + factorySelText.value + '」')  // v1020
   if (why.length || !rowBaseShown(ri)) {
     toast(`第 ${ri + 1} 行已插入，但当前${why.length ? '' : '筛选条件'}把它隐藏了（${why.join('、') || '当前筛选'}）。请先清掉筛选再补录，或直接在这行填入数量`, 'warn')
     return
@@ -7477,6 +7596,9 @@ function onPaste(e) {
     /* v860：v673 的两列（原来只读、表头也认不出，粘进来会被整列丢掉）。 */
     '到货周期': 'arrival_lead_days', '到货天数': 'arrival_lead_days', '到货周期(天)': 'arrival_lead_days',
     '下单日': 'order_days', '下单节奏': 'order_days',
+    /* v1020：分厂 —— 粘报表/档案时若带这一列就接住。⚠️「工厂价/出厂价」在下方已映射为进价
+       （factory_price），这里只认纯"工厂/分厂/产地"字样，不认带"价"的，避免和进价列打架。 */
+    '分厂': 'factory', '工厂': 'factory', '发货厂': 'factory', '产地': 'factory', '分厂名': 'factory',
     '分销价': 'dist_price', '分销价格': 'dist_price', '批发价': 'dist_price',
     /* 🔴 v226b：此处原为 `'进价': 'purchase_price'` —— 与「商品档案页的进价输入框 / 导入模板 /
        后端 import_router 的「进价」列」指向了**不同的物理列**（同一个词、两个列）。后果是
@@ -7832,6 +7954,61 @@ function chooseCycle (v) {
   cycleSel.value = v
   cyclePopOpen.value = false
 }
+
+/* ===================== v1020（2026-12-16）：分厂独立筛选按钮 =====================
+   诉求：「同一个下单日和到货周期，但不同工厂的单品也要分开下单」。
+   ⇒ 下单拆分的第三个正交维度：今日下单（哪天该下）× 到货周期（几天到）× 分厂（哪个厂发）。
+   与 cycleSel 完全同构，只是档位是字符串（工厂名）而非数字天数。
+   A1 单选面板 / B1 未设排除并报数 / C1 不持久化 —— 与到货周期同一套纪律。
+   数据源：products.factory（档案页录入、grid 下发），同一厂的商品填完全相同的字符串才会归到一档。 */
+const UNSET_FACTORY = '__unset__'   // 未设置档的哨兵值（真实分厂名不会用它）
+const factorySel = ref('all')       // 'all' | 分厂名字符串 | UNSET_FACTORY
+const factoryBtn = ref(null)
+const factoryPopOpen = ref(false)
+const UNSET_FACTORY_CN = '未设分厂'
+function rowFactory (r) { return String((r && r.factory) || '').trim() }
+const factoryCandidates = computed(() => {
+  const s = new Set()
+  cross.value.rows.forEach(r => { const f = rowFactory(r); if (f) s.add(f) })
+  const list = [...s].sort((a, b) => a.localeCompare(b, 'zh'))
+  const cur = factorySel.value
+  if (cur !== 'all' && cur !== UNSET_FACTORY && !list.includes(cur)) list.push(cur)  // 跨期切走仍显示当前档
+  return list
+})
+/* 每档行数按「当前其它筛选下的行」数（品牌/今日下单/到货周期/搜索/列筛选/仅显示有报单），
+   但不算分厂自己 —— skipFactory=true，与 cycleCountMap 的 skipCycle 同理。 */
+const factoryCountMap = computed(() => {
+  const m = {}
+  cross.value.rows.forEach(r => {
+    if (rowFilterPass(r, true, true)) {
+      const f = rowFactory(r) || UNSET_FACTORY
+      m[f] = (m[f] || 0) + 1
+    }
+  })
+  return m
+})
+const factoryUnsetCount = computed(() => factoryCountMap.value[UNSET_FACTORY] || 0)
+const factorySelText = computed(() => {
+  if (factorySel.value === 'all') return '全部分厂'
+  return factorySel.value === UNSET_FACTORY ? UNSET_FACTORY_CN : factorySel.value
+})
+const factoryToggleTitle = computed(() => {
+  if (factorySel.value === 'all') {
+    return '按发货工厂筛选：同一天、同一到货周期下，把不同工厂的单品分开下单。与品牌 / 今日下单 / 到货周期叠加生效。'
+  }
+  const n = factoryCountMap.value[factorySel.value] || 0
+  return `已按分厂「${factorySelText.value}」筛选：当前 ${n} 个品。再点可改厂或回「全部分厂」。` // eslint-disable-line
+})
+function toggleFactoryPop () {
+  const open = !factoryPopOpen.value
+  _closePopPanes(open ? 'factory' : '')
+  factoryPopOpen.value = open
+  if (open) nextTick(() => positionTbPop(factoryBtn.value))
+}
+function chooseFactory (v) {
+  factorySel.value = v
+  factoryPopOpen.value = false
+}
 /* ===================== v673：按「下单日」筛行（今日下单） =====================
    用户场景（原话）：「已经能给每个商品配到货周期，但下单的时候还是得自己算今天该下哪些单品；
    用户点今日下单即可筛出今天可以下单的单品，再通过筛品牌把某品牌今日下单的筛出来，
@@ -7904,6 +8081,7 @@ const rowFilterSourceList = computed(() => {
   if (todayOnly.value) out.push('今日下单（' + todayText.value + '）')
   // v956：到货周期档位也要自证 —— 筛完少了行必须说清是谁筛的
   if (cycleSel.value !== 'all') out.push('到货周期 ' + cycleSelText.value)
+  if (factorySel.value !== 'all') out.push('分厂 ' + factorySelText.value)  // v1020
   if (cfCount() > 0) out.push('列筛选 ' + cfCount() + ' 项')
   const kw = (filterText.value || findText.value || '').trim()
   if (kw) out.push('搜索「' + kw + '」')
@@ -10483,12 +10661,19 @@ function fallbackCopy(text, done) {
    取行口径 = 当前表格里**看得见的行**：品牌 / 到货周期 / 搜索 / 列筛选 / 只看有报单 全部计入。
    🔴 v616 之前只认品牌：用户筛了「+3天」再点复制，粘进厂家系统的仍是全表数量 ——
       屏幕与剪贴板不是同一个集合，这是本次最重要的修正。
-   再叠两条硬门槛：无「最终下单」数量 = 不该下单；无厂家编码 = 厂家系统认不出这一行。 */
+   再叠两条硬门槛：无「最终下单」数量 = 不该下单；无厂家编码 = 厂家系统认不出这一行。
+
+   🔴 v1021：两条硬门槛抽成 `copyGatePass()`，**旧的 copyRows() 与新的快捷复制共用** ——
+     「同一条规则两处实现、只修一处」是本仓踩过的坑（v184/v860 都栽过），这里不重复。 */
+function copyGatePass(r) {
+  if (rowFinalQty(r) <= 0) return false
+  if (!_rowCode(r)) return false
+  return true
+}
 function copyRows() {
   const out = []
   ;(cross.value.rows || []).forEach(r => {
-    if (rowFinalQty(r) <= 0) return
-    if (!_rowCode(r)) return
+    if (!copyGatePass(r)) return
     if (!rowFilterPass(r)) return
     out.push(r)
   })
@@ -10499,6 +10684,7 @@ function copyScopeText() {
   const parts = []
   if (todayOnly.value) parts.push('今日下单：' + todayText.value)
   if (cycleSel.value !== 'all') parts.push('到货周期 ' + cycleSelText.value)  // v956：粘进厂家系统后发现数量不对，这是唯一自查线索
+  if (factorySel.value !== 'all') parts.push('分厂 ' + factorySelText.value)  // v1020：同上，按厂分开复制后自查
   if (brandSel.value.length) parts.push('品牌：' + brandSel.value.join('、'))
   return parts.length ? `（${parts.join('；')}）` : ''
 }
@@ -10506,7 +10692,7 @@ function copyScopeText() {
 function copyCodes() {
   const rows = copyRows()
   if (!rows.length) {
-    toast((brandSel.value.length || todayOnly.value || cycleSel.value !== 'all') ? '当前筛选下没有可复制的厂家编码' : '本期没有可复制的厂家编码（最终下单为空）', 'warn')
+    toast((brandSel.value.length || todayOnly.value || cycleSel.value !== 'all' || factorySel.value !== 'all') ? '当前筛选下没有可复制的厂家编码' : '本期没有可复制的厂家编码（最终下单为空）', 'warn')
     return
   }
   _copyText(rows.map(r => _rowCode(r)).join('\n'), 'codes', `已复制 ${rows.length} 个厂家编码${copyScopeText()}`)
@@ -10515,10 +10701,119 @@ function copyCodes() {
 function copyQty() {
   const rows = copyRows()
   if (!rows.length) {
-    toast((brandSel.value.length || todayOnly.value || cycleSel.value !== 'all') ? '当前筛选下没有可复制的下单数量' : '本期没有可复制的下单数量（最终下单为空）', 'warn')
+    toast((brandSel.value.length || todayOnly.value || cycleSel.value !== 'all' || factorySel.value !== 'all') ? '当前筛选下没有可复制的下单数量' : '本期没有可复制的下单数量（最终下单为空）', 'warn')
     return
   }
   _copyText(rows.map(r => String(rowFinalQty(r))).join('\n'), 'qty', `已复制 ${rows.length} 条下单数量${copyScopeText()}`)
+}
+
+/* ===================== v1021（2026-12-16）：快捷复制报单（清单驱动） =====================
+   诉求原话：「点击『复制报单』以后，弹窗里已经把相关条件配置好，我一眼就能看出今天要下几单，
+   直接在每单上分别点击复制厂商编码和下单数量」。
+
+   🔴 范式变了：**从「筛选驱动」改成「清单驱动」**。
+     旧：点今日下单 → 筛品牌 → 筛周期 →（筛分厂）→ 复制 → 回表格再筛下一单，进度全靠脑子记。
+     新：点一次按钮，弹窗把今天该下的每一单**列出来**（分组成单），逐单点两个按钮即可。
+
+   分组键 = 品牌 × 分厂 × 到货周期 —— 这三个维度正是「厂家系统里一张单」的边界
+   （用户已分别确认：同一下单日下，不同到货周期要分开、不同分厂要分开）。
+
+   ⚠️ 弹窗**不继承工具栏的品牌 / 到货周期 / 分厂 / 搜索 / 列筛选**（设计已拍板）：
+     分组已经天然替代了前三个筛选；再叠搜索/列筛选会让「今天要下几单」被临时筛选算错。
+     弹窗顶部明写这一点，不静默。唯一开关是「仅今日下单」（默认开，每次打开重置）。
+
+   🔴 v616 铁律照搬：**编码与数量必须来自同一次取行**，绝不各自过滤 ——
+     厂家系统不会报错，只会静默下错单。每个分组只产出一次 rows，两个按钮都从它取。
+
+   D1（不持久化）：打勾状态只在本次打开期间有效，关掉弹窗/刷新即清 ——
+     避免隔天打开还留着昨天的勾、误以为下过。 */
+const quickTodayOnly = ref(true)          // C：默认开；每次打开弹窗重置（不持久化）
+const quickDone = reactive({})            // D1：{ [组key]: { code: bool, qty: bool } }，不落库
+/* v1022：明细展开态。**同样不落库**（与打勾一致 D1）——
+   隔天再打开还留着昨天的展开，用户会以为「昨天这单就是这些品」，实际今天的量已经变了。 */
+const quickOpen = reactive({})            // { [组key]: bool }
+function resetQuickState() {
+  quickTodayOnly.value = true
+  for (const k of Object.keys(quickDone)) delete quickDone[k]
+  for (const k of Object.keys(quickOpen)) delete quickOpen[k]
+}
+function toggleQuickOpen(key) { quickOpen[key] = !quickOpen[key] }
+function quickIsOpen(key) { return !!quickOpen[key] }
+const quickBrandOf = (r) => rowBrand(r) || ''
+const quickFactoryOf = (r) => rowFactory(r) || ''
+const quickCycleOf = (r) => rowCycle(r) || 0
+/* 分组键：三个维度拼成一个稳定字符串。用 \u0001 分隔，避免品牌/分厂名里含空格或常见符号时撞键。 */
+function quickKeyOf(r) {
+  return [quickBrandOf(r), quickFactoryOf(r), String(quickCycleOf(r))].join('\u0001')
+}
+/* 分组取行 —— 硬门槛与 copyRows() **共用 copyGatePass()**（单一实现），
+   但**不套 rowFilterPass**（不继承工具栏筛选，见上）。 */
+function quickRowsOf() {
+  const out = []
+  ;(cross.value.rows || []).forEach(r => {
+    if (!copyGatePass(r)) return
+    if (quickTodayOnly.value && !rowOrderHit(r)) return
+    out.push(r)
+  })
+  return out
+}
+/* 排序：品牌 → 分厂 → 周期（周期数字升序，未设置排最后）。缺项不藏，单独标黄。 */
+const quickGroups = computed(() => {
+  const map = new Map()
+  quickRowsOf().forEach(r => {
+    const k = quickKeyOf(r)
+    let g = map.get(k)
+    if (!g) {
+      g = { key: k, brand: quickBrandOf(r), factory: quickFactoryOf(r), cycle: quickCycleOf(r), rows: [] }
+      map.set(k, g)
+    }
+    g.rows.push(r)
+  })
+  const list = [...map.values()]
+  list.forEach(g => {
+    g.count = g.rows.length
+    g.boxes = g.rows.reduce((s, r) => s + rowFinalQty(r), 0)
+    g.noBrand = !g.brand
+    g.noFactory = !g.factory
+    g.noCycle = !g.cycle
+    g.warn = g.noBrand || g.noFactory || g.noCycle
+    g.title = (g.brand || '未设品牌') + ' · ' + (g.factory || '未设分厂') + ' · ' + (g.cycle > 0 ? '+' + g.cycle + '天到' : '未设到货周期')
+  })
+  /* 排序：缺项单整体排最后 → 品牌 → 分厂 → 周期（周期数字升序，未设置排最后）。
+     🔴 缺项必须显式沉底：空串在 localeCompare 里**最小**，若不先判 warn，
+     「未设分厂」的单会排到最前面，与周期未设（||99 沉底）的口径正好相反 ——
+     同一份清单里两种相反的规则会让人以为排序坏了。正常单在前、要补档案的单在末尾。 */
+  list.sort((a, b) =>
+    (a.warn ? 1 : 0) - (b.warn ? 1 : 0) ||
+    a.brand.localeCompare(b.brand, 'zh') ||
+    a.factory.localeCompare(b.factory, 'zh') ||
+    (a.cycle || 99) - (b.cycle || 99))
+  /* 序号在**排序后**才赋：回执里报「第 N 单」必须与弹窗里看到的顺序一致，否则用户对不上号。 */
+  list.forEach((g, i) => { g.idx = i + 1 })
+  return list
+})
+const quickTotal = computed(() => {
+  const gs = quickGroups.value
+  return { orders: gs.length, items: gs.reduce((s, g) => s + g.count, 0), boxes: gs.reduce((s, g) => s + g.boxes, 0) }
+})
+/* 「已复制 x / N 单」：两样都复制过才算这一单完成（只复制编码没复制数量 = 单子没下完） */
+const quickDoneOrders = computed(() => quickGroups.value.filter(g => quickDone[g.key] && quickDone[g.key].code && quickDone[g.key].qty).length)
+function quickMark(key, kind) {
+  if (!quickDone[key]) quickDone[key] = { code: false, qty: false }
+  quickDone[key][kind] = true
+}
+function quickIsDone(key, kind) { return !!(quickDone[key] && quickDone[key][kind]) }
+/* 复制某组的厂商编码 —— 与数量共用 g.rows（v616 铁律：同一次取行） */
+function quickCopyCodes(g) {
+  if (!g || !g.rows.length) { toast('这一单没有可复制的内容', 'warn'); return }
+  _copyText(g.rows.map(r => _rowCode(r)).join('\n'), 'codes',
+    `已复制 ${g.rows.length} 个厂商编码（第 ${g.idx} 单 · ${g.title}）`, () => quickMark(g.key, 'code'))
+}
+/* 复制某组的下单数量 —— 行序与编码完全一致（同一个 g.rows） */
+function quickCopyQty(g) {
+  if (!g || !g.rows.length) { toast('这一单没有可复制的内容', 'warn'); return }
+  _copyText(g.rows.map(r => String(rowFinalQty(r))).join('\n'), 'qty',
+    `已复制 ${g.rows.length} 条下单数量（第 ${g.idx} 单 · ${g.title}）`, () => quickMark(g.key, 'qty'))
 }
 /* ── v703（2026-10-27）：一键复制**整张报单数据**（给主管的 Excel 用；与上面「复制报单」不是一回事）──
    用户口径（2026-10-27 当面确认，原话）：
@@ -12882,6 +13177,7 @@ function printGrid() {
   if (todayOnly.value) filt.push('今日下单（' + todayText.value + '）')
   // v956：到货周期档位同理 —— 打印件才是子集却不写，拿去对账就是谎报
   if (cycleSel.value !== 'all') filt.push('到货周期 ' + cycleSelText.value)
+  if (factorySel.value !== 'all') filt.push('分厂 ' + factorySelText.value)  // v1020
   if (hideZeroReport.value) filt.push('仅显示有报单')
   openPrintable({
     title: pname + ' · 预报订单汇总表',
@@ -13487,6 +13783,7 @@ function _closePopPanes(except) {
   if (except !== 'export') exportMenuOpen.value = false
   if (except !== 'brand') brandPopOpen.value = false
   if (except !== 'cycle') cyclePopOpen.value = false   // v956：到货周期独立筛选，与品牌/复制同一套互斥
+  if (except !== 'factory') factoryPopOpen.value = false  // v1020：分厂独立筛选，同一套互斥
   if (except !== 'copy') copyMenuOpen.value = false
   if (except !== 'addcol') addColPopOpen.value = false
   if (except !== 'batch') batchMenuOpen.value = false
@@ -13506,14 +13803,16 @@ function toggleBrandPop() {
   brandPopOpen.value = open
   if (open) nextTick(() => positionTbPop(brandBtn.value))
 }
-// 工具栏「复制」下拉：列出所有期次列，复制该列厂家编码 / 下单数量（分开复制）
+/* v1021：「复制报单」不再是贴着按钮的小下拉，而是**居中清单模态框**（见模板 .qc-modal）。
+   因此这里不再调 positionTbPop()；改为每次打开都重置状态（D1 不持久化 / C 默认仅今日下单）——
+   绝不把上一次的打勾和开关带到这一次，否则隔天打开会误以为「下过了」。 */
 const copyBtn = ref(null)
 const copyMenuOpen = ref(false)
 function toggleCopyMenu() {
   const open = !copyMenuOpen.value
   _closePopPanes(open ? 'copy' : '')
   copyMenuOpen.value = open
-  if (open) nextTick(() => positionTbPop(copyBtn.value))
+  if (open) resetQuickState()
 }
 // 工具行「新增客户」下拉（v170）—— 与品牌/复制报单共用同一套定位(positionTbPop)与互斥
 function toggleAddColPop() {
@@ -15406,7 +15705,7 @@ async function loadCross() {
     loadBrandWindow(p.id)
     confirmInfo.value = (d.confirmed || null)
     const meta = {}
-    ;(prods.items || []).forEach(pd => { meta[pd.id] = { category: pd.category || '', brand: pd.brand || '' } })
+    ;(prods.items || []).forEach(pd => { meta[pd.id] = { category: pd.category || '', brand: pd.brand || '', factory: pd.factory || '' } })
     prodMeta.value = meta
     // 报单单元（列）：跨期持久名册打底（即使当期无报单也保留列），当期来源补 role
     const unitMap = new Map()
@@ -15518,6 +15817,8 @@ async function loadCross() {
         factory_price: Number(pd.factory_price) || 0,
         safety_stock: pd.safety_stock || 0, expiry_days: pd.expiry_days || 0,
         category: meta[pd.id] ? (meta[pd.id].category || '') : '', brand: meta[pd.id] ? (meta[pd.id].brand || '') : '',
+        // v1020：分厂（行内值优先、meta 兜底 —— 与 rowBrand 同构；筛选按钮读的就是本键）。
+        factory: pd.factory || (meta[pd.id] ? (meta[pd.id].factory || '') : ''),
         // v184：到货周期（同 loadCross —— 本处的 pd 同样来自 productsApi.grid）。
         //   ⚠️ 两条加载路径都要带：漏一处会让「本期」显示 +3天 而「往期」全变「—」。
         arrival_lead_days: Number(pd.arrival_lead_days) || 0,
@@ -18225,6 +18526,62 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 .copy-pop .cp-act{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;padding:var(--sp-1) var(--sp-h6)}
 .copy-pop .cp-act:disabled{opacity:.45;cursor:not-allowed}
 .copy-pop .cp-empty{font-size:var(--fs-sm);color:var(--t3);margin:var(--sp-2) 0 0;text-align:center}
+/* ── v1021：快捷复制报单（清单驱动模态框）──────────────────────────────────────
+   居中模态，不是贴按钮的弹层：清单要一眼看全「今天要下几单」，贴按钮会被表格挤到角落。
+   层级用页面级模态那两档（遮罩 1125 / 本体 1130），压过工具栏弹层与全屏层。
+   颜色全部走既有语义变量，深浅色自适应；不新增任何色值。 */
+.qc-overlay{position:fixed;inset:0;z-index:var(--z-page-modal-overlay);background:rgba(0,0,0,.38);display:flex;align-items:center;justify-content:center;padding:var(--sp-4)}
+.qc-modal{width:min(760px,calc(100vw - 32px));max-height:calc(100vh - 64px);display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--bd);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);overflow:hidden}
+.qc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--sp-3);padding:var(--sp-3) var(--sp-4) var(--sp-2)}
+.qc-title{font-size:var(--fs-lg);font-weight:600;color:var(--t1)}
+.qc-title-sub{font-weight:400;color:var(--t3);font-size:var(--fs-sm)}
+.qc-sub{font-size:var(--fs-sm);color:var(--t2);margin-top:var(--sp-h6)}
+.qc-sub b{color:var(--t1);font-weight:600}
+.qc-x{flex:none;border:none;background:transparent;color:var(--t3);cursor:pointer;padding:var(--sp-h6);border-radius:var(--radius-sm);line-height:0}
+.qc-x:hover{background:var(--bg2);color:var(--t1)}
+.qc-bar{display:flex;align-items:center;gap:var(--sp-2);padding:0 var(--sp-4) var(--sp-3);border-bottom:1px solid var(--bd)}
+.qc-chip{flex:none;font-size:var(--fs-sm);padding:var(--sp-1) var(--sp-2);border-radius:var(--radius-pill);border:1px solid var(--bd);background:var(--bg2);color:var(--t2);cursor:pointer}
+.qc-chip.on{background:var(--p-bg);color:var(--p-ink);border-color:transparent}
+.qc-note{font-size:var(--fs-sm);color:var(--t3)}
+.qc-list{flex:1;min-height:0;overflow-y:auto;padding:var(--sp-3) var(--sp-4);display:flex;flex-direction:column;gap:var(--sp-2)}
+.qc-card{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-2) var(--sp-3);border:1px solid var(--bd);border-radius:var(--radius-md);background:var(--bg2)}
+/* 已复制（编码+数量都复制过）⇒ 整行转成功绿，序号同步；单复制一样不算完成 */
+.qc-card.done{background:var(--ok-green-bg);border-color:transparent}
+.qc-card.done .qc-idx{background:var(--ok-green);color:var(--bg)}
+/* 缺项单（没填分厂/周期/品牌）⇒ 琥珀框 + 警示文案；仍可复制，不拦业务 */
+.qc-card.warn{border-color:var(--warn-amber);background:var(--warn-amber-bg)}
+.qc-card.warn .qc-idx{background:var(--warn-amber);color:var(--bg)}
+.qc-idx{flex:none;width:22px;height:22px;border-radius:var(--radius-circle);background:var(--bd);color:var(--t1);font-size:var(--fs-sm);display:flex;align-items:center;justify-content:center}
+.qc-main{flex:1;min-width:0}
+.qc-name{font-size:var(--fs-base);font-weight:600;color:var(--t1)}
+.qc-meta{font-size:var(--fs-sm);color:var(--t2);margin-top:var(--sp-h2)}
+.qc-warn{font-size:var(--fs-sm);color:var(--warn-amber);margin-top:var(--sp-h2);line-height:var(--lh-normal)}
+.qc-acts{flex:none;display:flex;gap:var(--sp-h6)}
+.qc-btn{background:var(--bg)}
+.qc-btn.ok{border-color:transparent;background:var(--ok-green);color:var(--bg)}
+.qc-tag{flex:none;font-size:var(--fs-sm);color:var(--ok-green);padding-left:var(--sp-1)}
+/* v1022：单品明细（只读核对）。三层结构：.qc-item 把「卡片 + 明细」捆成一组，
+   明细另起一块占满整宽 —— 塞进卡片的 flex 行会被三个按钮挤成一条细缝。
+   🔴 明细最多几十行，**自己限高自滚**（260px）：不这么做，一单展开就把整张清单顶到
+      模态框外，别的单要滚动半个屏幕才够得着。表头 sticky，滚到第 15 行仍知道哪列是数量。 */
+.qc-item{display:flex;flex-direction:column;gap:var(--sp-1)}
+.qc-more.on{border-color:var(--p-border);background:var(--p-bg);color:var(--p-ink)}
+.qc-detail{border:1px solid var(--bd);border-radius:var(--radius-md);background:var(--bg);padding:var(--sp-2) var(--sp-3)}
+.qc-detail-tip{font-size:var(--fs-sm);color:var(--t2);margin-bottom:var(--sp-1)}
+.qc-tb-wrap{max-height:260px;overflow:auto;border:1px solid var(--bd);border-radius:var(--radius-sm)}
+.qc-tb{width:100%;border-collapse:collapse;table-layout:fixed;font-size:var(--fs-sm)}
+.qc-tb th{position:sticky;top:0;z-index:1;background:var(--bg2);color:var(--t3);font-weight:500;text-align:left;padding:var(--sp-1) var(--sp-2);border-bottom:1px solid var(--bd)}
+.qc-tb td{padding:var(--sp-1) var(--sp-2);border-bottom:1px solid var(--bd);color:var(--t1);vertical-align:top;word-break:break-word}
+.qc-tb tbody tr:last-child td{border-bottom:none}
+.qc-tb .idx{width:40px;color:var(--t3)}
+.qc-tb .code{width:120px;font-family:var(--mono,ui-monospace,monospace)}
+.qc-tb .num{width:92px;text-align:right}
+.qc-tb th.num{text-align:right}
+.qc-detail-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);margin-top:var(--sp-1);font-size:var(--fs-sm);color:var(--t3)}
+.qc-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-1);padding:var(--sp-5) var(--sp-4);color:var(--t2);font-size:var(--fs-base);text-align:center}
+.qc-empty p{margin:0}
+.qc-empty-tip{font-size:var(--fs-sm);color:var(--t3)}
+.qc-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);padding:var(--sp-2) var(--sp-4);border-top:1px solid var(--bd);font-size:var(--fs-sm);color:var(--t3)}
 
 /* v918：整期「取整方式」下拉。**全页唯一一处新样式** —— 外壳（fixed / 背景 / 边框 / 阴影 /
    z-index / 限高）全部复用 `.tb-pop-panel`，遮罩复用 `.pop-overlay`，定位复用 `positionTbPop()`，
