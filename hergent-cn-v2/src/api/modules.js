@@ -325,6 +325,16 @@ export const forecastApi = {
   //      结论不变（仍不带），但那句旧理由会误导后来者以为窗口是键，故予更正。）
   copyPeriod: (pid, body) => api(`/api/forecast/periods/${pid}/copy`, { method: 'POST', body }),
   seedPeriod: (pid, body) => api(`/api/forecast/periods/${pid}/seed`, { method: 'POST', body }),
+  // v1023（2026-12-16）：小程序商品**上架 / 撤下**独立接口。
+  //   此前只有「批量操作」里的两项，且**借道「保存报单」生效**（打 _listAdd 标记 → save_matrix
+  //   → _sync_period_product_list 整期重算）⇒ 上架 3 个商品要把整张报单表重提一遍，还必须先进改单态。
+  //   本接口只写 `forecast_import_products`（本期清单），**完全不碰报单数量**。
+  //   body = { action: 'on' | 'off', product_ids: number[] }
+  //   返回 = { success, added, removed, skipped:[{product_id, reason}], listed_count, period_id, period_name }
+  //   `reason` ∈ reported（本期已有人报单，不能撤）/ not_in_archive / already（本来就是这个状态）。
+  //   🔴 权限走 RBAC 中间件的 `/api/forecast` 前缀 ⇒ 模块 `forecast` + 动作 `create`，
+  //      **不是**改单那颗的 `data/create`（前端门禁同源，见 Forecast.vue::shelfPermBlocked）。
+  shelfPeriod: (pid, body) => api(`/api/forecast/periods/${pid}/shelf`, { method: 'POST', body }),
   closePeriod: (pid) => api(`/api/forecast/periods/${pid}/close`, { method: 'POST' }),
   // v368：**作废**一个「本不该建」的期次（那批货不到）。
   //   🔴 与 `closePeriod` 的区别不是措辞：关闭 = 定稿（会推加单/减单通知）；

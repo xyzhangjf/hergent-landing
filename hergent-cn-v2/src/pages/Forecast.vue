@@ -546,6 +546,24 @@
           />
           <div class="grid-ctl-row">
             <div class="tb-filters">
+            <!-- v1023（2026-12-16）：小程序商品上架 / 撤下 —— **一级按钮，两态常驻**。
+                 诉求原话：「小程序商品上架/下架藏在批量操作里，对于新用户来说很不友好」。
+                 改造前是三重门槛：① 入口在二级下拉且名字里没有"小程序"；② **只在改单态出现**；
+                 ③ 清单外商品要先勾「显示全部商品」才看得见。
+                 故做成「一件独立的事」：点开就是左右两栏（已上架 / 未上架），不用先勾任何开关、
+                 不用先进改单态，走独立接口只写清单表、完全不碰报单数量。
+                 🔴 位置放在 `.tb-filters` **行首**：这一行是筛选器扎堆的地方，放末尾会被当成
+                    某个筛选的附属；放行首才是"页面上有一件独立的事"。
+                 ⚠️ 宽度代价（已知并接受）：本行在 1600 下原本刚好一行，多这一颗约 90~116px
+                    会让它折行 —— 换的是"新人找得到入口"，而这正是本次改造的全部目的。
+                 ⚠️ 不加前置图标（v911 纪律：文字已自证的那批不带装饰图标）。
+                 角标 = 未上架数（**不受面板内搜索/品牌影响**，见 shelfUnlistedCount 注释）。 -->
+            <button class="btn btn-sm btn-ghost" :class="{ on: shelfOpen }"
+                    :disabled="shelfPermBlocked"
+                    :title="shelfPermBlocked
+                      ? '当前角色没有「预报订货管理 · 新增」权限，改不了小程序上架清单。'
+                      : '小程序上架 / 撤下：左栏是门店现在能搜到能报的商品，右栏是搜不到的。改了立即生效，不用先保存报单。'"
+                    @click="toggleShelf">小程序上架<span v-if="shelfUnlistedCount" class="btn-badge" title="还有多少个在售商品没上架到本期">{{ shelfUnlistedCount }}</span></button>
             <!-- v931（2026-11-16）：本期须知 —— 对标小程序填报页顶部那条「本期可报品牌」横幅，
                  但**做成按钮**而不是常驻通栏条。理由（实测，不是估计）：桌面端主工具栏横向
                  只剩 48px，表格工具行 1600 下也是刚好填满 —— 通栏要吃 26~38px 高，
@@ -1135,6 +1153,18 @@
         <div v-else class="grid-area" :class="{ 'is-fs': gridFullscreen }">
           <div class="grid-ctl-row">
             <div class="tb-filters">
+            <!-- v1023：与查看态**同构**的一级入口（两态各一份 DOM 是本页既有结构，
+                 判定与动作完全同源：同一个 toggleShelf / 同一个面板 / 同一个接口）。
+                 ⚠️ 改单态这一行本来就更挤（「批量操作」常驻），多这一颗会折行 —— 已接受，
+                    理由与查看态那条注释相同（新人找得到入口 > 省 40px 高度）。
+                 🔴 改单态点它同样走独立接口、**不借道保存**：成功后先 saveDraftNow() 再重载，
+                    草稿不丢（见 shelfApply 的注释）。 -->
+            <button class="btn btn-sm btn-ghost" :class="{ on: shelfOpen }"
+                    :disabled="shelfPermBlocked"
+                    :title="shelfPermBlocked
+                      ? '当前角色没有「预报订货管理 · 新增」权限，改不了小程序上架清单。'
+                      : '小程序上架 / 撤下：左栏是门店现在能搜到能报的商品，右栏是搜不到的。改了立即生效，不用先保存报单。'"
+                    @click="toggleShelf">小程序上架<span v-if="shelfUnlistedCount" class="btn-badge" title="还有多少个在售商品没上架到本期">{{ shelfUnlistedCount }}</span></button>
             <!-- v928（2026-11-16）：这个开关现在**同时管两件事** —— 筛行（原有）+ 收起
                  「在这批可见行里一个数都没报」的客户列（新增，用户要求与「仅员工报单」的
                  隐藏逻辑对齐）。悬停说明给出当前实际收起了多少列，避免用户以为列被删了。 -->
@@ -3046,6 +3076,104 @@
     <div v-show="!!custDragName" ref="custGhostEl" class="cust-drag-ghost" aria-hidden="true">
       <span class="cdg-grip">⠿</span><span class="cdg-name"></span>
     </div>
+
+    <!-- ══════════ v1023（2026-12-16）：小程序商品上架 / 撤下 面板 ══════════
+         整页**只有这一份**模态框（触发按钮在查看态 / 改单态工具行各一颗，同一个 toggleShelf）。
+         壳复用 v1021 快捷复制的 `.qc-overlay / .qc-modal`（居中、不走 positionTbPop），
+         列表自限高滚动复用 v1022 明细那套 `.qc-tb-wrap` 范式 —— 不新发明控件形态。
+
+         🔴 面板内**绝不改数量**：改数量只有表格一条路，这里再开一个写入口就等于两套数据源。
+         🔴 面板内搜索 / 品牌**刻意不继承工具栏筛选**：工具栏筛的是「表格现在显示哪些行」，
+            面板回答的是「小程序里现在能报什么」—— 两个不同的问题（见脚本侧注释）。
+         🔴 三个计数各答各的，不许混用：
+            · 标题上的 已上架/未上架 = 全量（不受面板内搜索/品牌影响）
+            · 每栏表头的数字 = 该栏**当前筛出来的**行数
+            · 底部「已选 N 个」= 勾选数（跨两栏） -->
+    <Teleport to="body">
+      <div v-if="shelfOpen" class="qc-overlay" @click="shelfOpen = false">
+        <div class="qc-modal shelf-modal" @click.stop>
+          <div class="qc-head">
+            <div>
+              <div class="qc-title">小程序可报商品<span class="qc-title-sub"> · {{ (cross.period && cross.period.name) || '本期' }}</span></div>
+              <div class="qc-sub">门店在小程序里能搜到、能报的，就是「已上架」 · 已上架 <b>{{ shelfCounts.listed }}</b> 个 · 未上架 <b>{{ shelfCounts.unlisted }}</b> 个</div>
+            </div>
+            <button class="qc-x" title="关闭" @click="shelfOpen = false"><Icon name="close"/></button>
+          </div>
+
+          <div class="qc-bar">
+            <input class="shelf-search" v-model="shelfKw" placeholder="搜商品名 / 厂商编码 / 条码 / 拼音首字母"
+                   aria-label="在面板里搜商品">
+            <select class="shelf-brand" v-model="shelfBrand" aria-label="按品牌筛选">
+              <option value="">全部品牌</option>
+              <option v-for="b in shelfBrandOptions" :key="b" :value="b">{{ b }}</option>
+            </select>
+            <button v-if="shelfKw || shelfBrand" class="link-btn" @click="resetShelfState">清空筛选</button>
+            <span class="qc-note">这里的搜索与品牌独立于表格筛选</span>
+          </div>
+
+          <!-- 阻断原因（无权限 / 没有期次 / 期次已关闭）直接摆在面板里，不等点了按钮才报错。 -->
+          <p v-if="shelfBlockedHint" class="shelf-blocked">{{ shelfBlockedHint }}</p>
+
+          <div class="shelf-cols">
+            <!-- 左栏：已上架 -->
+            <div class="shelf-col">
+              <div class="shelf-col-head">
+                <span class="shelf-col-t">已上架 · 门店能搜到能报</span>
+                <span class="shelf-col-n">{{ shelfListed.length }}</span>
+                <button class="link-btn" @click="shelfSelAll(shelfListed, true)">全选本栏</button>
+                <button class="link-btn" @click="shelfSelAll(shelfListed, false)">取消本栏</button>
+              </div>
+              <div class="shelf-list">
+                <label v-for="p in shelfListed" :key="p.pid" class="shelf-item"
+                       :class="{ 'is-rep': shelfReportedSet.has(p.pid) }">
+                  <input type="checkbox" :checked="shelfIsSel(p.pid)" @change="shelfToggle(p.pid)">
+                  <span class="nm">{{ p.name || '（无名称）' }}</span>
+                  <span v-if="p.off" class="tag" title="商品档案里已停用，但本期清单里还留着 —— 门店仍然能报">已停用</span>
+                  <span v-if="shelfReportedSet.has(p.pid)" class="tag warn" title="本期已经有人报了这个商品（有数量），撤下会被跳过">本期已报</span>
+                </label>
+                <p v-if="!shelfListed.length" class="shelf-empty">
+                  {{ shelfKw || shelfBrand ? '这一栏没有匹配的商品' : '本期清单是空的 —— 在右栏勾选后点「上架选中的」' }}
+                </p>
+              </div>
+            </div>
+            <!-- 右栏：未上架 -->
+            <div class="shelf-col">
+              <div class="shelf-col-head">
+                <span class="shelf-col-t">未上架 · 门店搜不到</span>
+                <span class="shelf-col-n">{{ shelfUnlisted.length }}</span>
+                <button class="link-btn" @click="shelfSelAll(shelfUnlisted, true)">全选本栏</button>
+                <button class="link-btn" @click="shelfSelAll(shelfUnlisted, false)">取消本栏</button>
+              </div>
+              <div class="shelf-list">
+                <label v-for="p in shelfUnlisted" :key="p.pid" class="shelf-item">
+                  <input type="checkbox" :checked="shelfIsSel(p.pid)" @change="shelfToggle(p.pid)">
+                  <span class="nm">{{ p.name || '（无名称）' }}</span>
+                  <span v-if="p.brand" class="tag">{{ p.brand }}</span>
+                </label>
+                <p v-if="!shelfUnlisted.length" class="shelf-empty">
+                  {{ shelfKw || shelfBrand ? '这一栏没有匹配的商品' : '在售商品已全部上架到本期' }}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="qc-foot shelf-foot">
+            <span>
+              已选 <b>{{ shelfSelCount }}</b> 个<template v-if="shelfSelCount">（跨两栏；上架只对未上架的生效、撤下只对已上架的生效）</template>
+              <template v-if="shelfSelReported"> · 其中 <b>{{ shelfSelReported }}</b> 个本期已报单，撤下时会被跳过</template>
+            </span>
+            <div class="shelf-acts">
+              <button class="btn btn-sm btn-ghost" :disabled="shelfBusy || !shelfSelCount || !!shelfBlockedHint"
+                      title="把选中的商品从本期清单撤下：门店在小程序里搜不到它们（已报的数量不动）"
+                      @click="shelfApply('off')">撤下选中的</button>
+              <button class="btn btn-sm btn-primary" :disabled="shelfBusy || !shelfSelCount || !!shelfBlockedHint"
+                      title="把选中的商品上架到本期清单：门店在小程序里就能搜到并报它们"
+                      @click="shelfApply('on')">{{ shelfBusy ? '处理中…' : '上架选中的' }}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -3274,6 +3402,21 @@ const editMode = ref(false)
       · loadEditGrid（编辑态，约 3862）
       · loadCross（查看态，约 10565） */
 const listPidSet = ref(new Set())
+/* v1023（2026-12-16）：「小程序上架」面板的**两栏数据源**。
+   🔴 为什么不新增 GET 接口：新增一个「哪些商品在售」的接口 = 又一份口径分叉。本项目反复踩过
+      「同一规则两处实现」的坑（v607 品牌筛选、v616 行可见性都是这么坏的）。这里直接存下
+      两个加载函数**本来就已经取到**的两份数据：
+        · `shelfAllProds`  = `/api/products/grid` 的全量**在售**档案（与表格行底同源）
+        · `shelfImported`  = summary 的 `imported_products`（本期**登记台账**，含已停用商品）
+      面板两栏：已上架 = `shelfImported`（清单本身）；未上架 = `shelfAllProds` − `listPidSet`。
+   🔴 为什么「已上架」不能写成 `listPidSet ∩ shelfAllProds`：清单里**含已停用商品**
+      （生产实测 3 个），而 `products/grid` 只给在售 ⇒ 交集会把它们**静默丢掉**，
+      用户看到「清单里明明有、面板里却没有」，两端数量对不上（口径铁律第 5 条）。
+   赋值点两处（与 `listPidSet` 同源，缺一处那一态面板就空）：
+      · loadEditGrid（编辑态）
+      · loadCross（查看态） */
+const shelfAllProds = ref([])
+const shelfImported = ref([])
 /* v211（P1-1）：商品名称**补全候选**（数据源 = 全量商品主档，赋值点在 loadCross 两处）。
    v215：**替掉原生 datalist**，改自建候选面板 —— 因为 datalist 的过滤逻辑由浏览器决定，
       各家不一致、也**无法**支持「条码后四位 / 拼音首字母」这两种检索（它只按 value 匹配）。
@@ -3477,7 +3620,9 @@ function buildRowBase(allProds, importedProducts, reportRows, showAll) {
   // v179：给「确实来自在售档案」的行显式打 offArchive=false —— hiddenByRowBase 靠这个标记把
   //   「在售档案行」与「档案外的行（true）／用户手工补录行（undefined）」区分开，
   //   否则「另有 N 个在售商品未显示」会多减掉档案外的行（实测少报 5）。
-  //   ⚠️ allProds 在本函数之后不再被复用（两处调用点均已核对），就地打标无副作用。
+  //   ⚠️ v1023 起 `allProds` **会被复用**（「小程序上架」面板的 `shelfAllProds` 存的就是它），
+  //      但这里只**新增**一个 `offArchive` 字段、不改任何既有字段，面板只读 id/name/barcode/brand
+  //      ⇒ 就地打标仍然无副作用。**若日后要在这里改写既有字段，必须先想清楚面板那一侧。**
   keep.forEach(p => { p.offArchive = false })
   /* v202（2026-09-19）**按导入模板行序排列** —— 用户诉求原话：
      「预报订单模板导入后，系统中显示的商品名称排序与导入模板中的商品名称排序不一致。
@@ -4978,6 +5123,20 @@ const MASTER_COL_DEFS = [
      ⇒ 不会把档案值静默清零（同 yonghui_code/order_days 的只读纪律）。
      消费方：工具栏独立「分厂」筛选按钮（按本列筛行 + 复制报单）。*/
   { key: 'factory', label: '分厂', cls: 'fc-text', edit: 'ro', deletable: true, after: 'brand' },
+  /* v1023（2026-12-16）：小程序上架状态 —— 「这个品门店在小程序里能不能搜到、能不有报」。
+     由来：用户「小程序商品上架/下架藏在批量操作里，对于新用户来说很不友好」—— 排查发现
+     **表格里没有任何一处显示某商品到底上没上架**，只能靠「它出现在表里」反推。
+     · 只读（`edit:'ro'`）：写入口只有「小程序上架」面板（v1023 新增，走独立接口
+       `POST /api/forecast/periods/{pid}/shelf`）。网格保存路径 `bulk_upsert` 是
+       「缺省写 0」的无条件覆盖语义，任何不带该键的保存路径都会把它**静默清零**
+       （`factory_price` / `arrival_lead_days` / `yonghui_code` 都踩过）⇒ 本列只展示不接回写。
+     · `deletable: false`：它是**状态**不是数据，删掉等于把「能不能报」这个信息再次藏起来。
+     · `hideable: true`：用户嫌列多可在列设置里勾掉（**不**加这条它默认就能藏 —— 见 isLockedCol：
+       非冻结列本来就不锁；写明是为了让读代码的人知道这是有意允许的）。
+     · 判据 = `listPidSet`（与「小程序上架」面板、行底**同源**，不另起一份在售口径）。
+     · `after:'brand'`：紧跟品牌落位（老用户已存列配置里没有这列时首次落位）。 */
+  { key: 'listed', label: '小程序', cls: 'fc-text', edit: 'ro', hideable: true, deletable: false, after: 'brand',
+    fmt: r => listPidSet.value.has(Number(r && r.product_id)) ? '已上架' : '未上架' },
   { key: 'barcode', label: '条码', cls: 'fc-code', edit: 'text', deletable: false },
   { key: 'spec', label: '规格', cls: 'fc-text', edit: 'text', deletable: true },
   { key: 'unit', label: '单位', cls: 'fc-text', edit: 'text', deletable: true, options: ['件', '箱', '提', '杯', '袋', '瓶', '盒', '托', '板', '根'] },
@@ -5834,6 +5993,8 @@ async function loadEditGrid() {
     setImportNames(importedProducts)          // v673：快照名映射（编辑态赋值点）
     const importedSet = new Set(importedProducts.map(p => Number(p.id)))
     listPidSet.value = importedSet          // v613：编辑态赋值点（供「加入本期清单」算候选）
+    shelfAllProds.value = allProds          // v1023：编辑态赋值点（面板「未上架」栏）
+    shelfImported.value = importedProducts  // v1023：编辑态赋值点（面板「已上架」栏）
     const rowBase = buildRowBase(allProds, importedProducts, d.rows || [], showAllProducts.value)
     // v202：记下行底原始顺序（＝ 导入模板序 + 无导入序那批的稳定尾随）。
     //   `applySort()` 切回「默认」时按它恢复 —— 这是**编辑态**的那个赋值点。
@@ -10815,6 +10976,216 @@ function quickCopyQty(g) {
   _copyText(g.rows.map(r => String(rowFinalQty(r))).join('\n'), 'qty',
     `已复制 ${g.rows.length} 条下单数量（第 ${g.idx} 单 · ${g.title}）`, () => quickMark(g.key, 'qty'))
 }
+
+/* ===================== v1023（2026-12-16）：小程序商品上架 / 撤下（独立面板） =====================
+   诉求原话：「我们现在小程序商品上架/下架藏在批量操作里，对于新用户来说很不友好，有没有更好的做法」。
+
+   改造前是**三重门槛**（代码实测，非印象）：
+     ① 入口在「批量操作」下拉第 2 项，名字里没有"小程序"三个字；
+     ② **只在改单编辑态出现** —— 只读态工具行里 `batchMenuOpen` 出现 0 次；
+     ③ 清单外商品默认看不见，要先勾「显示全部商品」，而那个开关与上架毫无文字关联。
+   更硬的一条：上架/撤下**借道「保存报单」生效**（打 `_listAdd` 标记 → `saveEdits()` →
+     后端 `save_matrix` → `_sync_period_product_list` 整期重算）⇒ 上架 3 个商品 = 把整张
+     294 行报单表重提一遍，且必须先进改单态。
+
+   本面板把「上架/下架」从批量操作里的一个动作，变成**一件独立的事**：
+     · 一级按钮「小程序上架」，**只读态与改单态都常驻**（放 `.grid-ctl-row`，两态都有这个容器）；
+     · 左右两栏：已上架（门店能搜到能报）/ 未上架（门店搜不到）—— 不用先勾任何开关；
+     · 走**独立接口** `POST /api/forecast/periods/{pid}/shelf`，只写清单表、完全不碰报单数量。
+
+   🔴 数据来源**不新增 GET**（见 shelfAllProds / shelfImported 声明处）：新增一个「哪些商品在售」
+      的接口 = 又一份口径分叉，本项目在 v607 品牌筛选、v616 行可见性上各踩过一次。
+
+   🔴 与 `save_matrix` 的互相覆盖（设计方案 §3.5，**端到端验收的最后一格**）：
+      后端 `save_matrix` 每次保存都按 payload 行集**整期重算**清单（不在 payload 的清单行被删、
+      payload 里有正数量的行被加回）。故本面板操作成功后**必须立即重载**，否则会出现
+      「刚上架的商品保存一次又没了」「刚撤下的商品自己回来」。
+
+   权限：后端按 `/api/forecast` 前缀归 `forecast` 模块 + `create` 动作（RBAC 中间件），
+     前端门禁必须用 `canDo('forecast','create')` —— **不是**改单那颗的 `canDo('data','create')`，
+     否则会造出「点得动却 403」的假入口。 */
+const shelfOpen = ref(false)
+const shelfKw = ref('')                 // 面板内搜索（不继承工具栏筛选，见下）
+const shelfBrand = ref('')              // 面板内品牌（空 = 全部）
+const shelfSel = reactive({})           // { [pid]: true }，**不落库**（关面板即清）
+const shelfBusy = ref(false)
+/* 面板内搜索/品牌**刻意不继承工具栏**那套筛选：工具栏筛的是「表格现在显示哪些行」，
+   而面板回答的是「小程序里现在能报什么」—— 两个不同的问题。继承会让用户「明明搜到了、
+   却因为表格上有个筛选而看不到」，且面板里没有任何地方提示那个筛选开着。 */
+function resetShelfState() {
+  shelfKw.value = ''
+  shelfBrand.value = ''
+  for (const k of Object.keys(shelfSel)) delete shelfSel[k]
+}
+function toggleShelf() {
+  const open = !shelfOpen.value
+  _closePopPanes(open ? 'shelf' : '')
+  shelfOpen.value = open
+  if (open) resetShelfState()
+}
+/* 面板门禁：与后端 RBAC 同模块同动作（见上方注释）。`canDo` 三态 fail-open ⇒ 权限接口抖动时
+   不会把按钮藏掉（方向正确：真正的边界在后端）。 */
+const shelfPermBlocked = computed(() => !canDo('forecast', 'create'))
+/* 本期已报数量（按 pid）—— 撤下这些商品会被后端拒绝（`skipped.reason='reported'`）。
+   判据与「批量撤下」的 `rowHasQty` **同一个函数**（不另写一份）。
+   ⚠️ 它只是**面板里的提示**（标黄 + 说明会跳过几个）；真正的拒绝在后端，且回执会如实报出跳过数。 */
+const shelfReportedSet = computed(() => {
+  const s = new Set()
+  ;(cross.value.rows || []).forEach(r => {
+    const pid = Number(r && r.product_id) || 0
+    if (pid > 0 && rowHasQty(r)) s.add(pid)
+  })
+  return s
+})
+/* 两栏原始数据（未筛）。`listed` 侧来自登记台账（含已停用），`unlisted` 侧 = 在售档案 − 清单。 */
+const shelfRowsAll = computed(() => {
+  const listed = []
+  ;(shelfImported.value || []).forEach(p => {
+    const pid = Number(p && p.id) || 0
+    if (pid <= 0) return
+    listed.push({ pid, name: p.name || '', barcode: p.barcode || '', brand: p.brand || '',
+      spec: p.spec || '', code: p.product_code || '', off: !(Number(p.is_active) === 1) })
+  })
+  const inList = listPidSet.value || new Set()
+  const unlisted = []
+  ;(shelfAllProds.value || []).forEach(p => {
+    const pid = Number(p && p.id) || 0
+    if (pid <= 0 || inList.has(pid)) return
+    unlisted.push({ pid, name: p.name || '', barcode: p.barcode || '', brand: p.brand || '',
+      spec: p.spec || '', code: p.product_code || '', off: false })
+  })
+  return { listed, unlisted }
+})
+/* 面板内品牌候选（两栏合并去重） */
+const shelfBrandOptions = computed(() => {
+  const s = new Set()
+  const { listed, unlisted } = shelfRowsAll.value
+  listed.forEach(p => { if (p.brand) s.add(p.brand) })
+  unlisted.forEach(p => { if (p.brand) s.add(p.brand) })
+  return [...s].sort((a, b) => a.localeCompare(b, 'zh'))
+})
+/* 面板内搜索：与表格 `rowMatchText` **同口径**（名称 / 厂家编码 / 条码含后 4 位 / 拼音首字母），
+   不另写一份匹配规则 —— 否则会出现「表格搜得到、面板搜不到」这种同屏两套答案。 */
+function shelfMatch(p) {
+  const f = shelfKw.value.trim().toLowerCase()
+  if (f) {
+    if (String(p.name || '').toLowerCase().includes(f)) return true
+    if (String(p.code || '').toLowerCase().includes(f)) return true
+    const bc = String(p.barcode || '').toLowerCase()
+    if (bc && (bc.includes(f) || (f.length >= 3 && bc.endsWith(f)))) return true
+    const py = pyMap.value[String(p.pid)]
+    if (py && py.toLowerCase().includes(f)) return true
+    return false
+  }
+  return true
+}
+function shelfBrandPass(p) { return !shelfBrand.value || p.brand === shelfBrand.value }
+const shelfListed = computed(() => shelfRowsAll.value.listed
+  .filter(p => shelfMatch(p) && shelfBrandPass(p))
+  .sort((a, b) => a.name.localeCompare(b.name, 'zh')))
+const shelfUnlisted = computed(() => shelfRowsAll.value.unlisted
+  .filter(p => shelfMatch(p) && shelfBrandPass(p))
+  .sort((a, b) => a.name.localeCompare(b.name, 'zh')))
+const shelfCounts = computed(() => ({
+  listed: shelfRowsAll.value.listed.length,
+  unlisted: shelfRowsAll.value.unlisted.length,
+}))
+/* 角标：未上架数（**不受面板内搜索/品牌影响** —— 角标回答的是「还有多少品没上架」，
+   跟着面板筛选变会让人以为筛掉的那批已经上架了）。 */
+const shelfUnlistedCount = computed(() => shelfRowsAll.value.unlisted.length)
+function shelfIsSel(pid) { return !!shelfSel[pid] }
+function shelfToggle(pid) { if (shelfSel[pid]) delete shelfSel[pid]; else shelfSel[pid] = true }
+function shelfSelAll(list, on) {
+  list.forEach(p => { if (on) shelfSel[p.pid] = true; else delete shelfSel[p.pid] })
+}
+const shelfSelIds = computed(() => Object.keys(shelfSel).map(Number).filter(v => v > 0))
+const shelfSelCount = computed(() => shelfSelIds.value.length)
+/* 选中的里面有多少「本期已报单」—— 提前告诉用户会跳过几个，不等点完才被拒 */
+const shelfSelReported = computed(() => shelfSelIds.value.filter(pid => shelfReportedSet.value.has(pid)).length)
+/* 当前期次 id（就地取，与本文件其它期次取值同式 —— 见 _allocPid 那段注释） */
+function shelfPid() { return Number((cross.value && cross.value.period && cross.value.period.id) || 0) }
+const shelfNoPeriod = computed(() => !(shelfPid() > 0))
+const shelfPeriodClosed = computed(() => {
+  const pid = shelfPid()
+  if (!pid) return false
+  const p = periods.value.find(x => Number(x.id) === pid)
+  return !!(p && p.status && p.status !== 'open')
+})
+const shelfBlockedHint = computed(() => {
+  if (shelfPermBlocked.value) return '当前角色没有「预报订货管理 · 新增」权限，改不了小程序上架清单。'
+  if (shelfNoPeriod.value) return '当前没有期次（合成「今日报单」没有期次），无法调整小程序上架清单。请先新建或选择一个期次。'
+  if (shelfPeriodClosed.value) return '本期次已关闭（关闭即定稿），不能调整小程序上架清单。如需调整请新建期次。'
+  return ''
+})
+/* 执行上架 / 撤下。
+   🔴 成功后**必须立即重载**（设计方案 §3.5）：后端 `save_matrix` 会按 payload 行集整期重算清单，
+   不重载就会出现「刚上架的商品保存一次又没了」「刚撤下的商品自己回来」。
+     · 只读态 → `loadCross()`
+     · 改单态 → 先 `saveDraftNow()` 保住未提交改动，再 `loadEditGrid()`（既有范式，见 watch(showAllProducts)） */
+
+/* 唯一执行入口 —— 「小程序上架」面板与「批量操作」里那两项**都走这里**。
+   🔴 为什么必须共用：两套写入路径 = 两套口径，迟早打架（设计方案 §4.5）。
+      改这里之前先搜调用点：`shelfApply`（面板）、`batchAddToList` / `batchRemoveFromList`（批量操作）。 */
+async function shelfCall(action, ids) {
+  const pid = shelfPid()
+  const r = await forecastApi.shelfPeriod(pid, { action, product_ids: ids })
+  /* 成功后清空面板选择并**立即重载**（§3.5 铁律）。 */
+  for (const k of Object.keys(shelfSel)) delete shelfSel[k]
+  if (editMode.value) { saveDraftNow(); await loadEditGrid() } else { await loadCross() }
+  return r
+}
+/* 回执**如实报出跳过数与原因**，绝不静默 —— 面板里标黄只是提示，后端才是判据。
+   返回 [文案, 级别]，由调用方决定怎么显示（面板用 toast，批量操作也用 toast）。 */
+function shelfReceipt(action, r) {
+  const isOn = action === 'on'
+  const added = Number(r && r.added) || 0
+  const removed = Number(r && r.removed) || 0
+  const skipped = (r && r.skipped) || []
+  const why = {}
+  skipped.forEach(s => { why[s.reason] = (why[s.reason] || 0) + 1 })
+  const parts = []
+  if (why.reported) parts.push(`${why.reported} 个本期已有人报单、不能撤`)
+  if (why.already) parts.push(`${why.already} 个本来就是这个状态`)
+  if (why.not_in_archive) parts.push(`${why.not_in_archive} 个在商品档案里找不到`)
+  const done = isOn ? added : removed
+  return [
+    (isOn ? `已上架 ${done} 个商品` : `已撤下 ${done} 个商品`)
+      + (parts.length ? `；跳过 ${skipped.length} 个（${parts.join('、')}）` : '')
+      + `；本期清单现有 ${Number(r && r.listed_count) || 0} 个商品`,
+    skipped.length ? 'warn' : 'ok',
+  ]
+}
+async function shelfApply(action) {
+  if (shelfBusy.value) return
+  const ids = shelfSelIds.value.slice()
+  if (!ids.length) { toast('请先在面板里勾选商品', 'warn'); return }
+  const hint = shelfBlockedHint.value
+  if (hint) { toast(hint, 'warn'); return }
+  const isOn = action === 'on'
+  const n = ids.length
+  const rep = shelfSelReported.value
+  const ok = await store.confirm(
+    (isOn ? `把选中的 ${n} 个商品上架到本期小程序清单？\n\n` : `把选中的 ${n} 个商品从本期小程序清单撤下？\n\n`)
+    + (isOn
+      ? `· 上架后：所有门店在小程序报单页都能搜到并报这些商品。\n`
+      : `· 撤下后：门店在小程序报单页**搜不到**这些商品（不能报新单）。\n`
+        + (rep > 0 ? `· ⚠️ 其中 ${rep} 个本期已有人报单（有数量），**不会被撤下**。\n` : ''))
+    + `· 不改商品档案，不产生也不删除任何报单数量。\n`
+    + `· 只对本期生效，不影响其他期次。\n`
+    + (isOn ? '' : `· 想再加回来：重新打开本面板，在右栏勾选后点「上架选中的」。\n`)
+    + `\n点「确定」立即生效。`
+  )
+  if (!ok) return
+  shelfBusy.value = true
+  try {
+    const [text, kind] = shelfReceipt(action, await shelfCall(action, ids))
+    toast(text, kind)
+  } catch (e) {
+    toast('操作失败：' + ((e && e.message) || '请稍后重试'), 'warn')
+  } finally {
+    shelfBusy.value = false
+  }
+}
 /* ── v703（2026-10-27）：一键复制**整张报单数据**（给主管的 Excel 用；与上面「复制报单」不是一回事）──
    用户口径（2026-10-27 当面确认，原话）：
      「只复制数字，列从『周运潘』开始、『备货』结束，行从商品第一行到最后一行；
@@ -11298,10 +11669,20 @@ async function applyOrdGuess () {
   }
 }
 
+/* v1023（2026-12-16）：两项**改接独立接口**，不再借道「保存报单」。
+   🔴 改前：`r._listAdd = true` → `saveEdits()` → 后端 `save_matrix` → `_sync_period_product_list`
+      按 payload 行集**整期重算**清单 ⇒ 上架 3 个商品要把整张报单表（生产实测 294 行）重提一遍，
+      而且必须先进改单态；被校验或 409 拦下时标记还留在行上，语义含糊。
+   🔴 改后：只写清单表、完全不碰报单数量；成功后由 `shelfCall` **立即重载**（§3.5 铁律），
+      草稿由 `saveDraftNow()` 保住。
+   ⚠️ 后端 `save_matrix` 的 `add_to_list` / `list_del` 能力**保留不动**（导入路径仍依赖），
+      只是本页不再使用 —— payload 里那两行留着（恒为 false），别顺手删。 */
 async function batchAddToList() {
   const list = batchAddCandidates.value
-  if (!list.length || savingEdit.value) return
+  if (!list.length || savingEdit.value || shelfBusy.value) return
   batchMenuOpen.value = false
+  const hint = shelfBlockedHint.value
+  if (hint) { toast(hint, 'warn'); return }
   const n = list.length
   const hid = selHiddenCount.value
   const ok = await store.confirm(
@@ -11310,21 +11691,28 @@ async function batchAddToList() {
     + (n >= 20 ? `⚠️ 数量较大（${n} 个）：上架后所有门店的小程序都会列出这些商品，请确认选中的是对的。\n\n` : '')
     + `· 上架后：所有门店在小程序报单页都能搜到并报这些商品。\n`
     + `· 不产生任何报单数量，也不改商品档案。\n`
-    + `· 想撤下：再勾选这些行 → 批量操作 → 批量从本期清单撤下。\n\n`
-    + `点「确定」会立即保存一次。`
+    + `· 想撤下：再勾选这些行 → 批量操作 → 批量从本期清单撤下（或用工具行的「小程序上架」面板）。\n\n`
+    + `点「确定」立即生效，不需要再点保存。`
   )
   if (!ok) return
-  /* 只打标记：`saveEdits` 仍是唯一提交入口（校验 / 乐观锁 / 留痕都在里面）。
-     标记落行上的好处 —— 本次保存被校验或 409 拦下时标记还在，改完再保存照样生效。 */
-  list.forEach(r => { r._listAdd = true; delete r._listDel })
-  saveDraftNow()
-  await saveEdits()
+  const ids = list.map(r => Number(r.product_id) || 0).filter(v => v > 0)
+  shelfBusy.value = true
+  try {
+    const [text, kind] = shelfReceipt('on', await shelfCall('on', ids))
+    toast(text, kind)
+  } catch (e) {
+    toast('操作失败：' + ((e && e.message) || '请稍后重试'), 'warn')
+  } finally {
+    shelfBusy.value = false
+  }
 }
 async function batchRemoveFromList() {
   const plan = batchDelPlan.value
   const list = plan.ok
-  if (!list.length || savingEdit.value) return
+  if (!list.length || savingEdit.value || shelfBusy.value) return
   batchMenuOpen.value = false
+  const hint = shelfBlockedHint.value
+  if (hint) { toast(hint, 'warn'); return }
   const n = list.length
   const hid = selHiddenCount.value
   const ok = await store.confirm(
@@ -11334,13 +11722,20 @@ async function batchRemoveFromList() {
     + `· 撤下后：门店在小程序报单页**搜不到**这些商品（不能报新单）。\n`
     + (plan.blocked > 0 ? `· 另有 ${plan.blocked} 个已选商品本期已有人报单（有数量），**不会被撤下**。\n` : '')
     + `· 不改商品档案，不删任何已报数量。\n`
-    + `· 想再加回来：勾选这些行（需先勾「显示全部商品」才能看到清单外商品）→ 批量上架。\n\n`
-    + `点「确定」会立即保存一次。`
+    + `· 想再加回来：用工具行的「小程序上架」面板，在右栏勾选后点「上架选中的」。\n\n`
+    + `点「确定」立即生效，不需要再点保存。`
   )
   if (!ok) return
-  list.forEach(r => { r._listDel = true; delete r._listAdd })
-  saveDraftNow()
-  await saveEdits()
+  const ids = list.map(r => Number(r.product_id) || 0).filter(v => v > 0)
+  shelfBusy.value = true
+  try {
+    const [text, kind] = shelfReceipt('off', await shelfCall('off', ids))
+    toast(text, kind)
+  } catch (e) {
+    toast('操作失败：' + ((e && e.message) || '请稍后重试'), 'warn')
+  } finally {
+    shelfBusy.value = false
+  }
 }
 // 排序：none / asc / desc（直接重排 rows，提交按 product_id 无关顺序）
 const sortMode = ref('none')
@@ -13788,6 +14183,7 @@ function _closePopPanes(except) {
   if (except !== 'addcol') addColPopOpen.value = false
   if (except !== 'batch') batchMenuOpen.value = false
   if (except !== 'round') roundPopOpen.value = false   // v918：取整下拉（面板在本页顶部）
+  if (except !== 'shelf') shelfOpen.value = false       // v1023：小程序上架面板（模态框，与各下拉同一套互斥）
 }
 /* v615：「批量操作」下拉。面板高度（两条动作 + 说明）约 220px，positionTbPop 的 estH=320
    对它偏保守，但只影响「下方空间不足时翻到按钮上方」的判断点 —— 宁可早翻，不压出视口。 */
@@ -15766,6 +16162,8 @@ async function loadCross() {
     setImportNames(importedProducts)          // v673：快照名映射（从品名识别用）
     const importedSet = new Set(importedProducts.map(p => Number(p.id)))
     listPidSet.value = importedSet          // v613：查看态赋值点（两处缺一不可，见 listPidSet 声明）
+    shelfAllProds.value = allProds          // v1023：查看态赋值点（面板「未上架」栏）
+    shelfImported.value = importedProducts  // v1023：查看态赋值点（面板「已上架」栏）
     // 第三参传 summary 的**原始 rows**（不是聚合后的 sumById）：要拿它的 name/spec/unit
     //   给「不在在售档案」的商品补行，聚合后的对象不带 product_name。
     const rowBase = buildRowBase(allProds, importedProducts, d.rows || [], showAllProducts.value)
@@ -18582,6 +18980,33 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 .qc-empty p{margin:0}
 .qc-empty-tip{font-size:var(--fs-sm);color:var(--t3)}
 .qc-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);padding:var(--sp-2) var(--sp-4);border-top:1px solid var(--bd);font-size:var(--fs-sm);color:var(--t3)}
+
+/* ── v1023（2026-12-16）：小程序上架面板 ──────────────────────────────────────
+   壳（遮罩 / 居中 / 限高 / 头 / 条 / 脚）**全部复用上面的 .qc-***，列表自限高滚动沿用
+   v1022 明细那套 `.qc-tb-wrap` 的范式；这里只写「左右两栏」本身，不新发明控件形态。
+   ⚠️ 全部走既有语义变量、零新色值（prebuild 的 check-tokens 会拦裸 hex）。 */
+.shelf-modal{width:min(1040px,calc(100vw - 32px))}
+.shelf-search{flex:1 1 220px;min-width:0;font-size:var(--fs-sm);padding:var(--sp-1) var(--sp-2);border:1px solid var(--bd);border-radius:var(--radius-sm);background:var(--bg);color:var(--t1)}
+.shelf-brand{flex:none;max-width:180px;font-size:var(--fs-sm);padding:var(--sp-1) var(--sp-2);border:1px solid var(--bd);border-radius:var(--radius-sm);background:var(--bg);color:var(--t1)}
+/* 阻断原因（无权限 / 没有期次 / 期次已关闭）摆在面板里，不等点了按钮才报错。 */
+.shelf-blocked{margin:0;padding:var(--sp-2) var(--sp-4);font-size:var(--fs-sm);color:var(--warn-amber);background:var(--warn-amber-bg);border-bottom:1px solid var(--bd)}
+.shelf-cols{flex:1;min-height:0;display:flex;gap:var(--sp-3);padding:var(--sp-3) var(--sp-4)}
+.shelf-col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;border:1px solid var(--bd);border-radius:var(--radius-md);background:var(--bg2);overflow:hidden}
+.shelf-col-head{display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);border-bottom:1px solid var(--bd);font-size:var(--fs-sm)}
+.shelf-col-t{font-weight:600;color:var(--t1)}
+/* `margin-right:auto` 把两个「全选/取消本栏」推到栏头右侧，数字紧跟标题（不与按钮抢位置）。 */
+.shelf-col-n{color:var(--t3);margin-right:auto}
+.shelf-list{flex:1;min-height:0;max-height:46vh;overflow-y:auto;padding:var(--sp-1) 0}
+.shelf-item{display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-1) var(--sp-3);font-size:var(--fs-sm);color:var(--t1);cursor:pointer}
+.shelf-item:hover{background:var(--bg)}
+/* 黄底 = 本期已有人报单，撤下会被跳过（面板里只是提示，真正的拒绝在后端）。 */
+.shelf-item.is-rep{background:var(--warn-amber-bg)}
+.shelf-item .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shelf-item .tag{flex:none;font-size:var(--fs-xs);color:var(--t3);border:1px solid var(--bd);border-radius:var(--radius-pill);padding:0 var(--sp-1)}
+.shelf-item .tag.warn{color:var(--warn-amber);border-color:transparent;background:var(--bg)}
+.shelf-empty{margin:0;padding:var(--sp-4) var(--sp-3);text-align:center;font-size:var(--fs-sm);color:var(--t3)}
+.shelf-foot{flex-wrap:wrap}
+.shelf-acts{display:flex;gap:var(--sp-2);flex:none}
 
 /* v918：整期「取整方式」下拉。**全页唯一一处新样式** —— 外壳（fixed / 背景 / 边框 / 阴影 /
    z-index / 限高）全部复用 `.tb-pop-panel`，遮罩复用 `.pop-overlay`，定位复用 `positionTbPop()`，
