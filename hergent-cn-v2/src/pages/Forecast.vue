@@ -7325,6 +7325,16 @@ async function saveEdits(opts = {}) {
       if (pr && pr.brands_failed) {
         toast(`${pr.brands_failed} 个品牌未能登记到待审清单（商品已保存）。可在「档案管理 → 品牌档案」点「+ 添加品牌」补上`, 'warn')
       }
+      /* v1029（2026-12-17）：一码多品后，按条码认回可能命中多个商品。
+         🔴 后端对这种行是**跳过**（不猜、不新建重复档），只把 `skipped` 计数回一个数字
+            ⇒ 用户只会看到「少了几行」，不知道哪几行、为什么、该去哪修。
+         这里把明细摆出来：点名条码 + 候选商品 + 该怎么办。 */
+      const _amb = Array.isArray(pr && pr.ambiguous) ? pr.ambiguous : []
+      if (_amb.length) {
+        const _lines = _amb.slice(0, 3).map(a =>
+          `「${a.name || a.barcode}」条码 ${a.barcode} 对应 ${(a.candidates || []).length} 个商品（${(a.candidates || []).map(c => c.name).join(' / ')}）`)
+        toast(`有 ${_amb.length} 行因条码对应多个商品被跳过，未导入：${_lines.join('；')}${_amb.length > 3 ? '…' : ''}。请在「商品档案」核对这些商品，或给该行补上准确的商品名称后重试`, 'warn')
+      }
       prodDone = true
     }
     /* v190（2026-09-18 口径变更）：手工录入的「单价(进价/箱)」**只在本期生效** ——

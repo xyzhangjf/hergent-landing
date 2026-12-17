@@ -360,8 +360,11 @@ function barcodeErr(k) {
 
 /* v804：条码纠错的两条**行内提示**（是提示不是错误 ⇒ 不拦保存、不进错误汇总条）。
    ① 清空：原本有码改成空 ⇒ 扫码、舟谱导入都匹配不到这个商品；
-   ② 共码：生产存在多规格共码 / 赠品占位码，属合法业务，但扫码按建档顺序命中其中一条，
-      必须让文员看见，不能静默放行。 */
+   ② 共码：生产存在多规格共码 / 赠品占位码，属合法业务，必须让文员看见，不能静默放行。
+   🔴 v1029（2026-12-17）：② 的文案随行为改了 —— 原来说「扫码会匹配其中一条」，
+      一码多品放开后已不成立：扫码会**列出这些商品让你选**（routers/barcode.py），
+      报单导入则用名称二次确认、仍多条则跳过并回报（routers/data.py）。
+      文案不跟着改，用户会以为系统还是会瞎挑一个。 */
 const barcodeClearHint = computed(() => {
   if (isAdd.value) return ''
   const old = String(editBaseline.value?.barcode || '').trim()
@@ -374,7 +377,7 @@ const barcodeShareHint = computed(() => {
   const others = (props.allProducts || []).filter(p =>
     String(p.barcode || '').trim() === now && p.id !== detailTarget.value?.id)
   if (!others.length) return ''
-  return `已有 ${others.length} 个商品用这个条码（如「${others[0].name}」）；多规格共码属正常，保存后扫码会匹配其中一条`
+  return `已有 ${others.length} 个商品用这个条码（如「${others[0].name}」）；多规格共码属正常，扫码时会列出这些商品让你选，报单导入会按名称二次确认`
 })
 
 /** 弹窗是否「有未保存内容」（关闭时要问一句）。v804 起条码已进 `EDIT_FIELDS`、
