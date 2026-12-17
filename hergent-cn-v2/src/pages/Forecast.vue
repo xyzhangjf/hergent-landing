@@ -10811,6 +10811,18 @@ function _rowCode(r) {
   // 优先厂家编码，缺则用条码
   return (r.product_code || '').trim() || (r.barcode || '').trim() || ''
 }
+/* v1025：写入剪贴板前**统一把换行归一成 CRLF（`\r\n`）**。
+   🔴 根因：复制「厂商编码」「下单数量」用的是裸 `\n`（LF）。蒙牛系统这类 Windows 端控件
+      只把 CRLF 当行结束，单独 LF 被当普通字符 ⇒ 粘过去全部挤成一行、编码与数量对不上行。
+      同文件 `copyReportMatrix` 早已用 `\r\n` 并写明「比 `\n` 在 Windows Excel 里更稳」——
+      是这四处**漏改**，不是新需求。
+   🔴 为什么改**唯一出口**而不是逐个调用点 `join('\r\n')`：单一判据源。以后新增复制动作
+      自动带上，不会再漏一处；反过来若哪天又要改口径，只需改这一处。
+   🔴 幂等：先 `\r\n`→`\n` 再 `\n`→`\r\n`，已经是 CRLF 的不会被加成 `\r\r\n`。
+   粘贴**回本系统**不受影响：读剪贴板那条路（`norm`）本就先把 `\r\n` 归一成 `\n` 再分行。 */
+function _crlf(text) {
+  return String(text == null ? '' : text).replace(/\r\n/g, '\n').replace(/\n/g, '\r\n')
+}
 function _copyText(text, label, okMsg, after) {
   if (!text) { toast('没有可复制的内容', 'warn'); return }
   /* v597：`after` 只在**真的写进剪贴板之后**跑（蚂蚁线不能先亮——复制失败却亮框，
@@ -10819,12 +10831,18 @@ function _copyText(text, label, okMsg, after) {
     if (typeof after === 'function') { try { after() } catch (e) { /* 装饰性副作用，不许影响复制 */ } }
     toast(okMsg || `已复制 ${label}（厂家编码+数量，可直接粘贴厂家系统）`, 'ok')
   }
+  /* v1025：两条写剪贴板的路都走归一后的 `out`，不能只改一条
+     （只改 navigator 那条的话，降级到 fallback 时又会退回 LF）。 */
+  const out = _crlf(text)
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done))
+    navigator.clipboard.writeText(out).then(done).catch(() => fallbackCopy(out, done))
   } else {
-    fallbackCopy(text, done)
+    fallbackCopy(out, done)
   }
 }
+/* v1025：`fallbackCopy` 原来靠 `textarea.value` 中转 —— 但 **textarea 的 value 会把 CRLF
+   归一成 LF**（HTML 规范），所以这条降级路会把换行又吃回去。改成挂 `copy` 事件直接
+   `setData('text/plain', text)` 写入，原样保住 CRLF。 */
 function fallbackCopy(text, done) {
   const ta = document.createElement('textarea')
   ta.value = text
@@ -10832,7 +10850,15 @@ function fallbackCopy(text, done) {
   ta.style.opacity = '0'
   document.body.appendChild(ta)
   ta.select()
+  const onCopy = e => {
+    try {
+      e.clipboardData.setData('text/plain', text)
+      e.preventDefault()
+    } catch (err) { /* 取不到 clipboardData 时退回 textarea 默认行为（仍是 LF） */ }
+  }
+  document.addEventListener('copy', onCopy)
   try { document.execCommand('copy'); done() } catch (e) { toast('复制失败，请手动选择', 'err') }
+  document.removeEventListener('copy', onCopy)
   document.body.removeChild(ta)
 }
 /* v616：复制报单的**唯一取行实现** —— 「编码」与「数量」必须逐行对齐。
