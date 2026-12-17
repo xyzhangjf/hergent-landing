@@ -733,6 +733,14 @@
                     </div>
                     <button class="qc-x" title="关闭" @click="copyMenuOpen=false"><Icon name="close"/></button>
                   </div>
+                  <!-- v1028（2026-12-17，用户拍板）：今天 vs 本期报单窗口 校验条。
+                       🔴 只提示不拦 —— 窗口外补单是合法操作（两天报一次单，剩余的品本来就要在窗口外补下）。
+                       🔴 判据取 cross.value.period（面板取数同源），不是 curPeriod，见脚本侧注释。
+                       ⚠️ 期次名已经在标题里（copyUnitName），这里只补「今天在不在窗口内」这一件事，不重复。 -->
+                  <div v-if="quickWinWarn" class="qc-winwarn" :class="quickWinWarn.kind">
+                    <Icon name="alert" class="qc-winwarn-ic"/>
+                    <span>{{ quickWinWarn.text }}</span>
+                  </div>
                   <div class="qc-bar">
                     <button class="qc-chip" :class="{on:quickTodayOnly}" @click="quickTodayOnly=!quickTodayOnly" :title="quickTodayOnly ? '已开启：只列今天该下的单。点一下看本期全部。' : '当前列的是本期全部。点一下只看今天该下的。'">仅今日下单</button>
                     <span class="qc-note">按 品牌 × 分厂 × 到货周期 自动分单 · 同一品牌的单连续排列 · 不受工具栏筛选影响</span>
@@ -10958,7 +10966,52 @@ function resetQuickState() {
   quickTodayOnly.value = true
   for (const k of Object.keys(quickDone)) delete quickDone[k]
   for (const k of Object.keys(quickOpen)) delete quickOpen[k]
+  /* v1028：**每次打开面板都重取「今天」**。
+     🔴 为什么必须在这里刷：`rowOrderHit` / `todayText` / 本次新增的窗口校验全部以 `todayDate` 为基准，
+        而它此前**只在 `toggleTodayOnly()` 里刷新**。页面挂着跨过零点后再打开面板 ⇒ 判定基准还停在昨天
+        ⇒ 「仅今日下单」筛的是昨天的集合、窗口提示也说「昨天」—— 与 `toggleTodayOnly` 注释里
+        「判定基准不能还停在昨天」是同一条铁律，只是漏了这个入口。
+     ⚠️ 顺带修正主表：`todayOnly` 开着时基准同样会跟着刷新（今天就是今天，不存在「昨天该下的品」）。 */
+  todayDate.value = new Date()
 }
+/* v1028（2026-12-17，用户拍板）：面板顶部「今天 vs 本期报单窗口」校验提示。
+
+   🔴 起因（实测期次 63「12月16日报单 · 12月20日到货」，窗口 12/15~12/16）：
+      用户 12/17 才下这一期的单，面板照常列出 6 单 —— 因为面板只按「下单日规则 + 今天几号」筛，
+      **从不校验期次窗口**，用户看不出「今天已经超出报单窗口」，全靠人记。
+      同期还踩到第二个坑：期次 64 凌晨自动开启后，页面期次下拉**默认选中 open 期次（64）**，
+      要补期次 63 的单必须先手动切回去 —— 面板同样不提示。
+
+   🔴 判据必须取 `cross.value.period`（= `loadCross` 实际取数用的那个 p），
+      **不是** `curPeriod` / `currentPeriod`：面板的行来自 `cross.value.rows`，与 `cross.value.period`
+      严格同源。往期「查看」回载合成行时 `viewPeriod` 与 `curPeriod` 可能不同源，拿 curPeriod 判
+      就是在判一个「面板里根本没显示的期次」。
+
+   🔴 只提示、**绝不拦**：补单是合法且常见的操作（两天报一次单，窗口外补下剩余的品）。
+      拦掉等于把用户的正常业务卡死；这里只负责把「你在窗口外」这件事说清楚。 */
+const quickWinWarn = computed(() => {
+  const p = cross.value && cross.value.period
+  if (!p) return null
+  const s = String(p.order_start || '').trim()
+  const e = String(p.order_end || '').trim()
+  if (!s && !e) return null                 // 窗口未知 ⇒ 无从判断，不出声（宁可不说，不说错）
+  const today = fmtDate(todayDate.value)
+  const md = (iso) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''))
+    return m ? `${Number(m[2])}月${Number(m[3])}日` : String(iso || '')
+  }
+  const win = s && e ? (s === e ? md(s) : `${md(s)}~${md(e)}`) : md(s || e)
+  const todayMd = md(today)
+  if (e && today > e) {
+    return { kind: 'after', todayMd, win,
+      text: `今天 ${todayMd} 已超出本期报单窗口（${win}）—— 面板列的是这一期的补单，下单前请确认这一期是否已经下过` }
+  }
+  if (s && today < s) {
+    return { kind: 'before', todayMd, win,
+      text: `今天 ${todayMd} 还没到本期报单窗口（${win}）—— 报单窗口尚未开始` }
+  }
+  return null
+})
 function toggleQuickOpen(key) { quickOpen[key] = !quickOpen[key] }
 function quickIsOpen(key) { return !!quickOpen[key] }
 const quickBrandOf = (r) => rowBrand(r) || ''
@@ -19058,6 +19111,13 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 .qc-sub b{color:var(--t1);font-weight:600}
 .qc-x{flex:none;border:none;background:transparent;color:var(--t3);cursor:pointer;padding:var(--sp-h6);border-radius:var(--radius-sm);line-height:0}
 .qc-x:hover{background:var(--bg2);color:var(--t1)}
+/* v1028（2026-12-17，用户拍板）：今天 vs 本期报单窗口 校验条。
+   🔴 只提示不拦 —— 窗口外补单是合法操作，样式必须是「提醒」而不是「报错」。
+   🔴 琥珀色与 `.qc-card.warn`（缺项单）**刻意同色系但不同形态**：那条是「档案没填全」，
+      这条是「时间不在窗口内」，两件事不能混；这里用整条底色 + 图标，卡片那条用边框 + 左侧色条。
+   ⚠️ 文案可换行（长句），故 align-items:flex-start + 图标不压缩。 */
+.qc-winwarn{display:flex;align-items:flex-start;gap:var(--sp-2);margin:0 var(--sp-4) var(--sp-2);padding:var(--sp-2) var(--sp-3);border:1px solid var(--warn-amber);border-radius:var(--radius-md);background:var(--warn-amber-bg);color:var(--warn-amber);font-size:var(--fs-sm);line-height:var(--lh-normal)}
+.qc-winwarn-ic{flex:none;margin-top:var(--sp-h2)}
 .qc-bar{display:flex;align-items:center;gap:var(--sp-2);padding:0 var(--sp-4) var(--sp-3);border-bottom:1px solid var(--bd)}
 .qc-chip{flex:none;font-size:var(--fs-sm);padding:var(--sp-1) var(--sp-2);border-radius:var(--radius-pill);border:1px solid var(--bd);background:var(--bg2);color:var(--t2);cursor:pointer}
 .qc-chip.on{background:var(--p-bg);color:var(--p-ink);border-color:transparent}
