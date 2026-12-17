@@ -735,7 +735,7 @@
                   </div>
                   <div class="qc-bar">
                     <button class="qc-chip" :class="{on:quickTodayOnly}" @click="quickTodayOnly=!quickTodayOnly" :title="quickTodayOnly ? '已开启：只列今天该下的单。点一下看本期全部。' : '当前列的是本期全部。点一下只看今天该下的。'">仅今日下单</button>
-                    <span class="qc-note">按 品牌 × 分厂 × 到货周期 自动分单 · 不受工具栏筛选影响</span>
+                    <span class="qc-note">按 品牌 × 分厂 × 到货周期 自动分单 · 同一品牌的单连续排列 · 不受工具栏筛选影响</span>
                     <!-- v1024（2026-12-17，用户拍板 A）：两颗并排的「去设置」按钮，常驻 .qc-bar 右侧。
                          🔴 为什么常驻而不挂卡片：这是**通用动作**（去补档案），不是某张 warn 单的补救动作；
                             而生产上分厂 394 个全空 ⇒ 挂卡片等于全挂，等于没挂。
@@ -11014,13 +11014,25 @@ const quickGroups = computed(() => {
     g.warn = g.noBrand || g.noFactory || g.noCycle
     g.title = (g.brand || '未设品牌') + ' · ' + (g.factory || '未设分厂') + ' · ' + (g.cycle > 0 ? '+' + g.cycle + '天到' : '未设到货周期')
   })
-  /* 排序：缺项单整体排最后 → 品牌 → 分厂 → 周期（周期数字升序，未设置排最后）。
-     🔴 缺项必须显式沉底：空串在 localeCompare 里**最小**，若不先判 warn，
-     「未设分厂」的单会排到最前面，与周期未设（||99 沉底）的口径正好相反 ——
-     同一份清单里两种相反的规则会让人以为排序坏了。正常单在前、要补档案的单在末尾。 */
+  /* v1027（2026-12-17，用户拍板）：排序改为 **品牌第一优先** —— 同一个品牌的单必须上下连续。
+     诉求原话：「蒙牛鲜奶如果有三张单，这三张单排从上到下排在一起，中间不要插入别的品牌，
+     因为需要一次把同一个品牌订单下完」。
+
+     🔴 为什么原来的排序是错的：旧规则把 `warn`（缺项单）放在**品牌之前**沉底。
+        生产上分厂 394 个全空 ⇒ 绝大多数单都是 warn，于是同一个品牌被拆成两截：
+        填了分厂的那单被顶到最前（正常单在前），同品牌没填分厂的几单被压到最底，
+        中间插进别的品牌 —— 正是用户截图里「蒙牛鲜奶」被拆开的现象。
+        用户是**照着清单一次下一个品牌**的，品牌被打断等于每单都要来回找。
+
+     🔴 沉底规则**没有丢，只是降级到品牌内部**：
+        · 未设品牌 ⇒ 无法归组，整体沉到最末（品牌为空在 localeCompare 里最小，必须显式判）；
+        · 同品牌内仍是「正常单在前、缺项单在后」—— 口径与原来一致，只是作用域从全局缩到品牌内。
+        ⚠️ 副作用（预期）：要补档案的单不再全部聚在末尾，会散在各品牌块内。
+           这正是「一次下完一个品牌」的代价，用户已明确要这个。缺项仍有琥珀边框 + 左侧色条 + 文案兜底。 */
   list.sort((a, b) =>
-    (a.warn ? 1 : 0) - (b.warn ? 1 : 0) ||
+    (a.noBrand ? 1 : 0) - (b.noBrand ? 1 : 0) ||
     a.brand.localeCompare(b.brand, 'zh') ||
+    (a.warn ? 1 : 0) - (b.warn ? 1 : 0) ||
     a.factory.localeCompare(b.factory, 'zh') ||
     (a.cycle || 99) - (b.cycle || 99))
   /* 序号在**排序后**才赋：回执里报「第 N 单」必须与弹窗里看到的顺序一致，否则用户对不上号。 */
@@ -19052,12 +19064,24 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 .qc-note{font-size:var(--fs-sm);color:var(--t3)}
 .qc-list{flex:1;min-height:0;overflow-y:auto;padding:var(--sp-3) var(--sp-4);display:flex;flex-direction:column;gap:var(--sp-2)}
 .qc-card{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-2) var(--sp-3);border:1px solid var(--bd);border-radius:var(--radius-md);background:var(--bg2)}
-/* 已复制（编码+数量都复制过）⇒ 整行转成功绿，序号同步；单复制一样不算完成 */
+/* v1027（2026-12-17，用户报「第一张订单背景色跟其它不一样」）：
+   🔴 根因不是 bug，是**缺项单整卡铺琥珀底**（`.qc-card.warn{background:var(--warn-amber-bg)}`）。
+      生产上分厂 394 个全空 ⇒ 绝大多数单都是 warn ⇒ 打开面板时满屏琥珀，只有少数填了分厂的单
+      是正常灰底 —— 于是**正常的那张反而显得像异类**（用户截图里第 1 单「蒙牛鲜奶·马鞍山」是灰底，
+      其余 5 单全是琥珀）。用户要的是「同一个品牌连续 + 每张单长得一样」，整卡换底色与此冲突。
+   🔴 修法：**底色统一为 --bg2**，缺项改用「琥珀边框 + 左侧 3px 色条 + 琥珀序号 + 警示文案」表达。
+      · 左侧色条走站内既有范式（同 `.pt-xmtd.xm-void{box-shadow:inset 2px 0 0 var(--warn-amber)}`），
+        不新发明控件形态；用 box-shadow 而不是 border-left 是为了**不挤动卡片内文字**。
+      · 缺项仍一眼可辨（边框 + 色条 + 序号 + 文案四重），只是不再靠整卡换底色。
+      · 明暗两套主题都成立：--warn-amber / --warn-amber-bg 均按主题分别调过。 */
+/* 缺项单（没填分厂/周期/品牌）⇒ 琥珀框 + 左侧色条 + 警示文案；底色与正常单一致；仍可复制，不拦业务 */
+.qc-card.warn{border-color:var(--warn-amber);box-shadow:inset 3px 0 0 var(--warn-amber)}
+.qc-card.warn .qc-idx{background:var(--warn-amber);color:var(--bg)}
+/* 已复制（编码+数量都复制过）⇒ 整行转成功绿，序号同步；单复制一样不算完成。
+   ⚠️ 声明顺序**必须在 .warn 之后**：一张单可能既缺项又已复制完，此时「已完成」的绿底优先，
+      但 .warn 的左侧色条（box-shadow）不受影响、仍保留 ⇒ 缺项信息不丢。 */
 .qc-card.done{background:var(--ok-green-bg);border-color:transparent}
 .qc-card.done .qc-idx{background:var(--ok-green);color:var(--bg)}
-/* 缺项单（没填分厂/周期/品牌）⇒ 琥珀框 + 警示文案；仍可复制，不拦业务 */
-.qc-card.warn{border-color:var(--warn-amber);background:var(--warn-amber-bg)}
-.qc-card.warn .qc-idx{background:var(--warn-amber);color:var(--bg)}
 .qc-idx{flex:none;width:22px;height:22px;border-radius:var(--radius-circle);background:var(--bd);color:var(--t1);font-size:var(--fs-sm);display:flex;align-items:center;justify-content:center}
 .qc-main{flex:1;min-width:0}
 .qc-name{font-size:var(--fs-base);font-weight:600;color:var(--t1)}
