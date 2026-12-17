@@ -10811,19 +10811,29 @@ function _rowCode(r) {
   // 优先厂家编码，缺则用条码
   return (r.product_code || '').trim() || (r.barcode || '').trim() || ''
 }
-/* v1025：写入剪贴板前**统一把换行归一成 CRLF（`\r\n`）**。
-   🔴 根因：复制「厂商编码」「下单数量」用的是裸 `\n`（LF）。蒙牛系统这类 Windows 端控件
+/* v1026：写入剪贴板前**统一把换行归一成 CRLF（`\r\n`）**，粘厂家系统的那几路再补一个结尾行结束符。
+   🔴 根因一（v1025）：复制「厂商编码」「下单数量」用的是裸 `\n`（LF）。蒙牛系统这类 Windows 端控件
       只把 CRLF 当行结束，单独 LF 被当普通字符 ⇒ 粘过去全部挤成一行、编码与数量对不上行。
       同文件 `copyReportMatrix` 早已用 `\r\n` 并写明「比 `\n` 在 Windows Excel 里更稳」——
       是这四处**漏改**，不是新需求。
-   🔴 为什么改**唯一出口**而不是逐个调用点 `join('\r\n')`：单一判据源。以后新增复制动作
-      自动带上，不会再漏一处；反过来若哪天又要改口径，只需改这一处。
+   🔴 根因二（v1026）：光有 CRLF 还不够 —— **最后一行必须也带行结束符**。
+      Excel 复制出来的文本是 `A1\r\nA2\r\nA3\r\n`（每行含末行都以 \r\n 结尾，本仓 `parseTSV` 上方
+      注释与 `stripClipboardTrailingNewline` 就是在处理这个末尾伪影）；而 `join('\r\n')` 只有
+      n-1 个换行符，末行**没有终止符**。蒙牛系统把换行符当**行终止符**而非分隔符 ⇒ 末段被判为
+      「未输入完的行」直接丢弃。用户实测三段对比完全吻合：我们→蒙牛丢末行 / 我们→Excel 不丢 /
+      Excel→蒙牛不丢。
+   🔴 为什么改**唯一出口**而不是逐个调用点：单一判据源。以后新增复制动作自动带上，不会再漏一处；
+      反过来若哪天又要改口径，只需改这一处。
    🔴 幂等：先 `\r\n`→`\n` 再 `\n`→`\r\n`，已经是 CRLF 的不会被加成 `\r\r\n`。
-   粘贴**回本系统**不受影响：读剪贴板那条路（`norm`）本就先把 `\r\n` 归一成 `\n` 再分行。 */
+   🔴 粘贴**回本系统**不受影响：读剪贴板那条路（`norm`）本就先把 `\r\n` 归一成 `\n` 再分行，
+      `stripClipboardTrailingNewline` 会剥掉补出来的这个末尾空串（v785 语义不变）。 */
 function _crlf(text) {
   return String(text == null ? '' : text).replace(/\r\n/g, '\n').replace(/\n/g, '\r\n')
 }
-function _copyText(text, label, okMsg, after) {
+/* v1026：`tailEol` = 这次复制是**给厂家系统粘的**（编码 / 数量）。
+   只有这几路补结尾行结束符；CSV / Markdown / 选区复制 / 列名**不补** ——
+   那些补了会在 Excel 里多出一个空行。 */
+function _copyText(text, label, okMsg, after, tailEol) {
   if (!text) { toast('没有可复制的内容', 'warn'); return }
   /* v597：`after` 只在**真的写进剪贴板之后**跑（蚂蚁线不能先亮——复制失败却亮框，
      用户会以为复制成功了）。 */
@@ -10833,7 +10843,9 @@ function _copyText(text, label, okMsg, after) {
   }
   /* v1025：两条写剪贴板的路都走归一后的 `out`，不能只改一条
      （只改 navigator 那条的话，降级到 fallback 时又会退回 LF）。 */
-  const out = _crlf(text)
+  let out = _crlf(text)
+  /* v1026：补结尾行结束符 —— 幂等，already 结尾有就不重复加（避免粘出一行空白）。 */
+  if (tailEol && !/\r\n$/.test(out)) out += '\r\n'
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(out).then(done).catch(() => fallbackCopy(out, done))
   } else {
@@ -10903,7 +10915,8 @@ function copyCodes() {
     toast((brandSel.value.length || todayOnly.value || cycleSel.value !== 'all' || factorySel.value !== 'all') ? '当前筛选下没有可复制的厂家编码' : '本期没有可复制的厂家编码（最终下单为空）', 'warn')
     return
   }
-  _copyText(rows.map(r => _rowCode(r)).join('\n'), 'codes', `已复制 ${rows.length} 个厂家编码${copyScopeText()}`)
+  /* v1026：第 5 参 `true` = 这次是给厂家系统粘的，补结尾行结束符，否则末行会被蒙牛系统丢掉。 */
+  _copyText(rows.map(r => _rowCode(r)).join('\n'), 'codes', `已复制 ${rows.length} 个厂家编码${copyScopeText()}`, null, true)
 }
 // 复制下单数量（行序与编码完全一致：同一次 copyRows() 产出，不各自过滤）
 function copyQty() {
@@ -10912,7 +10925,8 @@ function copyQty() {
     toast((brandSel.value.length || todayOnly.value || cycleSel.value !== 'all' || factorySel.value !== 'all') ? '当前筛选下没有可复制的下单数量' : '本期没有可复制的下单数量（最终下单为空）', 'warn')
     return
   }
-  _copyText(rows.map(r => String(rowFinalQty(r))).join('\n'), 'qty', `已复制 ${rows.length} 条下单数量${copyScopeText()}`)
+  /* v1026：同 copyCodes —— 补结尾行结束符。 */
+  _copyText(rows.map(r => String(rowFinalQty(r))).join('\n'), 'qty', `已复制 ${rows.length} 条下单数量${copyScopeText()}`, null, true)
 }
 
 /* ===================== v1021（2026-12-16）：快捷复制报单（清单驱动） =====================
@@ -11050,14 +11064,17 @@ function quickIsDone(key, kind) { return !!(quickDone[key] && quickDone[key][kin
 /* 复制某组的厂商编码 —— 与数量共用 g.rows（v616 铁律：同一次取行） */
 function quickCopyCodes(g) {
   if (!g || !g.rows.length) { toast('这一单没有可复制的内容', 'warn'); return }
+  /* v1026：第 5 参 `true` = 给厂家系统粘的，补结尾行结束符（否则蒙牛系统丢末行）。
+     `after`（第 4 参）保持原样 —— 蚂蚁线只在真写进剪贴板后亮。 */
   _copyText(g.rows.map(r => _rowCode(r)).join('\n'), 'codes',
-    `已复制 ${g.rows.length} 个厂商编码（第 ${g.idx} 单 · ${g.title}）`, () => quickMark(g.key, 'code'))
+    `已复制 ${g.rows.length} 个厂商编码（第 ${g.idx} 单 · ${g.title}）`, () => quickMark(g.key, 'code'), true)
 }
 /* 复制某组的下单数量 —— 行序与编码完全一致（同一个 g.rows） */
 function quickCopyQty(g) {
   if (!g || !g.rows.length) { toast('这一单没有可复制的内容', 'warn'); return }
+  /* v1026：同 quickCopyCodes —— 补结尾行结束符。 */
   _copyText(g.rows.map(r => String(rowFinalQty(r))).join('\n'), 'qty',
-    `已复制 ${g.rows.length} 条下单数量（第 ${g.idx} 单 · ${g.title}）`, () => quickMark(g.key, 'qty'))
+    `已复制 ${g.rows.length} 条下单数量（第 ${g.idx} 单 · ${g.title}）`, () => quickMark(g.key, 'qty'), true)
 }
 
 /* v1024：「去设置」两颗按钮 —— 去商品档案补到货周期 / 补分厂。
