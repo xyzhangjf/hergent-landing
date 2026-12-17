@@ -82,6 +82,7 @@
             <!-- v674：下单日 —— 「哪天该下单」（到货周期答的是「下单后几天到」）。
                  它同时是预报页「今日下单」筛选的判据来源 ⇒ 在这里就能核对、补配。 -->
             <th v-if="isVisible('order_days')" class="col-od-th" title="该单品哪天该下单（每天 / 单号 / 双号 / 每周几 / 每月几号）。点格子可选；预报页的「今日下单」就按它判断">下单日</th>
+            <th v-if="isVisible('factory')" title="该单品由哪个工厂发货（品牌下面更细的一层）。点格子可直接改；留空 = 未设。同一品牌由不同工厂发货时，「复制报单」会按厂分开成单">分厂</th>
             <th v-if="isVisible('brand')">品牌</th><th v-if="isVisible('tags')" title="商品标签（冰柜投放 / 赠品 / 临期重点…）。在「档案管理 › 往来相关 › 标签维护」维护，编辑商品时勾选">标签</th><th class="num">标准售价</th><th class="num" title="进价 ＝ 厂家跟你结算的价（元/件，即商品大单位），算「本期需付款」用的就是它。可留空：留空则按档案里的历史进价列取（历史进价是元/小单位，列表里已折算成元/件并标 ≈）；点格子可直接改">进价</th>
             <!-- S1.1：上次成交价（只读派生列）。与「标准售价/进价」这组档案价分开，
                  让开单核价时能就地对照「档案里写的价」和「实际最近一次卖/进的价」。
@@ -144,6 +145,22 @@
                 <span v-else class="pa-od-none" :class="{ ro: !canEdit }"
                       :title="'未设置 ⇒ 按「每天」算（预报页「今日下单」里恒命中）' + (canEdit ? '；点这里可设成 单号 / 双号 / 每周几 / 每月几号' : '')"
                       @click="canEdit && openOrd(p)">未设</span>
+              </td>
+              <!-- v1024：分厂 —— 行内可改，与「到货周期」列同构（三态：有值 / 未设 / 编辑中）。
+                   🔴 无 data/update 权限时**灰字且不绑 @click**：不能点就别装成能点（同下单日列的 v674 纪律）。
+                   ⚠️ 分厂是**自由文本**（不是枚举、没有候选字典）⇒ 用普通 input 而非 SuggestInput：
+                      生产 394 个商品分厂全空，候选字典必然为空，给一个「候选读取失败」的空下拉只会添乱。 -->
+              <td v-if="isVisible('factory')" class="pa-fac-cell">
+                <input v-if="editingFactoryId === p.id" v-model="editFactory" class="input pa-fac-input"
+                       type="text" maxlength="50"
+                       :title="'填发货工厂名称；留空 = 取消设置'"
+                       @keyup.enter="saveFactory(p)" @blur="saveFactory(p)">
+                <span v-else-if="String(p.factory || '').trim()" class="pa-fac-val" :class="{ ro: !canEdit }"
+                      :title="(canEdit ? '点这里改分厂 · ' : '') + '当前：' + p.factory"
+                      @click="canEdit && startEditFactory(p)">{{ p.factory }}</span>
+                <span v-else class="pa-fac-none" :class="{ ro: !canEdit }"
+                      :title="'未设分厂 ⇒ 「复制报单」里这个品会落在「未设分厂」那一单上' + (canEdit ? '；点这里可设' : '')"
+                      @click="canEdit && startEditFactory(p)">未设</span>
               </td>
               <td v-if="isVisible('brand')" class="pa-brand-cell">
                 <!-- 2026-12-12：行内改品牌原来用 `<input list="pa-brand-list">` 指向本页底部那个
@@ -546,6 +563,14 @@ const COLS = [
   //   ⚠️ 老用户的列设置存在云端（useColSettings 的 `apply` 以 defaultVis() 起底、
   //   只覆盖存档里有的键）⇒ 新键不在存档里就保持默认可见，**不需要补迁移**。
   { key: 'order_days', label: '下单日', core: false },
+  // v1024（2026-12-17，用户拍板 A2）：分厂。放在「下单日」之后、「品牌」之前 ——
+  //   它是**品牌下面更细的一层**（同一品牌由不同工厂发货时要分开下单），紧挨品牌最好找。
+  //   🔴 起因：「复制报单」面板按 品牌 × 分厂 × 到货周期 分单，而生产 394 个启用商品分厂**全空**
+  //      ⇒ 面板几乎每单都在 warn。此前分厂只有一条设置路径（编辑弹窗里的文本框），
+  //      列表**看不到**分厂、只能逐个点编辑 —— 这正是「去设分厂」跳过来却无从下手的缺口。
+  //   ⚠️ 老用户的列设置存在云端（useColSettings 的 `apply` 以 defaultVis() 起底、只覆盖存档里
+  //      有的键）⇒ 新键不在存档里就保持默认可见，**不需要补迁移**。
+  { key: 'factory', label: '分厂', core: false },
   { key: 'brand', label: '品牌', core: false },
   // S4：商品标签（tag_definitions.tag_type='product'）。默认可见 —— 标签就是给"一眼挑出来"用的。
   { key: 'tags', label: '标签', core: false },
@@ -677,6 +702,15 @@ const editBrand = ref('')
 //    要改值只能来本页或走导入 —— 所以那里右键提示语指向的正是本页。
 const editingCycleId = ref(null)
 const editCycle = ref('')
+
+/* ---- v1024 分厂：行内编辑（沿用到货周期 / 品牌两列的改法）----
+   写的是 `products.factory`（品牌下面更细的一层：同一品牌由不同工厂发货）。
+   🔴 后端白名单：`db/queries/products.py::product_update.allowed` 已放行 `factory`（v1020 加的）——
+      不放行会「改了没反应」（HTTP 200、静默回旧值，v277 large_ratio 同款坑）。已实测确认在白名单里。
+   ⚠️ 留空 = 取消设置（提交空串）。与到货周期列同语义：这里是用户专门点开某一格的定向动作，
+      留空只能是「我要清掉它」；而**导入**的「留空 = 不改动」是另一回事（成百行批量动作）。 */
+const editingFactoryId = ref(null)
+const editFactory = ref('')
 
 /* ---- v674 下单日：单条编辑（弹出规则选择） ----
    写的是 `products.order_days`（该单品**哪天该下单**），与左邻的「到货周期」是两个正交维度。
@@ -1220,6 +1254,25 @@ async function saveCycle(p) {
   } catch (e) { toast(e.message || '保存失败', 'err') }
 }
 
+/* ---- v1024 分厂：行内编辑 ---- */
+function startEditFactory(p) {
+  editingFactoryId.value = p.id
+  editFactory.value = String(p.factory || '')
+}
+async function saveFactory(p) {
+  if (editingFactoryId.value !== p.id) return  // 已保存过（Enter + blur 重复触发）
+  editingFactoryId.value = null
+  const raw = String(editFactory.value ?? '').trim()
+  if (raw === String(p.factory || '').trim()) return  // 无变化
+  try {
+    await api('/api/products/' + p.id, { method: 'PUT', body: { factory: raw } })
+    p.factory = raw
+    const hit = allProducts.value.find(x => x.id === p.id)
+    if (hit) hit.factory = raw   // 索引同步：切页前再调详情弹层也读到新值（与 saveCycle 同做法）
+    toast(raw ? `分厂已设为「${raw}」` : '已取消分厂设置（「复制报单」里这个品会归到「未设分厂」那一单）', 'ok')
+  } catch (e) { toast(e.message || '保存失败', 'err') }
+}
+
 /* ---- 导入商品 ---- */
 const impOpen = ref(false)
 const impFile = ref(null)
@@ -1429,6 +1482,22 @@ watch(() => route.path, () => { syncEditFromRoute() })
 .pa-od-val.ro,.pa-od-none.ro{cursor:default}
 .pa-od-val.ro:hover,.pa-od-none.ro:hover{border-bottom-color:transparent;color:inherit}
 .pa-od-val.ro:hover{color:var(--t1)}
+/* v1024：分厂列 —— 与「下单日」列同构（三态 + 固定列宽 + ro 态），全部走既有语义变量、零新色值。
+   🔴 列宽写死 120 的理由与 .pa-od-cell 相同：分厂名长短差很大（「未设」2 字 vs「马鞍山工厂」5 字），
+   `table-layout:auto` 下翻页时整张表会左右抖；长名由 span 的 max-width + ellipsis 兜（完整值在 title）。 */
+.pa-fac-cell{white-space:nowrap;width:120px;min-width:120px}
+.pa-fac-val,.pa-fac-none{display:inline-block;max-width:104px;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;vertical-align:bottom;font-size:var(--fs-sm);border-bottom:1px dashed transparent}
+.pa-fac-val{cursor:pointer;color:var(--t1)}
+/* 「未设」用灰不用警示色 —— 同 .pa-cyc-none / .pa-od-none 的道理：本租户分厂 394 个全空，
+   整列标红等于没标（满屏警示色，反而让真正该看的行淹没）。 */
+.pa-fac-none{cursor:pointer;color:var(--t3)}
+.pa-fac-val:hover,.pa-fac-none:hover{border-bottom-color:var(--p);color:var(--p-ink)}
+/* 无 data/update 权限：**不能点就别看起来能点**（不换手型、不 hover 变色） */
+.pa-fac-val.ro,.pa-fac-none.ro{cursor:default}
+.pa-fac-val.ro:hover,.pa-fac-none.ro:hover{border-bottom-color:transparent;color:inherit}
+.pa-fac-val.ro:hover{color:var(--t1)}
+.pa-fac-input{width:104px;height:32px;padding:0 var(--sp-2)}
 .pa-modal.pa-ord{width:min(560px,94vw)}
 /* 层级：本页既有弹窗用的是老档 --z-overlay/--z-modal（980/990），低于页面级浮层档，
    会被顶栏/侧栏压住。新弹层一律取 v367 的页面模态档（1125/1130），不沿用老值。 */

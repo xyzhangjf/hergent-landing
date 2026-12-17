@@ -729,13 +729,28 @@
                   <div class="qc-head">
                     <div>
                       <div class="qc-title">快捷复制报单<span v-if="copyUnitName" class="qc-title-sub"> · {{ copyUnitName }}</span></div>
-                      <div class="qc-sub">{{ quickTodayOnly ? '今天 ' + todayText : '本期全部' }} · 要下 <b>{{ quickTotal.orders }}</b> 单 · 合计 {{ quickTotal.items }} 个品 / {{ fmt(quickTotal.boxes) }} 箱</div>
+                      <div class="qc-sub">{{ quickTodayOnly ? '今天 ' + todayText : '本期全部' }} · 要下 <b>{{ quickTotal.orders }}</b> 单 · 合计 {{ quickTotal.items }} 个品 / {{ fmt(quickTotal.boxes) }} 箱<template v-if="!quickTotal.missPrice && !quickTotal.missSpec"> · <b class="qc-amt">¥{{ fmt(quickTotal.amount) }}</b></template><template v-else> · <b class="qc-amt warn">¥{{ fmt(quickTotal.amount) }}</b>（{{ quickTotal.missPrice ? quickTotal.missPrice + ' 个品缺价' : '' }}{{ quickTotal.missPrice && quickTotal.missSpec ? '、' : '' }}{{ quickTotal.missSpec ? quickTotal.missSpec + ' 个品缺规格' : '' }}，未计入）</template></div>
                     </div>
                     <button class="qc-x" title="关闭" @click="copyMenuOpen=false"><Icon name="close"/></button>
                   </div>
                   <div class="qc-bar">
                     <button class="qc-chip" :class="{on:quickTodayOnly}" @click="quickTodayOnly=!quickTodayOnly" :title="quickTodayOnly ? '已开启：只列今天该下的单。点一下看本期全部。' : '当前列的是本期全部。点一下只看今天该下的。'">仅今日下单</button>
                     <span class="qc-note">按 品牌 × 分厂 × 到货周期 自动分单 · 不受工具栏筛选影响</span>
+                    <!-- v1024（2026-12-17，用户拍板 A）：两颗并排的「去设置」按钮，常驻 .qc-bar 右侧。
+                         🔴 为什么常驻而不挂卡片：这是**通用动作**（去补档案），不是某张 warn 单的补救动作；
+                            而生产上分厂 394 个全空 ⇒ 挂卡片等于全挂，等于没挂。
+                         🔴 权限：必须走 goNav（useGoPage，v768 全站唯一实现）—— 判据与页名都在里面，
+                            禁止手抄 canSee + router.push。无权限时**原地 toast、面板不关、不跳走**。
+                         🔴 不因写权限隐藏：能看面板就能看到按钮；真正改不动时由档案页自己灰掉并说明。
+                            隐藏会让用户以为「系统没有这个功能」。
+                         ⚠️ 补完分厂/周期回来，本页会重新加载 ⇒ **单数会变**（原来一单拆成两单），是预期行为，
+                            故写进 title 预告。面板只在查看态存在，跳走不会丢未保存的改单草稿。 -->
+                    <span class="qc-set">
+                      <button class="qc-chip qc-set-btn" @click="goSetCycle"
+                              title="去商品档案补到货周期：列表「到货周期」列点格子直接改。补完回来这一页会自动刷新（单数可能变化）">去设到货周期</button>
+                      <button class="qc-chip qc-set-btn" @click="goSetFactory"
+                              title="去商品档案补分厂：列表「分厂」列点格子直接改。补完回来这一页会自动刷新（原来一单可能拆成两单）">去设分厂</button>
+                    </span>
                   </div>
                   <div v-if="quickGroups.length" class="qc-list">
                     <!-- v1022：明细与卡片拆成两层（.qc-item 包一层）—— 卡片本身是 flex 行，
@@ -745,7 +760,7 @@
                       <div class="qc-idx">{{ g.idx }}</div>
                       <div class="qc-main">
                         <div class="qc-name">{{ g.title }}</div>
-                        <div class="qc-meta">{{ g.count }} 个品 · {{ fmt(g.boxes) }} 箱</div>
+                        <div class="qc-meta">{{ g.count }} 个品 · {{ fmt(g.boxes) }} 箱 · <span class="qc-amt" :class="{ warn: g.missPrice || g.missSpec }" :title="g.missPrice || g.missSpec ? '这一单有商品算不出金额（' + quickMissText(g) + '），合计只含算得出的部分' : '金额 = 下单数量(箱) × 单价(进价/箱)，与表格「下单金额(进价)」列同一算法'">{{ quickAmtText(g) }}</span><span v-if="g.missPrice || g.missSpec" class="qc-miss">（{{ quickMissText(g) }}）</span></div>
                         <div v-if="g.warn" class="qc-warn">这批{{ g.noFactory ? '没填分厂' : '' }}{{ g.noFactory && g.noCycle ? '、' : '' }}{{ g.noCycle ? '没填到货周期' : '' }}{{ g.noBrand ? (g.noFactory || g.noCycle ? '、' : '') + '没填品牌' : '' }}，无法确认该下给谁、哪天到 —— 仍可复制，建议先补商品档案</div>
                       </div>
                       <div class="qc-acts">
@@ -766,19 +781,23 @@
                       <div class="qc-detail-tip">这一单要下的 {{ g.count }} 个品 · 行序 = 复制顺序（编码与数量逐行对齐）</div>
                       <div class="qc-tb-wrap">
                         <table class="qc-tb">
-                          <thead><tr><th class="idx">#</th><th>商品名称</th><th class="code">厂商编码</th><th class="num">下单数量(箱)</th></tr></thead>
+                          <thead><tr><th class="idx">#</th><th>商品名称</th><th class="code">厂商编码</th><th class="num">下单数量(箱)</th><th class="num" title="进价(元/箱)。三级来源：本期手工录入 → 沿用上一期录入的价 → 商品档案进价">单价(进价/箱)</th><th class="num amt" title="下单数量(箱) × 单价(进价/箱)，与表格「下单金额(进价)」列同一算法">金额</th></tr></thead>
                           <tbody>
                             <tr v-for="(r, i) in g.rows" :key="i">
                               <td class="idx">{{ i + 1 }}</td>
                               <td class="nm">{{ r.name || '（无名称）' }}</td>
                               <td class="code">{{ _rowCode(r) }}</td>
                               <td class="num">{{ rowFinalQty(r) }}</td>
+                              <!-- v1024：单价与金额两列 —— 差几百块时光有合计定位不到哪一行。
+                                   措辞与主表逐字一致（缺价 / 缺规格），不留空白、不显示 ¥0。 -->
+                              <td class="num"><span :class="{ 'miss-price': pricePerCase(r) == null }">{{ pricePerCase(r) != null ? pricePerCase(r).toFixed(2) : (factoryPrice(r) <= 0 ? '缺价' : '缺规格') }}</span></td>
+                              <td class="num amt"><span :class="{ 'miss-price': amountValue(r) == null }">{{ amountValue(r) != null ? '¥' + fmt(amountValue(r)) : (factoryPrice(r) <= 0 ? '缺价' : '缺规格') }}</span></td>
                             </tr>
                           </tbody>
                         </table>
                       </div>
                       <div class="qc-detail-foot">
-                        <span>合计 {{ g.count }} 品 / {{ fmt(g.boxes) }} 箱</span>
+                        <span>合计 {{ g.count }} 品 / {{ fmt(g.boxes) }} 箱 · {{ quickAmtText(g) }}<template v-if="g.missPrice || g.missSpec">（{{ quickMissText(g) }}）</template></span>
                         <span>只读核对 · 有误请回表格改数量后重开面板</span>
                       </div>
                     </div>
@@ -789,8 +808,10 @@
                     <p v-if="quickTodayOnly" class="qc-empty-tip">若你确认今天有货要下，点上面「仅今日下单」切到本期全部看看。</p>
                   </div>
                   <div class="qc-foot">
-                    <span>已复制 {{ quickDoneOrders }} / {{ quickTotal.orders }} 单</span>
-                    <span>编码与数量逐行对齐 · 复制顺序与屏幕一致</span>
+                    <span>已复制 {{ quickDoneOrders }} / {{ quickTotal.orders }} 单 · 编码与数量逐行对齐</span>
+                    <!-- v1024：金额口径说明（用户拍板放底部一行）。🔴 必须写清与厂家系统对账的诚实边界：
+                         本系统用的是「进价(元/箱)」；厂家若含税口径不同 / 已扣返利 / 搭赠折算，两边本就不等。 -->
+                    <span class="qc-caliber" title="单价三级来源：① 本期手工录入 → ② 沿用上一期录入的价 → ③ 商品档案进价。缺价或缺规格的商品不计入合计，会在金额旁标出个数。">金额 = 下单数量(箱) × 单价(进价/箱)，与表格「下单金额(进价)」列同一算法 · 与厂家系统核对时注意两边含税 / 返利口径可能不同</span>
                   </div>
                 </div>
               </div>
@@ -10934,6 +10955,19 @@ const quickGroups = computed(() => {
   list.forEach(g => {
     g.count = g.rows.length
     g.boxes = g.rows.reduce((s, r) => s + rowFinalQty(r), 0)
+    /* v1024（2026-12-17，用户拍板）：每单合计金额 —— 用于与厂家系统下单金额快速核对。
+       🔴 口径铁律：单行金额**必须**调 `amountValue(r)`（utils/forecast/calc.js 唯一实现），
+          绝不在这里另写 `rowFinalQty(r) * pricePerCase(r)`；合计写法与表尾 `footTotals.amount`
+          逐字一致（`(amountValue(r) || 0)` 累加）⇒ 面板金额与表格「下单金额(进价)」列不可能对不上。
+       🔴 乘数同源：金额的乘数就是 `rowFinalQty(r)`，也就是「下单数量」按钮复制出去的那个数
+          ⇒ 金额与复制出去的数量天然对得上，这是能与厂家系统对账的前提。
+       🔴 空值绝不静默当 0：`amountValue` 返回 null 有**两种**原因，必须分开计数、分开措辞
+          （缺价 / 缺规格），否则用户拿一个偏小的金额去对厂家系统，差多少、差在哪全不知道。 */
+    g.amount = g.rows.reduce((s, r) => s + (amountValue(r) || 0), 0)
+    g.missPrice = g.rows.filter(r => pricePerCase(r) == null).length
+    g.missSpec = g.rows.filter(r => pricePerCase(r) != null && !(perCase(r.spec, r.unit, r) > 0)).length
+    /* 整单全部算不出 ⇒ 显示「—」而不是「¥0」（¥0 会被读成「这一单不要钱」）。 */
+    g.amountNone = g.missPrice + g.missSpec >= g.count
     g.noBrand = !g.brand
     g.noFactory = !g.factory
     g.noCycle = !g.cycle
@@ -10955,8 +10989,31 @@ const quickGroups = computed(() => {
 })
 const quickTotal = computed(() => {
   const gs = quickGroups.value
-  return { orders: gs.length, items: gs.reduce((s, g) => s + g.count, 0), boxes: gs.reduce((s, g) => s + g.boxes, 0) }
+  /* v1024：金额与两类缺口一并汇总 —— 顶部汇总条也要带「几个没计入」，不能只卡片带。 */
+  return {
+    orders: gs.length,
+    items: gs.reduce((s, g) => s + g.count, 0),
+    boxes: gs.reduce((s, g) => s + g.boxes, 0),
+    amount: gs.reduce((s, g) => s + g.amount, 0),
+    missPrice: gs.reduce((s, g) => s + g.missPrice, 0),
+    missSpec: gs.reduce((s, g) => s + g.missSpec, 0),
+  }
 })
+/* v1024：金额展示的唯一格式化 —— 走既有 `fmt()`（千分位、最多 2 位小数），与主表一致，
+   **不新写格式化函数**；前缀 ¥ 与主表一致。
+   🔴 三态：有金额 → 「¥1,284.50」；整单全缺 → 「—」（不是 ¥0）；有缺口 → 外层加 .warn 变琥珀。 */
+function quickAmtText(g) {
+  if (!g || g.amountNone) return '—'
+  return '¥' + fmt(g.amount)
+}
+/* v1024：缺口说明文案（缺价 / 缺规格分开措辞，不合并成一句「缺数据」）。 */
+function quickMissText(g) {
+  if (!g) return ''
+  const parts = []
+  if (g.missPrice) parts.push(`${g.missPrice} 个品缺价`)
+  if (g.missSpec) parts.push(`${g.missSpec} 个品缺规格`)
+  return parts.length ? parts.join('、') + '，未计入' : ''
+}
 /* 「已复制 x / N 单」：两样都复制过才算这一单完成（只复制编码没复制数量 = 单子没下完） */
 const quickDoneOrders = computed(() => quickGroups.value.filter(g => quickDone[g.key] && quickDone[g.key].code && quickDone[g.key].qty).length)
 function quickMark(key, kind) {
@@ -10976,6 +11033,15 @@ function quickCopyQty(g) {
   _copyText(g.rows.map(r => String(rowFinalQty(r))).join('\n'), 'qty',
     `已复制 ${g.rows.length} 条下单数量（第 ${g.idx} 单 · ${g.title}）`, () => quickMark(g.key, 'qty'))
 }
+
+/* v1024：「去设置」两颗按钮 —— 去商品档案补到货周期 / 补分厂。
+   🔴 必须走 `goNav`（useGoPage，v768 全站唯一实现）：权限判据 + 页名反查都在里面。
+      两页门槛**不同**（/forecast = forecast 模块 + 4 角色；/archive/products = data 模块 + 5 角色），
+      不能假设「能看面板就能进档案」—— 所以必须判据，不是直接 router.push。
+   🔴 无权限时 goNav 内部原地 toast、返回 false ⇒ 这里**不关面板、不跳走**（按钮动作要「留在原地 + 一句反馈」）。
+   🔴 跳转只解决「到得了」，不解决「改得动」：无写权限的人跳过去会看到灰字不可点（档案页自己处理）。 */
+function goSetCycle() { goNav('/archive/products') }
+function goSetFactory() { goNav('/archive/products') }
 
 /* ===================== v1023（2026-12-16）：小程序商品上架 / 撤下（独立面板） =====================
    诉求原话：「我们现在小程序商品上架/下架藏在批量操作里，对于新用户来说很不友好，有没有更好的做法」。
@@ -18972,14 +19038,31 @@ body.cust-col-dragging .cross-tbl tbody td{cursor:grabbing}
 .qc-tb td{padding:var(--sp-1) var(--sp-2);border-bottom:1px solid var(--bd);color:var(--t1);vertical-align:top;word-break:break-word}
 .qc-tb tbody tr:last-child td{border-bottom:none}
 .qc-tb .idx{width:40px;color:var(--t3)}
-.qc-tb .code{width:120px;font-family:var(--mono,ui-monospace,monospace)}
+/* v1024：加「单价 / 金额」两列后，名称列靠 table-layout:fixed 自适应吃掉剩余宽度。
+   厂商编码列由 120 收窄到 108（纯数字串，108px 足够）⇒ 给名称列多留 12px，避免品名频繁折行。 */
+.qc-tb .code{width:108px;font-family:var(--mono,ui-monospace,monospace)}
 .qc-tb .num{width:92px;text-align:right}
+.qc-tb .amt{width:96px;text-align:right}
 .qc-tb th.num{text-align:right}
 .qc-detail-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);margin-top:var(--sp-1);font-size:var(--fs-sm);color:var(--t3)}
 .qc-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-1);padding:var(--sp-5) var(--sp-4);color:var(--t2);font-size:var(--fs-base);text-align:center}
 .qc-empty p{margin:0}
 .qc-empty-tip{font-size:var(--fs-sm);color:var(--t3)}
 .qc-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);padding:var(--sp-2) var(--sp-4);border-top:1px solid var(--bd);font-size:var(--fs-sm);color:var(--t3)}
+/* v1024：金额与缺口标记。全部走既有语义变量、零新色值（check-tokens 会拦裸 hex）。
+   · .qc-amt      —— 金额本体，tabular-nums 让多单金额的数位对齐（核对时眼睛好扫）。
+   · .qc-amt.warn —— 有未计入项时转琥珀，与 .qc-card.warn 同一语义变量。
+   · .qc-miss     —— 「N 个品缺价，未计入」，灰字跟在金额后面，不与金额同色（避免被读成金额的一部分）。
+   · .qc-set      —— 「去设置」两颗按钮的容器：靠 margin-left:auto 推到 .qc-bar 右侧，
+                     并允许换行（面板窄屏时两颗按钮整体落到第二行，不挤压左侧 chip 与说明文字）。
+   · .qc-caliber  —— 底部口径说明，长句允许收缩并右对齐。 */
+.qc-amt{font-variant-numeric:tabular-nums;font-weight:600;color:var(--t1)}
+.qc-amt.warn{color:var(--warn-amber)}
+.qc-miss{color:var(--t3);font-size:var(--fs-sm)}
+.qc-set{margin-left:auto;display:flex;flex-wrap:wrap;gap:var(--sp-1);justify-content:flex-end}
+.qc-set-btn{background:var(--bg)}
+.qc-set-btn:hover{border-color:var(--p-border);color:var(--p-ink)}
+.qc-caliber{flex:1;min-width:0;text-align:right;color:var(--t3)}
 
 /* ── v1023（2026-12-16）：小程序上架面板 ──────────────────────────────────────
    壳（遮罩 / 居中 / 限高 / 头 / 条 / 脚）**全部复用上面的 .qc-***，列表自限高滚动沿用
