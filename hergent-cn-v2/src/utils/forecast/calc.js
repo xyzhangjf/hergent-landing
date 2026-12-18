@@ -408,11 +408,39 @@ export const prefillExtraSmall = (r) => {
   return Math.round(F * pc - B)
 }
 
-/* 这一行的加减单是否仍是「系统预填」（= 用户没动过）。见上方幂等说明。 */
+/* v1038（2026-12-18）· 加减单的「自动 / 手工」**持久标记**（`forecast_extra_qty.source`）
+   ── 为什么不能再靠差值猜 ──────────────────────────────────────────────
+     旧判据 `|手工值 − 当前预填| < 0.5` 把「旧预填」误判成「主管手填」：
+       ① 主管把调整列贴到正好整箱 ⇒ B 变了、预填变成 0；
+       ② 库里还躺着一笔上次保存写进去的旧预填（−3 瓶 = −0.125 箱）；
+       ③ 旧判据算 |−3 − 0| = 3 ≥ 0.5 ⇒ 判成「手工值」⇒ 永远盖住正确预填，还向下取整。
+     根因是「猜」：派生值和人工值长得一模一样。现改为显式留痕：
+       · `'auto'`   = 系统预填（保存时落库的派生值，下次加载仍按**当前**合计重算）；
+       · `'manual'` = 主管手填（锁定，不再被预填覆盖）；
+       · 其余（旧数据 `'legacy'` / 空 / `'suggested-accepted'`）= 旧启发式兜底（历史行行为不变）。
+     前后端可各自独立上线：后端没升级（不下发 extra_source）⇒ 空 ⇒ 退回旧启发式，不炸。 */
+export const extraSourceOf = (r) => {
+  if (!r) return ''
+  const s = r.extraSource != null ? r.extraSource : r.extra_source
+  return s == null ? '' : String(s).trim().toLowerCase()
+}
+
+/* 这一行的加减单是否仍是「系统预填」（= 用户没动过）。 */
 export const extraIsAuto = (r) => {
   const man = extraManualSmall(r)
   if (!man) return true
-  return Math.abs(man - prefillExtraSmall(r)) < 0.5
+  const src = extraSourceOf(r)
+  if (src === 'auto') return true      // 显式：系统预填 ⇒ 永远按当前合计重算（不锁旧值）
+  if (src === 'manual') return false   // 显式：主管手填 ⇒ 锁定
+  return Math.abs(man - prefillExtraSmall(r)) < 0.5   // 旧数据：退回启发式
+}
+
+/* 保存载荷里的 `source`（与 extraSaveBox 同源，定义在 extraIsAuto 之后）。
+   「手填」必须是**显式且确实与预填不同**的值；其余一律 auto —— 这样下次加载系统能自己重算。 */
+export const extraSaveSource = (r) => {
+  const man = extraManualSmall(r)
+  if (man && !extraIsAuto(r)) return 'manual'
+  return 'auto'
 }
 
 /* 🔴 加减单列的**唯一显示值**（小单位）。四个消费者全走它：

@@ -3305,7 +3305,7 @@ import { openPrintable } from '../utils/printable.js'
 //   有 AST 护栏）。本页用它①提前拦掉那个注定 403 的请求 ②把「无权限」与「加载失败」分开说。
 import { normRole, roleName, isCanonicalRole, ROLE_VIEW_TOKEN_NAMES, canViewForecastSummary } from '../constants/roles'
 import { fmt, fmtBox, statFmt, toHalfNum, parseNumInput } from '../utils/forecast/format.js'
-import { rowSum, rowSumAll, rowExtraQty, rowFinalQty, factoryPrice, perCase, boxesOf, rowBoxes, boxMissing, boxText, priceAuto, priceInherit, inheritPeriodLabel, pricePerCase, pricePh, priceTitle, amountValue, allocOfStore, rowHasAlloc, intAllocSmall, roundDirOf, extraShowSmall, extraIsAuto, extraAlignSmall, extraSaveBox, prefillExtraSmall } from '../utils/forecast/calc.js'
+import { rowSum, rowSumAll, rowExtraQty, rowFinalQty, factoryPrice, perCase, boxesOf, rowBoxes, boxMissing, boxText, priceAuto, priceInherit, inheritPeriodLabel, pricePerCase, pricePh, priceTitle, amountValue, allocOfStore, rowHasAlloc, intAllocSmall, roundDirOf, extraShowSmall, extraIsAuto, extraAlignSmall, extraSaveBox, extraSaveSource, prefillExtraSmall } from '../utils/forecast/calc.js'
 import { fmtDate, addDaysStr, shiftPeriodNameDates, parseArrivalWeekdays, countWeekdayArrivalsInWindow, parsePeriodDates, buildPeriodName, periodNameHasBothDates, ARR_WEEKDAY_CN } from '../utils/forecast/date.js'
 // v1032：导出/复制口径里「数值 0 留空」的唯一判据（行为级契约钉在 tests/forecast-export-zero-blank.contract.mjs）
 import { blankZero } from '../utils/forecast/cellValue.js'
@@ -5981,8 +5981,15 @@ async function loadEditGrid() {
     externalSet.value = new Set((d.external_units || []))
     // 行级加单（业务经理按进度追加）：从 summary 的 extra_qty 注入每行（同商品多行时累加）
     const extraByPid = {}
+    /* v1038：加减单的「自动/手工」留痕（`forecast_extra_qty.source`）—— 与 extra_qty 同源下发。
+       'auto' = 系统预填（加载后仍按当前合计重算）；'manual' = 主管手填（锁定）；
+       旧数据 'legacy' / 空 ⇒ 前端退回旧的启发式。同商品多行时：任一行是 manual 即取 manual。 */
+    const extraSrcByPid = {}
     ;(d.rows || []).forEach(r => {
-      if (r.product_id) extraByPid[r.product_id] = (extraByPid[r.product_id] || 0) + (r.extra_qty || 0)
+      if (!r.product_id) return
+      extraByPid[r.product_id] = (extraByPid[r.product_id] || 0) + (r.extra_qty || 0)
+      const _s = r.extra_source || ''
+      if (_s) extraSrcByPid[r.product_id] = (extraSrcByPid[r.product_id] === 'manual' || _s === 'manual') ? 'manual' : _s
     })
     /* v190：本期手工单价（元/箱）—— 与加单**同源**（同一个 summary 的 rows / 同一张
        `forecast_extra_qty` 表），同样按期次隔离，这正是「只在本期生效」。
@@ -6088,7 +6095,7 @@ async function loadEditGrid() {
         /* v673：下单日节奏。与到货周期同一条「两条加载路径都要带」纪律 ——
            缺本处（编辑网格），改单态「今日下单」就筛不到任何品、列恒「未设置」。 */
         order_days: pd.order_days || '',
-        price: pd.sale_price || 0, qtyByUnit, nonImportQtyByUnit, extraQty: extraByPid[pd.id] || 0,
+        price: pd.sale_price || 0, qtyByUnit, nonImportQtyByUnit, extraQty: extraByPid[pd.id] || 0, extraSource: extraSrcByPid[pd.id] || '',
         /* v190：本期手工单价 —— 编辑态的**草稿初始值**。没有它，刷新或换个人打开改单网格时
            单价框会回到灰色自动价（明明存过），用户会以为「保存没生效」。 */
         casePrice: casePriceByPid[pd.id] || null,
@@ -6188,6 +6195,8 @@ async function loadEditGrid() {
          现补充：① 恢复主档字段；② 草稿里有、服务端商品库没有的新增行追加回来。 */
       const DRAFT_MASTER_KEYS = ['name', 'barcode', 'spec', 'unit', 'sale_price', 'factory_price', 'purchase_price',
         'safety_stock', 'expiry_days', 'product_code', 'dist_price', 'brand', 'moq', 'lead_days', 'extraQty',
+        // v1038：加减单的「自动/手工」标记也要随草稿留住 —— 否则刷新后手工值会被当成旧的自动预填重算。
+        'extraSource',
         // v190：手工录入的单价也必须随草稿留住 —— 否则用户在改单网格填了箱价、
         //   还没点「保存」就刷新/切期次，填的价会静默消失（金额也跟着变回去）。
         //   `casePrice` 为 null 时不恢复（草稿守卫要求值非空），符合「清空 = 回到自动价」的语义。
@@ -7399,6 +7408,10 @@ async function saveEdits(opts = {}) {
            `extraSaveBox()` 是这条换算的**唯一出口**：有手工值原样（已是箱）、
            否则把当前显示值（含预填）÷ pc。见 calc.js 同名函数注释。 */
         extra_qty: extraSaveBox(r),
+        /* v1038：加减单来源留痕（'auto' 系统预填 / 'manual' 主管手填）。
+           没有它，系统只能靠「手工值与当前预填的差」猜 —— 主管把调整列贴到整箱后，
+           旧预填会被误判成手填而卡死。见 calc.js::extraIsAuto 注释。 */
+        extra_source: extraSaveSource(r),
         /* v190：本期手工单价（元/箱）→ 后端落 `forecast_extra_qty.case_price`。
            未录入传 null（**不传 0**：前端判据是「> 0 才算手工录入」，传 0 会让两边判据
            出现「0 vs null」的表述差，虽然结果一样、但读代码的人要重新推一遍）。
@@ -9051,6 +9064,8 @@ function onGridKey(e) {
       const cur = rawCellVal(r, c)
       if (String(cur ?? '') !== String(pend.rawOld ?? '')) {
         restoreCellRaw(r, c, pend.rawOld)
+        /* v1038：Esc 放弃本格修改时，加减单的「自动/手工」标记也要一起还原（进格时抓的快照）。 */
+        if (c === C_EXTRA_INPUT.value && cross.value.rows[r]) cross.value.rows[r].extraSource = pend.rawExtraSrc || ''
         if (e.target && e.target.tagName === 'INPUT') e.target.value = pend.rawOld == null ? '' : String(pend.rawOld)
         toast('已放弃本格修改', 'info')
         cellTyping.value = false
@@ -10232,8 +10247,10 @@ function onExtraInput(e, row, ri) {
   /* 只在"能解析成数字"时写 model —— 让「最终下单」随打随变（这是用户要的即时反馈），
      但中间态（"-"、"12."）一个字节都不写，免得把上一笔真值冲掉。 */
   if (typeof v !== 'number') return
-  if (!(pc > 0)) { row.extraQty = v; return }
+  /* v1038：一旦在这一格敲出数，就是「主管手填」⇒ 显式打 manual（清空则回到 auto）。 */
+  if (!(pc > 0)) { row.extraQty = v; row.extraSource = v ? 'manual' : 'auto'; return }
   row.extraQty = v ? v / pc : 0
+  row.extraSource = v ? 'manual' : 'auto'
   /* v923：空格子悬停不再弹说明（0 不弹）；但**一旦在这一格敲出数字**，就该立刻看到
      「这一格会分给谁各多少」的预演 —— 鼠标还停在本格上时补弹一次。
      `:hover` 交给浏览器判，不自己维护"是不是还在格里"的标志（滚动/失焦时它天然正确）。 */
@@ -10249,9 +10266,10 @@ function onExtraCommit(e, row, ri) {
     if (el) el.value = String(extraShowSmall(row) || '')
     return
   }
-  if (!(pc > 0)) { row.extraQty = v; onCellChange(); return }
+  if (!(pc > 0)) { row.extraQty = v; row.extraSource = v ? 'manual' : 'auto'; onCellChange(); return }
   if (!v) {
     row.extraQty = 0
+    row.extraSource = 'auto'   // v1038：清空 = 回到系统预填（不锁）
     /* 清空 = **回到系统预填**（不是"填了个 0"）—— 见 calc.js::extraAlignSmall 的口径。
        所以不能把输入框留成空：预填还在，下一次渲染又会把它写回来，用户会看到
        "我删了它自己又冒出来"。这里直接把即将显示的预填值写回去，行为就是所见即所得。 */
@@ -10262,6 +10280,8 @@ function onExtraCommit(e, row, ri) {
   }
   const aligned = extraAlignSmall(row, v)
   row.extraQty = aligned / pc
+  /* v1038：对齐后仍有量 = 主管手填（锁定）；对齐成 0（填的数刚好凑回原箱数）= 回到预填。 */
+  row.extraSource = aligned ? 'manual' : 'auto'
   if (el) el.value = aligned ? String(aligned) : ''
   if (aligned !== v) {
     const unit = (row.unit || '小单位')
@@ -10465,7 +10485,13 @@ function writeCellVal(r, c, v) {
   /* v377：写路径同上。空值写 ''（模板用 `?? ''` 判断「没填」⇒ 清空后回到占位符，
      而不是留下一个显示成 0 的「假已填」）。 */
   const ck2 = calcInputKey(c)
-  if (ck2) { rw[ck2] = (v == null || String(v).trim() === '') ? '' : parseNumInput(v); return true }
+  if (ck2) {
+    rw[ck2] = (v == null || String(v).trim() === '') ? '' : parseNumInput(v)
+    /* v1038：粘贴/填充写进加减单 = 主管手填 ⇒ 显式打 manual（清空则回 auto），
+       否则下次加载会被系统预填重算盖掉。 */
+    if (ck2 === 'extraQty') rw.extraSource = (rw.extraQty === '' || !Number(rw.extraQty)) ? 'auto' : 'manual'
+    return true
+  }
   return false
 }
 /* v595：填充范围的**唯一源** —— 预览框、实际写入、提示文案必须共用同一套夹取规则。
@@ -12186,7 +12212,11 @@ function onFocusCell(r, c, e) {
   if (!_pendingCell || _pendingCell.r !== r || _pendingCell.c !== c) {
     /* v602：`rawOld` = 字段原始值（未归一），Esc「放弃本格修改」靠它还原；
        `old` 仍走 readCellVal（撤销栈比对用，口径与 pushCellSnap 一致）。 */
-    _pendingCell = { r, c, old: readCellVal(r, c), rawOld: rawCellVal(r, c) }
+    _pendingCell = {
+      r, c, old: readCellVal(r, c), rawOld: rawCellVal(r, c),
+      // v1038：加减单格的来源标记（Esc 还原用；其它列恒 ''）
+      rawExtraSrc: (c === C_EXTRA_INPUT.value && cross.value.rows[r]) ? (cross.value.rows[r].extraSource || '') : '',
+    }
   }
   /* v210（需求①）：导航态下「**单击即全选内容**」——
      点一下就能直接打字整体替换，不必三击 / 拖选 / 先删再输。
@@ -13169,6 +13199,7 @@ function adoptSuggestion(ri) {
   } else {
     r.extraQty = Math.round(((Number(r.extraQty) || 0) + cases) * 10) / 10
   }
+  r.extraSource = 'manual'   // v1038：采纳建议 = 主管手填，锁定不被预填重算
   r.suggest = 0; r.suggestCases = 0
   saveDraftNow()
   toast('已采纳 +' + cases + ' 件（写入加单）', 'ok')
@@ -15105,6 +15136,7 @@ function onAllocApplied(payload) {
   const row = allocRow.value
   if (row && payload) {
     row.extraQty = Number(payload.extraQty) || 0
+    row.extraSource = row.extraQty ? 'manual' : 'auto'   // v1038：分摊回填 = 主管确认过的量，锁定
     /* v897：登记「这一行有本地未保存的回填」—— 随后的 loadPtGap() 不得用服务端旧值覆盖它。
        ⚠️ 必须**先登记再叠加**：`applyAllocToRow` 本身不触发 `applyAllocToAllRows`，
           但 loadPtGap 是异步的，顺序反过来会出现"登记比覆盖晚到"的窗口。 */
@@ -16350,6 +16382,8 @@ async function loadCross() {
         stores: (prev.stores || 0) + (r.stores || 0),
         sources: [...(prev.sources || []), ...(r.sources || [])],
         extra_qty: (prev.extra_qty || 0) + (r.extra_qty || 0),
+        // v1038：加减单来源留痕（同商品多行合并：任一行 manual 即 manual）
+        extra_source: (prev.extra_source === 'manual' || r.extra_source === 'manual') ? 'manual' : (prev.extra_source || r.extra_source || ''),
         final_qty: (prev.final_qty != null ? prev.final_qty : r.final_qty),
         forecast_decided: !!(prev.forecast_decided || r.forecast_decided),
         ai_suggested_qty: (prev.ai_suggested_qty != null ? prev.ai_suggested_qty : r.ai_suggested_qty),
@@ -16391,6 +16425,7 @@ async function loadCross() {
       const qtyByUnit = {}
       let total = 0, amount = 0, price = null, boxes = null
       let ai = null, aiMethod = null, people = 0, stores = 0, final_qty = null, decided = false, extra_qty = 0
+      let extra_source = ''
       if (r) {
         ;(r.sources || []).forEach(s => {
           const name = s.store || s.store_name || '未署名'
@@ -16404,6 +16439,7 @@ async function loadCross() {
         ai = r.ai_suggested_qty; aiMethod = r.ai_method; people = r.people || 0; stores = r.stores || 0
         final_qty = r.final_qty != null ? r.final_qty : null; decided = !!r.forecast_decided
         extra_qty = r.extra_qty || 0
+        extra_source = r.extra_source || ''   // v1038：查看态的加减单同样按来源留痕区分「预填 / 手填」
       }
       return {
         product_id: pd.id, name: pd.name, spec: pd.spec, unit: _u, arc_unit: pd.arc_unit || pd.unit || '',
@@ -16437,7 +16473,7 @@ async function loadCross() {
         //   否则「列里写着双号、今日下单却筛不出」＝ 两态口径打架。
         order_days: pd.order_days || '',
         qtyByUnit, total, boxes, price, amount,
-        ai, aiMethod, people, stores, final_qty, decided, extra_qty,
+        ai, aiMethod, people, stores, final_qty, decided, extra_qty, extra_source,
         /* v190：本期手工单价（元/箱）—— 只读汇总表的**金额列要靠它**。
            没有它，老板在查看态看到的「单价(进价/箱)」与「下单金额(进价)」会退回档案自动价，
            与填单人保存时看到的不一致（同屏两个口径打架）。值来自 summary 的 rows（按期次隔离）。

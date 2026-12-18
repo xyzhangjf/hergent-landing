@@ -603,6 +603,17 @@ if (has('skip-sfc')) {
   results.push({ name: '稀疏尾列不被剥', ok: r.code === 0, code: r.code })
 }
 
+/* 加减单来源持久标记（v1038）：主管把调整列贴到整箱后，旧预填被差值判据误判成手填、
+   仍在向下取整。契约验真 calc.js 行为（auto 重算 / manual 锁定 / legacy 启发式兜底）
+   + 坏样本自证 + 前端全链路接线。 */
+{
+  console.log('\n── 加减单来源持久标记契约（v1038）──')
+  const r = run('forecast-extra-source.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '加减单来源持久标记', ok: r.code === 0, code: r.code })
+}
+
 // ── ㉝ 护栏注册自检（防「写了但没人跑」的孤儿护栏）──────────────
 /* 🔴 本文件**不自动扫描** tests 目录，每个契约都要在上面的块里显式 `run(...)`。
    代价是：新加的 .contract.mjs 只要忘了注册，就会静默地永远不执行 ——
