@@ -12925,7 +12925,14 @@ function cellErrMsg(r, c) {
     n = Number(s)
   }
   if (!Number.isFinite(n)) return specText('num')
-  if (n < 0) return specText('neg')
+  /* v1036（2026-12-18 用户拍板）：**整表放行负数**，删掉原来的 `if (n<0) neg` 拦截。
+     场景：主管在 Excel 加一列「调整」填负数（减单），整表粘回来 ⇒ 原实现报「不能为负数」
+     存不进去。真实链路里后端 v843 起 `normalize_qty(allow_negative=True)` 早已支持负差额
+     （落成独立的「主管调整」单据，门店原始报单一分不动），本页 saveMatrix 的 payload 注释
+     也写明「允许为负，主管有减单的权利」—— 全链路只剩这一道格子校验在拦，前后端口径打架。
+     🔴 为什么"整表"放开而不针对「调整」列：报单对象会增减、列位置会变，按列名/列号放行
+        下次加对象又失效。索性所有数量格统一放行，负数由后端差额机制兜底。
+     ⚠️ 只放 n<0；整数 / 上限 / 格式三种校验一个不松（-0.5 仍报非整数、'abc' 仍报非数字）。 */
   if (isInt && !Number.isInteger(n)) return specText('int')
   // Q16：数量上限（原先前端 999999 / 后端小程序 10000 / Web 无上限 ⇒ 现由服务端下发单源）
   if (n > qtyMax.value) return specText('over', { max: qtyMax.value })

@@ -580,6 +580,17 @@ if (has('skip-sfc')) {
   results.push({ name: '导出加减单小单位', ok: r.code === 0, code: r.code })
 }
 
+/* 整表否定数校验（v1036）：用户拍板「整个表都做成支持负数」，主管在 Excel 加「调整」列
+   填减单负数整表粘回来。契约抽取 cellErrMsg 真函数体验证：负数放行、整数/上限/格式三种
+   校验不松（不挑列名/列号），并带旧写法坏样本自证。 */
+{
+  console.log('\n── 整表否定数校验契约（v1036）──')
+  const r = run('forecast-negative-allowed.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '整表否定数校验', ok: r.code === 0, code: r.code })
+}
+
 // ── ㉝ 护栏注册自检（防「写了但没人跑」的孤儿护栏）──────────────
 /* 🔴 本文件**不自动扫描** tests 目录，每个契约都要在上面的块里显式 `run(...)`。
    代价是：新加的 .contract.mjs 只要忘了注册，就会静默地永远不执行 ——
