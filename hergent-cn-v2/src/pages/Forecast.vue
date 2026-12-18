@@ -12730,21 +12730,42 @@ function pasteRegion(text) {
      处理：尾列只有极少数行非空时仍判为幽灵列并剥掉；把这些被挤到右边的值**移回本行
      最左侧的空位**（典型就是前导 \t 造成的 ['', '名称'] ⇒ ['名称']），而不是丢弃。
      ⚠️ 阈值刻意保守：非空行数 ≤ max(3, 10%) 且不到半数。真正粘了 2 列数据的块不受影响。
-     ⚠️ 整行没有空位可接时不动它、只报数，绝不静默丢用户数据。 */
+     ⚠️ 整行没有空位可接时不动它、只报数，绝不静默丢用户数据。
+     🔴 v1037（2026-12-18）：上面的「稀疏即幽灵」判据**误伤稀疏报单列** ——
+        用户在 Excel「调整」列只填了少数几行减单（负数），整表粘回来时这一列
+        非空数少、左侧客户格又都非空 ⇒ 被当幽灵列搬走且无处安放 ⇒ 6 个负数被清空，
+        提示却说「已忽略源表末尾 4 个空白列」，用户以为粘上了、实际数据全丢。
+        修法：幽灵列必须**整列都符合幽灵特征**才处理 ——
+          ① 每个非空值都不是纯数字（报单/加减单数字永远是真实数据，绝不可能是被挤的商品名）；
+          ② 每个非空值所在行的左侧都有空位可接（前导 \t 挤位必然在本行留下洞）。
+        任一不符 ⇒ 整列 break 保留，宁可少剥一列，绝不静默丢用户数据。
+        真正的商品名幽灵列（v868 场景）两条都满足，照旧搬回并剥掉，回归不受影响。 */
   let ghostFixed = 0, ghostDropped = 0
   while (cols > 1) {
     const nonBlank = block.reduce((n, r) => n + (!pasteCellEmpty((r || [])[cols - 1]) ? 1 : 0), 0)
     const tolerate = nonBlank > 0 && nonBlank <= Math.max(3, Math.floor(rows * 0.1)) && nonBlank < rows / 2
     if (nonBlank !== 0 && !tolerate) break
     if (tolerate) {
+      // v1037：先整列体检，确认每一格都是「被挤出来的文本」而非真实稀疏数据。
+      let canGhost = true
+      for (let i = 0; i < rows; i++) {
+        const rr = block[i] || []
+        const vv = rr[cols - 1]
+        if (pasteCellEmpty(vv)) continue
+        if (/^[+-]?\d+(\.\d+)?$/.test(String(vv).trim())) { canGhost = false; break }  // 数字=真实报单
+        let hasHole = false
+        for (let j = 0; j < cols - 1; j++) if (pasteCellEmpty(rr[j])) { hasHole = true; break }
+        if (!hasHole) { canGhost = false; break }  // 无空位可接 ⇒ 不是幽灵，是真的填在这列
+      }
+      if (!canGhost) break
       for (let i = 0; i < rows; i++) {
         const r = block[i] || []
         const v = r[cols - 1]
         if (pasteCellEmpty(v)) continue
         let at = -1
         for (let j = 0; j < cols - 1; j++) if (pasteCellEmpty(r[j])) { at = j; break }
-        if (at >= 0) { r[at] = v; ghostFixed++ } else ghostDropped++
-        r[cols - 1] = ''
+        if (at >= 0) { r[at] = v; ghostFixed++; r[cols - 1] = '' } else ghostDropped++
+        // v1037：只有成功搬回本行空位才清空尾列；搬不动就原样留着，绝不静默丢数。
       }
     }
     cols--

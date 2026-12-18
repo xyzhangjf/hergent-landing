@@ -591,6 +591,18 @@ if (has('skip-sfc')) {
   results.push({ name: '整表否定数校验', ok: r.code === 0, code: r.code })
 }
 
+/* 稀疏尾列不被剥（v1037）：主管在 Excel「调整」列只填少数行负数，整表粘回来时
+   被 v868 幽灵列判据当「被 Tab 挤错位的商品名」搬走并清空。契约抽 pasteRegion
+   剥列段真函数体，验证稀疏数字列整列保留、v862 全空列/v868 真幽灵列两条回归不破，
+   并带旧判据坏样本自证。 */
+{
+  console.log('\n── 稀疏尾列不被剥契约（v1037）──')
+  const r = run('forecast-paste-sparse-last-col.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-2).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '稀疏尾列不被剥', ok: r.code === 0, code: r.code })
+}
+
 // ── ㉝ 护栏注册自检（防「写了但没人跑」的孤儿护栏）──────────────
 /* 🔴 本文件**不自动扫描** tests 目录，每个契约都要在上面的块里显式 `run(...)`。
    代价是：新加的 .contract.mjs 只要忘了注册，就会静默地永远不执行 ——
