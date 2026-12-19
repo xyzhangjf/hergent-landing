@@ -3934,6 +3934,10 @@ const vFocus = { mounted: el => { try { el.focus() } catch (e) {} } }
    判据只留这一份，别处一律引用，不再各写一遍 filter。 */
 const liveRows = computed(() => cross.value.rows.filter(r => !r._deleted))
 
+/* v1039：非导入量页面级快照（pid → { 客户列名: 非导入量 }），由 loadEditGrid 写入。
+   用途与由来见 loadEditGrid 里赋值处的注释；保存差额时作兜底，列改名/删列同步迁移。 */
+const nonImportSnap = ref({})
+
 /* ══ v928（2026-11-16）列级「仅显示有报单」══════════════════════════════════════
    用户需求：「仅显示有报单」原来只筛**行**，希望**列**也生效 —— 部分客户对某个品牌
    根本不报单，先按品牌筛（如「新希望」）再勾这个开关，就能把没报单的客户列一起收起来，
@@ -6110,6 +6114,19 @@ async function loadEditGrid() {
         offArchive: !!pd.offArchive,
       }
     })
+    /* v1039：非导入量（小程序等）**页面级快照** —— 保存差额的兜底取值来源。
+       原实现只把 `nonImportQtyByUnit` 挂在行对象上（loadEditGrid 算一次）：
+       任何会重建行对象/丢字段的路径（列改名只迁了 qtyByUnit、删列、批量操作…）都会让它变空，
+       保存时 差额 = 合计 − 0 ⇒ 把小程序报单量原样写进 '导入' 行（刷新后屏幕数字翻倍累积）。
+       2026-12-19 生产期次 64 实测命中（唐成 128 应 24、朱青峰 101 应 0 等 13 店）。
+       现在另记一份 pid → {客户列名: 非导入量}，保存时「行上的值优先，缺了用快照」；
+       改名/删列同步迁移快照键（见 renameCol / delCol）。 */
+    nonImportSnap.value = rows.reduce((acc, r) => {
+      const m = {}
+      Object.keys(r.nonImportQtyByUnit || {}).forEach(k => { m[k] = Number(r.nonImportQtyByUnit[k]) || 0 })
+      if (r.product_id) acc[r.product_id] = m
+      return acc
+    }, {})
     /* ============================================================
        v810：客户列顺序 —— **改单态也必须应用**（与查看态同一函数）
        ------------------------------------------------------------
@@ -6550,6 +6567,16 @@ function renameCol(ui, newName) {
       r.qtyByUnit[v] = r.qtyByUnit[oldName]
       delete r.qtyByUnit[oldName]
     }
+    /* v1039：非导入量快照同样按列名存键 —— 不迁它，新列名的差额会算成 合计 − 0
+       ⇒ 保存把小程序量并进 '导入' 行（改名后第一次保存必翻倍）。 */
+    if (r.nonImportQtyByUnit && oldName in r.nonImportQtyByUnit) {
+      r.nonImportQtyByUnit[v] = r.nonImportQtyByUnit[oldName]
+      delete r.nonImportQtyByUnit[oldName]
+    }
+  })
+  Object.keys(nonImportSnap.value).forEach(pid => {
+    const m = nonImportSnap.value[pid]
+    if (m && oldName in m) { m[v] = m[oldName]; delete m[oldName] }
   })
   u.name = v
   if (_f) { cfDrop(oldName, 'qty'); cfPut(v, 'qty', { ..._f, key: v }) }
@@ -6585,7 +6612,16 @@ function delCol(ui) {
   const u = cross.value.units[ui]
   cfDrop(u.name, 'qty')     // v666：列没了，它的筛选必须一起走 —— 否则残留一个指向不存在列的筛选，整表被筛空
   cross.value.units.splice(ui, 1)
-  cross.value.rows.forEach(r => { delete r.qtyByUnit[u.name] })
+  cross.value.rows.forEach(r => {
+    delete r.qtyByUnit[u.name]
+    /* v1039：非导入量同步删 —— 否则同名加回列时 qtyByUnit 从 0 起而它还在，
+       保存差额 = 0 − 旧非导入量 ⇒ 平白写出一笔负的「主管调整」。 */
+    if (r.nonImportQtyByUnit) delete r.nonImportQtyByUnit[u.name]
+  })
+  Object.keys(nonImportSnap.value).forEach(pid => {
+    const m = nonImportSnap.value[pid]
+    if (m) delete m[u.name]
+  })
   /* v199：把这一列记进「待隐去」集合 —— 保存时随 save-matrix 提交，后端落
      `forecast_hidden_units`，`all_units` 名册随之不再下发它（这是「删列」第一次有持久化载体；
      旧实现只删本期 role='导入' 的记录，而列来自**全历史名册** ⇒ 刷新必然回来）。
@@ -7378,10 +7414,14 @@ async function saveEdits(opts = {}) {
               行**分毫不动**，刷新后合计仍等于用户填的那个数。 */
         qty_by_unit: (() => {
           const q = r.qtyByUnit || {}
-          const ni = r.nonImportQtyByUnit || {}
+          const niRow = r.nonImportQtyByUnit || {}
+          /* v1039：行上的非导入量丢了就用页面级快照兜底（见 nonImportSnap 注释）——
+             否则差额退化成 合计本身，小程序量被并进 '导入' 行、屏幕数字累加翻倍。 */
+          const niSnap = nonImportSnap.value[r.product_id] || {}
           const out = {}
           for (const k of Object.keys(q)) {
-            out[k] = (Number(q[k]) || 0) - (Number(ni[k]) || 0)
+            const ni = niRow[k] !== undefined ? (Number(niRow[k]) || 0) : (Number(niSnap[k]) || 0)
+            out[k] = (Number(q[k]) || 0) - ni
           }
           return out
         })(),
