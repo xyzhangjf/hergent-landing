@@ -3,7 +3,8 @@
    背景（阶段 0 线上只读核实 2026-11-06 实测）：src/main.js 里那行手工构建号
    `window.__HG_BUILD__ = 'v756'` 漏改 31 版（线上实为 v787），导致
    `html[data-build]` 在排查「改了没变」时反而误导人。v788 起改为 vite.config.js
-   构建时注入：版本号取自 git 最近提交信息里的 vNNN，附提交短哈希与构建时间。
+   构建时注入：版本号取自 git 最近提交信息里的 vNNN / vNNNN，附提交短哈希与构建时间。
+   v1040 实测：只取三位会静默回退到 v842，因此位数必须不受限。
 
    🔴 护栏要点：
       ① 三态：旧硬编码确实消失 + 新注入确实出现 + 既有消费点一个不少（防「删功能冒充修复」）；
@@ -67,6 +68,13 @@ ok(/execSync/.test(cCfg) && /catch\s*\{/.test(cCfg),
 ok(!/\bBUILD_VER\s*=\s*['"]v\d+['"]/.test(cCfg),
   'BUILD_VER 本身没有被写成某个固定版本号')
 ok(/BUILD_FULL\s*=\s*`/.test(cCfg), '完整串由三个自动来源拼成（模板字符串）')
+const extractBuildVer = (log) => (log.match(/\bv(\d+)\b/) || [])[0] || 'dev'
+ok(extractBuildVer('v842: 旧版\nv1040: 新版') === 'v842'
+  && extractBuildVer('v1040: 新版\nv842: 旧版') === 'v1040'
+  && extractBuildVer('v1039: 上一版\nv842: 旧版') === 'v1039',
+  '版本提取支持三位、四位及更长编号，不会从 v1040 静默回退到 v842')
+ok(/match\(\/\\bv\(\\d\+\)\\b\/\)/.test(cCfg),
+  'vite.config.js 实际使用不限位数的版本提取正则')
 
 console.log('\nD. 动态实跑：真的加载 vite.config.js 取 define 的值')
 let cfg = null
@@ -79,10 +87,10 @@ ok(!!cfg && !!cfg.define, 'vite.config.js 可被直接 import 且导出 define')
 if (cfg && cfg.define) {
   const ver = JSON.parse(cfg.define.__HG_BUILD_VERSION__)
   const full = JSON.parse(cfg.define.__HG_BUILD_FULL__)
-  ok(/^v\d{3}$|^dev$/.test(ver),
-    `短号格式 vNNN（UI 沿用旧习惯），实测 "${ver}"`)
-  ok(/^v\d{3}@[0-9a-f]{7,12}@\d{8}-\d{4}$/.test(full),
-    `完整串格式 vNNN@提交短哈希@构建时间，实测 "${full}"`)
+  ok(/^v\d+$|^dev$/.test(ver),
+    `短号格式 v + 不限位数编号，实测 "${ver}"`)
+  ok(/^v\d+@[0-9a-f]{7,12}@\d{8}-\d{4}$/.test(full),
+    `完整串格式 v + 编号@提交短哈希@构建时间，实测 "${full}"`)
   ok(full.startsWith(ver + '@'), '完整串以短号开头，两者同源不会各说各话')
   let head = ''
   try { head = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() } catch { /* 无 git 时跳过 */ }

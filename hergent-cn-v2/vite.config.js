@@ -10,6 +10,7 @@ import { execSync } from 'node:child_process'
      ① 版本号 = git 最近一条提交信息里的 vNNN（发版提交写 `v788` 即自动生效，无需再改第二处）；
      ② 提交短哈希 = 线上这份包对应哪次提交，直接回答「线上跑的到底是哪份代码」；
      ③ 构建时间  = 同一版本多次重构建也能区分。
+   版本号必须支持三位以上：v1000 之后若仍只取三位，会静默回退到最近的 v842 等旧号。
    ⚠️ 全部用 try/catch 兜底：脱离 git 仓（例如只拷源码去构建）也不能让 build 崩。
    ⚠️ 不要把 `dirty` 塞进号里：本机工作树长期有并行会话的在途改动，标脏没有判别价值。 */
 const sh = (cmd, fallback = '') => {
@@ -17,7 +18,7 @@ const sh = (cmd, fallback = '') => {
     return execSync(cmd, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
   } catch { return fallback }
 }
-const BUILD_VER = (sh('git log -300 --format=%s').match(/\bv(\d{3})\b/) || [])[0] || 'dev'
+const BUILD_VER = (sh('git log -300 --format=%s').match(/\bv(\d+)\b/) || [])[0] || 'dev'
 const BUILD_SHA = sh('git rev-parse --short HEAD') || 'nogit'
 const _d = new Date()
 const _p2 = (n) => String(n).padStart(2, '0')
