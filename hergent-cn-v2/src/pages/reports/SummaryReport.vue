@@ -44,6 +44,7 @@
 import ReportTable from '../../components/ReportTable.vue'
 import { ref, computed, onMounted } from 'vue'
 import { reportsApi } from '../../api/modules'
+import { formatPercent as fmtPct, calcMarginPercent } from '../../utils/percent.js'
 
 const loading = ref(true)
 const err = ref('')
@@ -81,7 +82,7 @@ const totals = computed(() => {
   const sum = (k) => rs.reduce((s, r) => s + Number(r[k] || 0), 0)
   const rev = sum('revenue')
   const cost = sum('cost')
-  const margin = rev > 0 ? Math.round(1000 * (rev - cost) / rev) / 10 : 0
+  const margin = calcMarginPercent(rev, cost)
   return {
     revenue: rev,
     cost,
@@ -106,7 +107,6 @@ function fmtMoney(v) {
 }
 function fmtInt(v) { return Number(v || 0).toLocaleString('zh-CN') }
 function fmtNum(v) { return Number(v || 0).toFixed(1) }
-function fmtPct(v) { const n = Number(v || 0); return (n > 0 ? n : 0).toFixed(1) + '%' }
 
 async function load() {
   loading.value = true

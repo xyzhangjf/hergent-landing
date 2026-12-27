@@ -49,6 +49,7 @@ import ReportTable from '../../components/ReportTable.vue'
 import GoLink from '../../components/GoLink.vue'
 import { ref, computed, onMounted } from 'vue'
 import { reportsApi } from '../../api/modules'
+import { formatPercent as fmtPct, calcMarginPercent } from '../../utils/percent.js'
 
 const loading = ref(true)
 const err = ref('')
@@ -82,7 +83,7 @@ const totals = computed(() => {
   const sum = (k) => rs.reduce((s, r) => s + Number(r[k] || 0), 0)
   const rev = sum('revenue')
   const cost = sum('cost')
-  const margin = rev > 0 ? Math.round(1000 * (rev - cost) / rev) / 10 : 0
+  const margin = calcMarginPercent(rev, cost)
   return {
     revenue: rev,
     cost,
@@ -105,7 +106,6 @@ function fmtMoney(v) {
   if (Math.abs(n) >= 10000) return '¥' + (n / 10000).toFixed(1) + ' 万'
   return '¥' + n.toFixed(0)
 }
-function fmtPct(v) { const n = Number(v || 0); return (n > 0 ? n : 0).toFixed(1) + '%' }
 
 async function load() {
   loading.value = true

@@ -614,6 +614,15 @@ if (has('skip-sfc')) {
   results.push({ name: '加减单来源持久标记', ok: r.code === 0, code: r.code })
 }
 
+/* V3-01：经营报表负毛利率不得显示成 0，缺数必须显示 —。 */
+{
+  console.log('\n── 报表百分比与负毛利率契约（V3-01）──')
+  const r = run('report-percent.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-3).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '报表百分比与负毛利率', ok: r.code === 0, code: r.code })
+}
+
 // ── ㉝ 护栏注册自检（防「写了但没人跑」的孤儿护栏）──────────────
 /* 🔴 本文件**不自动扫描** tests 目录，每个契约都要在上面的块里显式 `run(...)`。
    代价是：新加的 .contract.mjs 只要忘了注册，就会静默地永远不执行 ——

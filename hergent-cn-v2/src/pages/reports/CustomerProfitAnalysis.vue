@@ -55,6 +55,7 @@ import ReportTable from '../../components/ReportTable.vue'
 import GoLink from '../../components/GoLink.vue'
 import { ref, computed, onMounted } from 'vue'
 import { reportsApi } from '../../api/modules'
+import { formatPercent as fmtPct } from '../../utils/percent.js'
 
 const loading = ref(true)
 const err = ref('')
@@ -111,7 +112,6 @@ function fmtMoney(v) {
   return '¥' + n.toFixed(0)
 }
 function fmtInt(v) { return Number(v || 0).toLocaleString('zh-CN') }
-function fmtPct(v) { const n = Number(v || 0); return (n > 0 ? n : 0).toFixed(1) + '%' }
 
 async function load() {
   loading.value = true
