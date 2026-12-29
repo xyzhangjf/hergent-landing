@@ -151,7 +151,11 @@
         <div class="fd-body">
           <div class="fd-frow">
             <label>日期<input type="date" v-model="form.bill_date" class="input"></label>
-            <label v-if="meta.partyType !== 'none'">{{ meta.partyLabel }}名称
+            <label v-if="isAdvanceReceipt">客户
+              <CustomerCombo :model-value="form.party_id" :customers="customers"
+                             @update:model-value="selectAdvanceCustomer" />
+            </label>
+            <label v-else-if="meta.partyType !== 'none'">{{ meta.partyLabel }}名称
               <input v-model="form.party_name" class="input" :placeholder="meta.partyLabel + '名称'">
             </label>
           </div>
@@ -290,7 +294,9 @@ import Icon from '../../components/Icon.vue'
 import Modal from '../../components/Modal.vue'
 import PsiPager from '../../components/PsiPager.vue'
 import StatusTabs from '../../components/StatusTabs.vue'
+import CustomerCombo from '../inventory/new/CustomerCombo.vue'
 import { fundsApi } from '../../api/funds'
+import { partyLedgerApi } from '../../api/partyLedger'
 import { toast } from '../../store'
 import { fmtMoney } from '../../constants/psiLabels'
 import { FUND_DOC_META, fundDocLabel, fundStatusText, fundStatusTag, normFundStatus, receiptStatusText, receiptStatusTag, FUND_ITEM_COLS } from '../../constants/fundLabels'
@@ -299,12 +305,14 @@ const route = useRoute()
 const router = useRouter()
 const docType = computed(() => route.meta.docType || 'receipt')
 const isReceipt = computed(() => docType.value === 'receipt')
+const isAdvanceReceipt = computed(() => docType.value === 'advance-receipt')
 const meta = computed(() => FUND_DOC_META[docType.value] || { label: fundDocLabel(docType.value), partyType: 'none', dir: 'in', itemMode: null })
 
 const loading = ref(true)
 const err = ref('')
 const list = ref([])
 const accounts = ref([])
+const customers = ref([])
 const receiptCapabilities = ref({})
 /* v1022：服务端分页三态。`total` = 服务端在**同一份筛选条件**下数出来的总条数
    （接口返回的 `total`，与 `summary.count` 同源），不是当前页行数。 */
@@ -426,10 +434,11 @@ async function load(resetPage = true) {
   err.value = ''
   try {
     const params = { ...f, limit: limit.value, offset: offset.value }
-    const [dl, al, caps] = await Promise.all([
+    const [dl, al, caps, cl] = await Promise.all([
       isReceipt.value ? fundsApi.receipts(params) : fundsApi.docs({ doc_type: docType.value, ...params }),
       fundsApi.accounts(),
       isReceipt.value ? fundsApi.receiptCapabilities() : Promise.resolve({ capabilities: {} }),
+      isAdvanceReceipt.value ? partyLedgerApi.contacts('customer') : Promise.resolve({ items: [] }),
     ])
     list.value = Array.isArray(dl.items) ? dl.items : []
     summary.value = dl.summary || {}
@@ -437,6 +446,7 @@ async function load(resetPage = true) {
        优先读 `total`；老数据没有该键时回落 `summary.count`，两者都没有才显示 0。 */
     total.value = Number(dl.total ?? (summary.value || {}).count ?? 0)
     accounts.value = Array.isArray(al.items) ? al.items : []
+    customers.value = Array.isArray(cl.items) ? cl.items : []
     receiptCapabilities.value = caps.capabilities || {}
   } catch (e) {
     err.value = e.message || '加载失败'
@@ -461,7 +471,7 @@ function onSize(n) {
 const showCreate = ref(false)
 const saving = ref(false)
 const formErr = ref('')
-const form = reactive({ bill_date: new Date().toISOString().slice(0, 10), party_name: '', account: '', to_account: '', amount: '', remark: '', items: [] })
+const form = reactive({ bill_date: new Date().toISOString().slice(0, 10), party_id: 0, party_name: '', account: '', to_account: '', amount: '', remark: '', items: [] })
 
 function openCreate() {
   if (isReceipt.value) {
@@ -470,6 +480,7 @@ function openCreate() {
   }
   formErr.value = ''
   form.bill_date = new Date().toISOString().slice(0, 10)
+  form.party_id = 0
   form.party_name = ''
   form.account = accounts.value[0] ? accounts.value[0].name : ''
   form.to_account = ''
@@ -483,8 +494,14 @@ function addItem() {
   for (const c of itemCols.value) row[c.key] = ''
   form.items.push(row)
 }
+function selectAdvanceCustomer(id) {
+  form.party_id = Number(id || 0)
+  const selected = customers.value.find(c => Number(c.id) === form.party_id)
+  form.party_name = selected ? selected.name : ''
+}
 async function submitCreate() {
   formErr.value = ''
+  if (isAdvanceReceipt.value && !form.party_id) { formErr.value = '请选择有效客户'; return }
   if (!form.account && meta.value.dir !== 'transfer') { formErr.value = '请选择账户'; return }
   if (meta.value.dir === 'transfer' && (!form.account || !form.to_account)) { formErr.value = '请选择调出与调入账户'; return }
   const account = meta.value.dir === 'transfer' ? `${form.account} → ${form.to_account}` : form.account
@@ -492,6 +509,7 @@ async function submitCreate() {
     doc_type: docType.value,
     bill_date: form.bill_date,
     party_type: meta.value.partyType,
+    party_id: isAdvanceReceipt.value ? Number(form.party_id || 0) : 0,
     party_name: form.party_name,
     account,
     amount: meta.value.itemMode ? itemSum.value : Number(form.amount || 0),

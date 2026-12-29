@@ -31,7 +31,9 @@ const eventMap = { create: 'create', submit: 'submit', withdraw: 'withdraw', rej
 const docs = { 601: receipt, 602: voidCandidate }
 const eventRows = { 601: [{ id: 1, action: 'create', actor_name: 'D3隔离验收', created_at: '2026-12-29 10:00:00' }], 602: [{ id: 1, action: 'create', actor_name: 'D3隔离验收', created_at: '2026-12-29 10:00:00' }] }
 const writes = []
-const result = { base: BASE, isolated: true, checks: [], writes, dialogs: [], pageErrors: [], consoleErrors: [], screenshots: {} }
+const advanceWrites = []
+const advanceDocs = []
+const result = { base: BASE, isolated: true, checks: [], writes, advanceWrites, dialogs: [], pageErrors: [], consoleErrors: [], screenshots: {} }
 const check = (name, ok, evidence) => {
   result.checks.push({ name, ok: !!ok, evidence })
   if (!ok) throw new Error(name + '：' + JSON.stringify(evidence))
@@ -98,6 +100,20 @@ await page.route('**/api/**', async route => {
   if (p === '/api/auth/me') return json({ success: true, user: { username: 'd3-mock', role: 'boss' } })
   if (p === '/api/funds/accounts') return json({ success: true, items: [{ id: 1, name: '隔离银行', type: '银行' }] })
   if (p === '/api/funds/receipts/capabilities') return json({ success: true, capabilities: { create: true, approve: true, handover: true, void: true } })
+  if (p === '/api/contacts') return json({ items: [{ id: 101, name: 'D3隔离客户', code: 'D3-C101' }], total: 1 })
+  if (p === '/api/funds/docs' && req.method() === 'POST') {
+    const body = req.postDataJSON()
+    advanceWrites.push({ path: p, body })
+    const d = { id: 701, doc_no: 'YS-D3-001', status: 'draft', ...body }
+    advanceDocs.push(d)
+    return json({ success: true, id: d.id, doc_no: d.doc_no })
+  }
+  if (p === '/api/funds/docs' && req.method() === 'GET') {
+    return json({ success: true, items: advanceDocs, total: advanceDocs.length, summary: {
+      count: advanceDocs.length, amount: 0,
+      by_status: { draft: { count: advanceDocs.length, amount: 0 } },
+    } })
+  }
   if (p === '/api/funds/receipts' && req.method() === 'GET') {
     const items = Object.values(docs)
     const sum = key => items.reduce((total, d) => total + Number(d[key] || 0), 0)
@@ -186,6 +202,25 @@ try {
   check('没有浏览器 console error', result.consoleErrors.length === 0, result.consoleErrors)
   result.screenshots.list = path.join(OUT, 'receipt-workflow-list.png')
   await page.screenshot({ path: result.screenshots.list, fullPage: true })
+
+  await page.goto(BASE + '/#/funds/advance-receipt', { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: '新建', exact: true }).click()
+  const advanceDialog = page.locator('[role="dialog"]')
+  await advanceDialog.getByLabel('搜索客户').fill('D3-C101')
+  await advanceDialog.locator('.ipn-cust-list li').filter({ hasText: 'D3隔离客户' }).click()
+  check('预收款单选择客户后保留主档 ID', await advanceDialog.getByLabel('搜索客户').inputValue() === 'D3隔离客户', true)
+  await advanceDialog.getByLabel('金额', { exact: true }).fill('250.00')
+  const advanceResponse = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/api/funds/docs'))
+  await advanceDialog.getByRole('button', { name: '保存', exact: true }).click()
+  await advanceResponse
+  await advanceDialog.waitFor({ state: 'hidden' })
+  check('预收款单提交有效客户 ID、名称和金额', advanceWrites.length === 1 && advanceWrites[0].body.party_id === 101 && advanceWrites[0].body.party_name === 'D3隔离客户' && advanceWrites[0].body.amount === 250, advanceWrites)
+  check('预收款单仍走既有通用单据入口', advanceWrites[0].body.doc_type === 'advance-receipt' && advanceWrites[0].body.account === '隔离银行', advanceWrites[0])
+  check('保存后列表出现独立预收草稿', (await page.locator('.tbl').innerText()).includes('YS-D3-001') && (await page.locator('.tbl').innerText()).includes('D3隔离客户'), await page.locator('.tbl').innerText())
+  check('预收客户交互没有 Vue 运行时异常', result.pageErrors.length === 0, result.pageErrors)
+  check('预收客户交互没有浏览器 console error', result.consoleErrors.length === 0, result.consoleErrors)
+  result.screenshots.advanceReceipt = path.join(OUT, 'advance-receipt-customer.png')
+  await page.screenshot({ path: result.screenshots.advanceReceipt, fullPage: true })
   result.ok = true
 } catch (e) {
   result.ok = false
