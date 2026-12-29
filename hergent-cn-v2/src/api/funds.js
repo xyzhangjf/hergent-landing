@@ -21,6 +21,12 @@ function qs(params) {
   return s ? `?${s}` : ''
 }
 
+const RECEIPT_ACTION_PATHS = {
+  submit: 'submit', withdraw: 'withdraw', reject: 'reject', approve: 'approve',
+  handover_start: 'handover/start', handover_complete: 'handover/complete',
+  handover_cancel: 'handover/cancel', void: 'void', reverse: 'reverse',
+}
+
 export const fundsApi = {
   /* —— 元信息：单据类型 → 中文名/前缀/对方类型 —— */
   meta: () => api('/api/funds/meta'),
@@ -30,7 +36,7 @@ export const fundsApi = {
   createAccount: (data) => api('/api/funds/accounts', { method: 'POST', body: data }),
   updateAccount: (id, data) => api(`/api/funds/accounts/${id}`, { method: 'PUT', body: data }),
 
-  /* —— 收款闭环（D-1 只读 + D-2 草稿；审核交款由 D-3 接入）—— */
+  /* —— 收款闭环（D-1 只读 + D-2 草稿 + D-3 状态机）—— */
   receipts: (params) => api(`/api/funds/receipts${qs(params)}`),
   receipt: (id) => api(`/api/funds/receipts/${id}`),
   receiptCapabilities: () => api('/api/funds/receipts/capabilities'),
@@ -38,6 +44,11 @@ export const fundsApi = {
   availablePrepayments: (customerId) => api(`/api/funds/receipts/available-prepayments${qs({ customer_id: customerId })}`),
   createReceipt: (data) => api('/api/funds/receipts', { method: 'POST', body: data }),
   updateReceipt: (id, data) => api(`/api/funds/receipts/${id}`, { method: 'PUT', body: data }),
+  receiptAction: (id, action, data) => {
+    const path = RECEIPT_ACTION_PATHS[action]
+    if (!path) throw new Error('未知收款状态动作')
+    return api(`/api/funds/receipts/${id}/${path}`, { method: 'POST', body: data })
+  },
 
   /* —— 单据 —— */
   docs: (params) => api(`/api/funds/docs${qs(params)}`),

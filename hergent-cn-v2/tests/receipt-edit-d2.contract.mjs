@@ -49,7 +49,7 @@ for (const staticPath of ['capabilities', 'available-receivables', 'available-pr
   ok(at >= 0 && at < dynamic, `静态路由 ${staticPath} 位于动态详情之前`)
 }
 ok(routes.includes('@funds_router.post("/receipts")') && routes.includes('@funds_router.put("/receipts/{receipt_id}")'), 'POST/PUT 草稿接口已挂载')
-ok(routes.includes('require_receipt_action(req, "create")'), '创建和编辑使用独立业务动作鉴权')
+ok(routes.includes('require_receipt_action(req, "create", tid)'), '创建和编辑使用独立业务动作鉴权并经过租户灰度闸')
 
 console.log('\n── D. 服务端草稿边界与旧接口隔离 ──')
 ok(write.includes('Decimal') && write.includes('_cents') && write.includes('BEGIN IMMEDIATE'), '整数分与单事务写入已实现')

@@ -641,6 +641,15 @@ if (has('skip-sfc')) {
   results.push({ name: 'D-2 收款独立创建页', ok: r.code === 0, code: r.code })
 }
 
+// ── D-3 收款闭环：状态机 + 审核/交款副作用 + 留痕回滚 + 旧入口关闭 ──
+{
+  console.log('\n── D-3 收款审核交款与回滚契约 ──')
+  const r = run('receipt-workflow-d3.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-3).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: 'D-3 收款审核交款与回滚', ok: r.code === 0, code: r.code })
+}
+
 // ── ㉝ 护栏注册自检（防「写了但没人跑」的孤儿护栏）──────────────
 /* 🔴 本文件**不自动扫描** tests 目录，每个契约都要在上面的块里显式 `run(...)`。
    代价是：新加的 .contract.mjs 只要忘了注册，就会静默地永远不执行 ——

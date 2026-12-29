@@ -280,9 +280,14 @@ async function loadPage() {
     customers.value = Array.isArray(cs) ? cs : []
     accounts.value = Array.isArray(as.items) ? as.items : []
     capabilities.value = caps.capabilities || {}
+    if (capabilities.value.workflow_enabled === false) throw new Error('当前租户尚未开放收款写流程')
     if (!canCreate.value) throw new Error('当前角色没有新建或编辑收款单的权限')
     if (!isEdit.value) {
       form.account_id = accounts.value.length ? Number(accounts.value[0].id) : 0
+      const requestedCustomer = Number(route.query.customer_id || 0)
+      if (requestedCustomer > 0 && customers.value.some(c => Number(c.id) === requestedCustomer)) {
+        await selectCustomer(requestedCustomer)
+      }
     } else {
       const d = await fundsApi.receipt(editingId.value)
       if (Number(d.workflow_version) !== 1 || d.status !== 'draft') throw new Error('只有新流程草稿可以编辑')

@@ -80,7 +80,7 @@ ok(/async function doVoid\(d\) \{\s*if \(isReceipt\.value\) return/.test(src), '
 for (const key of ['detail.allocs', 'detail.prepay_usages', 'detail.events', 'detail.handover_completed_at']) {
   ok(src.includes(key), `详情展示 ${key}`)
 }
-ok(/#footer v-if="!isReceipt && isDraft\(detail\)"/.test(src), '详情弹窗不向收款单提供旧过账动作')
+ok(/v-if="!isReceipt && isDraft\(detail\)"[^>]*@click="doPost\(detail\); showDetail = false"/.test(src), '详情弹窗不向收款单提供旧过账动作')
 
 console.log('\n── E. 后端事实（本地后端存在时才校验）──')
 if (be && routes && server) {

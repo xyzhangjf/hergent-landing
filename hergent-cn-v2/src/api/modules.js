@@ -1036,8 +1036,7 @@ export const collectionsApi = {
   aging: () => api('/api/collections/aging'),
   payments: (contactId = 0, limit = 20) =>
     api(`/api/collections/payments?contact_id=${contactId || 0}&limit=${limit}`),
-  pay: (body) => api('/api/collections/payments', { method: 'POST', body }),
-  undo: (rid) => api(`/api/collections/payments/${rid}/undo`, { method: 'POST' }),
+  // D-3：旧 POST 登记与 undo 已停用；新写入统一走 fundsApi.createReceipt/receiptAction。
 }
 
 /* v303：厂家承诺台账 —— 口头承诺（返利/陈列费/赠品/费用支持）的登记与兑现跟踪。

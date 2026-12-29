@@ -74,7 +74,7 @@
                 <td class="num">{{ moneyOrDash(d.unapplied_amount) }}</td>
                 <td>{{ d.handover_account || d.account || '—' }}</td>
                 <td><span class="tag" :class="receiptStatusTag(d)">{{ receiptStatusText(d) }}</span></td>
-                <!-- D-2 仅开放新流程草稿编辑；历史单只读，审核交款由 D-3 接入。 -->
+                <!-- D-3：列表只保留查看与草稿编辑；审核、交款、作废、红冲统一在详情中确认。 -->
                 <td class="fd-op">
                   <button class="btn btn-ghost btn-sm" @click="openDetail(d)">查看</button>
                   <button v-if="canEditReceipt(d)" class="btn btn-ghost btn-sm" @click="editReceipt(d)">编辑</button>
@@ -262,10 +262,16 @@
               </table>
             </div>
           </div>
+          <p v-if="actionErr" class="fd-err" role="alert">{{ actionErr }}</p>
         </div>
-        <template #footer v-if="!isReceipt && isDraft(detail)">
-          <button class="btn btn-ghost btn-sm" @click="showDetail = false">关闭</button>
-          <button class="btn btn-primary btn-sm" @click="doPost(detail); showDetail = false">过账</button>
+        <template #footer>
+          <button class="btn btn-ghost btn-sm" :disabled="!!actionBusy" @click="showDetail = false">关闭</button>
+          <button v-if="!isReceipt && isDraft(detail)" class="btn btn-primary btn-sm" @click="doPost(detail); showDetail = false">过账</button>
+          <button v-for="a in receiptActions" :key="a.action" class="btn btn-sm"
+                  :class="a.kind === 'danger' ? 'btn-danger' : (a.kind === 'primary' ? 'btn-primary' : 'btn-ghost')"
+                  :disabled="!!actionBusy" :data-receipt-action="a.action" @click="runReceiptAction(a.action)">
+            {{ actionBusy === a.action ? '处理中…' : a.label }}
+          </button>
         </template>
     </Modal>
   </div>
@@ -285,6 +291,7 @@ import Modal from '../../components/Modal.vue'
 import PsiPager from '../../components/PsiPager.vue'
 import StatusTabs from '../../components/StatusTabs.vue'
 import { fundsApi } from '../../api/funds'
+import { toast } from '../../store'
 import { fmtMoney } from '../../constants/psiLabels'
 import { FUND_DOC_META, fundDocLabel, fundStatusText, fundStatusTag, normFundStatus, receiptStatusText, receiptStatusTag, FUND_ITEM_COLS } from '../../constants/fundLabels'
 
@@ -392,7 +399,7 @@ function moneyOrDash(v) {
   return Number.isFinite(n) ? '¥' + fmtMoney(n) : '—'
 }
 function handoverStatusText(v) {
-  return ({ pending: '交款中', completed: '已完成', cancelled: '已取消' })[v] || '未开始'
+  return ({ not_started: '未开始', pending: '交款中', completed: '已完成', cancelled: '已取消' })[v] || '未开始'
 }
 function receiptEventText(e) {
   const labels = {
@@ -505,16 +512,100 @@ async function submitCreate() {
   }
 }
 
-/* —— 详情 / 过账 / 作废 —— */
+/* —— 详情 / 收款状态动作 / 其他单据过账 —— */
 const showDetail = ref(false)
 const detail = ref({})
+const actionBusy = ref('')
+const actionErr = ref('')
+const receiptActions = computed(() => {
+  const d = detail.value
+  if (!isReceipt.value || Number(d.workflow_version) !== 1) return []
+  const status = normFundStatus(d.status)
+  const caps = receiptCapabilities.value
+  const actions = []
+  const add = (allowed, action, label, kind = '') => {
+    if (allowed === true) actions.push({ action, label, kind })
+  }
+  if (status === 'draft') {
+    add(caps.create, 'submit', '提交审核', 'primary')
+    add(caps.void, 'void', '作废', 'danger')
+  } else if (status === 'pending') {
+    add(caps.approve, 'approve', '审核通过', 'primary')
+    add(caps.approve, 'reject', '驳回', 'danger')
+    add(caps.create, 'withdraw', '撤回')
+    add(caps.void, 'void', '作废', 'danger')
+  } else if (status === 'approved') {
+    add(caps.handover, 'handover_start', '开始交款', 'primary')
+    add(caps.void, 'void', '作废', 'danger')
+  } else if (status === 'handing_over') {
+    add(caps.handover, 'handover_complete', '完成交款', 'primary')
+    add(caps.handover, 'handover_cancel', '取消交款')
+    add(caps.void, 'void', '作废', 'danger')
+  } else if (status === 'completed' && !(Number(d.reversed_receipt_id || 0) > 0)) {
+    add(caps.void, 'reverse', '红冲', 'danger')
+  }
+  return actions
+})
+
+function newReceiptRequestId() {
+  if (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') return globalThis.crypto.randomUUID()
+  return `receipt-${Date.now()}-${Math.random().toString(16).slice(2)}`
+}
+
 async function openDetail(d) {
+  actionErr.value = ''
+  actionBusy.value = ''
   try {
     const r = isReceipt.value ? await fundsApi.receipt(d.id) : await fundsApi.doc(d.id)
     detail.value = r || d
     showDetail.value = true
   } catch (e) {
     err.value = e.message || '加载详情失败'
+  }
+}
+
+async function runReceiptAction(action) {
+  const d = detail.value
+  if (actionBusy.value || !d.id || Number(d.workflow_version) !== 1) return
+  actionErr.value = ''
+  let reason = ''
+  if (action === 'reject' || action === 'reverse') {
+    const input = window.prompt(action === 'reject' ? '请填写驳回原因（必填）' : '请填写红冲原因（必填）')
+    if (input === null) return
+    reason = input.trim()
+    if (!reason) { actionErr.value = '原因不能为空'; return }
+  }
+  const confirmations = {
+    submit: '确认提交审核？提交后草稿不能再直接编辑。',
+    withdraw: '确认撤回到草稿？只有本单创建人可以撤回。',
+    reject: '确认驳回该收款单？',
+    approve: '确认审核通过？审核将核销应收并占用预收，但不会增加账户余额。',
+    handover_start: '确认开始交款？此步骤仍不会增加账户余额。',
+    handover_complete: '确认完成交款？系统将写入资金流水并增加交款账户余额。',
+    handover_cancel: '确认取消交款并回到待交款？不会回滚已核销的应收和预收。',
+    void: '确认作废该收款单？审核后的单据将按原明细恢复应收和预收。',
+    reverse: '确认红冲？系统将保留原单和原流水，另建负向红冲单并恢复应收、预收和账户。',
+  }
+  if (!window.confirm(confirmations[action] || '确认执行该操作？')) return
+  actionBusy.value = action
+  try {
+    const result = await fundsApi.receiptAction(d.id, action, {
+      client_request_id: newReceiptRequestId(), version: Number(d.version), reason,
+    })
+    const successText = {
+      submit: '已提交审核', withdraw: '已撤回到草稿', reject: '已驳回到草稿',
+      approve: '审核通过，应收和预收已更新，账户尚未入账',
+      handover_start: '已开始交款', handover_complete: '交款完成，资金流水和账户余额已更新',
+      handover_cancel: '已取消交款，应收和预收保持不变', void: '收款单已作废',
+      reverse: `红冲完成${result.reversal_doc_no ? '：' + result.reversal_doc_no : ''}`,
+    }
+    toast(successText[action] || '操作完成', 'success')
+    detail.value = await fundsApi.receipt(d.id)
+    await load(false)
+  } catch (e) {
+    actionErr.value = e.message || '操作失败，请刷新后重试'
+  } finally {
+    actionBusy.value = ''
   }
 }
 async function doPost(d) {

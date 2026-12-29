@@ -84,6 +84,7 @@ export function receiptStatusText(d) {
     return '历史单据'
   }
   const k = String(d.status || '')
+  if (k === 'void' && Number(d.reversed_receipt_id || 0) > 0) return '红冲单'
   if (k === 'completed' && Number(d.reversed_receipt_id || 0) > 0) return '已红冲'
   return (RECEIPT_WORKFLOW_STATUS[k] && RECEIPT_WORKFLOW_STATUS[k].label) || '未知'
 }
