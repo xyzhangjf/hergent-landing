@@ -246,6 +246,7 @@ const InvBatchTrace = () => import('../pages/inventory/InvBatchTrace.vue')
       报表页由 `meta.partyType` / `meta.costMode` 驱动。差异全在路由 meta，不在本文件写第二份。
    🔴 可见性唯一真源在 `pages.js::PAGE_RULES`（窄名单 老板/管理员/会计），这里只负责路由可达。 */
 const FundsDoc = () => import('../pages/funds/FundsDoc.vue')
+const ReceiptEdit = () => import('../pages/funds/ReceiptEdit.vue')
 const FundsStatement = () => import('../pages/funds/FundsStatement.vue')
 const FundsBalance = () => import('../pages/funds/FundsBalance.vue')
 const FundsFlow = () => import('../pages/funds/FundsFlow.vue')
@@ -639,6 +640,8 @@ export const router = createRouter({
               报表页由 `meta.partyType` / `meta.costMode` 区分。
            🔴 `meta.title` 与 `pages.js` 的 title、`Shell.vue` 的 name **必须逐字一致**
               （它就是路由守卫「你没有访问「xxx」的权限」的文案，不一致 = 提示比界面早一代）。 */
+        { path: 'funds/receipt/new',        component: ReceiptEdit,    meta: { title: '新建收款单' } },
+        { path: 'funds/receipt/:id/edit',   component: ReceiptEdit,    meta: { title: '编辑收款草稿' } },
         { path: 'funds/receipt',            component: FundsDoc,       meta: { title: '收款单',     docType: 'receipt' } },
         { path: 'funds/customer-fee',       component: FundsDoc,       meta: { title: '客户费用单', docType: 'customer-fee' } },
         { path: 'funds/advance-receipt',    component: FundsDoc,       meta: { title: '预收款单',   docType: 'advance-receipt' } },

@@ -71,8 +71,10 @@ console.log('\n── D. 只读边界与详情 ──')
 const receiptTable = src.slice(src.indexOf('v-else-if="isReceipt"'), src.indexOf('<div v-else class="table-wrap freeze-list">'))
 ok(receiptTable.includes('查看'), '收款列表保留查看')
 ok(!/doPost|doVoid|openCreate/.test(receiptTable), '收款列表不调用旧过账、作废或新建')
-ok(/<button v-if="!isReceipt"[\s\S]*?@click="openCreate"/.test(src), 'D-2 前收款页不显示旧新建按钮')
-ok(/function openCreate\(\) \{\s*if \(isReceipt\.value\) return/.test(src), '新建函数也有收款旧入口阻断')
+ok(/<button v-if="!isReceipt \|\| receiptCapabilities.create"[\s\S]*?@click="openCreate"/.test(src), 'D-2 后新建按钮按服务端能力显示')
+ok(/function openCreate\(\) \{\s*if \(isReceipt\.value\) \{\s*if \(receiptCapabilities\.value\.create\) router\.push\('\/funds\/receipt\/new'\)/.test(src), '收款新建只进入独立创建页，不调用旧接口')
+// D-2 收尾复扫：草稿状态必须复用 isDraft() 归一化，不能退回直接比较英文 key。
+ok(/function canEditReceipt[\s\S]*?workflow_version[\s\S]*?isDraft\(d\)[\s\S]*?receiptCapabilities\.value\.create/.test(src), '仅新流程草稿且有能力时显示编辑')
 ok(/async function doPost\(d\) \{\s*if \(isReceipt\.value\) return/.test(src), '旧过账函数拒绝收款调用')
 ok(/async function doVoid\(d\) \{\s*if \(isReceipt\.value\) return/.test(src), '旧作废函数拒绝收款调用')
 for (const key of ['detail.allocs', 'detail.prepay_usages', 'detail.events', 'detail.handover_completed_at']) {

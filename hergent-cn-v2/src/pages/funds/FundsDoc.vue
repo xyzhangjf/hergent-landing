@@ -7,8 +7,8 @@
       </div>
       <div class="fd-acts">
         <button class="btn btn-ghost btn-sm" :disabled="loading" @click="load()"><Icon name="refresh" :size="14" />刷新</button>
-        <!-- D-2 独立创建路由完成前，收款页不提供会落入旧写接口的「新建」按钮。 -->
-        <button v-if="!isReceipt" class="btn btn-primary btn-sm" @click="openCreate"><Icon name="plus" :size="14" />新建</button>
+        <!-- D-2：收款走独立创建页；其他 16 类资金单据仍走原通用弹窗。 -->
+        <button v-if="!isReceipt || receiptCapabilities.create" class="btn btn-primary btn-sm" @click="openCreate"><Icon name="plus" :size="14" />新建</button>
       </div>
     </div>
 
@@ -74,8 +74,11 @@
                 <td class="num">{{ moneyOrDash(d.unapplied_amount) }}</td>
                 <td>{{ d.handover_account || d.account || '—' }}</td>
                 <td><span class="tag" :class="receiptStatusTag(d)">{{ receiptStatusText(d) }}</span></td>
-                <!-- D-2 / D-3 再按新流程权限补编辑与状态动作；历史单和本阶段均只读。 -->
-                <td class="fd-op"><button class="btn btn-ghost btn-sm" @click="openDetail(d)">查看</button></td>
+                <!-- D-2 仅开放新流程草稿编辑；历史单只读，审核交款由 D-3 接入。 -->
+                <td class="fd-op">
+                  <button class="btn btn-ghost btn-sm" @click="openDetail(d)">查看</button>
+                  <button v-if="canEditReceipt(d)" class="btn btn-ghost btn-sm" @click="editReceipt(d)">编辑</button>
+                </td>
               </tr>
             </tbody>
             <tfoot>
@@ -276,7 +279,7 @@
    🔴 失败显式抛出：api() 抛 Error，页面必显示 .state-error，不许 catch {} 吞。 */
 import Skeleton from '../../components/Skeleton.vue'
 import { ref, reactive, computed, onMounted, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import Icon from '../../components/Icon.vue'
 import Modal from '../../components/Modal.vue'
 import PsiPager from '../../components/PsiPager.vue'
@@ -286,6 +289,7 @@ import { fmtMoney } from '../../constants/psiLabels'
 import { FUND_DOC_META, fundDocLabel, fundStatusText, fundStatusTag, normFundStatus, receiptStatusText, receiptStatusTag, FUND_ITEM_COLS } from '../../constants/fundLabels'
 
 const route = useRoute()
+const router = useRouter()
 const docType = computed(() => route.meta.docType || 'receipt')
 const isReceipt = computed(() => docType.value === 'receipt')
 const meta = computed(() => FUND_DOC_META[docType.value] || { label: fundDocLabel(docType.value), partyType: 'none', dir: 'in', itemMode: null })
@@ -294,6 +298,7 @@ const loading = ref(true)
 const err = ref('')
 const list = ref([])
 const accounts = ref([])
+const receiptCapabilities = ref({})
 /* v1022：服务端分页三态。`total` = 服务端在**同一份筛选条件**下数出来的总条数
    （接口返回的 `total`，与 `summary.count` 同源），不是当前页行数。 */
 const total = ref(0)
@@ -400,6 +405,13 @@ function receiptEventText(e) {
 /* 状态判断一律走 `normFundStatus`：导入数据存的是「已审核」，直接比 'posted' 会漏 */
 function isDraft(d) { return normFundStatus(d.status) === 'draft' }
 function isVoid(d) { return normFundStatus(d.status) === 'void' }
+function canEditReceipt(d) {
+  return isReceipt.value && Number(d.workflow_version) === 1 && isDraft(d) && receiptCapabilities.value.create === true
+}
+function editReceipt(d) {
+  if (!canEditReceipt(d)) return
+  router.push(`/funds/receipt/${d.id}/edit`)
+}
 
 async function load(resetPage = true) {
   if (resetPage) offset.value = 0
@@ -407,9 +419,10 @@ async function load(resetPage = true) {
   err.value = ''
   try {
     const params = { ...f, limit: limit.value, offset: offset.value }
-    const [dl, al] = await Promise.all([
+    const [dl, al, caps] = await Promise.all([
       isReceipt.value ? fundsApi.receipts(params) : fundsApi.docs({ doc_type: docType.value, ...params }),
-      fundsApi.accounts()
+      fundsApi.accounts(),
+      isReceipt.value ? fundsApi.receiptCapabilities() : Promise.resolve({ capabilities: {} }),
     ])
     list.value = Array.isArray(dl.items) ? dl.items : []
     summary.value = dl.summary || {}
@@ -417,6 +430,7 @@ async function load(resetPage = true) {
        优先读 `total`；老数据没有该键时回落 `summary.count`，两者都没有才显示 0。 */
     total.value = Number(dl.total ?? (summary.value || {}).count ?? 0)
     accounts.value = Array.isArray(al.items) ? al.items : []
+    receiptCapabilities.value = caps.capabilities || {}
   } catch (e) {
     err.value = e.message || '加载失败'
   } finally {
@@ -443,7 +457,10 @@ const formErr = ref('')
 const form = reactive({ bill_date: new Date().toISOString().slice(0, 10), party_name: '', account: '', to_account: '', amount: '', remark: '', items: [] })
 
 function openCreate() {
-  if (isReceipt.value) return
+  if (isReceipt.value) {
+    if (receiptCapabilities.value.create) router.push('/funds/receipt/new')
+    return
+  }
   formErr.value = ''
   form.bill_date = new Date().toISOString().slice(0, 10)
   form.party_name = ''
