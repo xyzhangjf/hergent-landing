@@ -623,6 +623,15 @@ if (has('skip-sfc')) {
   results.push({ name: '报表百分比与负毛利率', ok: r.code === 0, code: r.code })
 }
 
+// ── D-1 收款列表：新旧状态隔离 + 专用只读接口 + 全量合计 ──
+{
+  console.log('\n── D-1 收款列表升级契约 ──')
+  const r = run('receipt-list-d1.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-3).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: 'D-1 收款列表升级', ok: r.code === 0, code: r.code })
+}
+
 // ── ㉝ 护栏注册自检（防「写了但没人跑」的孤儿护栏）──────────────
 /* 🔴 本文件**不自动扫描** tests 目录，每个契约都要在上面的块里显式 `run(...)`。
    代价是：新加的 .contract.mjs 只要忘了注册，就会静默地永远不执行 ——

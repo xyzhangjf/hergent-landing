@@ -7,7 +7,8 @@
       </div>
       <div class="fd-acts">
         <button class="btn btn-ghost btn-sm" :disabled="loading" @click="load()"><Icon name="refresh" :size="14" />刷新</button>
-        <button class="btn btn-primary btn-sm" @click="openCreate"><Icon name="plus" :size="14" />新建</button>
+        <!-- D-2 独立创建路由完成前，收款页不提供会落入旧写接口的「新建」按钮。 -->
+        <button v-if="!isReceipt" class="btn btn-primary btn-sm" @click="openCreate"><Icon name="plus" :size="14" />新建</button>
       </div>
     </div>
 
@@ -20,7 +21,7 @@
 
     <template v-else>
       <!-- 概览 -->
-      <div class="card kpi-strip cols-3">
+      <div v-if="!isReceipt" class="card kpi-strip cols-3">
         <div class="kpi"><div class="kpi-label">草稿</div><div class="kpi-val">{{ num(stats.draft) }}</div><div class="kpi-sub">待过账</div></div>
         <div class="kpi"><div class="kpi-label">已过账</div><div class="kpi-val val-ok">{{ num(stats.posted) }}</div><div class="kpi-sub">全量已过账（不止当前页）</div></div>
         <div class="kpi"><div class="kpi-label">金额合计</div><div class="kpi-val">¥{{ fmtMoney(stats.amount) }}</div><div class="kpi-sub">已过账单据</div></div>
@@ -31,7 +32,7 @@
         <div class="fd-frow">
           <label>日期从<input type="date" v-model="f.date_from" class="input"></label>
           <label>日期到<input type="date" v-model="f.date_to" class="input"></label>
-          <label>状态
+          <label v-if="!isReceipt">状态
             <select v-model="f.status" class="input">
               <option value="all">全部</option>
               <option value="draft">草稿</option>
@@ -44,9 +45,52 @@
         </div>
       </div>
 
+      <!-- D-1：收款状态改走共享页签；计数由服务端在忽略状态、保留其它筛选的口径下返回。 -->
+      <StatusTabs v-if="isReceipt" :tabs="receiptTabs" :model-value="f.status" @pick="pickReceiptTab" />
+
       <!-- 列表 -->
       <div class="card fd-card">
         <div v-if="!list.length" class="state-empty">暂无{{ meta.label }}。</div>
+        <div v-else-if="isReceipt" class="table-wrap freeze-list fd-receipt-wrap">
+          <table class="tbl fd-receipt-tbl">
+            <thead>
+              <tr>
+                <th class="seq-th">序号</th><th>单号 / 流水号</th><th>单据 / 实收日期</th>
+                <th>客户 / 收款人</th><th class="num">实收</th><th class="num">预收抵扣</th>
+                <th class="num">折让</th><th class="num">本次结款</th><th class="num">未分摊</th>
+                <th>交款账户</th><th>状态</th><th class="fd-op">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(d, i) in list" :key="d.id">
+                <td class="seq-cell"><span class="seq-num">{{ offset + i + 1 }}</span></td>
+                <td><div>{{ d.doc_no }}</div><div class="fd-cell-sub">{{ d.transaction_no || '—' }}</div></td>
+                <td><div>{{ d.bill_date || '—' }}</div><div class="fd-cell-sub">{{ d.received_date || '—' }}</div></td>
+                <td><div>{{ d.party_name || '—' }}</div><div class="fd-cell-sub">{{ d.operator || '—' }}</div></td>
+                <td class="num val-ok">{{ moneyOrDash(d.amount) }}</td>
+                <td class="num">{{ moneyOrDash(d.prepay_amount) }}</td>
+                <td class="num">{{ moneyOrDash(d.discount_amount) }}</td>
+                <td class="num">{{ moneyOrDash(d.allocated_amount) }}</td>
+                <td class="num">{{ moneyOrDash(d.unapplied_amount) }}</td>
+                <td>{{ d.handover_account || d.account || '—' }}</td>
+                <td><span class="tag" :class="receiptStatusTag(d)">{{ receiptStatusText(d) }}</span></td>
+                <!-- D-2 / D-3 再按新流程权限补编辑与状态动作；历史单和本阶段均只读。 -->
+                <td class="fd-op"><button class="btn btn-ghost btn-sm" @click="openDetail(d)">查看</button></td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td class="ft-lb">合计</td><td></td><td></td><td></td>
+                <td class="num">{{ moneyOrDash(summary.amount) }}</td>
+                <td class="num">{{ moneyOrDash(summary.prepay_amount) }}</td>
+                <td class="num">{{ moneyOrDash(summary.discount_amount) }}</td>
+                <td class="num">{{ moneyOrDash(summary.allocated_amount) }}</td>
+                <td class="num">{{ moneyOrDash(summary.unapplied_amount) }}</td>
+                <td></td><td class="fd-foot-cnt">{{ cntText }}</td><td class="fd-op"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
         <div v-else class="table-wrap freeze-list">
           <table class="tbl">
             <thead>
@@ -162,16 +206,44 @@
     </Modal>
 
     <!-- 详情弹窗 -->
-    <Modal guard-close :show="showDetail" :width="560" :title="detail.doc_no || ''" @close="showDetail = false">
+    <Modal guard-close :show="showDetail" :width="isReceipt ? 1080 : 560" :title="detail.doc_no || ''" @close="showDetail = false">
         <div class="fd-body">
           <div class="fd-dl">
             <div><span>类型</span>{{ fundDocLabel(detail.doc_type) }}</div>
-            <div><span>日期</span>{{ detail.bill_date }}</div>
+            <div><span>单据日期</span>{{ detail.bill_date || '—' }}</div>
             <div v-if="detail.party_name"><span>{{ meta.partyLabel || '对方' }}</span>{{ detail.party_name }}</div>
-            <div><span>账户</span>{{ detail.account || '—' }}</div>
-            <div><span>金额</span>¥{{ fmtMoney(detail.amount) }}</div>
-            <div><span>状态</span><span class="tag" :class="fundStatusTag(detail.status)">{{ fundStatusText(detail.status) }}</span></div>
+            <div v-if="isReceipt"><span>收款人</span>{{ detail.operator || '—' }}</div>
+            <div v-if="isReceipt"><span>实收日期</span>{{ detail.received_date || '—' }}</div>
+            <div v-if="isReceipt"><span>流水号</span>{{ detail.transaction_no || '—' }}</div>
+            <div><span>账户</span>{{ detail.handover_account || detail.account || '—' }}</div>
+            <div><span>{{ isReceipt ? '实收' : '金额' }}</span>{{ moneyOrDash(detail.amount) }}</div>
+            <template v-if="isReceipt && Number(detail.workflow_version) === 1">
+              <div><span>预收抵扣</span>{{ moneyOrDash(detail.prepay_amount) }}</div>
+              <div><span>折让</span>{{ moneyOrDash(detail.discount_amount) }}</div>
+              <div><span>本次结款</span>{{ moneyOrDash(detail.allocated_amount) }}</div>
+              <div><span>未分摊</span>{{ moneyOrDash(detail.unapplied_amount) }}</div>
+              <div><span>交款状态</span>{{ handoverStatusText(detail.handover_status) }}</div>
+              <div><span>完成时间</span>{{ detail.handover_completed_at || '—' }}</div>
+            </template>
+            <div><span>状态</span><span class="tag" :class="isReceipt ? receiptStatusTag(detail) : fundStatusTag(detail.status)">{{ isReceipt ? receiptStatusText(detail) : fundStatusText(detail.status) }}</span></div>
             <div v-if="detail.remark"><span>备注</span>{{ detail.remark }}</div>
+          </div>
+          <div v-if="isReceipt && detail.allocs && detail.allocs.length" class="fd-items">
+            <div class="fd-items-hd"><span>欠款分配（{{ detail.allocs.length }} 笔）</span></div>
+            <div class="table-wrap">
+              <table class="tbl">
+                <thead><tr><th>应收编号</th><th class="num">结前尚欠</th><th class="num">实收分配</th><th class="num">预收抵扣</th><th class="num">折让</th><th class="num">本次结款</th><th class="num">结后尚欠</th></tr></thead>
+                <tbody><tr v-for="a in detail.allocs" :key="a.id"><td>{{ a.receivable_id }}</td><td class="num">{{ moneyOrDash(a.outstanding_before) }}</td><td class="num">{{ moneyOrDash(a.cash_amount) }}</td><td class="num">{{ moneyOrDash(a.prepay_amount) }}</td><td class="num">{{ moneyOrDash(a.discount_amount) }}</td><td class="num">{{ moneyOrDash(a.allocated_amount) }}</td><td class="num">{{ moneyOrDash(a.outstanding_after) }}</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+          <div v-if="isReceipt && detail.prepay_usages && detail.prepay_usages.length" class="fd-items">
+            <div class="fd-items-hd"><span>预收来源（{{ detail.prepay_usages.length }} 笔）</span></div>
+            <div v-for="p in detail.prepay_usages" :key="p.id" class="fd-event">预收单 #{{ p.prepayment_id }} · {{ moneyOrDash(p.amount) }}</div>
+          </div>
+          <div v-if="isReceipt && detail.events && detail.events.length" class="fd-items">
+            <div class="fd-items-hd"><span>操作留痕（{{ detail.events.length }} 条）</span></div>
+            <div v-for="e in detail.events" :key="e.id" class="fd-event">{{ e.created_at }} · {{ e.actor_name || '—' }} · {{ receiptEventText(e) }}</div>
           </div>
           <div v-if="detail.items && detail.items.length" class="fd-items">
             <div class="fd-items-hd"><span>明细（{{ detail.items.length }} 行）</span></div>
@@ -188,7 +260,7 @@
             </div>
           </div>
         </div>
-        <template #footer v-if="detail.status === 'draft'">
+        <template #footer v-if="!isReceipt && isDraft(detail)">
           <button class="btn btn-ghost btn-sm" @click="showDetail = false">关闭</button>
           <button class="btn btn-primary btn-sm" @click="doPost(detail); showDetail = false">过账</button>
         </template>
@@ -208,12 +280,14 @@ import { useRoute } from 'vue-router'
 import Icon from '../../components/Icon.vue'
 import Modal from '../../components/Modal.vue'
 import PsiPager from '../../components/PsiPager.vue'
+import StatusTabs from '../../components/StatusTabs.vue'
 import { fundsApi } from '../../api/funds'
 import { fmtMoney } from '../../constants/psiLabels'
-import { FUND_DOC_META, fundDocLabel, fundStatusText, fundStatusTag, normFundStatus, FUND_ITEM_COLS } from '../../constants/fundLabels'
+import { FUND_DOC_META, fundDocLabel, fundStatusText, fundStatusTag, normFundStatus, receiptStatusText, receiptStatusTag, FUND_ITEM_COLS } from '../../constants/fundLabels'
 
 const route = useRoute()
 const docType = computed(() => route.meta.docType || 'receipt')
+const isReceipt = computed(() => docType.value === 'receipt')
 const meta = computed(() => FUND_DOC_META[docType.value] || { label: fundDocLabel(docType.value), partyType: 'none', dir: 'in', itemMode: null })
 
 const loading = ref(true)
@@ -247,6 +321,25 @@ const stats = computed(() => ({
   posted: Number((byStatus.value.posted || {}).count || 0),
   amount: Number((byStatus.value.posted || {}).amount || 0),
 }))
+const RECEIPT_TAB_DEFS = [
+  { value: 'all', text: '全部' },
+  { value: 'draft', text: '草稿' },
+  { value: 'pending', text: '待审核' },
+  { value: 'approved', text: '待交款' },
+  { value: 'handing_over', text: '交款中' },
+  { value: 'completed', text: '已完成' },
+  { value: 'legacy_draft', text: '历史草稿' },
+  { value: 'legacy_posted', text: '历史已入账' },
+  { value: 'void', text: '已作废' },
+]
+const receiptTabs = computed(() => {
+  const counts = summary.value.status_counts || {}
+  return RECEIPT_TAB_DEFS.map(t => ({ ...t, count: Number((counts[t.value] || {}).count || 0) }))
+})
+function pickReceiptTab(v) {
+  f.status = v
+  load()
+}
 /* 取不到就显示 `—`，不显示 0（v1007 纪律：`fmtMoney(undefined)` 会吐假数） */
 const amtText = computed(() => {
   const v = summary.value.amount
@@ -288,6 +381,22 @@ function num(v) {
   const n = Number(v)
   return isFinite(n) ? n.toLocaleString('zh-CN') : '—'
 }
+function moneyOrDash(v) {
+  if (v === undefined || v === null || v === '') return '—'
+  const n = Number(v)
+  return Number.isFinite(n) ? '¥' + fmtMoney(n) : '—'
+}
+function handoverStatusText(v) {
+  return ({ pending: '交款中', completed: '已完成', cancelled: '已取消' })[v] || '未开始'
+}
+function receiptEventText(e) {
+  const labels = {
+    create: '新建', update: '编辑', submit: '提交审核', withdraw: '撤回',
+    reject: '驳回', approve: '审核通过', handover_start: '开始交款',
+    handover_complete: '完成交款', handover_cancel: '取消交款', void: '作废', reverse: '红冲',
+  }
+  return labels[e.action] || '状态变更'
+}
 /* 状态判断一律走 `normFundStatus`：导入数据存的是「已审核」，直接比 'posted' 会漏 */
 function isDraft(d) { return normFundStatus(d.status) === 'draft' }
 function isVoid(d) { return normFundStatus(d.status) === 'void' }
@@ -297,8 +406,9 @@ async function load(resetPage = true) {
   loading.value = true
   err.value = ''
   try {
+    const params = { ...f, limit: limit.value, offset: offset.value }
     const [dl, al] = await Promise.all([
-      fundsApi.docs({ doc_type: docType.value, ...f, limit: limit.value, offset: offset.value }),
+      isReceipt.value ? fundsApi.receipts(params) : fundsApi.docs({ doc_type: docType.value, ...params }),
       fundsApi.accounts()
     ])
     list.value = Array.isArray(dl.items) ? dl.items : []
@@ -333,6 +443,7 @@ const formErr = ref('')
 const form = reactive({ bill_date: new Date().toISOString().slice(0, 10), party_name: '', account: '', to_account: '', amount: '', remark: '', items: [] })
 
 function openCreate() {
+  if (isReceipt.value) return
   formErr.value = ''
   form.bill_date = new Date().toISOString().slice(0, 10)
   form.party_name = ''
@@ -382,7 +493,7 @@ const showDetail = ref(false)
 const detail = ref({})
 async function openDetail(d) {
   try {
-    const r = await fundsApi.doc(d.id)
+    const r = isReceipt.value ? await fundsApi.receipt(d.id) : await fundsApi.doc(d.id)
     detail.value = r || d
     showDetail.value = true
   } catch (e) {
@@ -390,6 +501,7 @@ async function openDetail(d) {
   }
 }
 async function doPost(d) {
+  if (isReceipt.value) return
   if (!confirm(`确认过账「${d.doc_no}」？过账后资金余额将更新，且不可再编辑。`)) return
   try {
     await fundsApi.postDoc(d.id)
@@ -399,6 +511,7 @@ async function doPost(d) {
   }
 }
 async function doVoid(d) {
+  if (isReceipt.value) return
   if (!confirm(`确认作废「${d.doc_no}」？`)) return
   try {
     await fundsApi.voidDoc(d.id)
@@ -413,7 +526,12 @@ onMounted(() => load())
    Vue 不会重建组件，`onMounted` 也不会再跑。此前没有 watch，列表会**停留在上一个类型
    的数据上**；接上分页器后更糟 —— `offset` 还会停在上一个类型的页码上。
    故这里显式 watch `docType`，切类型即回到第 1 页重新请求。 */
-watch(docType, () => { load() })
+watch(docType, () => {
+  f.status = 'all'
+  showCreate.value = false
+  showDetail.value = false
+  load()
+})
 </script>
 
 <style scoped>
@@ -427,6 +545,11 @@ watch(docType, () => { load() })
 .fd-grow { flex: 1; min-width: 160px }
 .fd-frow .input { margin-top: var(--sp-h2) }
 .fd-card { padding: 0; overflow: hidden }
+.fd-receipt-wrap { overflow-x: auto }
+.fd-receipt-tbl { min-width: 1280px }
+.fd-cell-sub { margin-top: var(--sp-h2); color: var(--t3); font-size: var(--fs-xs); white-space: nowrap }
+.fd-event { padding: var(--sp-2) 0; border-bottom: 1px solid var(--line); color: var(--t2); font-size: var(--fs-sm) }
+.fd-event:last-child { border-bottom: 0 }
 .fd-op { white-space: nowrap; width: 1% }
 /* 表尾「共 N 张」：与资金流水页 .ff-foot-cnt 同款（表尾单行：合计 + 共N条） */
 .fd-foot-cnt { font-size:var(--fs-xs); color: var(--t3); white-space: nowrap }

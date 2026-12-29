@@ -64,6 +64,36 @@ export function fundStatusTag(s) {
   return (FUND_DOC_STATUS[k] && FUND_DOC_STATUS[k].tag) || ''
 }
 
+/* D-1 收款闭环状态：历史档与新六态是两个口径，不能只按 status 文本显示。
+   workflow_version=0 的历史已审核只叫「历史已入账」，不得冒充新流程「已完成」。 */
+export const RECEIPT_WORKFLOW_STATUS = {
+  draft:        { label: '草稿',   tag: 'info' },
+  pending:      { label: '待审核', tag: 'warn' },
+  approved:     { label: '待交款', tag: 'info' },
+  handing_over: { label: '交款中', tag: 'warn' },
+  completed:    { label: '已完成', tag: 'ok' },
+  void:         { label: '已作废', tag: 'bad' },
+}
+
+export function receiptStatusText(d) {
+  if (Number(d && d.workflow_version) !== 1) {
+    const k = normFundStatus(d && d.status)
+    if (k === 'posted') return '历史已入账'
+    if (k === 'draft') return '历史草稿'
+    if (k === 'void') return '已作废'
+    return '历史单据'
+  }
+  const k = String(d.status || '')
+  if (k === 'completed' && Number(d.reversed_receipt_id || 0) > 0) return '已红冲'
+  return (RECEIPT_WORKFLOW_STATUS[k] && RECEIPT_WORKFLOW_STATUS[k].label) || '未知'
+}
+
+export function receiptStatusTag(d) {
+  if (Number(d && d.workflow_version) !== 1) return normFundStatus(d && d.status) === 'void' ? 'bad' : 'info'
+  const k = String(d.status || '')
+  return (RECEIPT_WORKFLOW_STATUS[k] && RECEIPT_WORKFLOW_STATUS[k].tag) || ''
+}
+
 /* 明细行模式 → 列定义（引擎复用） */
 export const FUND_ITEM_COLS = {
   settle: [

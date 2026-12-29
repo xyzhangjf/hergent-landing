@@ -30,6 +30,10 @@ export const fundsApi = {
   createAccount: (data) => api('/api/funds/accounts', { method: 'POST', body: data }),
   updateAccount: (id, data) => api(`/api/funds/accounts/${id}`, { method: 'PUT', body: data }),
 
+  /* —— 收款闭环（D-1 只读列表 / 详情；写动作由 D-2 / D-3 分阶段接入）—— */
+  receipts: (params) => api(`/api/funds/receipts${qs(params)}`),
+  receipt: (id) => api(`/api/funds/receipts/${id}`),
+
   /* —— 单据 —— */
   docs: (params) => api(`/api/funds/docs${qs(params)}`),
   doc: (id) => api(`/api/funds/docs/${id}`),
