@@ -6466,6 +6466,13 @@ function afterRowInserted(ri) {
   const nr = (cross.value.rows || [])[ri]
   if (!nr) return
   nr._new = true
+  /* v861：让「插在哪就存哪」。splice 已完成，ri 本身就编码了上/下方：
+     向前找最近一行已建档商品作为锚点，保存时随 is_new 一起下发 insert_after_pid；
+     0 = 插在最前面（上方没有有效商品）。连续插多行时前面那些行 product_id=0 会被跳过，
+     于是共享同一个锚点，后端按 payload 顺序依次插入，相对次序不变。 */
+  const prev = (cross.value.rows || []).slice(0, ri).reverse()
+    .find(x => Number(x.product_id) > 0 && !x._deleted) || null
+  nr._insertAfterPid = prev ? Number(prev.product_id) : 0
   const bs = brandSel.value || []
   /* v607：只筛 1 个品牌 ⇒ 新行直接继承该品牌（报单本来就是按品牌逐个填的）；
      筛多个品牌 ⇒ 不猜用户要给哪个品牌，提示他自己填或清筛选。 */
@@ -7430,6 +7437,9 @@ async function saveEdits(opts = {}) {
            ⚠️ 只标 `_new`（addRow / 粘贴导入时置位，保存成功后清除），
               不要改成"凡在表里就算新" —— 勾「显示全部商品」时整份在售档案都在表里。 */
         is_new: !!r._new,
+        /* v861：插入位置锚点 —— 仅 is_new 行有意义，取插入时前一行已建档商品的 product_id；
+           0 = 置顶。旧后端不认识该字段会忽略并维持末尾追加，前后端可独立上线。 */
+        insert_after_pid: Number(r._insertAfterPid) || 0,
         /* v613/v615：「上架到本期清单」的显式旗标（工具栏「批量操作 → 批量上架」置位）。
            与 is_new 分开的原因：is_new 的语义是「这一行是用户新加的（补录/粘贴）」，
            而这里整个档案商品本来就在表里、只是没登记进本期清单 —— 两件事。
@@ -7550,6 +7560,7 @@ async function saveEdits(opts = {}) {
     // 自定义列没落库属于"静默丢数据"，不能吞。
     await collectCustVals()
     usable.forEach(rw => { delete rw._new })   // Q9：保存后清除「新增行」标识
+    usable.forEach(rw => { delete rw._insertAfterPid })  // v861：插入锚点已落库，清掉避免脏标记进草稿
     /* v613：清单标记同理清掉 —— 本次已随 saveMatrix 落进清单，留着会让「批量上架」
        的候选数少算（同一批商品点第二次时按钮数不对），且草稿里也会带着过期标记。 */
     usable.forEach(rw => { delete rw._listAdd })
