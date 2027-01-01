@@ -10,7 +10,7 @@
    存储格式（紧凑串，空串 = 未设置 = 按「每天」处理，不让用户一上来被筛空）：
      'd'                     每天
      'w:1,3,5'               每周几（1=周一 … 7=周日）
-     'p:odd' / 'p:even'      单号 / 双号（按日期日号奇偶，31 号 = 单号）
+     'p:odd' / 'p:even'      隔天·单号组 / 隔天·双号组（**锚点隔天轮换**，见下）
      'm:3,7,11,15,19,23,27'  每月几号
      多段用 '|' 连接 = **任一命中即算**（如 'w:2|p:even'）
    🔴 后端只做**结构校验**（`db/queries/products.py::normalize_order_rule`），
@@ -23,6 +23,68 @@
 export function isoWeekday (d) {
   const w = (d instanceof Date ? d : new Date(d)).getDay()
   return w === 0 ? 7 : w
+}
+
+/* ==================== 隔天轮换（v1046 口径修复） ====================
+
+   旧口径：`p:odd` / `p:even` 按**自然月日号奇偶**判（1/3/5… 单号）。
+     跨月就撞车：12/31（31 号，奇数）与 1/1（1 号，奇数）同属单号组 ⇒
+     同一批单号品被**连着两天**命中（12/31 已下单，1/1 又提示该下）。
+   新口径：以 `2026-12-31`（属**单号组**）为锚点，**连续隔天轮换** ——
+     与锚点的整天数差为偶数 → 单号组（`p:odd`），奇数 → 双号组（`p:even`）。
+       · 12/31 单号组 → 1/1 双号组 → 1/2 单号组 … 跨月不断档、同品不连号；
+       · 2026 年 12 月整月与旧口径**逐日一致**（12/1 距 12/31 为 −30，偶数 → 单号组）；
+       · 存储串仍是 `p:odd` / `p:even`（零数据迁移，历史配置与后端校验都不动）。 */
+
+/** 锚点日：属「单号组」；与它差**偶数**天 = 单号组，**奇数**天 = 双号组。 */
+export const ORDER_ANCHOR = '2026-12-31'
+
+const ANCHOR_Y = 2026
+const ANCHOR_M = 12
+const ANCHOR_D = 31
+const DAY_MS = 86400000
+/** 锚点日的 UTC 零点毫秒数（整天数差的基准）。 */
+const ANCHOR_STAMP = Date.UTC(ANCHOR_Y, ANCHOR_M - 1, ANCHOR_D)
+
+/**
+ * 日期 → 「按**字面**年月日」的 UTC 零点毫秒数。
+ * 🔴 字符串**不能**走 `new Date('YYYY-MM-DD')`（按 UTC 解析）再取本地 `getDate()` ——
+ *    东八区以西/以东的偏移会把日子挪一天，判定就整体错位。
+ *    所以字符串一律拆字面年月日；`Date` 对象用**本地** getFullYear()/getMonth()/getDate()。
+ * @param {Date|string} date
+ * @returns {number} UTC 零点毫秒数；不可解析 → NaN
+ */
+function dayStamp (date) {
+  if (date instanceof Date) {
+    const t = date.getTime()
+    if (!isFinite(t)) return NaN
+    return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
+  }
+  const s = String(date == null ? '' : date).trim()
+  const m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/)
+  if (!m) {
+    const d = new Date(s)
+    if (!isFinite(d.getTime())) return NaN
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
+  }
+  const y = Number(m[1])
+  const mo = Number(m[2])
+  const dd = Number(m[3])
+  if (!(mo >= 1 && mo <= 12 && dd >= 1 && dd <= 31)) return NaN
+  return Date.UTC(y, mo - 1, dd)
+}
+
+/**
+ * 某日期落在哪个**隔天组**：与锚点 `2026-12-31` 的整天数差为偶数 → `'odd'`（单号组），
+ * 奇数 → `'even'`（双号组）；日期不可解析 → `''`（不命中任何一组，与旧口径 NaN 一律不命中一致）。
+ * @param {Date|string} date
+ * @returns {'odd'|'even'|''}
+ */
+export function orderDayGroup (date) {
+  const stamp = dayStamp(date)
+  if (!isFinite(stamp)) return ''
+  const diffDays = Math.round((stamp - ANCHOR_STAMP) / DAY_MS)
+  return Math.abs(diffDays) % 2 === 0 ? 'odd' : 'even'
 }
 
 const WD_CN = { 1: '一', 2: '二', 3: '三', 4: '四', 5: '五', 6: '六', 7: '日' }
@@ -88,16 +150,17 @@ export function orderRuleHit (rule, date) {
   const d = date instanceof Date ? date : new Date(date)
   const wd = isoWeekday(d)
   const dom = d.getDate()
+  const grp = orderDayGroup(date)   // v1046：'odd' | 'even' | ''（锚点隔天，不再是日号奇偶）
   return parts.some(c => {
     if (c.k === 'd') return true
     if (c.k === 'w') return c.v.indexOf(wd) >= 0
-    if (c.k === 'p') return c.v === 'odd' ? dom % 2 === 1 : dom % 2 === 0
+    if (c.k === 'p') return c.v === 'odd' ? grp === 'odd' : grp === 'even'
     if (c.k === 'm') return c.v.indexOf(dom) >= 0
     return false
   })
 }
 
-/** 列表文案（列里显示用，尽量短）：'每天' / '单号' / '双号' / '周一三五' / '每月3·7·11' / '未设置'。 */
+/** 列表文案（列里显示用，尽量短）：'每天' / '隔天·单号组' / '隔天·双号组' / '周一三五' / '每月3·7·11' / '未设置'。 */
 export function orderRuleText (rule) {
   const parts = parseOrderRule(rule)
   if (!parts.length) return '未设置'
@@ -105,7 +168,7 @@ export function orderRuleText (rule) {
   parts.forEach(c => {
     if (c.k === 'd') out.push('每天')
     else if (c.k === 'w') out.push('周' + c.v.map(n => WD_CN[n]).join(''))
-    else if (c.k === 'p') out.push(c.v === 'odd' ? '单号' : '双号')
+    else if (c.k === 'p') out.push(c.v === 'odd' ? '隔天·单号组' : '隔天·双号组')
     else if (c.k === 'm') {
       const v = c.v
       out.push('每月' + (v.length > 4 ? v.slice(0, 4).join('·') + '…' : v.join('·')))
@@ -121,7 +184,7 @@ export function orderRuleFull (rule) {
   return parts.map(c => {
     if (c.k === 'd') return '每天'
     if (c.k === 'w') return '周' + c.v.map(n => WD_CN[n]).join('、')
-    if (c.k === 'p') return c.v === 'odd' ? '单号（1、3、5…）' : '双号（2、4、6…）'
+    if (c.k === 'p') return c.v === 'odd' ? '隔天·单号组（12/31、1/2、1/4…）' : '隔天·双号组（1/1、1/3、1/5…）'
     if (c.k === 'm') return '每月 ' + c.v.join('、') + ' 号'
     return ''
   }).filter(Boolean).join('，或')
@@ -150,12 +213,13 @@ export function guessOrderRuleFromName (name) {
   const n = String(name || '')
   if (!n) return null
 
-  /* ① 单号 / 双号（最直白，优先） */
+  /* ① 单号 / 双号（最直白，优先）。v1046：label 用新词「隔天·单号组 / 隔天·双号组」，
+        `why` 仍照抄品名原话（品名里写的确实是「单号下单」）。 */
   if (/双号下单|双号发货|逢双/.test(n)) {
-    return { rule: 'p:even', label: '双号', why: '品名写了「双号下单」' }
+    return { rule: 'p:even', label: '隔天·双号组', why: '品名写了「双号下单」' }
   }
   if (/单号下单|单号发货|逢单/.test(n)) {
-    return { rule: 'p:odd', label: '单号', why: '品名写了「单号下单」' }
+    return { rule: 'p:odd', label: '隔天·单号组', why: '品名写了「单号下单」' }
   }
 
   /* ② 括号里的日期清单：全角/半角括号，分隔符 . ． , ，、 都认；要求 ≥3 个且都在 1~31
@@ -243,7 +307,9 @@ export function orderRuleFromText (text) {
   /* ③ 每天 —— 与其它片段并存时「每天」吃掉全部（orderRuleHit 里 d 恒真） */
   if (/(每天|天天|每日|日配)/.test(s)) return 'd'
   const parts = []
-  /* ④ 单号 / 双号 */
+  /* ④ 单号 / 双号。v1046 起文案叫「隔天·单号组 / 隔天·双号组」—— 新词里仍含「单号」
+        「双号」，所以这一条正则**同时认新旧两种写法**（旧词 单号/单日/逢单/奇数 也继续认）。
+       🔴 新词里的 `·` 不会撞上 ① 的紧凑串分支（那条要求以 `w:` / `m:` / `p:` 开头）。 */
   if (/(单号|单日|逢单|奇数)/.test(s)) parts.push('p:odd')
   if (/(双号|双日|逢双|偶数)/.test(s)) parts.push('p:even')
   /* ⑤ 每周几。**全局**扫 '周X'，且允许逗号/顿号续写在同一个匹配里 ——

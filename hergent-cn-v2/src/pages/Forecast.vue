@@ -1271,7 +1271,7 @@
                       设置到货周期 = 改<b>商品档案</b>（全期生效、不产生报单数量），与本期清单无关。
                     </p>
                     <p class="bp-tip">
-                      设置下单日 = 告诉系统<b>这个品哪天该下单</b>（每天 / 单号 / 双号 / 每周几 / 每月几号），
+                      设置下单日 = 告诉系统<b>这个品哪天该下单</b>（每天 / 隔天·单号组 / 隔天·双号组 / 每周几 / 每月几号），
                       配好后点上方<b>「今日下单」</b>一键筛出今天要下的品，再复制报单。
                     </p>
                   </template>
@@ -5190,7 +5190,7 @@ const MASTER_COL_DEFS = [
      `yonghui_code` 的「显式提供才写」守卫，`prodPayloadOf` 只在行对象带该键时才发
      ⇒ 不再有「不带该键的保存路径把它静默清零」的风险（下面这段 v670 的原话已过时）。 */
   { key: 'yonghui_code', label: '永辉编码', cls: 'fc-code', edit: 'text', after: 'product_code' },
-  /* v673：下单日 —— 这个品**哪天该下单**（每天 / 单号 / 双号 / 每周几 / 每月几号）。
+  /* v673：下单日 —— 这个品**哪天该下单**（每天 / 隔天·单号组 / 隔天·双号组 / 每周几 / 每月几号）。
      由来：用户「已经能给每个商品配到货周期，但下单时还是得自己算今天该下哪些」。
      · 与「到货周期」正交：到货周期 = 下单后几天到（lag），本列 = 哪天该下（cadence）。
      · 只读（`edit:'ro'`）：写入口只有「批量操作 → 批量设置下单日」一个
@@ -10366,7 +10366,7 @@ function onRuleCommit(e, row, key) {
   const el = e && e.target
   const r = orderRuleFromText(el ? el.value : row[key])
   if (r == null) {
-    toast('认不出这个下单日。可用：每天 / 单号 / 双号 / 周一三五 / 每月3、7、11号（留空 = 未设置）', 'warn')
+    toast('认不出这个下单日。可用：每天 / 隔天·单号组 / 隔天·双号组 / 周一三五 / 每月3、7、11号（留空 = 未设置）', 'warn')
     if (el) el.value = orderRuleText(row[key])
     return
   }
@@ -10436,8 +10436,8 @@ function readCellVal(r, c) {
   if (c < visibleCols.value.length) {
     const col = visibleCols.value[c]
     /* v860：下单日存的是紧凑串（`p:odd` / `w:1,3,5`），但**读路径**（复制 / 导出 / 向下填充）
-       必须给人话（「单号」/「周一三五」）—— 否则导出到 Excel 的是一串机器码。
-       粘回来有 `orderRuleFromText` 兜底（'p:odd' 与 '单号' 都认），不会因为改成文案而失配。 */
+       必须给人话（「隔天·单号组」/「周一三五」）—— 否则导出到 Excel 的是一串机器码。
+       粘回来有 `orderRuleFromText` 兜底（'p:odd' 与 '单号' / '隔天·单号组' 都认），不会因为改成文案而失配。 */
     if (col.edit === 'rule') return orderRuleText(rw.order_days)
     return rw[col.key] ?? ''
   }
@@ -11752,8 +11752,8 @@ const ordMonthText = ref('')
 
 const ORD_MODES = [
   { v: 'd', t: '每天' },
-  { v: 'p:odd', t: '单号' },
-  { v: 'p:even', t: '双号' },
+  { v: 'p:odd', t: '隔天·单号组' },
+  { v: 'p:even', t: '隔天·双号组' },
   { v: 'w', t: '每周几' },
   { v: 'm', t: '每月几号' },
 ]
@@ -11813,7 +11813,7 @@ const rowOrdCount = computed(() => {
 })
 const rowOrdSummary = computed(() => {
   const rr = ordRule.value
-  if (rr.empty) return '先选一个下单日规则（每天 / 单号 / 双号 / 每周几 / 每月几号）'
+  if (rr.empty) return '先选一个下单日规则（每天 / 隔天·单号组 / 隔天·双号组 / 每周几 / 每月几号）'
   if (!rr.ok) return '每月几号请填 1~31（用 、或 , 分隔，如 3、7、11）'
   if (!rowOrdCount.value) return '所选商品已经是这个下单日，无需修改'
   const ow = rowOrdRows.value.filter(r => String(r.order_days || '').trim() && String(r.order_days || '') !== rr.rule).length
@@ -12958,7 +12958,7 @@ function pasteRegion(text) {
     + (droppedCols ? `，已忽略源表末尾 ${droppedCols} 个空白列（避免误清右边的列）` : '')
     + (ghostFixed ? `，已把 ${ghostFixed} 个被 Tab 挤到右边的商品名移回本行（源表单元格内含制表符）` : '')
     + (ghostDropped ? `，${ghostDropped} 个错位值无空位可放、已忽略，请核对源表` : '')
-    + (skipped ? `，${skipped} 格没写入（到货周期只认天数、下单日只认「每天/单号/双号/周一三五/每月N号」，或该列不可写）` : '')
+    + (skipped ? `，${skipped} 格没写入（到货周期只认天数、下单日只认「每天/隔天·单号组/隔天·双号组/周一三五/每月N号」，或该列不可写）` : '')
     /* v863：互认结果必须**说清楚**，否则用户无法判断"这几行会不会又建一遍档案" */
     + (_af.hit ? `，${_af.hit} 行在商品档案里认到`
       + (_af.nameOut ? `（带出名称 ${_af.nameOut} 行）` : '')

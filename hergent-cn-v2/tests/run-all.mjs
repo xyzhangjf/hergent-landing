@@ -650,6 +650,19 @@ if (has('skip-sfc')) {
   results.push({ name: 'D-3 收款审核交款与回滚', ok: r.code === 0, code: r.code })
 }
 
+// ── 下单日「单号 / 双号」= 锚点隔天轮换（v1046 口径修复）─────────
+/* 病根：`p:odd` / `p:even` 旧口径按「自然月**日号**奇偶」判，跨月撞车 ——
+   12/31（31 号）与 1/1（1 号）同属单号组 ⇒ 同一批品连着两天命中。
+   已拍板：以 2026-12-31（单号组）为锚点连续隔天轮换，存储串不变。
+   本块让「12 月零差异 / 跨年不连号 / 文案新词 / 新老词都能解析」每版都被真正执行。 */
+{
+  console.log('\n── 下单日锚点隔天判定契约（v1046）──')
+  const r = run('order-days-anchor.contract.mjs', [], { timeout: 60000 })
+  const tail = r.out.split('\n').filter(Boolean).slice(-3).join('\n   ')
+  console.log(r.code === 0 ? '  ✅ PASS' : '  ❌ FAIL', '\n   ' + tail)
+  results.push({ name: '下单日锚点隔天判定', ok: r.code === 0, code: r.code })
+}
+
 // ── ㉝ 护栏注册自检（防「写了但没人跑」的孤儿护栏）──────────────
 /* 🔴 本文件**不自动扫描** tests 目录，每个契约都要在上面的块里显式 `run(...)`。
    代价是：新加的 .contract.mjs 只要忘了注册，就会静默地永远不执行 ——

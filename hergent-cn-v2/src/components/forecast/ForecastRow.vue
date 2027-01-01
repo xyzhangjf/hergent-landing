@@ -92,8 +92,8 @@
       <template v-else-if="c.edit === 'days'">
         <input :value="daysVal(ci, c.key)" class="cell-input cell-num" type="text" inputmode="numeric" :data-r="ri" :data-c="ci" @focus="daysFocus(ci, $event)" @input="daysInput($event, ci)" @change="daysCommit($event, c.key)" @blur="daysBlur()">
       </template>
-      <!-- v860：下单日（`edit:'rule'`）—— 显示人话（每天 / 单号 / 周一三五），存紧凑串（`p:odd` / `w:1,3,5`）。
-           ⚠️ 用 `:value` + `@change` 而不是 `v-model`：v-model 会把 '单号' 原样写进行对象，
+      <!-- v860：下单日（`edit:'rule'`）—— 显示人话（每天 / 隔天·单号组 / 周一三五），存紧凑串（`p:odd` / `w:1,3,5`）。
+           ⚠️ 用 `:value` + `@change` 而不是 `v-model`：v-model 会把 '隔天·单号组' 这类人话原样写进行对象，
               保存时被后端 `normalize_order_rule` 拒掉 ⇒ 整列不写、且不报错（静默丢数据）。 -->
       <template v-else-if="c.edit === 'rule'">
         <input :value="ruleVal(ci)" class="cell-input cell-wide" :placeholder="c.label" :data-r="ri" :data-c="ci" @focus="ruleFocus(ci, $event)" @input="ruleInput($event, ci)" @change="ruleCommit($event, c.key)" @blur="ruleBlur()">
@@ -273,11 +273,13 @@ function qtyKey(e) {
 
 /* 🔴 v948：「下单日/报单节奏」列的同类缓冲（与上面 `qtyTyping`、`ForecastHeadCell` 的
    `nameTyping` 是**同一条纪律的三处落地**，改一处务必核另两处）。
-   这一格显示的是 `ctx.ruleCellText(row)`（"每天 / 双号 / 周一三五 / 每月1、3、5号"，
+   这一格显示的是 `ctx.ruleCellText(row)`（"每天 / 隔天·双号组 / 周一三五 / 每月1、3、5号"，
    由 `order_days` 算出来的**派生文本**），而提交在 `@change` —— 也就是说用户的每一键都
    不在模型里，任何一次重渲染都会把输入框算回旧文本。同一行数字格 150ms 防抖落值时
    就会触发这种重渲染 ⇒ 用户敲到一半整段消失（"我明明打了字"）。
-   ⇒ 编辑中的这一格显示用户自己的原串；`@change` 提交（父级会把输入框改写成标准写法）后作废。 */
+   ⇒ 编辑中的这一格显示用户自己的原串；`@change` 提交（父级会把输入框改写成标准写法）后作废。
+   v1046：`p:odd` / `p:even` 的文案改为「隔天·单号组 / 隔天·双号组」（判定改锚点隔天），
+   本文件只显示派生文本，无判定逻辑。 */
 let ruleTyping = { ci: -1, txt: '' }
 function ruleVal(ci) {
   return ruleTyping.ci === ci ? ruleTyping.txt : ctx.ruleCellText(props.row)

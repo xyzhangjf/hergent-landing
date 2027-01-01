@@ -81,7 +81,7 @@
             <th v-if="isVisible('cycle')" title="该单品下单后第几天到货（如 +3天）。点格子可直接改；留空或 0 = 取消设置">到货周期</th>
             <!-- v674：下单日 —— 「哪天该下单」（到货周期答的是「下单后几天到」）。
                  它同时是预报页「今日下单」筛选的判据来源 ⇒ 在这里就能核对、补配。 -->
-            <th v-if="isVisible('order_days')" class="col-od-th" title="该单品哪天该下单（每天 / 单号 / 双号 / 每周几 / 每月几号）。点格子可选；预报页的「今日下单」就按它判断">下单日</th>
+            <th v-if="isVisible('order_days')" class="col-od-th" title="该单品哪天该下单（每天 / 隔天·单号组 / 隔天·双号组 / 每周几 / 每月几号）。点格子可选；预报页的「今日下单」就按它判断">下单日</th>
             <th v-if="isVisible('factory')" title="该单品由哪个工厂发货（品牌下面更细的一层）。点格子可直接改；留空 = 未设。同一品牌由不同工厂发货时，「复制报单」会按厂分开成单">分厂</th>
             <th v-if="isVisible('brand')">品牌</th><th v-if="isVisible('tags')" title="商品标签（冰柜投放 / 赠品 / 临期重点…）。在「档案管理 › 往来相关 › 标签维护」维护，编辑商品时勾选">标签</th><th class="num">标准售价</th><th class="num" title="进价 ＝ 厂家跟你结算的价（元/件，即商品大单位），算「本期需付款」用的就是它。可留空：留空则按档案里的历史进价列取（历史进价是元/小单位，列表里已折算成元/件并标 ≈）；点格子可直接改">进价</th>
             <!-- S1.1：上次成交价（只读派生列）。与「标准售价/进价」这组档案价分开，
@@ -143,7 +143,7 @@
                       :title="(canEdit ? '点这里改下单日 · ' : '') + orderRuleFull(p.order_days)"
                       @click="canEdit && openOrd(p)">{{ orderRuleText(p.order_days) }}</span>
                 <span v-else class="pa-od-none" :class="{ ro: !canEdit }"
-                      :title="'未设置 ⇒ 按「每天」算（预报页「今日下单」里恒命中）' + (canEdit ? '；点这里可设成 单号 / 双号 / 每周几 / 每月几号' : '')"
+                      :title="'未设置 ⇒ 按「每天」算（预报页「今日下单」里恒命中）' + (canEdit ? '；点这里可设成 隔天·单号组 / 隔天·双号组 / 每周几 / 每月几号' : '')"
                       @click="canEdit && openOrd(p)">未设</span>
               </td>
               <!-- v1024：分厂 —— 行内可改，与「到货周期」列同构（三态：有值 / 未设 / 编辑中）。
@@ -739,8 +739,8 @@ const ordMulti = ref(false)      // 原值是 `a|b` 这类组合规则 —— �
 /* 文案与预报页批量弹窗逐字同一批（两处给同一件事两个叫法，用户会以为功能不同）。 */
 const ORD_MODES = [
   { v: 'd', t: '每天' },
-  { v: 'p:odd', t: '单号' },
-  { v: 'p:even', t: '双号' },
+  { v: 'p:odd', t: '隔天·单号组' },
+  { v: 'p:even', t: '隔天·双号组' },
   { v: 'w', t: '每周几' },
   { v: 'm', t: '每月几号' },
 ]
@@ -804,7 +804,7 @@ const ordNowText = computed(() => orderRuleFull(ordOrig.value))
 const ordHitToday = computed(() => orderRuleHit(ordOrig.value, new Date()))
 const ordSummary = computed(() => {
   const rr = ordRule.value
-  if (rr.empty) return '先选一个下单日规则（每天 / 单号 / 双号 / 每周几 / 每月几号）'
+  if (rr.empty) return '先选一个下单日规则（每天 / 隔天·单号组 / 隔天·双号组 / 每周几 / 每月几号）'
   if (!rr.ok) return '每月几号请填 1~31（用 、或 , 分隔，如 3、7、11）'
   if (rr.rule === ordOrig.value) return '与当前设置一致，无需修改'
   return '将改为「' + orderRuleText(rr.rule) + '」'
